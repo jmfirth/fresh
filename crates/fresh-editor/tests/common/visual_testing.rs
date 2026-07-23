@@ -7,6 +7,9 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+const VISUAL_REGRESSION_SCREENSHOTS_DIR: &str = "docs/visual-regression/screenshots";
+const VISUAL_REGRESSION_TESTS_DIR: &str = "docs/visual-regression/tests";
+
 /// Metadata for a single step in a visual test flow
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StepMetadata {
@@ -25,6 +28,146 @@ pub struct FlowMetadata {
     pub steps: Vec<StepMetadata>,
 }
 
+/// Required provenance for an auditable visual review pack.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReviewContext {
+    pub before_commit: String,
+    pub after_commit: String,
+    pub cell_grid: String,
+    pub scene: String,
+    pub focus_owner: String,
+    pub references: Vec<String>,
+    pub constitution_clauses: Vec<String>,
+}
+
+impl ReviewContext {
+    /// Validate that the review pack has enough provenance to be reproduced.
+    pub fn validate(&self) -> Result<(), ReviewContextError> {
+        validate_nonempty("before_commit", &self.before_commit)?;
+        validate_nonempty("after_commit", &self.after_commit)?;
+        validate_nonempty("cell_grid", &self.cell_grid)?;
+        validate_nonempty("scene", &self.scene)?;
+        validate_nonempty("focus_owner", &self.focus_owner)?;
+        validate_nonempty_list("references", &self.references)?;
+        validate_nonempty_list("constitution_clauses", &self.constitution_clauses)?;
+        Ok(())
+    }
+}
+
+/// A required review-context value was empty or contained only whitespace.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ReviewContextError {
+    EmptyField(&'static str),
+    EmptyList(&'static str),
+    EmptyListEntry { field: &'static str, index: usize },
+}
+
+impl std::fmt::Display for ReviewContextError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::EmptyField(field) => write!(f, "review context field `{field}` is empty"),
+            Self::EmptyList(field) => write!(f, "review context list `{field}` is empty"),
+            Self::EmptyListEntry { field, index } => {
+                write!(f, "review context list `{field}` entry {index} is empty")
+            }
+        }
+    }
+}
+
+impl std::error::Error for ReviewContextError {}
+
+fn validate_nonempty(field: &'static str, value: &str) -> Result<(), ReviewContextError> {
+    if value.trim().is_empty() {
+        Err(ReviewContextError::EmptyField(field))
+    } else {
+        Ok(())
+    }
+}
+
+fn validate_nonempty_list(
+    field: &'static str,
+    values: &[String],
+) -> Result<(), ReviewContextError> {
+    if values.is_empty() {
+        return Err(ReviewContextError::EmptyList(field));
+    }
+
+    values.iter().enumerate().try_for_each(|(index, value)| {
+        if value.trim().is_empty() {
+            Err(ReviewContextError::EmptyListEntry { field, index })
+        } else {
+            Ok(())
+        }
+    })
+}
+
+/// Artifact identifiers emitted for each captured step in a review manifest.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReviewStepArtifacts {
+    pub step_num: usize,
+    pub name: String,
+    pub svg: String,
+    pub snapshot: String,
+}
+
+/// The deterministic artifact locations for one review flow.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReviewArtifacts {
+    pub markdown: String,
+    pub steps: Vec<ReviewStepArtifacts>,
+}
+
+/// Machine-readable provenance and artifact manifest for a captured flow.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReviewManifest {
+    pub flow_name: String,
+    pub category: String,
+    pub description: String,
+    pub review_context: ReviewContext,
+    pub artifacts: ReviewArtifacts,
+}
+
+impl ReviewManifest {
+    /// Build a manifest after capture, deriving identifiers in capture order.
+    pub fn from_flow(
+        flow_name: &str,
+        flow_name_sanitized: &str,
+        category: &str,
+        description: &str,
+        review_context: ReviewContext,
+        steps: &[StepMetadata],
+    ) -> Result<Self, ReviewContextError> {
+        review_context.validate()?;
+
+        let markdown = format!("{VISUAL_REGRESSION_TESTS_DIR}/{flow_name_sanitized}.md");
+        let steps = steps
+            .iter()
+            .map(|step| ReviewStepArtifacts {
+                step_num: step.step_num,
+                name: step.name.clone(),
+                svg: format!(
+                    "{VISUAL_REGRESSION_SCREENSHOTS_DIR}/{}",
+                    step.image_filename
+                ),
+                snapshot: format!("{flow_name}__{}", step.name),
+            })
+            .collect();
+
+        Ok(Self {
+            flow_name: flow_name.to_string(),
+            category: category.to_string(),
+            description: description.to_string(),
+            review_context,
+            artifacts: ReviewArtifacts { markdown, steps },
+        })
+    }
+
+    /// Serialize the manifest with stable field and step ordering.
+    pub fn to_json(&self) -> Result<String, serde_json::Error> {
+        serde_json::to_string_pretty(self)
+    }
+}
+
 /// Helper for capturing visual test flows
 /// Each flow writes its own markdown file to avoid race conditions in parallel test execution
 pub struct VisualFlow {
@@ -35,6 +178,7 @@ pub struct VisualFlow {
     steps: Vec<StepMetadata>,
     step_num: usize,
     auto_write: bool, // Whether to auto-write on drop
+    review_context: Option<ReviewContext>,
 }
 
 impl VisualFlow {
@@ -51,7 +195,28 @@ impl VisualFlow {
             steps: Vec::new(),
             step_num: 1,
             auto_write: true,
+            review_context: None,
         }
+    }
+
+    /// Attach validated provenance and enable review-manifest emission.
+    pub fn with_review_context(
+        mut self,
+        review_context: ReviewContext,
+    ) -> Result<Self, ReviewContextError> {
+        review_context.validate()?;
+        self.review_context = Some(review_context);
+        Ok(self)
+    }
+
+    /// Attach validated provenance to an existing flow.
+    pub fn set_review_context(
+        &mut self,
+        review_context: ReviewContext,
+    ) -> Result<(), ReviewContextError> {
+        review_context.validate()?;
+        self.review_context = Some(review_context);
+        Ok(())
     }
 
     /// Capture a step in the flow
@@ -73,7 +238,7 @@ impl VisualFlow {
             "{}_{:02}_{}.svg",
             self.flow_name_sanitized, self.step_num, step_name
         );
-        let image_path = PathBuf::from("docs/visual-regression/screenshots").join(&image_filename);
+        let image_path = PathBuf::from(VISUAL_REGRESSION_SCREENSHOTS_DIR).join(&image_filename);
 
         // Only update image if needed
         if should_update_image(&image_path)? {
@@ -94,9 +259,17 @@ impl VisualFlow {
 
     /// Finalize the flow and write its documentation file
     pub fn finalize(mut self) {
-        self.write_documentation_file().ok();
+        self.write_artifacts().ok();
         // Disable auto-write on drop since we've already written
         self.auto_write = false;
+    }
+
+    fn write_artifacts(&self) -> io::Result<()> {
+        self.write_documentation_file()?;
+        if let Some(review_context) = &self.review_context {
+            self.write_review_manifest(review_context)?;
+        }
+        Ok(())
     }
 
     /// Write this flow's documentation to its own markdown file
@@ -106,7 +279,7 @@ impl VisualFlow {
         }
 
         // Create docs/visual-regression/tests/ directory
-        let docs_dir = PathBuf::from("docs/visual-regression/tests");
+        let docs_dir = PathBuf::from(VISUAL_REGRESSION_TESTS_DIR);
         fs::create_dir_all(&docs_dir)?;
 
         // Write individual test markdown file
@@ -133,13 +306,36 @@ impl VisualFlow {
 
         Ok(())
     }
+
+    fn write_review_manifest(&self, review_context: &ReviewContext) -> io::Result<()> {
+        if self.steps.is_empty() {
+            return Ok(());
+        }
+
+        let manifest = ReviewManifest::from_flow(
+            &self.flow_name,
+            &self.flow_name_sanitized,
+            &self.category,
+            &self.description,
+            review_context.clone(),
+            &self.steps,
+        )
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))?;
+        let manifest_path = PathBuf::from(VISUAL_REGRESSION_TESTS_DIR)
+            .join(format!("{}.manifest.json", self.flow_name_sanitized));
+        let mut json = manifest
+            .to_json()
+            .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+        json.push('\n');
+        fs::write(manifest_path, json)
+    }
 }
 
 impl Drop for VisualFlow {
     fn drop(&mut self) {
         // Auto-write documentation when flow is dropped (unless explicitly finalized)
         if self.auto_write && !self.steps.is_empty() {
-            self.write_documentation_file().ok();
+            self.write_artifacts().ok();
         }
     }
 }
@@ -353,6 +549,202 @@ mod tests {
     use super::*;
     use ratatui::backend::TestBackend;
     use ratatui::Terminal;
+
+    fn review_context() -> ReviewContext {
+        ReviewContext {
+            before_commit: "before123".to_string(),
+            after_commit: "after456".to_string(),
+            cell_grid: "120x35".to_string(),
+            scene: "desktop-frame".to_string(),
+            focus_owner: "editor".to_string(),
+            references: vec![
+                "#24YA".to_string(),
+                "https://example.test/ttt-reference".to_string(),
+            ],
+            constitution_clauses: vec!["focus-grammar".to_string(), "border-budget".to_string()],
+        }
+    }
+
+    fn step_metadata() -> Vec<StepMetadata> {
+        vec![
+            StepMetadata {
+                step_num: 1,
+                name: "editor_focused".to_string(),
+                description: "Editor owns input".to_string(),
+                image_filename: "Desktop_Shell_01_editor_focused.svg".to_string(),
+            },
+            StepMetadata {
+                step_num: 2,
+                name: "panel_focused".to_string(),
+                description: "Panel owns input".to_string(),
+                image_filename: "Desktop_Shell_02_panel_focused.svg".to_string(),
+            },
+        ]
+    }
+
+    #[test]
+    fn review_manifest_serialization_is_exact_and_ordered() {
+        let manifest = ReviewManifest::from_flow(
+            "Desktop Shell",
+            "Desktop_Shell",
+            "Shell",
+            "Canonical workbench frame",
+            review_context(),
+            &step_metadata(),
+        )
+        .unwrap();
+
+        assert_eq!(
+            manifest.to_json().unwrap(),
+            r##"{
+  "flow_name": "Desktop Shell",
+  "category": "Shell",
+  "description": "Canonical workbench frame",
+  "review_context": {
+    "before_commit": "before123",
+    "after_commit": "after456",
+    "cell_grid": "120x35",
+    "scene": "desktop-frame",
+    "focus_owner": "editor",
+    "references": [
+      "#24YA",
+      "https://example.test/ttt-reference"
+    ],
+    "constitution_clauses": [
+      "focus-grammar",
+      "border-budget"
+    ]
+  },
+  "artifacts": {
+    "markdown": "docs/visual-regression/tests/Desktop_Shell.md",
+    "steps": [
+      {
+        "step_num": 1,
+        "name": "editor_focused",
+        "svg": "docs/visual-regression/screenshots/Desktop_Shell_01_editor_focused.svg",
+        "snapshot": "Desktop Shell__editor_focused"
+      },
+      {
+        "step_num": 2,
+        "name": "panel_focused",
+        "svg": "docs/visual-regression/screenshots/Desktop_Shell_02_panel_focused.svg",
+        "snapshot": "Desktop Shell__panel_focused"
+      }
+    ]
+  }
+}"##
+        );
+    }
+
+    #[test]
+    fn review_manifest_derives_artifacts_in_capture_order() {
+        let steps = step_metadata();
+        let manifest = ReviewManifest::from_flow(
+            "Desktop Shell",
+            "Desktop_Shell",
+            "Shell",
+            "",
+            review_context(),
+            &steps,
+        )
+        .unwrap();
+
+        assert_eq!(
+            manifest.artifacts.markdown,
+            "docs/visual-regression/tests/Desktop_Shell.md"
+        );
+        assert_eq!(
+            manifest
+                .artifacts
+                .steps
+                .iter()
+                .map(|step| step.step_num)
+                .collect::<Vec<_>>(),
+            vec![1, 2]
+        );
+        assert_eq!(
+            manifest.artifacts.steps[0].svg,
+            "docs/visual-regression/screenshots/Desktop_Shell_01_editor_focused.svg"
+        );
+        assert_eq!(
+            manifest.artifacts.steps[0].snapshot,
+            "Desktop Shell__editor_focused"
+        );
+        assert_eq!(
+            manifest.artifacts.steps[1].snapshot,
+            "Desktop Shell__panel_focused"
+        );
+    }
+
+    #[test]
+    fn review_context_rejects_empty_required_values() {
+        for field in [
+            "before_commit",
+            "after_commit",
+            "cell_grid",
+            "scene",
+            "focus_owner",
+        ] {
+            let mut context = review_context();
+            match field {
+                "before_commit" => context.before_commit = "  ".to_string(),
+                "after_commit" => context.after_commit = String::new(),
+                "cell_grid" => context.cell_grid = String::new(),
+                "scene" => context.scene = String::new(),
+                "focus_owner" => context.focus_owner = String::new(),
+                _ => unreachable!(),
+            }
+            assert_eq!(
+                context.validate(),
+                Err(ReviewContextError::EmptyField(field))
+            );
+        }
+
+        let mut no_references = review_context();
+        no_references.references.clear();
+        assert_eq!(
+            no_references.validate(),
+            Err(ReviewContextError::EmptyList("references"))
+        );
+
+        let mut no_clauses = review_context();
+        no_clauses.constitution_clauses.clear();
+        assert_eq!(
+            no_clauses.validate(),
+            Err(ReviewContextError::EmptyList("constitution_clauses"))
+        );
+
+        let mut empty_reference = review_context();
+        empty_reference.references[1] = "\t".to_string();
+        assert_eq!(
+            empty_reference.validate(),
+            Err(ReviewContextError::EmptyListEntry {
+                field: "references",
+                index: 1,
+            })
+        );
+    }
+
+    #[test]
+    fn legacy_visual_flow_has_no_review_context_or_manifest() {
+        let flow = VisualFlow::new("Legacy Flow", "Legacy", "Existing flow");
+
+        assert!(flow.review_context.is_none());
+    }
+
+    #[test]
+    fn attaching_invalid_review_context_is_rejected() {
+        let mut context = review_context();
+        context.constitution_clauses.clear();
+
+        assert!(VisualFlow::new("Flow", "Category", "Description")
+            .with_review_context(context.clone())
+            .is_err());
+
+        let mut flow = VisualFlow::new("Flow", "Category", "Description");
+        assert!(flow.set_review_context(context).is_err());
+        assert!(flow.review_context.is_none());
+    }
 
     #[test]
     fn test_buffer_to_svg() {
