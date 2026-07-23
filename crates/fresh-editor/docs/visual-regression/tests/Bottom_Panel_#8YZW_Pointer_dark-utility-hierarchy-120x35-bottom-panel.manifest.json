@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "flow_name": "Bottom Panel #8YZW Pointer dark-utility-hierarchy-120x35-bottom-panel",
+  "category": "Bottom Panel #8YZW Pointer Review",
+  "description": "Dark pointer-driven evidence for the task-specific action rail and shared separator.",
+  "review_context": {
+    "before_commit": "d24cbd733",
+    "after_commit": "6284420c5",
+    "cell_grid": {
+      "width": 120,
+      "height": 35
+    },
+    "scene": "#8YZW pointer flow dark-utility-hierarchy-120x35-bottom-panel",
+    "focus_owner": "bottom-panel",
+    "references": [
+      {
+        "kind": "identifier",
+        "value": "#24YA:R1-current-fresh-baseline"
+      },
+      {
+        "kind": "identifier",
+        "value": "#24YA:R2-scripted-state-sequence"
+      },
+      {
+        "kind": "url",
+        "value": "https://github.com/eugenioenko/ttt/blob/afe561de0ceb6160ee49958b2b4e527155f2ca4b/docs-web/public/demo/demo.tape"
+      },
+      {
+        "kind": "identifier",
+        "value": "docs/desktop-shell/visual-language.md#canonical-proof-scenes"
+      },
+      {
+        "kind": "identifier",
+        "value": "#8YZW:terminal-first-bottom-panel-pointer-flow"
+      }
+    ],
+    "constitution_clauses": [
+      "Product silhouette",
+      "Canonical proof scenes",
+      "Hierarchy before decoration",
+      "Bottom panel",
+      "Focus grammar",
+      "Border budget"
+    ]
+  },
+  "artifacts": {
+    "output_root": ".",
+    "markdown": "docs/visual-regression/tests/Bottom_Panel_#8YZW_Pointer_dark-utility-hierarchy-120x35-bottom-panel.md",
+    "steps": [
+      {
+        "step_num": 1,
+        "name": "new_terminal_hover",
+        "cell_grid": {
+          "width": 120,
+          "height": 35
+        },
+        "svg": "docs/visual-regression/screenshots/Bottom_Panel_#8YZW_Pointer_dark-utility-hierarchy-120x35-bottom-panel_01_new_terminal_hover.svg",
+        "snapshot": "Bottom Panel #8YZW Pointer dark-utility-hierarchy-120x35-bottom-panel__new_terminal_hover",
+        "snapshot_path": "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Bottom Panel #8YZW Pointer dark-utility-hierarchy-120x35-bottom-panel__new_terminal_hover.snap",
+        "snapshot_settings": {
+          "snapshot_path": "snapshots",
+          "prepend_module_to_snapshot": true,
+          "snapshot_suffix": null
+        }
+      },
+      {
+        "step_num": 2,
+        "name": "new_terminal_created",
+        "cell_grid": {
+          "width": 120,
+          "height": 35
+        },
+        "svg": "docs/visual-regression/screenshots/Bottom_Panel_#8YZW_Pointer_dark-utility-hierarchy-120x35-bottom-panel_02_new_terminal_created.svg",
+        "snapshot": "Bottom Panel #8YZW Pointer dark-utility-hierarchy-120x35-bottom-panel__new_terminal_created",
+        "snapshot_path": "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Bottom Panel #8YZW Pointer dark-utility-hierarchy-120x35-bottom-panel__new_terminal_created.snap",
+        "snapshot_settings": {
+          "snapshot_path": "snapshots",
+          "prepend_module_to_snapshot": true,
+          "snapshot_suffix": null
+        }
+      },
+      {
+        "step_num": 3,
+        "name": "separator_hover",
+        "cell_grid": {
+          "width": 120,
+          "height": 35
+        },
+        "svg": "docs/visual-regression/screenshots/Bottom_Panel_#8YZW_Pointer_dark-utility-hierarchy-120x35-bottom-panel_03_separator_hover.svg",
+        "snapshot": "Bottom Panel #8YZW Pointer dark-utility-hierarchy-120x35-bottom-panel__separator_hover",
+        "snapshot_path": "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Bottom Panel #8YZW Pointer dark-utility-hierarchy-120x35-bottom-panel__separator_hover.snap",
+        "snapshot_settings": {
+          "snapshot_path": "snapshots",
+          "prepend_module_to_snapshot": true,
+          "snapshot_suffix": null
+        }
+      },
+      {
+        "step_num": 4,
+        "name": "separator_dragged_to_minimum",
+        "cell_grid": {
+          "width": 120,
+          "height": 35
+        },
+        "svg": "docs/visual-regression/screenshots/Bottom_Panel_#8YZW_Pointer_dark-utility-hierarchy-120x35-bottom-panel_04_separator_dragged_to_minimum.svg",
+        "snapshot": "Bottom Panel #8YZW Pointer dark-utility-hierarchy-120x35-bottom-panel__separator_dragged_to_minimum",
+        "snapshot_path": "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Bottom Panel #8YZW Pointer dark-utility-hierarchy-120x35-bottom-panel__separator_dragged_to_minimum.snap",
+        "snapshot_settings": {
+          "snapshot_path": "snapshots",
+          "prepend_module_to_snapshot": true,
+          "snapshot_suffix": null
+        }
+      },
+      {
+        "step_num": 5,
+        "name": "collapsed",
+        "cell_grid": {
+          "width": 120,
+          "height": 35
+        },
+        "svg": "docs/visual-regression/screenshots/Bottom_Panel_#8YZW_Pointer_dark-utility-hierarchy-120x35-bottom-panel_05_collapsed.svg",
+        "snapshot": "Bottom Panel #8YZW Pointer dark-utility-hierarchy-120x35-bottom-panel__collapsed",
+        "snapshot_path": "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Bottom Panel #8YZW Pointer dark-utility-hierarchy-120x35-bottom-panel__collapsed.snap",
+        "snapshot_settings": {
+          "snapshot_path": "snapshots",
+          "prepend_module_to_snapshot": true,
+          "snapshot_suffix": null
+        }
+      }
+    ]
+  }
+}

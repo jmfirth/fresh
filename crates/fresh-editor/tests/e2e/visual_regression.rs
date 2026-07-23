@@ -7,11 +7,11 @@ use crate::common::tracing::init_tracing_from_env;
 use crate::common::visual_testing::{
     canonical_dark_desktop_scenarios, representative_light_desktop_scenarios,
     write_canonical_desktop_project, CanonicalDesktopScenario, DesktopFocusOwner,
-    DesktopProofScene, VisualFlow,
+    DesktopProofScene, ReviewReference, VisualFlow,
 };
 use crossterm::event::{KeyCode, KeyModifiers};
 use fresh::config::{Config, ExplorerWidth, StatusBarElement, TerminalShellConfig};
-use fresh::model::event::{Event, OverlayFace};
+use fresh::model::event::{Event, OverlayFace, SplitDirection};
 use fresh::test_api::Action;
 use fresh::view::overlay::OverlayNamespace;
 use portable_pty::{native_pty_system, PtySize};
@@ -30,6 +30,55 @@ const CANONICAL_DESKTOP_TERMINAL_READY: &str = "CANONICAL_DESKTOP_TERMINAL_READY
 const CANONICAL_DESKTOP_SURVIVAL_STAGING_WIDTH: u16 = 120;
 const CANONICAL_DESKTOP_SURVIVAL_STAGING_HEIGHT: u16 = 35;
 const ETV8_BEFORE_COMMIT: &str = "52fcf23587df55eecdba1d22f21998255eceae83";
+const BOTTOM_PANEL_REVIEW_BEFORE_COMMIT: &str = "d24cbd733";
+const BOTTOM_PANEL_REVIEW_SOURCE_COMMIT: &str = "6284420c5";
+
+/// Keep #8YZW's review artifacts distinct from the prior #ETV8 canonical
+/// publication. The scene fixture remains the same ratified matrix, while the
+/// flow name, provenance, and reference make this panel-specific evidence
+/// independently reviewable.
+fn bottom_panel_review_flow(scenario: &CanonicalDesktopScenario) -> anyhow::Result<VisualFlow> {
+    let mut review_context = scenario.review_context(
+        BOTTOM_PANEL_REVIEW_BEFORE_COMMIT,
+        BOTTOM_PANEL_REVIEW_SOURCE_COMMIT,
+    );
+    review_context.scene = format!("#8YZW {}", review_context.scene);
+    review_context.references.push(ReviewReference::identifier(
+        "#8YZW:terminal-first-bottom-panel",
+    ));
+
+    let flow_name = format!("Bottom Panel #8YZW {}", scenario.id);
+    Ok(VisualFlow::new(
+        &flow_name,
+        "Bottom Panel #8YZW Review",
+        "Task-specific canonical evidence. Ratatui text is authoritative and SVG is review-only.",
+    )
+    .with_review_context(review_context)?)
+}
+
+/// The pointer sequence is an additional flow, not a second capture of the
+/// panel-focused canonical scene. Its own flow name prevents publication from
+/// overwriting that one member of the 12-scene matrix.
+fn bottom_panel_pointer_review_flow(
+    scenario: &CanonicalDesktopScenario,
+) -> anyhow::Result<VisualFlow> {
+    let mut review_context = scenario.review_context(
+        BOTTOM_PANEL_REVIEW_BEFORE_COMMIT,
+        BOTTOM_PANEL_REVIEW_SOURCE_COMMIT,
+    );
+    review_context.scene = format!("#8YZW pointer flow {}", review_context.scene);
+    review_context.references.push(ReviewReference::identifier(
+        "#8YZW:terminal-first-bottom-panel-pointer-flow",
+    ));
+
+    let flow_name = format!("Bottom Panel #8YZW Pointer {}", scenario.id);
+    Ok(VisualFlow::new(
+        &flow_name,
+        "Bottom Panel #8YZW Pointer Review",
+        "Dark pointer-driven evidence for the task-specific action rail and shared separator.",
+    )
+    .with_review_context(review_context)?)
+}
 
 /// The migration witness is expected to run on supported Unix CI/dev hosts.
 /// Windows is explicitly ignored at the test declaration; other missing
@@ -846,6 +895,174 @@ fn canonical_desktop_publish_review_pack() {
             .unwrap();
         flow.try_finalize().unwrap();
     }
+}
+
+/// Publish task-specific evidence for the terminal-first panel without
+/// rewriting the permanent #ETV8 artifacts. The matrix is intentionally the
+/// same 9 dark + 3 representative-light canonical scenes, now carrying the
+/// exact source commit that adds the one-row panel header and action rail.
+#[test]
+#[ignore = "writes the 12-scene #8YZW bottom-panel review pack"]
+#[cfg_attr(windows, ignore)] // Panel scenes use deterministic /bin/cat.
+fn bottom_panel_publish_review_pack() {
+    require_legacy_migration_terminal_support();
+    let scenarios = canonical_dark_desktop_scenarios()
+        .into_iter()
+        .chain(representative_light_desktop_scenarios())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        scenarios.len(),
+        12,
+        "ratified review matrix is 9 dark + 3 light"
+    );
+
+    for scenario in scenarios {
+        let mut harness = realize_canonical_desktop_scenario(&scenario);
+        let mut flow = bottom_panel_review_flow(&scenario).unwrap();
+        harness
+            .capture_visual_step(
+                &mut flow,
+                &format!("{}_focused", scenario.focus_owner.as_str()),
+                &format!(
+                    "#8YZW desktop {} scene with {} focus at {}x{}",
+                    scenario.scene.as_str(),
+                    scenario.focus_owner.as_str(),
+                    scenario.grid.width,
+                    scenario.grid.height
+                ),
+            )
+            .unwrap();
+        flow.try_finalize().unwrap();
+    }
+}
+
+/// Capture the rail and divider through real mouse input. This flow is
+/// deliberately dark-only and records the exact order a user sees: hover the
+/// terminal action, add a terminal, hover then drag the shared separator down
+/// to the five-row minimum, and collapse without destroying the utility leaf.
+#[test]
+#[ignore = "writes the pointer-driven #8YZW bottom-panel review flow"]
+#[cfg_attr(windows, ignore)] // The deterministic terminal fixture is Unix-only.
+fn bottom_panel_publish_pointer_review_flow() {
+    require_legacy_migration_terminal_support();
+    let scenario = canonical_dark_desktop_scenarios()
+        .into_iter()
+        .find(|scenario| {
+            scenario.scene == DesktopProofScene::UtilityHierarchy
+                && scenario.focus_owner == DesktopFocusOwner::Panel
+        })
+        .expect("the dark canonical matrix includes a panel-focused utility scene");
+    let mut harness = realize_canonical_desktop_scenario(&scenario);
+    let mut flow = bottom_panel_pointer_review_flow(&scenario).unwrap();
+
+    let panel = harness
+        .editor()
+        .split_tab_geometry_for_tests()
+        .into_iter()
+        .find(|geometry| {
+            geometry.presentation == fresh::view::ui::tabs::TabBarPresentation::BottomPanel
+        })
+        .expect("the panel-focused fixture renders the bottom-panel header");
+    let new_terminal = panel
+        .new_terminal
+        .expect("the panel publishes the cached terminal action");
+    harness.mouse_move(new_terminal.x, new_terminal.y).unwrap();
+    harness
+        .capture_visual_step(
+            &mut flow,
+            "new_terminal_hover",
+            "Pointer hover on the cached panel + action.",
+        )
+        .unwrap();
+
+    harness.mouse_click(new_terminal.x, new_terminal.y).unwrap();
+    harness
+        .capture_visual_step(
+            &mut flow,
+            "new_terminal_created",
+            "The same cached + cell adds a terminal tab in the singleton utility leaf.",
+        )
+        .unwrap();
+
+    let dock_leaf = harness
+        .editor()
+        .split_manager_for_tests()
+        .find_leaf_by_role(fresh::view::split::SplitRole::UtilityDock)
+        .expect("the pointer flow retains its utility leaf");
+    let dock_container = harness
+        .editor()
+        .split_manager_for_tests()
+        .parent_container_of(dock_leaf)
+        .expect("the utility leaf has a parent separator");
+    let (_, _, separator_x, separator_y, _) = harness
+        .editor()
+        .get_separator_areas()
+        .iter()
+        .copied()
+        .find(|(container, direction, _, _, _)| {
+            *container == dock_container && *direction == SplitDirection::Horizontal
+        })
+        .expect("the visible panel publishes its shared horizontal separator");
+    harness.mouse_move(separator_x, separator_y).unwrap();
+    harness
+        .capture_visual_step(
+            &mut flow,
+            "separator_hover",
+            "Pointer hover on the workbench-scoped panel separator.",
+        )
+        .unwrap();
+
+    harness
+        .mouse_drag(
+            separator_x,
+            separator_y,
+            separator_x,
+            separator_y.saturating_add(scenario.grid.height),
+        )
+        .unwrap();
+    assert_eq!(
+        harness
+            .editor()
+            .active_window()
+            .bottom_panel
+            .preferred_height_rows(),
+        5,
+        "dragging the panel separator down clamps at the ratified five-row minimum"
+    );
+    harness
+        .capture_visual_step(
+            &mut flow,
+            "separator_dragged_to_minimum",
+            "The shared separator reaches the persisted five-row panel minimum.",
+        )
+        .unwrap();
+
+    let collapse = harness
+        .editor()
+        .split_tab_geometry_for_tests()
+        .into_iter()
+        .find(|geometry| {
+            geometry.presentation == fresh::view::ui::tabs::TabBarPresentation::BottomPanel
+        })
+        .and_then(|geometry| geometry.collapse_panel)
+        .expect("the minimum-height panel retains its cached collapse action");
+    harness.mouse_click(collapse.x, collapse.y).unwrap();
+    assert!(
+        harness
+            .editor()
+            .get_split_areas()
+            .iter()
+            .all(|(split, _, _, _, _, _)| *split != dock_leaf),
+        "the pointer collapse removes presented geometry without removing the leaf"
+    );
+    harness
+        .capture_visual_step(
+            &mut flow,
+            "collapsed",
+            "The trailing collapse action hides presentation while retaining the dock state.",
+        )
+        .unwrap();
+    flow.try_finalize().unwrap();
 }
 
 /// Comprehensive visual test A:
