@@ -11,7 +11,6 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 const VISUAL_REGRESSION_SCREENSHOTS_DIR: &str = "docs/visual-regression/screenshots";
 const VISUAL_REGRESSION_TESTS_DIR: &str = "docs/visual-regression/tests";
-const SNAPSHOT_DIRECTORY: &str = "snapshots";
 const REVIEW_MANIFEST_SCHEMA_VERSION: u32 = 1;
 static MANIFEST_TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
@@ -233,11 +232,30 @@ pub struct ReviewStepArtifacts {
     pub svg: String,
     pub snapshot: String,
     pub snapshot_path: String,
+    pub snapshot_settings: SnapshotSettings,
+}
+
+/// The active Insta settings that selected a snapshot's name and location.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SnapshotSettings {
+    pub snapshot_path: String,
+    pub prepend_module_to_snapshot: bool,
+    pub snapshot_suffix: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct SnapshotProvenance {
+    identifier: String,
+    path: String,
+    settings: SnapshotSettings,
 }
 
 /// The deterministic artifact locations for one review flow.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReviewArtifacts {
+    /// The filesystem root configured for the Markdown and SVG artifacts.
+    /// Relative artifact paths in this manifest resolve beneath this root.
+    pub output_root: String,
     pub markdown: String,
     pub steps: Vec<ReviewStepArtifacts>,
 }
@@ -263,60 +281,68 @@ impl ReviewManifest {
         review_context: ReviewContext,
         steps: &[StepMetadata],
     ) -> Result<Self, ReviewContextError> {
-        let grids = vec![review_context.cell_grid; steps.len()];
-        Self::from_flow_with_grids(
+        let settings = insta::Settings::clone_current();
+        let captured_steps = steps
+            .iter()
+            .map(|step| CapturedStep {
+                grid: review_context.cell_grid,
+                snapshot: snapshot_provenance(&format!("{flow_name}__{}", step.name), &settings),
+            })
+            .collect::<Vec<_>>();
+        Self::from_flow_with_captures(
             flow_name,
             flow_name_sanitized,
             category,
             description,
             review_context,
             steps,
-            &grids,
+            &captured_steps,
+            Path::new("."),
         )
     }
 
-    fn from_flow_with_grids(
+    fn from_flow_with_captures(
         flow_name: &str,
         flow_name_sanitized: &str,
         category: &str,
         description: &str,
         review_context: ReviewContext,
         steps: &[StepMetadata],
-        captured_grids: &[CellGrid],
+        captured_steps: &[CapturedStep],
+        output_root: &Path,
     ) -> Result<Self, ReviewContextError> {
         review_context.validate()?;
-        if steps.len() != captured_grids.len() {
+        if steps.len() != captured_steps.len() {
             return Err(ReviewContextError::StepGridCount {
                 steps: steps.len(),
-                grids: captured_grids.len(),
+                grids: captured_steps.len(),
             });
         }
 
         let markdown = format!("{VISUAL_REGRESSION_TESTS_DIR}/{flow_name_sanitized}.md");
         let steps = steps
             .iter()
-            .zip(captured_grids)
-            .map(|(step, captured_grid)| {
-                if *captured_grid != review_context.cell_grid {
+            .zip(captured_steps)
+            .map(|(step, captured_step)| {
+                if captured_step.grid != review_context.cell_grid {
                     return Err(ReviewContextError::GridMismatch {
                         step_num: step.step_num,
                         expected: review_context.cell_grid,
-                        actual: *captured_grid,
+                        actual: captured_step.grid,
                     });
                 }
 
-                let snapshot = format!("{flow_name}__{}", step.name);
-                let snapshot_path = repository_relative_snapshot_path(&snapshot);
                 Ok(ReviewStepArtifacts {
                     step_num: step.step_num,
                     name: step.name.clone(),
-                    cell_grid: *captured_grid,
+                    cell_grid: captured_step.grid,
                     svg: format!(
                         "{VISUAL_REGRESSION_SCREENSHOTS_DIR}/{}",
                         step.image_filename
                     ),
-                    snapshot,
-                    snapshot_path,
+                    snapshot: captured_step.snapshot.identifier.clone(),
+                    snapshot_path: captured_step.snapshot.path.clone(),
+                    snapshot_settings: captured_step.snapshot.settings.clone(),
                 })
             })
             .collect::<Result<Vec<_>, _>>()?;
@@ -327,7 +353,11 @@ impl ReviewManifest {
             category: category.to_string(),
             description: description.to_string(),
             review_context,
-            artifacts: ReviewArtifacts { markdown, steps },
+            artifacts: ReviewArtifacts {
+                output_root: path_for_manifest(output_root),
+                markdown,
+                steps,
+            },
         })
     }
 
@@ -337,21 +367,58 @@ impl ReviewManifest {
     }
 }
 
-fn repository_relative_snapshot_path(snapshot_name: &str) -> String {
-    let snapshot_dir = Path::new(file!())
-        .parent()
-        .expect("visual testing source file must have a parent")
-        .join(SNAPSHOT_DIRECTORY);
-    let module_prefix = module_path!().replace("::", "__");
+fn snapshot_provenance(snapshot_name: &str, settings: &insta::Settings) -> SnapshotProvenance {
+    let suffix = settings.snapshot_suffix().map(ToOwned::to_owned);
+    let identifier = suffix
+        .as_deref()
+        .map(|suffix| format!("{snapshot_name}@{suffix}"))
+        .unwrap_or_else(|| snapshot_name.to_string());
+    let snapshot_dir = insta_workspace_root()
+        .join(
+            Path::new(file!())
+                .parent()
+                .expect("visual testing source file must have a parent"),
+        )
+        .join(settings.snapshot_path());
     let snapshot_filename = format!(
-        "{module_prefix}__{}.snap",
-        snapshot_name.replace(&['/', '\\'][..], "__")
+        "{}{}.snap",
+        if settings.prepend_module_to_snapshot() {
+            format!("{}__", module_path!().replace("::", "__"))
+        } else {
+            String::new()
+        },
+        identifier.replace(&['/', '\\'][..], "__")
     );
 
-    snapshot_dir
-        .join(snapshot_filename)
-        .to_string_lossy()
-        .replace('\\', "/")
+    SnapshotProvenance {
+        identifier,
+        path: snapshot_path_for_manifest(&snapshot_dir.join(snapshot_filename)),
+        settings: SnapshotSettings {
+            snapshot_path: path_for_manifest(settings.snapshot_path()),
+            prepend_module_to_snapshot: settings.prepend_module_to_snapshot(),
+            snapshot_suffix: suffix,
+        },
+    }
+}
+
+fn insta_workspace_root() -> PathBuf {
+    let workspace = if let Some(root) = option_env!("INSTA_WORKSPACE_ROOT") {
+        insta::_macro_support::Workspace::UseAsIs(root)
+    } else {
+        insta::_macro_support::Workspace::DetectWithCargo(env!("CARGO_MANIFEST_DIR"))
+    };
+    (*insta::_macro_support::get_cargo_workspace(workspace)).clone()
+}
+
+fn path_for_manifest(path: &Path) -> String {
+    path.to_string_lossy().replace('\\', "/")
+}
+
+fn snapshot_path_for_manifest(path: &Path) -> String {
+    let workspace_root = insta_workspace_root();
+    path.strip_prefix(workspace_root)
+        .map(path_for_manifest)
+        .unwrap_or_else(|_| path_for_manifest(path))
 }
 
 /// Helper for capturing visual test flows
@@ -362,7 +429,7 @@ pub struct VisualFlow {
     category: String,
     description: String,
     steps: Vec<StepMetadata>,
-    captured_grids: Vec<CellGrid>,
+    captured_steps: Vec<CapturedStep>,
     step_num: usize,
     auto_write: bool, // Whether to auto-write on drop
     review_context: Option<ReviewContext>,
@@ -381,7 +448,7 @@ impl VisualFlow {
             category: category.to_string(),
             description: description.to_string(),
             steps: Vec::new(),
-            captured_grids: Vec::new(),
+            captured_steps: Vec::new(),
             step_num: 1,
             auto_write: true,
             review_context: None,
@@ -415,12 +482,12 @@ impl VisualFlow {
         review_context: ReviewContext,
     ) -> Result<(), ReviewContextError> {
         review_context.validate()?;
-        for (index, captured_grid) in self.captured_grids.iter().enumerate() {
-            if *captured_grid != review_context.cell_grid {
+        for (index, captured_step) in self.captured_steps.iter().enumerate() {
+            if captured_step.grid != review_context.cell_grid {
                 return Err(ReviewContextError::GridMismatch {
                     step_num: index + 1,
                     expected: review_context.cell_grid,
-                    actual: *captured_grid,
+                    actual: captured_step.grid,
                 });
             }
         }
@@ -442,6 +509,9 @@ impl VisualFlow {
 
         let screen_text = buffer_to_string(buffer);
         let snapshot_name = format!("{}__{}", self.flow_name, step_name);
+        // Insta settings are thread-local. Capture the exact path and identifier
+        // while those settings are active, before the assertion writes its file.
+        let snapshot = snapshot_provenance(&snapshot_name, &insta::Settings::clone_current());
 
         // Take text snapshot with insta; this remains the snapshot authority.
         insta::assert_snapshot!(snapshot_name, &screen_text);
@@ -468,7 +538,10 @@ impl VisualFlow {
             description: description.to_string(),
             image_filename,
         });
-        self.captured_grids.push(captured_grid);
+        self.captured_steps.push(CapturedStep {
+            grid: captured_grid,
+            snapshot,
+        });
 
         self.step_num += 1;
         Ok(())
@@ -492,11 +565,18 @@ impl VisualFlow {
     ///
     /// Existing no-context callers retain the historical infallible behavior.
     /// Context-bearing flows must use [`Self::try_finalize`] so publication errors
-    /// are observable; calling this method for one intentionally publishes nothing.
+    /// are observable; using this legacy method for one panics before it can
+    /// leave a partial review pack behind.
     pub fn finalize(mut self) {
-        if self.review_context.is_none() {
-            self.write_documentation_file().ok();
+        if self.review_context.is_some() {
+            // `Drop` runs while this panic unwinds. Mark this flow finalized
+            // first so it cannot turn the misuse into a double panic.
+            self.auto_write = false;
+            panic!(
+                "VisualFlow with review context must call try_finalize() to publish its Markdown and manifest"
+            );
         }
+        self.write_documentation_file().ok();
         // Disable auto-write on drop since we've already handled finalization.
         self.auto_write = false;
     }
@@ -504,8 +584,8 @@ impl VisualFlow {
     /// Fallibly finalize a context-bearing review pack.
     ///
     /// The Markdown report is written first and the manifest is published last via
-    /// a same-directory temporary file and rename. A dropped context-bearing flow
-    /// never attempts this work implicitly.
+    /// a same-directory temporary file and rename. Dropping a captured
+    /// context-bearing flow panics rather than hiding a partial review pack.
     pub fn try_finalize(mut self) -> io::Result<()> {
         self.auto_write = false;
 
@@ -527,14 +607,15 @@ impl VisualFlow {
             return Ok(String::new());
         }
 
-        let manifest = ReviewManifest::from_flow_with_grids(
+        let manifest = ReviewManifest::from_flow_with_captures(
             &self.flow_name,
             &self.flow_name_sanitized,
             &self.category,
             &self.description,
             review_context.clone(),
             &self.steps,
-            &self.captured_grids,
+            &self.captured_steps,
+            &self.output_root,
         )
         .map_err(review_context_error_to_io)?;
         let mut json = manifest
@@ -544,7 +625,22 @@ impl VisualFlow {
         Ok(json)
     }
 
+    /// Publish through a same-directory temporary file and rename.
+    ///
+    /// On platforms where rename replaces a destination file, readers see either
+    /// the old complete manifest or the new complete manifest. The temporary file
+    /// is synced before rename, but we do not sync the parent directory, so this
+    /// does not claim crash durability or cross-artifact atomicity.
     fn publish_review_manifest(&self, json: &[u8]) -> io::Result<()> {
+        self.publish_review_manifest_with(json, |temp_path, manifest_path| {
+            fs::rename(temp_path, manifest_path)
+        })
+    }
+
+    fn publish_review_manifest_with<F>(&self, json: &[u8], rename: F) -> io::Result<()>
+    where
+        F: FnOnce(&Path, &Path) -> io::Result<()>,
+    {
         if json.is_empty() {
             return Ok(());
         }
@@ -570,7 +666,7 @@ impl VisualFlow {
             temp_file.write_all(json)?;
             temp_file.sync_all()?;
             drop(temp_file);
-            fs::rename(&temp_path, &manifest_path)
+            rename(&temp_path, &manifest_path)
         })();
 
         if result.is_err() {
@@ -617,12 +713,26 @@ impl VisualFlow {
 
 impl Drop for VisualFlow {
     fn drop(&mut self) {
-        // Context-bearing packs require explicit try_finalize; Drop cannot expose
-        // publication errors and therefore intentionally emits no final artifacts.
         if self.auto_write && self.review_context.is_none() && !self.steps.is_empty() {
             self.write_documentation_file().ok();
+        } else if self.auto_write
+            && self.review_context.is_some()
+            && !self.steps.is_empty()
+            // A destructor panic during another panic aborts the process. The
+            // original panic is already loud, so preserve it instead.
+            && !std::thread::panicking()
+        {
+            panic!(
+                "VisualFlow with review context was dropped without try_finalize(); review packs must publish or fail explicitly"
+            );
         }
     }
+}
+
+#[derive(Debug, Clone)]
+struct CapturedStep {
+    grid: CellGrid,
+    snapshot: SnapshotProvenance,
 }
 
 fn review_context_error_to_io(error: ReviewContextError) -> io::Error {
@@ -883,14 +993,9 @@ mod tests {
         buffer
     }
 
-    fn install_approved_snapshot(snapshot_root: &Path, snapshot_name: &str, value: &str) {
-        fs::create_dir_all(snapshot_root).unwrap();
-        let repository_snapshot_path = repository_relative_snapshot_path(snapshot_name);
-        let snapshot_filename = Path::new(&repository_snapshot_path)
-            .file_name()
-            .unwrap()
-            .to_owned();
-        let snapshot_path = snapshot_root.join(snapshot_filename);
+    fn install_approved_snapshot(settings: &insta::Settings, snapshot_name: &str, value: &str) {
+        let snapshot_path = PathBuf::from(snapshot_provenance(snapshot_name, settings).path);
+        fs::create_dir_all(snapshot_path.parent().unwrap()).unwrap();
         let snapshot = format!(
             "---\nsource: crates/fresh-editor/tests/common/visual_testing.rs\nexpression: \"&screen_text\"\n---\n{value}\n"
         );
@@ -947,6 +1052,7 @@ mod tests {
     ]
   },
   "artifacts": {
+    "output_root": ".",
     "markdown": "docs/visual-regression/tests/Desktop_Shell.md",
     "steps": [
       {
@@ -958,7 +1064,12 @@ mod tests {
         },
         "svg": "docs/visual-regression/screenshots/Desktop_Shell_01_editor_focused.svg",
         "snapshot": "Desktop Shell__editor_focused",
-        "snapshot_path": "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Desktop Shell__editor_focused.snap"
+        "snapshot_path": "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Desktop Shell__editor_focused.snap",
+        "snapshot_settings": {
+          "snapshot_path": "snapshots",
+          "prepend_module_to_snapshot": true,
+          "snapshot_suffix": null
+        }
       },
       {
         "step_num": 2,
@@ -969,7 +1080,12 @@ mod tests {
         },
         "svg": "docs/visual-regression/screenshots/Desktop_Shell_02_panel_focused.svg",
         "snapshot": "Desktop Shell__panel_focused",
-        "snapshot_path": "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Desktop Shell__panel_focused.snap"
+        "snapshot_path": "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Desktop Shell__panel_focused.snap",
+        "snapshot_settings": {
+          "snapshot_path": "snapshots",
+          "prepend_module_to_snapshot": true,
+          "snapshot_suffix": null
+        }
       }
     ]
   }
@@ -994,6 +1110,7 @@ mod tests {
             manifest.artifacts.markdown,
             "docs/visual-regression/tests/Desktop_Shell.md"
         );
+        assert_eq!(manifest.artifacts.output_root, ".");
         assert_eq!(
             manifest
                 .artifacts
@@ -1019,6 +1136,14 @@ mod tests {
             manifest.artifacts.steps[1].snapshot_path,
             "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Desktop Shell__panel_focused.snap"
         );
+        assert_eq!(
+            manifest.artifacts.steps[1].snapshot_settings,
+            SnapshotSettings {
+                snapshot_path: "snapshots".to_string(),
+                prepend_module_to_snapshot: true,
+                snapshot_suffix: None,
+            }
+        );
     }
 
     #[test]
@@ -1028,9 +1153,10 @@ mod tests {
         let screen_text = buffer_to_string(&buffer);
         let snapshot_name = "Integration Flow__first";
         let snapshot_root = output_root.path().join("snapshots");
-        install_approved_snapshot(&snapshot_root, snapshot_name, &screen_text);
-
-        let settings = isolated_snapshot_settings(&snapshot_root);
+        let mut settings = isolated_snapshot_settings(&snapshot_root);
+        settings.set_prepend_module_to_snapshot(false);
+        settings.set_snapshot_suffix("isolated");
+        install_approved_snapshot(&settings, snapshot_name, &screen_text);
         let mut flow = VisualFlow::new("Integration Flow", "Review", "Filesystem proof")
             .with_output_root(output_root.path())
             .with_review_context(review_context_with_grid(CellGrid::new(4, 2)))
@@ -1054,56 +1180,31 @@ mod tests {
             .path()
             .join(VISUAL_REGRESSION_TESTS_DIR)
             .join("Integration_Flow.manifest.json");
+        let manifest: ReviewManifest =
+            serde_json::from_str(&fs::read_to_string(manifest_path).unwrap()).unwrap();
         assert_eq!(
-            fs::read_to_string(manifest_path).unwrap(),
-            r##"{
-  "schema_version": 1,
-  "flow_name": "Integration Flow",
-  "category": "Review",
-  "description": "Filesystem proof",
-  "review_context": {
-    "before_commit": "before123",
-    "after_commit": "after456",
-    "cell_grid": {
-      "width": 4,
-      "height": 2
-    },
-    "scene": "desktop-frame",
-    "focus_owner": "editor",
-    "references": [
-      {
-        "kind": "identifier",
-        "value": "#24YA"
-      },
-      {
-        "kind": "url",
-        "value": "https://example.test/ttt-reference"
-      }
-    ],
-    "constitution_clauses": [
-      "focus-grammar",
-      "border-budget"
-    ]
-  },
-  "artifacts": {
-    "markdown": "docs/visual-regression/tests/Integration_Flow.md",
-    "steps": [
-      {
-        "step_num": 1,
-        "name": "first",
-        "cell_grid": {
-          "width": 4,
-          "height": 2
-        },
-        "svg": "docs/visual-regression/screenshots/Integration_Flow_01_first.svg",
-        "snapshot": "Integration Flow__first",
-        "snapshot_path": "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Integration Flow__first.snap"
-      }
-    ]
-  }
-}
-"##
+            manifest.artifacts.output_root,
+            path_for_manifest(output_root.path())
         );
+        assert_eq!(
+            manifest.artifacts.markdown,
+            "docs/visual-regression/tests/Integration_Flow.md"
+        );
+        let snapshot = &manifest.artifacts.steps[0];
+        assert_eq!(snapshot.snapshot, "Integration Flow__first@isolated");
+        assert_eq!(
+            snapshot.snapshot_path,
+            path_for_manifest(&snapshot_root.join("Integration Flow__first@isolated.snap"))
+        );
+        assert_eq!(
+            snapshot.snapshot_settings,
+            SnapshotSettings {
+                snapshot_path: path_for_manifest(&snapshot_root),
+                prepend_module_to_snapshot: false,
+                snapshot_suffix: Some("isolated".to_string()),
+            }
+        );
+        assert!(Path::new(&snapshot.snapshot_path).exists());
 
         let svg_path = output_root
             .path()
@@ -1142,9 +1243,8 @@ mod tests {
         let buffer = test_buffer();
         let screen_text = buffer_to_string(&buffer);
         let snapshot_root = output_root.path().join("snapshots");
-        install_approved_snapshot(&snapshot_root, "Finalize Error__first", &screen_text);
-
         let settings = isolated_snapshot_settings(&snapshot_root);
+        install_approved_snapshot(&settings, "Finalize Error__first", &screen_text);
         let mut flow = VisualFlow::new("Finalize Error", "Review", "Error proof")
             .with_output_root(output_root.path())
             .with_review_context(review_context_with_grid(CellGrid::new(4, 2)))
@@ -1167,6 +1267,87 @@ mod tests {
             .join(VISUAL_REGRESSION_TESTS_DIR)
             .join("Finalize_Error.manifest.json")
             .exists());
+    }
+
+    #[test]
+    fn manifest_rename_failure_preserves_existing_bytes_and_cleans_temp_file() {
+        let output_root = tempfile::tempdir().unwrap();
+        let flow = VisualFlow::new("Atomic Manifest", "Review", "Rename failure witness")
+            .with_output_root(output_root.path());
+        let docs_dir = output_root.path().join(VISUAL_REGRESSION_TESTS_DIR);
+        fs::create_dir_all(&docs_dir).unwrap();
+        let manifest_path = docs_dir.join("Atomic_Manifest.manifest.json");
+        let previous_manifest = b"{\"complete\":\"previous\"}\n";
+        let replacement_manifest = b"{\"complete\":\"replacement\"}\n";
+        fs::write(&manifest_path, previous_manifest).unwrap();
+
+        let error = flow
+            .publish_review_manifest_with(replacement_manifest, |temp_path, target_path| {
+                // This closure is invoked only after the temporary file has been
+                // fully written and synced, immediately before the rename.
+                assert_eq!(fs::read(temp_path).unwrap(), replacement_manifest);
+                assert_eq!(fs::read(target_path).unwrap(), previous_manifest);
+                Err(io::Error::new(
+                    io::ErrorKind::PermissionDenied,
+                    "injected rename failure",
+                ))
+            })
+            .unwrap_err();
+
+        assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
+        assert_eq!(fs::read(&manifest_path).unwrap(), previous_manifest);
+        assert!(!fs::read_dir(docs_dir)
+            .unwrap()
+            .flatten()
+            .any(|entry| entry.file_name().to_string_lossy().contains(".tmp-")));
+    }
+
+    #[test]
+    fn context_finalize_panics_instead_of_silently_skipping_publication() {
+        let output_root = tempfile::tempdir().unwrap();
+        let buffer = test_buffer();
+        let screen_text = buffer_to_string(&buffer);
+        let snapshot_root = output_root.path().join("snapshots");
+        let settings = isolated_snapshot_settings(&snapshot_root);
+        install_approved_snapshot(&settings, "Context Finalize__first", &screen_text);
+        let mut flow = VisualFlow::new("Context Finalize", "Review", "Legacy API misuse")
+            .with_output_root(output_root.path())
+            .with_review_context(review_context_with_grid(CellGrid::new(4, 2)))
+            .unwrap();
+        settings.bind(|| {
+            flow.step(&buffer, (0, 0), "first", "Captured").unwrap();
+        });
+
+        let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| flow.finalize()));
+        assert!(panic.is_err());
+        let docs_dir = output_root.path().join(VISUAL_REGRESSION_TESTS_DIR);
+        assert!(!docs_dir.join("Context_Finalize.md").exists());
+        assert!(!docs_dir.join("Context_Finalize.manifest.json").exists());
+    }
+
+    #[test]
+    fn context_drop_panics_instead_of_silently_skipping_publication() {
+        let output_root = tempfile::tempdir().unwrap();
+        let buffer = test_buffer();
+        let screen_text = buffer_to_string(&buffer);
+        let snapshot_root = output_root.path().join("snapshots");
+        let settings = isolated_snapshot_settings(&snapshot_root);
+        install_approved_snapshot(&settings, "Context Drop__first", &screen_text);
+
+        let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut flow = VisualFlow::new("Context Drop", "Review", "Drop API misuse")
+                .with_output_root(output_root.path())
+                .with_review_context(review_context_with_grid(CellGrid::new(4, 2)))
+                .unwrap();
+            settings.bind(|| {
+                flow.step(&buffer, (0, 0), "first", "Captured").unwrap();
+            });
+        }));
+
+        assert!(panic.is_err());
+        let docs_dir = output_root.path().join(VISUAL_REGRESSION_TESTS_DIR);
+        assert!(!docs_dir.join("Context_Drop.md").exists());
+        assert!(!docs_dir.join("Context_Drop.manifest.json").exists());
     }
 
     #[test]
@@ -1198,9 +1379,8 @@ mod tests {
         let buffer = test_buffer();
         let screen_text = buffer_to_string(&buffer);
         let snapshot_root = output_root.path().join("snapshots");
-        install_approved_snapshot(&snapshot_root, "Grid Consistency__first", &screen_text);
-
         let settings = isolated_snapshot_settings(&snapshot_root);
+        install_approved_snapshot(&settings, "Grid Consistency__first", &screen_text);
         let mut flow = VisualFlow::new("Grid Consistency", "Review", "Consistency proof")
             .with_output_root(output_root.path())
             .with_review_context(review_context_with_grid(CellGrid::new(4, 2)))
@@ -1214,7 +1394,8 @@ mod tests {
             .step(&second_buffer, (0, 0), "second", "Rejected")
             .unwrap_err();
         assert!(error.to_string().contains("visual step 2"));
-        drop(flow);
+        let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(flow)));
+        assert!(panic.is_err());
         assert!(!output_root
             .path()
             .join(VISUAL_REGRESSION_TESTS_DIR)
@@ -1228,9 +1409,9 @@ mod tests {
         let buffer = test_buffer();
         let screen_text = buffer_to_string(&buffer);
         let snapshot_root = output_root.path().join("snapshots");
-        install_approved_snapshot(&snapshot_root, "Legacy Finalize__first", &screen_text);
-        install_approved_snapshot(&snapshot_root, "Legacy Drop__first", &screen_text);
         let settings = isolated_snapshot_settings(&snapshot_root);
+        install_approved_snapshot(&settings, "Legacy Finalize__first", &screen_text);
+        install_approved_snapshot(&settings, "Legacy Drop__first", &screen_text);
 
         let mut finalized =
             VisualFlow::new("Legacy Finalize", "Legacy", "Byte-compatible finalize")
