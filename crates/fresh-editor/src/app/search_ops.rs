@@ -974,10 +974,10 @@ impl Editor {
         self.move_cursor_to_match(first_match_pos);
 
         // Show the query-replace prompt
-        self.active_window_mut().prompt = Some(Prompt::new(
+        self.replace_active_prompt(Some(Prompt::new(
             "Replace? (y)es (n)o (a)ll (c)ancel: ".to_string(),
             PromptType::QueryReplaceConfirm,
-        ));
+        )));
     }
 
     /// Handle interactive replace key press (y/n/a/c)
@@ -1295,7 +1295,7 @@ impl Editor {
     /// Finish interactive replace and show summary
     pub(super) fn finish_interactive_replace(&mut self, replacements_made: usize) {
         self.active_window_mut().interactive_replace_state = None;
-        self.active_window_mut().prompt = None; // Clear the query-replace prompt
+        self.replace_active_prompt(None); // Clear the query-replace prompt
 
         // Clear search highlights
         let ns = self.active_window().search_namespace.clone();

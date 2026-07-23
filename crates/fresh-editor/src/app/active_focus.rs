@@ -56,6 +56,10 @@ impl Editor {
         // the restored-terminal transition (re-enable editing, drop the
         // stale screen tail, resize the PTY) that only the Editor level can.
         self.complete_terminal_mode_side_effects();
+        // Switching buffers can consume a buffer-scoped search prompt and can
+        // reveal a terminal that was hidden behind a tab. Settle those
+        // geometry transitions before publishing plugin state or hooks.
+        self.relayout();
         // Plugin state snapshot reaches editor-wide state (clipboard,
         // windows list, config cache) so it stays on Editor. Run it
         // BEFORE the hook so the handler sees the new active buffer.
@@ -80,6 +84,7 @@ impl Editor {
                 self.set_active_buffer(target);
             }
         }
+        self.relayout();
     }
 
     /// Restore `terminal_mode`/`key_context` after a focus change that bypassed
@@ -151,16 +156,6 @@ impl Window {
         }
 
         self.sync_terminal_mode_flags();
-
-        // Window resize events only resize terminals that are currently the
-        // active tab in their split (see `resize_visible_terminals`). A
-        // terminal hidden behind another tab when the host was resized never
-        // sees the new size, so its PTY child keeps reporting stale
-        // dimensions when the user switches back. Re-running the visible
-        // resize here picks up the now-revealed terminal. Issue #1795.
-        if self.is_terminal_buffer(buffer_id) {
-            self.resize_visible_terminals();
-        }
 
         // Ensure the newly active tab is visible
         let tabs_width = self.active_split_tab_width();

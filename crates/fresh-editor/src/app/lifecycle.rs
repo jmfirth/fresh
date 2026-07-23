@@ -392,6 +392,8 @@ impl Editor {
             .or_else(|| window.effective_shell_layout.map(|layout| layout.workbench))
             .unwrap_or_default();
         let signature = (
+            self.terminal_width,
+            self.terminal_height,
             observed_content.x,
             observed_content.y,
             observed_content.width,

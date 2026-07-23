@@ -1046,6 +1046,10 @@ impl Editor {
         {
             self.set_active_buffer(buffer_id);
         }
+        // The command may reveal a terminal in either the focused or a
+        // background split. Recompute every visible content rect once the
+        // pane-buffer update is complete.
+        self.relayout();
     }
 
     /// Handle SetSplitRatio command
@@ -1058,6 +1062,7 @@ impl Editor {
             .expect("active window must have a populated split layout")
             .set_ratio(container_id, ratio);
         tracing::debug!("Set split {:?} ratio to {}", split_id, ratio);
+        self.relayout();
     }
 
     /// Handle DistributeSplitsEvenly command
@@ -1070,6 +1075,7 @@ impl Editor {
             .expect("active window must have a populated split layout")
             .distribute_splits_evenly();
         tracing::debug!("Distributed splits evenly");
+        self.relayout();
     }
 
     /// Handle SetBufferCursor command
@@ -2069,7 +2075,7 @@ impl Editor {
             },
         );
         prompt.overlay = floating_overlay;
-        self.active_window_mut().prompt = Some(prompt);
+        self.replace_active_prompt(Some(prompt));
 
         // Fire the prompt_changed hook immediately with empty input
         // This allows plugins to initialize the prompt state
@@ -2105,7 +2111,7 @@ impl Editor {
             initial_value.clone(),
         );
         prompt.overlay = floating_overlay;
-        self.active_window_mut().prompt = Some(prompt);
+        self.replace_active_prompt(Some(prompt));
 
         // Fire the prompt_changed hook immediately with the initial value
         use crate::services::plugins::hooks::HookArgs;
@@ -2130,11 +2136,11 @@ impl Editor {
 
         // Create an async prompt (uses special prompt type)
         use crate::view::prompt::{Prompt, PromptType};
-        self.active_window_mut().prompt = Some(Prompt::with_initial_text(
+        self.replace_active_prompt(Some(Prompt::with_initial_text(
             label,
             PromptType::AsyncPrompt,
             initial_value.clone(),
-        ));
+        )));
 
         // Fire the prompt_changed hook
         use crate::services::plugins::hooks::HookArgs;
@@ -2198,6 +2204,7 @@ impl Editor {
             // because the plugin has already provided filtered results.
             prompt.suggestions_set_for_input = Some(prompt.input.clone());
         }
+        self.relayout();
     }
 
     // ==================== Command/Mode Registration ====================

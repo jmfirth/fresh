@@ -142,6 +142,7 @@ impl Editor {
             self.take_focus_for_file_explorer();
             self.set_status_message(t!("explorer.focused").to_string());
             self.active_window_mut().sync_file_explorer_to_active_file();
+            self.relayout();
         } else {
             self.toggle_file_explorer();
         }
@@ -155,6 +156,8 @@ impl Editor {
     /// editor just forwards to the active window (issue #2056 defect #3).
     pub(crate) fn init_file_explorer(&mut self) {
         self.active_window_mut().init_file_explorer();
+        // `init_file_explorer` reserves the sidebar while its tree builds.
+        self.relayout();
     }
 
     pub fn file_explorer_navigate_up(&mut self) {
@@ -508,7 +511,7 @@ impl Editor {
                                         is_new_file: true,
                                     },
                                 );
-                                self.active_window_mut().prompt = Some(prompt);
+                                self.replace_active_prompt(Some(prompt));
                             }
                             Err(e) => {
                                 self.set_status_message(
@@ -570,7 +573,7 @@ impl Editor {
                                     },
                                     dirname,
                                 );
-                                self.active_window_mut().prompt = Some(prompt);
+                                self.replace_active_prompt(Some(prompt));
                             }
                             Err(e) => {
                                 self.set_status_message(
@@ -798,7 +801,7 @@ impl Editor {
                         },
                         old_name,
                     );
-                    self.active_window_mut().prompt = Some(prompt);
+                    self.replace_active_prompt(Some(prompt));
                 }
             }
         }

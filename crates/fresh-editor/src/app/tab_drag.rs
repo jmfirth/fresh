@@ -210,6 +210,10 @@ impl Editor {
                 self.move_tab_to_split(buffer_id, source_split_id, target_split_id, None);
             }
         }
+        // Every drop variant can change which leaf owns a buffer; edge drops
+        // also create/collapse split containers. Settle the resulting tree
+        // once after the complete transaction.
+        self.relayout();
     }
 
     /// Reorder a tab within the same split

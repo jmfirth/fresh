@@ -1021,7 +1021,7 @@ impl crate::app::Editor {
         // Focus changes that bypass the usual tab-click path must restore
         // terminal mode themselves, and the PTY must match its new split.
         self.sync_terminal_mode_to_active_buffer();
-        self.active_window_mut().resize_visible_terminals();
+        self.relayout();
 
         self.set_status_message(
             t!("workspace.extracted_tab", name = name, label = target_label).to_string(),

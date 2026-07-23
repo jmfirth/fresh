@@ -24,6 +24,15 @@ use super::Editor;
 impl Editor {
     // Prompt/Minibuffer control methods
 
+    /// Replace the active prompt and settle every shell geometry consumer.
+    /// Prompt presence, overlay mode, type, and suggestion emptiness all
+    /// participate in row allocation, so runtime prompt-slot writes route
+    /// through this method.
+    pub(crate) fn replace_active_prompt(&mut self, prompt: Option<Prompt>) {
+        self.active_window_mut().prompt = prompt;
+        self.relayout();
+    }
+
     /// Start a new prompt (enter minibuffer mode)
     pub fn start_prompt(&mut self, message: String, prompt_type: PromptType) {
         self.start_prompt_with_suggestions(message, prompt_type, Vec::new());
@@ -109,14 +118,16 @@ impl Editor {
             PromptType::OpenFile | PromptType::SwitchProject | PromptType::SaveFileAs
         );
 
-        self.active_window_mut().prompt =
-            Some(Prompt::with_suggestions(message, prompt_type, suggestions));
+        self.replace_active_prompt(Some(Prompt::with_suggestions(
+            message,
+            prompt_type,
+            suggestions,
+        )));
 
         // For file and command prompts, populate initial suggestions
         if needs_suggestions {
             self.update_prompt_suggestions();
         }
-        self.relayout();
     }
 
     /// Start a new prompt with initial text
@@ -129,12 +140,11 @@ impl Editor {
         // Dismiss transient popups and clear hover state when opening a prompt
         self.active_window_mut().on_editor_focus_lost();
 
-        self.active_window_mut().prompt = Some(Prompt::with_initial_text(
+        self.replace_active_prompt(Some(Prompt::with_initial_text(
             message,
             prompt_type,
             initial_text,
-        ));
-        self.relayout();
+        )));
     }
 
     /// Start Quick Open prompt with command palette as default
@@ -151,10 +161,9 @@ impl Editor {
         let mut prompt = Prompt::with_suggestions(String::new(), PromptType::QuickOpen, vec![]);
         prompt.input = prefix.to_string();
         prompt.cursor_pos = prefix.len();
-        self.active_window_mut().prompt = Some(prompt);
+        self.replace_active_prompt(Some(prompt));
 
         self.update_quick_open_suggestions(prefix);
-        self.relayout();
     }
 
     /// Build a QuickOpenContext from current editor state
@@ -273,6 +282,7 @@ impl Editor {
             None
         };
         self.apply_goto_line_preview(target);
+        self.relayout();
     }
 
     /// Parse a Quick Open input string for a `:<N>` goto-line preview target.
@@ -469,6 +479,9 @@ impl Editor {
             show_hidden,
             self.authority().filesystem.clone(),
         ));
+        // The prompt is opened before this state materializes. Once present,
+        // the native browser suppresses the status row.
+        self.relayout();
 
         // Start async directory loading and async shortcuts loading in parallel
         self.load_file_open_directory(initial_dir);
@@ -490,6 +503,7 @@ impl Editor {
             show_hidden,
             self.authority().filesystem.clone(),
         ));
+        self.relayout();
 
         // Start async directory loading and async shortcuts loading in parallel
         self.load_file_open_directory(initial_dir);
@@ -1113,7 +1127,11 @@ impl Editor {
                 history.reset_navigation();
             }
 
-            Some((final_input, prompt.prompt_type, selected_index))
+            let result = Some((final_input, prompt.prompt_type, selected_index));
+            // Invalid confirmation branches restore the prompt and return
+            // above. Reaching here means the prompt was truly consumed.
+            self.relayout();
+            result
         } else {
             None
         }
@@ -1341,6 +1359,9 @@ impl Editor {
             }
             _ => {}
         }
+        // Provider/filter updates can cross the empty/non-empty suggestion
+        // boundary, swapping the status row in or out.
+        self.relayout();
     }
 }
 

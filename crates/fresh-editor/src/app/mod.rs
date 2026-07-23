@@ -525,14 +525,15 @@ pub struct Editor {
 
     /// Last layout signature the plugin `resize` hook fired for, used
     /// by `Editor::relayout` to dedupe notifications. The tuple is
-    /// `(active_content_x, active_content_y, active_content_width,
-    /// active_content_height)` — the split viewport geometry plugins observe.
+    /// `(terminal_width, terminal_height, active_content_x, active_content_y,
+    /// active_content_width, active_content_height)` — both the OS frame and
+    /// split viewport geometry plugins observe.
     /// Deduping is what keeps
     /// the orchestrator's resize→`dock_width`→relayout reaction from
     /// looping: once the dock width settles, the signature stops
     /// changing and the hook stops re-firing. `None` until the first
     /// relayout.
-    last_layout_signature: Option<(u16, u16, u16, u16)>,
+    last_layout_signature: Option<(u16, u16, u16, u16, u16, u16)>,
 
     // LSP manager moved onto `Window`. Access via
     // `Editor::lsp()` / `lsp_mut()` — each window has its own
@@ -1920,6 +1921,40 @@ mod tests {
 
         editor.dock.as_mut().unwrap().focused = false;
         assert_eq!(editor.get_key_context(), KeyContext::Normal);
+    }
+
+    /// The plugin resize hook is deduped on both outer OS dimensions and the
+    /// focused content rect. A fully-saturating right explorer can keep the
+    /// latter identical across a width change; the former must still force a
+    /// distinct notification signature.
+    #[test]
+    fn layout_notification_signature_preserves_os_frame_dimensions() {
+        let mut editor = default_test_editor();
+        {
+            let window = editor.active_window_mut();
+            window.file_explorer_visible = true;
+            window.file_explorer_sync_in_progress = true;
+            window.file_explorer_side = crate::config::FileExplorerSide::Right;
+            window.file_explorer_width = crate::config::ExplorerWidth::Columns(u16::MAX);
+        }
+
+        editor.resize(80, 24);
+        let first = editor
+            .last_layout_signature
+            .expect("first resize records a signature");
+        editor.resize(81, 24);
+        let second = editor
+            .last_layout_signature
+            .expect("second resize records a signature");
+
+        assert_eq!(
+            (first.2, first.3, first.4, first.5),
+            (second.2, second.3, second.4, second.5),
+            "test setup requires identical focused content geometry"
+        );
+        assert_eq!(first.1, second.1);
+        assert_ne!(first.0, second.0);
+        assert_ne!(first, second, "OS width must defeat resize-hook dedupe");
     }
 
     /// A focused centered modal outranks a focused dock — when the

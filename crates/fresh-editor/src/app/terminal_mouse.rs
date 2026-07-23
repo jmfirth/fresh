@@ -540,6 +540,9 @@ impl super::Editor {
         self.set_status_message(
             "Terminal mode disabled - read only (Ctrl+Space to resume)".to_string(),
         );
+        // Keep the last-painted rect above for this in-flight selection, but
+        // settle PTY/split geometry for the next frame through the funnel.
+        self.relayout();
         Some(content_rect)
     }
 

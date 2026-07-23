@@ -649,6 +649,9 @@ impl Editor {
         self.active_window_mut().tab_bar_visible = self.config.editor.show_tab_bar;
         self.active_window_mut().status_bar_visible = self.config.editor.show_status_bar;
         self.active_window_mut().prompt_line_visible = self.config.editor.show_prompt_line;
+        self.active_window_mut().file_explorer_width = self.config.file_explorer.width;
+        self.active_window_mut().file_explorer_side = self.config.file_explorer.side;
+        self.relayout();
 
         // Update LSP configs
         let __active_id = self.active_window;

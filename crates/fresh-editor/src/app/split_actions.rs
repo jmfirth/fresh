@@ -267,16 +267,6 @@ impl Editor {
 
     /// Common split switching logic
     fn switch_split(&mut self, next: bool) {
-        // `next_split`/`prev_split` auto-unmaximize so the newly-active
-        // split is visible (issue #1961). Detect that here so terminal
-        // PTYs can be resized to match the restored layout.
-        let was_maximized = self
-            .windows
-            .get(&self.active_window)
-            .and_then(|w| w.buffers.splits())
-            .map(|(mgr, _)| mgr.is_maximized())
-            .unwrap_or(false);
-
         if next {
             self.windows
                 .get_mut(&self.active_window)
@@ -289,10 +279,6 @@ impl Editor {
                 .and_then(|w| w.split_manager_mut())
                 .expect("active window must have a populated split layout")
                 .prev_split();
-        }
-
-        if was_maximized {
-            self.relayout();
         }
 
         // Ensure the active tab is visible in the newly active split
@@ -318,6 +304,11 @@ impl Editor {
         // terminal resumes the live/scrollback mode it remembers, a
         // non-terminal clears terminal mode. Single restore authority.
         self.sync_terminal_mode_to_active_buffer();
+
+        // Focus changes select a different plugin-facing viewport, and split
+        // navigation can also auto-unmaximize the tree. Publish the settled
+        // geometry before plugins observe the activation hook.
+        self.relayout();
 
         // Emit buffer_activated hook for plugins
         self.plugin_manager.read().unwrap().run_hook(
@@ -603,11 +594,9 @@ impl Editor {
         // authority, same as the split/buffer commands.
         self.sync_terminal_mode_to_active_buffer();
 
-        // The target tab may be a terminal that was hidden behind another tab
-        // in its split (so a window resize never reached it). Refresh visible
-        // terminal sizes so its PTY child sees the pane it now occupies —
-        // mirrors `set_active_buffer` (issue #1795).
-        self.active_window_mut().resize_visible_terminals();
+        // The target tab may be a terminal hidden behind another tab, and the
+        // focused content rect exposed to plugins may differ by split.
+        self.relayout();
 
         // Keep the newly active tab scrolled into view within its split,
         // matching `switch_split` and `set_active_buffer`.

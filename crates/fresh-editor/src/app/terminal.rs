@@ -638,7 +638,6 @@ impl Window {
             self.key_context = crate::input::keybindings::KeyContext::Terminal;
         }
 
-        self.resize_visible_terminals();
         Ok((terminal_id, buffer_id, created_split_id))
     }
 
@@ -810,7 +809,6 @@ impl Window {
         self.set_active_buffer(buffer_id);
         // Live by default (empty scrollback set); focus the terminal pane.
         self.key_context = crate::input::keybindings::KeyContext::Terminal;
-        self.resize_visible_terminals();
         Some((terminal_id, buffer_id))
     }
 
@@ -1042,6 +1040,10 @@ impl Editor {
         else {
             return;
         };
+
+        // Attaching the terminal changes the active split content and its PTY
+        // geometry. Publish that before plugins observe activation.
+        self.relayout();
 
         // Editor-wide: refresh the plugin-state snapshot so plugin
         // hooks see the new active buffer, then fire `buffer_activated`.
@@ -1487,8 +1489,8 @@ impl Editor {
                 }
             }
 
-            // Ensure terminal PTY is sized correctly for current split dimensions
-            self.active_window_mut().resize_visible_terminals();
+            // Live mode reclaims the scrollback scrollbar column.
+            self.relayout();
 
             self.set_status_message(t!("status.terminal_mode_enabled").to_string());
         }
@@ -1509,6 +1511,7 @@ impl Editor {
             self.active_window_mut()
                 .set_split_terminal_scrollback(leaf, buf, true);
             self.active_window_mut().sync_terminal_mode_flags();
+            self.relayout();
         }
     }
 

@@ -160,11 +160,11 @@ impl Editor {
             })
             .collect();
 
-        self.active_window_mut().prompt = Some(crate::view::prompt::Prompt::with_suggestions(
+        self.replace_active_prompt(Some(crate::view::prompt::Prompt::with_suggestions(
             "Switch to tab: ".to_string(),
             PromptType::SwitchToTab,
             suggestions,
-        ));
+        )));
 
         if let Some(prompt) = self.active_window_mut().prompt.as_mut() {
             if !prompt.suggestions.is_empty() {

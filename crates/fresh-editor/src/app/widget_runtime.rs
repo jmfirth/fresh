@@ -3463,6 +3463,7 @@ impl Editor {
                 self.active_window_mut()
                     .forget_split_terminal_modes(leaf_id);
                 tracing::info!("Closed split {:?}", split_id);
+                self.relayout();
             }
             Err(e) => {
                 tracing::warn!("Failed to close split {:?}: {}", split_id, e);

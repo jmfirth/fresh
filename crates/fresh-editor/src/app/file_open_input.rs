@@ -284,7 +284,7 @@ impl Editor {
     fn file_open_select_folder(&mut self, path: std::path::PathBuf) {
         // Close the file browser
         self.active_window_mut().file_open_state = None;
-        self.active_window_mut().prompt = None;
+        self.replace_active_prompt(None);
 
         // Change the working directory
         self.change_working_dir(path);
@@ -324,7 +324,7 @@ impl Editor {
 
         // Close the file browser
         self.active_window_mut().file_open_state = None;
-        self.active_window_mut().prompt = None;
+        self.replace_active_prompt(None);
 
         if !detect_encoding {
             // Start encoding selection prompt, then open with selected encoding
@@ -434,11 +434,11 @@ impl Editor {
             })
             .collect();
 
-        self.active_window_mut().prompt = Some(crate::view::prompt::Prompt::with_suggestions(
+        self.replace_active_prompt(Some(crate::view::prompt::Prompt::with_suggestions(
             "Select encoding: ".to_string(),
             PromptType::OpenFileWithEncoding { path },
             suggestions,
-        ));
+        )));
 
         // Pre-select UTF-8
         if let Some(prompt) = self.active_window_mut().prompt.as_mut() {
@@ -455,7 +455,7 @@ impl Editor {
     fn file_open_create_new_file(&mut self, path: std::path::PathBuf) {
         // Close the file browser
         self.active_window_mut().file_open_state = None;
-        self.active_window_mut().prompt = None;
+        self.replace_active_prompt(None);
 
         // Reset key context to Normal so editor gets focus
         // This is important when the file explorer was focused before opening the file browser
@@ -475,7 +475,7 @@ impl Editor {
     fn file_open_save_file(&mut self, path: std::path::PathBuf) {
         // Close the file browser
         self.active_window_mut().file_open_state = None;
-        self.active_window_mut().prompt = None;
+        self.replace_active_prompt(None);
 
         self.save_file_as_with_checks(path);
     }

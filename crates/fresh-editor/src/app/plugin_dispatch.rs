@@ -2099,6 +2099,7 @@ impl Editor {
             name,
             dock_leaf
         );
+        self.relayout();
     }
 
     /// Idempotent panel update: `panel_name` already maps to a live buffer,
@@ -2132,6 +2133,7 @@ impl Editor {
                 serde_json::to_string(&result).unwrap_or_default(),
             );
         }
+        self.relayout();
     }
 
     // ── Line-position shared implementation ─────────────────────────────
@@ -3215,6 +3217,7 @@ impl Editor {
                 tracing::error!("Failed to set virtual buffer content: {}", e);
             }
         }
+        self.relayout();
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -3433,6 +3436,7 @@ impl Editor {
                 serde_json::to_string(&result).unwrap_or_default(),
             );
         }
+        self.relayout();
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -3596,6 +3600,7 @@ impl Editor {
                 serde_json::to_string(&result).unwrap_or_default(),
             );
         }
+        self.relayout();
     }
 
     fn handle_show_action_popup(
@@ -3916,6 +3921,10 @@ impl Editor {
         };
         match result {
             Ok((terminal_id, buffer_id, created_split_id)) => {
+                // `Window::create_plugin_terminal` may seed a never-activated
+                // window or split an existing tree. Only the Editor owns the
+                // all-window geometry funnel.
+                self.relayout();
                 if is_active_target {
                     let new_active = self.active_window().active_buffer();
                     if prev_active != Some(new_active) {

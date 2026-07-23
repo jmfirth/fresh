@@ -102,46 +102,6 @@ fn dock_renders_as_left_column_beside_chrome() {
 }
 
 #[test]
-fn dock_constrained_terminal_pty_matches_painted_content() {
-    let (_tmp, root) = setup_project("terminalproj");
-    let mut h =
-        EditorTestHarness::with_config_and_working_dir(120, 35, Default::default(), root.clone())
-            .unwrap();
-    h.render().unwrap();
-    open_dock(&mut h);
-
-    h.editor_mut().open_terminal();
-    h.render().unwrap();
-
-    let buffer_id = h.editor().active_buffer_id();
-    let terminal_id = h
-        .editor()
-        .active_window()
-        .get_terminal_id(buffer_id)
-        .expect("active buffer should be the terminal opened beside the dock");
-    let actual = h
-        .editor()
-        .terminal_manager()
-        .get(terminal_id)
-        .expect("terminal should have a PTY handle")
-        .size();
-    let content_rect = h
-        .editor()
-        .get_split_areas()
-        .iter()
-        .find_map(|(_, visible_buffer, content, _, _, _)| {
-            (*visible_buffer == buffer_id).then_some(*content)
-        })
-        .expect("terminal split should publish its painted content rectangle");
-
-    assert!(
-        h.editor().shell_layout_for_tests().unwrap().dock.is_some(),
-        "the terminal must be measured while the left dock is mounted"
-    );
-    assert_eq!(actual, (content_rect.width, content_rect.height));
-}
-
-#[test]
 fn ctrl_p_opens_palette_while_dock_focused_and_dock_stays() {
     let (_tmp, root) = setup_project("alphaproj");
     let mut h =

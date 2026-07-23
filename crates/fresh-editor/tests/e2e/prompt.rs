@@ -1,5 +1,61 @@
 use crate::common::harness::EditorTestHarness;
 
+/// User-visible row transitions must settle immediately as prompt state moves
+/// through non-empty suggestions, empty suggestions, close, and native file
+/// browser materialization. Assertions use only keyboard input and rendered
+/// rows; PTY/cache equality belongs to `tests/layout_geometry.rs`.
+#[test]
+fn prompt_row_transitions_render_without_waiting_for_resize() {
+    use crossterm::event::{KeyCode, KeyModifiers};
+    use fresh::test_api::Action;
+
+    let mut harness = EditorTestHarness::new(100, 30).unwrap();
+    // Exercise the user's auto-hide configuration: no prompt row until a
+    // prompt exists.
+    harness.api_mut().dispatch(Action::TogglePromptLine);
+    harness.render().unwrap();
+    let bottom = harness.buffer().area.height - 1;
+    assert!(harness.get_row_text(bottom).contains("Ln"));
+
+    harness
+        .send_key(KeyCode::Char('p'), KeyModifiers::CONTROL)
+        .unwrap();
+    harness.wait_for_prompt().unwrap();
+    harness.render().unwrap();
+    harness.assert_screen_contains("Add Cursor Above");
+    assert!(
+        !harness.get_row_text(bottom - 1).contains("Ln"),
+        "non-empty suggestions should suppress the status row"
+    );
+
+    harness.type_text("zzzz-no-command-can-match-zzzz").unwrap();
+    harness.render().unwrap();
+    assert!(
+        harness.get_row_text(bottom - 1).contains("Ln"),
+        "empty suggestions should restore status above the prompt"
+    );
+
+    harness.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();
+    harness.render().unwrap();
+    assert!(
+        harness.get_row_text(bottom).contains("Ln"),
+        "closing an auto-hide prompt should return status to the bottom row"
+    );
+
+    harness
+        .send_key(KeyCode::Char('o'), KeyModifiers::CONTROL)
+        .unwrap();
+    harness
+        .wait_until(|h| h.screen_to_string().contains("Open file:"))
+        .unwrap();
+    harness.render().unwrap();
+    assert!(harness.get_row_text(bottom).contains("Open file:"));
+    assert!(
+        !harness.get_row_text(bottom - 1).contains("Ln"),
+        "materialized file browser should suppress status immediately"
+    );
+}
+
 /// Regression test for the mid-render plugin command race observed
 /// when invoking the audit_mode plugin's "Review PR Branch" command
 /// from the command palette under auto-hide mode.

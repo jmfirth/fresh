@@ -2572,6 +2572,7 @@ impl Editor {
                     self.set_active_buffer(buffer_id);
                 }
                 self.set_status_message(t!("split.closed").to_string());
+                self.relayout();
             }
             return Some(Ok(()));
         }
@@ -2623,6 +2624,7 @@ impl Editor {
                         t!("split.restored").to_string()
                     };
                     self.set_status_message(msg);
+                    self.relayout();
                 }
                 Err(e) => self.set_status_message(e),
             }

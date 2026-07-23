@@ -1424,11 +1424,13 @@ impl Editor {
                         // proper "previous editor split" pointer.
                         self.next_split();
                     } else {
-                        self.windows
-                            .get_mut(&self.active_window)
-                            .and_then(|w| w.split_manager_mut())
-                            .expect("active window must have a populated split layout")
-                            .set_active_split(dock_leaf);
+                        let dock_buffer = self
+                            .windows
+                            .get(&self.active_window)
+                            .and_then(|w| w.buffers.splits())
+                            .and_then(|(mgr, _)| mgr.buffer_for_split(dock_leaf))
+                            .expect("utility dock leaf must have a buffer");
+                        self.focus_split(dock_leaf, dock_buffer);
                     }
                 } else {
                     self.set_status_message(

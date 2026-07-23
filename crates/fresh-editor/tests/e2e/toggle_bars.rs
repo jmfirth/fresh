@@ -368,6 +368,47 @@ fn test_config_show_status_bar_false() {
     );
 }
 
+/// Reloading config updates the live shell, not only the stored config object.
+#[test]
+fn test_reload_config_reflows_rendered_shell_rows() {
+    let temp_dir = TempDir::new().unwrap();
+    let project_dir = temp_dir.path().join("project");
+    std::fs::create_dir(&project_dir).unwrap();
+    let mut harness = EditorTestHarness::create(
+        80,
+        24,
+        HarnessOptions::new()
+            .with_working_dir(project_dir.clone())
+            .without_empty_plugins_dir(),
+    )
+    .unwrap();
+    harness.render().unwrap();
+    harness.assert_screen_contains("File");
+
+    let config_dir = project_dir.join(".fresh");
+    std::fs::create_dir(&config_dir).unwrap();
+    std::fs::write(
+        config_dir.join("config.json"),
+        serde_json::json!({
+            "editor": {
+                "show_menu_bar": false,
+                "show_tab_bar": false,
+                "show_status_bar": false,
+                "show_prompt_line": false
+            }
+        })
+        .to_string(),
+    )
+    .unwrap();
+
+    harness.editor_mut().reload_config();
+    harness.render().unwrap();
+    let screen = harness.screen_to_string();
+    assert!(!harness.get_row_text(0).contains("File"));
+    assert!(!screen.contains("Ln"));
+    assert!(!screen.contains("[No Name]"));
+}
+
 /// Test that all three bars can be hidden simultaneously
 #[test]
 fn test_all_bars_hidden() {
@@ -465,6 +506,11 @@ fn test_settings_show_prompt_line_applies_immediately() {
     assert!(
         !harness.editor().active_window().prompt_line_visible,
         "Prompt line should be hidden after toggling show_prompt_line off via Settings UI"
+    );
+    let bottom = harness.buffer().area.height - 1;
+    assert!(
+        harness.get_row_text(bottom).contains("Ln"),
+        "saved settings should visibly reflow status into the reclaimed bottom row"
     );
 }
 

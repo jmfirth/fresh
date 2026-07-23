@@ -1790,6 +1790,13 @@ impl Editor {
                     win.status_bar_visible = cfg.show_status_bar;
                     win.prompt_line_visible = cfg.show_prompt_line;
                 }
+                {
+                    let explorer = self.config.file_explorer.clone();
+                    let win = self.active_window_mut();
+                    win.file_explorer_width = explorer.width;
+                    win.file_explorer_side = explorer.side;
+                }
+                self.relayout();
                 #[cfg(feature = "plugins")]
                 self.update_plugin_state_snapshot();
             }

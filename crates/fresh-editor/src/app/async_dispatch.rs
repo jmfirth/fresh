@@ -320,6 +320,7 @@ impl Editor {
                 AsyncMessage::FileExplorerInitFailed { window } => {
                     if let Some(win) = self.windows.get_mut(&window) {
                         win.file_explorer_init_failed();
+                        self.relayout();
                     }
                 }
                 AsyncMessage::FileExplorerToggleNode(node_id) => {
@@ -1135,6 +1136,7 @@ impl Editor {
             }
 
             self.set_status_message(t!("terminal.exited", id = terminal_id.0).to_string());
+            self.relayout();
         }
         self.active_window_mut().terminal_manager.close(terminal_id);
 

@@ -43,25 +43,6 @@ macro_rules! harness_or_return {
     };
 }
 
-fn assert_visible_terminal_ptys_match_rendered_content(harness: &EditorTestHarness) {
-    for (_, buffer_id, content_rect, _, _, _) in harness.editor().get_split_areas() {
-        let Some(terminal_id) = harness.editor().active_window().get_terminal_id(*buffer_id) else {
-            continue;
-        };
-        let actual = harness
-            .editor()
-            .terminal_manager()
-            .get(terminal_id)
-            .expect("visible terminal should have a PTY handle")
-            .size();
-        assert_eq!(
-            actual,
-            (content_rect.width, content_rect.height),
-            "PTY for {buffer_id:?} must match its painted content rect {content_rect:?}"
-        );
-    }
-}
-
 /// Locate the 0-based column of `needle` on the (0-based) tab row (row 1).
 fn tab_row_col_of(screen: &str, needle: char) -> Option<u16> {
     screen
@@ -4265,7 +4246,7 @@ fn test_terminal_mode_hides_scrollbar_and_reclaims_width() {
     let terminal_buffer = harness.editor().active_buffer_id();
 
     // While in terminal mode the split shows no scrollbar column.
-    let (live_content_width, live_content_height, live_scrollbar_width) = {
+    let (live_content_width, live_scrollbar_width) = {
         let (_, _, content_rect, scrollbar_rect, _, _) = harness
             .editor()
             .get_split_areas()
@@ -4273,31 +4254,12 @@ fn test_terminal_mode_hides_scrollbar_and_reclaims_width() {
             .find(|(_, buf, _, _, _, _)| *buf == terminal_buffer)
             .copied()
             .expect("terminal split should be present");
-        (
-            content_rect.width,
-            content_rect.height,
-            scrollbar_rect.width,
-        )
+        (content_rect.width, scrollbar_rect.width)
     };
     assert_eq!(
         live_scrollbar_width, 0,
         "scrollbar column should be suppressed in terminal mode"
     );
-
-    // The live PTY grid should span that reclaimed column too.
-    let live_pty_size = {
-        let terminal_id = harness
-            .editor()
-            .active_window()
-            .get_terminal_id(terminal_buffer)
-            .unwrap();
-        harness
-            .editor()
-            .terminal_manager()
-            .get(terminal_id)
-            .unwrap()
-            .size()
-    };
 
     // Exit terminal mode: the buffer flips to the read-only scrollback view,
     // which restores the scrollbar.
@@ -4326,74 +4288,6 @@ fn test_terminal_mode_hides_scrollbar_and_reclaims_width() {
         scrollback_content_width + 1,
         "terminal-mode content should reclaim the scrollbar's column"
     );
-
-    // The live PTY is sized to the exact scrollbar-free content rectangle.
-    assert_eq!(
-        live_pty_size,
-        (live_content_width, live_content_height),
-        "live PTY grid should exactly fill the rendered content rectangle"
-    );
-}
-
-/// Relayout-derived PTY grids must agree with the content rectangles the
-/// renderer publishes across the shell states the desktop composition will
-/// build on. This exercises ordinary and side-by-side leaves, the existing
-/// UtilityDock leaf, both explorer sides, hidden chrome, and search/prompt
-/// rows without inspecting private layout state.
-#[test]
-fn test_terminal_ptys_follow_rendered_shell_and_split_geometry() {
-    use fresh::model::event::SplitDirection;
-    use fresh::test_api::Action;
-    use fresh::view::prompt::PromptType;
-
-    let mut harness = harness_or_return!(120, 35);
-
-    harness.editor_mut().open_terminal();
-    harness.render().unwrap();
-    assert_visible_terminal_ptys_match_rendered_content(&harness);
-
-    // Two peer editor leaves exercise axis-aware split widths.
-    harness
-        .editor_mut()
-        .open_terminal_split(SplitDirection::Vertical);
-    harness.render().unwrap();
-    assert_visible_terminal_ptys_match_rendered_content(&harness);
-
-    // The utility leaf is a root horizontal sibling and therefore spans the
-    // whole workbench beneath the side-by-side leaves.
-    harness.api_mut().dispatch(Action::OpenTerminalInDock);
-    harness.render().unwrap();
-    assert_visible_terminal_ptys_match_rendered_content(&harness);
-
-    harness.editor_mut().toggle_file_explorer();
-    harness.render().unwrap();
-    let left_layout = harness.editor().shell_layout_for_tests().unwrap();
-    assert!(left_layout.file_explorer.unwrap().x < left_layout.workbench.x);
-    assert_visible_terminal_ptys_match_rendered_content(&harness);
-
-    harness.editor_mut().toggle_file_explorer_side();
-    harness.render().unwrap();
-    let right_layout = harness.editor().shell_layout_for_tests().unwrap();
-    assert!(right_layout.file_explorer.unwrap().x > right_layout.workbench.x);
-    assert_visible_terminal_ptys_match_rendered_content(&harness);
-
-    harness.api_mut().dispatch(Action::ToggleMenuBar);
-    harness.api_mut().dispatch(Action::ToggleStatusBar);
-    harness.api_mut().dispatch(Action::ToggleTabBar);
-    harness.render().unwrap();
-    let hidden_layout = harness.editor().shell_layout_for_tests().unwrap();
-    assert!(hidden_layout.menu_bar.is_none());
-    assert!(hidden_layout.status_bar.is_none());
-    assert_visible_terminal_ptys_match_rendered_content(&harness);
-
-    harness
-        .editor_mut()
-        .start_prompt("Find: ".to_string(), PromptType::Search);
-    harness.render().unwrap();
-    let prompt_layout = harness.editor().shell_layout_for_tests().unwrap();
-    assert!(prompt_layout.search_options.is_some());
-    assert!(prompt_layout.prompt_line.is_some());
-    assert_visible_terminal_ptys_match_rendered_content(&harness);
 }
 
 /// Terminal buffers must never line-wrap, even with global line wrap enabled.

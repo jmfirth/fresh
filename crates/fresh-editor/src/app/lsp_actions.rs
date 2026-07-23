@@ -106,11 +106,11 @@ impl Editor {
         }
 
         // Start prompt with suggestions
-        self.active_window_mut().prompt = Some(Prompt::with_suggestions(
+        self.replace_active_prompt(Some(Prompt::with_suggestions(
             "Restart LSP server: ".to_string(),
             PromptType::RestartLspServer,
             suggestions.clone(),
-        ));
+        )));
 
         // Configure initial selection
         if let Some(prompt) = self.active_window_mut().prompt.as_mut() {
@@ -324,11 +324,11 @@ impl Editor {
         }
 
         // Start prompt with suggestions
-        self.active_window_mut().prompt = Some(Prompt::with_suggestions(
+        self.replace_active_prompt(Some(Prompt::with_suggestions(
             "Stop LSP server: ".to_string(),
             PromptType::StopLspServer,
             suggestions.clone(),
-        ));
+        )));
 
         // Configure initial selection
         if let Some(prompt) = self.active_window_mut().prompt.as_mut() {

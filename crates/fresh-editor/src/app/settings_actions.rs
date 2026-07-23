@@ -210,6 +210,10 @@ impl Editor {
             }
             explorer.set_compact_directories(self.config.file_explorer.compact_directories);
         }
+        // Settings mutate both outer-shell rows/sidebar state and split
+        // content chrome. Apply the complete state only after every runtime
+        // shadow has been synchronized.
+        self.relayout();
 
         // On Windows, switch mouse tracking mode when mouse_hover_enabled changes.
         // Mode 1003 (all motion) is used for hover; mode 1002 (cell motion) otherwise.
