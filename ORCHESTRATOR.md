@@ -267,6 +267,20 @@ Lead with the visible outcome or decision. Keep progress updates concise and con
 
 Surface visual forks early. A five-minute screenshot choice is better than several agents polishing the wrong hierarchy. Do not ask Justin to decide implementation details the code can answer, and do not hide subjective product decisions behind architecture language.
 
+### Moshi push notifications
+
+When Justin is away, send an iOS push with:
+
+```sh
+~/.hermes/scripts/notify-me --prefix "fresh-orch" "Title" "one-line context"
+```
+
+Use the full path and set the prefix on every call. Push only for a wave or
+major milestone closing, a genuine blocker only Justin can resolve, or a failure
+he needs to know about immediately—not routine progress. Keep the title as the
+headline and the context to one line under 200 characters. Never include
+secrets, PII, or proprietary source content.
+
 ## Session close
 
 Before yielding after a wave:
