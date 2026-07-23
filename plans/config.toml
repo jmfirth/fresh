@@ -1,0 +1,4 @@
+schema = "v0.1"
+id_length = 4
+strict = false
+index_path = "INDEX.md"
