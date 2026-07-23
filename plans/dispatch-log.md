@@ -49,3 +49,11 @@ source: manual
 model: luna/high→luna/ultra→terra/xhigh
 retries: 3
 notes: Final combined gate passed after harness-neutral snapshot-path expectations; 34 layout-geometry and both 16-test manifest configurations green.
+
+## R3YQ
+recorded: 2026-07-23
+outcome: abandoned
+source: manual
+model: gpt-5.6-luna/xhigh
+retries: 0
+notes: Interrupted after 181,944 tokens and no edits; repository archaeology repeated the Luna Ultra latency pattern. Reassigned to Sol high.

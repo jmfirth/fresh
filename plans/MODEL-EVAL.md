@@ -141,3 +141,17 @@ is obvious—compare:
 Change routing only when real-task evidence is strong enough to outweigh one
 task's variance. Do not hold the Fresh roadmap open waiting for ten perfect
 samples.
+
+### #R3YQ — canonical desktop-shell review fixture
+
+**Luna `xhigh` initial author — abandoned before edits**
+
+- Session: `019f8f0f-beb8-7eb0-a480-326d3a51825f`
+- Reported tokens: 181,944
+- Result: extensive repository and harness investigation, but no worktree
+  changes before interruption.
+- Routing consequence: the task moved to Sol `high`. Together with #SF7T, this
+  is sufficient evidence that Luna is not an overnight implementation default
+  for this repository yet, even on bounded deterministic test infrastructure.
+  Reconsider only with a much smaller mechanical task and a strict early
+  progress budget.
