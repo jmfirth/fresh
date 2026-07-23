@@ -66,12 +66,20 @@ The orchestrator may do serial keystone work, integration fixes, and voice-carry
 Route by judgment risk and semantic blast radius, not by how many lines a task
 is expected to change:
 
-- **Sol:** dispatch at `high`. Use it for architecture, ambiguous cross-layer
-  diagnosis, product/architecture adjudication, and independent review. Never
-  dispatch Sol above `high`.
-- **Terra:** dispatch at `xhigh`. It is the default substantial implementation
-  engine once the architecture and acceptance contract are bounded. Give it an
-  independent Sol review when a change crosses subsystem boundaries.
+- **Sol:** keep it in the top-level orchestrator/product-architecture seat.
+  Do not spawn Sol for routine development, preflight, source review, or visual
+  review. Dispatch Sol at `high` only as an escalation for a genuinely new
+  architecture boundary, a Tier-C product decision, or conflicting/marginal
+  Terra verdicts. Never dispatch Sol above `high`.
+- **Terra `high`:** the default bounded independent-review and evidence engine.
+  Use it for focused source review, test/evidence work, visual rubric checks,
+  and review against an explicit acceptance matrix. Its development ability is
+  not yet proven on Fresh: use it as an author only for a small mechanical task
+  with tight proof and an explicit early progress budget.
+- **Terra `xhigh`:** the default substantial implementation engine. Use it for
+  cross-layer work, ambiguous owning-layer diagnosis, state/lifecycle changes,
+  or a review whose semantic blast radius exceeds a bounded checklist. It is
+  the normal ceiling for spawned work.
 - **Luna:** `xhigh` is experimental, not a default implementation route. Two
   controlled Fresh trials spent 181k-415k tokens with poor time-to-accepted
   change. Use it only for a much smaller mechanical task with an explicit early
@@ -84,6 +92,39 @@ dispatch note when useful, outcome, and retries in Planner's dispatch ledger.
 The preserved benchmark table, routing interpretation, and real-task trial
 ledger live in [`plans/MODEL-EVAL.md`](plans/MODEL-EVAL.md); model evaluation is
 secondary instrumentation and must not displace roadmap work.
+
+### Cost-aware review shape
+
+Independent review remains required for risky work, but duplicated ceremony is
+not. Default to **one Terra reviewer** covering both source and evidence against
+the task's acceptance matrix. Split source and visual critics only when a change
+introduces a new silhouette/focus grammar, crosses several independent runtime
+subsystems, or one reviewer cannot honestly exercise both surfaces.
+
+Use these reductions by default:
+
+- One preflight at most, and only when the live owning layer or product contract
+  is genuinely unresolved. The orchestrator handles bounded brief refinement.
+- Terra `high` reviews bounded work; Terra `xhigh` authors substantial work and
+  reviews cross-layer lifecycle or judgment-heavy changes. Sol is escalation-
+  only.
+- A correction re-review inspects the prior findings and regression perimeter;
+  it does not repeat the full original audit unless source or rendered bytes
+  changed outside that perimeter.
+- Provenance-only evidence changes use deterministic byte/path/manifest checks;
+  do not spend a visual critic on unchanged snapshots/SVGs.
+- Ask reviewers for a compact verdict, actionable findings, and validation.
+  Do not restate the task inventory or every passing criterion unless needed to
+  establish a disputed conclusion.
+- Run broad gates in the author worktree, then one relevant combined-tree pass
+  after integration. Do not duplicate expensive suites merely as ceremony;
+  repeat them only for nondeterminism, integration risk, or a changed owning
+  layer.
+
+Quality gates do not weaken: a real correctness finding still blocks landing,
+visual changes still need direct inspection, and Tier-C decisions still return
+to Justin. The savings come from model routing and removing redundant passes,
+not from accepting unreviewed ambiguity.
 
 ## Planner drives the wave
 

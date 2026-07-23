@@ -144,6 +144,33 @@ Change routing only when real-task evidence is strong enough to outweigh one
 task's variance. Do not hold the Fresh roadmap open waiting for ten perfect
 samples.
 
+## Cost-aware routing adjustment — 2026-07-23
+
+The first session consumed roughly 70% of the weekly subscription allowance in
+about 14 elapsed hours. The quality was high, but the stack overused Sol for
+implementation, duplicate preflights, source review, and visual review after the
+core architecture and product contracts were already ratified.
+
+Effective immediately:
+
+- Spawned Sol is escalation-only; the top-level Sol orchestrator retains product
+  and architecture judgment.
+- Terra `high` is the default bounded reviewer and visual/evidence critic. It
+  may author only a small mechanical trial with tight proof until Fresh-specific
+  evidence justifies broader development use.
+- Terra `xhigh` is the default substantial developer and owns broad cross-layer
+  implementation plus high-blast-radius review. #8YZW is positive evidence for
+  this route; Terra `high` has no comparable Fresh authorship result yet.
+- One combined Terra review is the default. Separate source and visual reviewers
+  require a concrete independence or workload reason.
+- Scoped correction and provenance reviews do not repeat unchanged audits.
+
+This is a controlled cost/quality experiment, not a claim that model quality is
+identical. Track first-pass acceptance, missed-defect severity, retries, and
+cost per accepted change. Escalate a specific task to Sol only when Terra
+produces conflicting evidence, a marginal product verdict, or a genuine Tier-C
+boundary.
+
 ### #R3YQ — canonical desktop-shell review fixture
 
 **Luna `xhigh` initial author — abandoned before edits**
