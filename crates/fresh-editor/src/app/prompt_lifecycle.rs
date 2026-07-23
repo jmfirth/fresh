@@ -118,11 +118,15 @@ impl Editor {
             PromptType::OpenFile | PromptType::SwitchProject | PromptType::SaveFileAs
         );
 
-        self.replace_active_prompt(Some(Prompt::with_suggestions(
-            message,
-            prompt_type,
-            suggestions,
-        )));
+        let mut prompt = Prompt::with_suggestions(message, prompt_type, suggestions);
+        // The desktop shell presents selection-heavy file/project discovery as
+        // one centered, bounded surface, just like Quick Open.  This flag is
+        // presentation-only: FileOpenState still owns navigation/filtering and
+        // the existing FileBrowserLayout remains the mouse authority.
+        if needs_suggestions && !self.active_window().legacy_shell {
+            prompt.overlay = true;
+        }
+        self.replace_active_prompt(Some(prompt));
 
         // For file and command prompts, populate initial suggestions
         if needs_suggestions {

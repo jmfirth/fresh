@@ -1076,10 +1076,15 @@ impl Popup {
         frame.render_widget(Clear, area);
 
         let rendered_title = self.render_title();
+        let border_style = if self.focused {
+            self.border_style.add_modifier(Modifier::BOLD)
+        } else {
+            self.border_style
+        };
         let block = if self.bordered {
             let mut block = Block::default()
                 .borders(Borders::ALL)
-                .border_style(self.border_style)
+                .border_style(border_style)
                 .style(self.background_style);
 
             if let Some(title) = rendered_title.as_deref() {
@@ -1109,7 +1114,7 @@ impl Popup {
                 width: 3,
                 height: 1,
             };
-            frame.render_widget(Paragraph::new("[×]").style(self.border_style), close_area);
+            frame.render_widget(Paragraph::new("[×]").style(border_style), close_area);
         }
 
         // Render description if present, and adjust content area

@@ -666,8 +666,13 @@ pub struct ScenePopup {
     pub kind: &'static str,
     pub title: Option<String>,
     pub description: Option<String>,
+    pub focused: bool,
+    pub transient: bool,
+    pub bordered: bool,
     pub rect: RectView,
     pub content_rect: RectView,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub close_rect: Option<RectView>,
     pub scroll_offset: usize,
     pub content: PopupContentView,
 }
@@ -713,8 +718,18 @@ fn project_popup(
         kind,
         title: p.title.clone(),
         description: p.description.clone(),
+        focused: p.focused,
+        transient: p.transient,
+        bordered: p.bordered,
         rect: RectView::from(outer),
         content_rect: RectView::from(inner),
+        close_rect: (p.bordered
+            && outer.width >= 5
+            && !matches!(
+                p.resolver,
+                crate::view::popup::PopupResolver::WorkspaceTrust
+            ))
+        .then(|| RectView::from(Rect::new(outer.right().saturating_sub(4), outer.y, 3, 1))),
         scroll_offset: scroll,
         content,
     }
@@ -1128,10 +1143,17 @@ impl Editor {
 pub struct ContextMenuView {
     /// "tab" | "newTab" | "fileExplorer" — for styling / debugging.
     pub kind: &'static str,
-    pub x: u16,
-    pub y: u16,
+    pub rect: RectView,
     pub highlighted: usize,
-    pub items: Vec<String>,
+    pub items: Vec<ContextMenuItemView>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContextMenuItemView {
+    pub label: String,
+    pub rect: RectView,
+    pub selected: bool,
 }
 
 impl Editor {
@@ -1153,12 +1175,26 @@ impl Editor {
             ContextMenuKind::NewTab => "newTab",
             ContextMenuKind::Tab => "tab",
         };
+        let labels = w.context_menu_labels()?;
+        let rect = Rect::new(x, y, core.width, core.height());
         Some(ContextMenuView {
             kind,
-            x,
-            y,
+            rect: RectView::from(rect),
             highlighted: core.highlighted,
-            items: w.context_menu_labels()?,
+            items: labels
+                .into_iter()
+                .enumerate()
+                .map(|(index, label)| ContextMenuItemView {
+                    label,
+                    rect: RectView::from(Rect::new(
+                        rect.x.saturating_add(1),
+                        rect.y.saturating_add(1 + index as u16),
+                        rect.width.saturating_sub(2),
+                        1,
+                    )),
+                    selected: index == core.highlighted,
+                })
+                .collect(),
         })
     }
 }

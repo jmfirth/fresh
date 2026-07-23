@@ -24,15 +24,15 @@ fn prompt_row_transitions_render_without_waiting_for_resize() {
     harness.render().unwrap();
     harness.assert_screen_contains("Add Cursor Above");
     assert!(
-        !harness.get_row_text(bottom - 1).contains("Ln"),
-        "non-empty suggestions should suppress the status row"
+        harness.get_row_text(bottom).contains("Ln"),
+        "desktop Quick Open should preserve the persistent status row"
     );
 
     harness.type_text("zzzz-no-command-can-match-zzzz").unwrap();
     harness.render().unwrap();
     assert!(
-        harness.get_row_text(bottom - 1).contains("Ln"),
-        "empty suggestions should restore status above the prompt"
+        harness.get_row_text(bottom).contains("Ln"),
+        "empty centered suggestions should leave status at the bottom"
     );
 
     harness.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();
@@ -49,11 +49,57 @@ fn prompt_row_transitions_render_without_waiting_for_resize() {
         .wait_until(|h| h.screen_to_string().contains("Open file:"))
         .unwrap();
     harness.render().unwrap();
-    assert!(harness.get_row_text(bottom).contains("Open file:"));
+    assert!(harness.screen_to_string().contains("Open file:"));
     assert!(
-        !harness.get_row_text(bottom - 1).contains("Ln"),
-        "materialized file browser should suppress status immediately"
+        harness.get_row_text(bottom).contains("Ln"),
+        "desktop file discovery must preserve the persistent status row"
     );
+    assert!(
+        !harness.get_row_text(bottom).contains("Open file:"),
+        "desktop file discovery belongs in the centered picker, not the legacy bottom row"
+    );
+}
+
+/// Open-file discovery is the same bounded modal family as Quick Open: it
+/// never reallocates the workbench, remains reachable at the canonical grids,
+/// and owns outside pointer input until Escape dismisses it.
+#[test]
+fn desktop_file_picker_is_centered_modal_at_canonical_sizes() {
+    use crossterm::event::{KeyCode, KeyModifiers};
+
+    for (width, height) in [(120, 35), (80, 24), (60, 16)] {
+        let mut harness = EditorTestHarness::with_temp_project(width, height).unwrap();
+        let marker = harness.project_dir().unwrap().join("picker-marker.rs");
+        std::fs::write(&marker, "fn picker_marker() {}\n").unwrap();
+        harness.render().unwrap();
+        let before = harness.screen_to_string();
+
+        harness
+            .send_key(KeyCode::Char('o'), KeyModifiers::CONTROL)
+            .unwrap();
+        harness
+            .wait_until(|h| h.screen_to_string().contains("Open file:"))
+            .unwrap();
+        harness.render().unwrap();
+
+        let bottom = height - 1;
+        assert!(harness.get_row_text(bottom).contains("Ln"));
+        assert!(!harness.get_row_text(bottom).contains("Open file:"));
+        assert!(harness.screen_to_string().contains("picker-marker.rs"));
+
+        // The upper-left workbench cell is outside every centered card at the
+        // canonical grids. A click there must not dismiss or reach the buffer.
+        harness.mouse_click(0, 1).unwrap();
+        assert!(harness.screen_to_string().contains("Open file:"));
+
+        harness.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();
+        assert!(!harness.screen_to_string().contains("Open file:"));
+        assert_eq!(
+            harness.screen_to_string().lines().count(),
+            before.lines().count(),
+            "picker dismissal must restore the same physical grid at {width}x{height}"
+        );
+    }
 }
 
 /// A plugin command arriving after frame start waits for the next frame rather

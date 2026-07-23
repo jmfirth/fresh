@@ -208,6 +208,13 @@ function paletteCardEl(p, list){
 // bottom prompt-row input bar (a floating modal would detach it from its list)
 // and never take a scrim.
 function paletteEls(p){
+  if(p.overlay&&p.browserRect&&p.browserCells){
+    const browser=div("region pbrowser"); place(browser,p.browserRect);
+    browser.innerHTML=cellsSvg(p.browserCells,p.browserRect.w);
+    const scrim=div("modal-scrim");
+    scrim.onmousedown=e=>{ e.preventDefault(); e.stopPropagation(); sendKey({key:"Escape"}); };
+    return [scrim,browser];
+  }
   const list = p.listRect || p.outerRect;
   if(!list) return paletteInputOnlyEls(p);
   const card = paletteCardEl(p, list);

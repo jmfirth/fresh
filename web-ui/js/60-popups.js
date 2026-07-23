@@ -6,7 +6,7 @@
 // row clicks / wheel back through handle_mouse at the popup's content cells, so
 // the existing popup hit-tester resolves them (no re-implemented logic).
 function popupEl(p){
-  const el=div("popup"); place(el,p.rect);
+  const el=div("popup popup-"+p.kind+(p.focused?" focused":" unfocused")+(p.transient?" transient":"")+(p.bordered?" bordered":" borderless")); place(el,p.rect);
   if(p.title){ const t=div("popup-title"); t.textContent=p.title; el.appendChild(t); }
   if(p.description){ const d=div("popup-desc"); d.textContent=p.description; el.appendChild(d); }
   const body=div("popup-body");
@@ -28,7 +28,10 @@ function popupEl(p){
     for(let j=0;j<n;j++){ const ln=lines[start+j]; if(ln===undefined) break; const d=div("popup-line"); d.textContent=ln; body.appendChild(d); }
   }
   el.appendChild(body);
+  if(p.closeRect){ const close=div("popup-close"); close.textContent="×"; close.title="Close";
+    close.style.left=px(p.closeRect.x-p.rect.x,CW)+"px"; close.style.top=px(p.closeRect.y-p.rect.y,CH)+"px";
+    close.style.width=px(p.closeRect.w,CW)+"px"; close.style.height=px(p.closeRect.h,CH)+"px";
+    const c=rectCell(p.closeRect); close.onmousedown=e=>{e.preventDefault();e.stopPropagation();sendMouse({kind:"down",button:"left",col:c.col,row:c.row});}; el.appendChild(close); }
   el.addEventListener("wheel",e=>{ e.stopPropagation(); sendMouse({kind:e.deltaY>0?"scrolldown":"scrollup",col:cr.x+1,row:cr.y,n:Math.min(5,Math.max(1,Math.round(Math.abs(e.deltaY)/40)))}); },{passive:true});
   return el;
 }
-

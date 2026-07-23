@@ -235,13 +235,16 @@ impl FileExplorerRenderer {
             let placeholder_text = init_error
                 .map(|error| format!("Explorer unavailable\n{error}"))
                 .unwrap_or_else(|| rust_i18n::t!("explorer.loading").to_string());
-            let placeholder = Paragraph::new(placeholder_text)
+            // Transitional states begin at the same content origin as the
+            // populated tree. Centering them made the sidebar visibly jump to
+            // a different component grammar while a remote tree materialized.
+            let placeholder = Paragraph::new(format!("  {placeholder_text}"))
                 .style(
                     Style::default()
                         .fg(theme.line_number_fg)
                         .bg(theme.editor_bg),
                 )
-                .alignment(Alignment::Center);
+                .alignment(Alignment::Left);
             frame.render_widget(placeholder, layout.content);
         } else {
             let block = Block::default()

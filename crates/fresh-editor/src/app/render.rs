@@ -2276,9 +2276,81 @@ impl Editor {
         chrome: ratatui::layout::Rect,
     ) {
         let width = chrome.width;
-        let Some(prompt) = &self.active_window_mut().prompt else {
+        let Some(prompt) = self.active_window().prompt.clone() else {
             return;
         };
+
+        // Desktop file/project discovery keeps the existing FileOpenState and
+        // renderer, but mounts them in the accepted centered overlay grammar.
+        // This branch precedes the generic suggestion overlay because these
+        // prompts intentionally have a structured browser body rather than a
+        // Prompt::suggestions list.
+        if matches!(
+            prompt.prompt_type,
+            PromptType::OpenFile | PromptType::SwitchProject | PromptType::SaveFileAs
+        ) {
+            let hover_target = self.active_window().mouse_state.hover_target.clone();
+            let theme = self.theme.read().unwrap().clone();
+            let keybindings = self.keybindings.read().unwrap().clone();
+            let desktop_overlay = prompt.overlay;
+            let popup_area = if desktop_overlay {
+                let requested = Self::centered_overlay_rect(chrome, 90, 75);
+                let width = requested.width.min(96).min(chrome.width);
+                ratatui::layout::Rect::new(
+                    chrome.x + chrome.width.saturating_sub(width) / 2,
+                    requested.y,
+                    width,
+                    requested.height,
+                )
+            } else {
+                let max_height = prompt_area.y.saturating_sub(1).min(20);
+                ratatui::layout::Rect {
+                    x: prompt_area.x,
+                    y: prompt_area.y.saturating_sub(max_height),
+                    width,
+                    height: max_height,
+                }
+            };
+
+            if desktop_overlay && !self.suppress_chrome_cells {
+                crate::view::dimming::apply_dimming_excluding(
+                    frame,
+                    frame.area(),
+                    Some(popup_area),
+                );
+            }
+            let layout = {
+                let win = self.active_window_mut();
+                let Some(file_open_state) = &mut win.file_open_state else {
+                    return;
+                };
+                crate::view::ui::FileBrowserRenderer::render_with_command_row(
+                    frame,
+                    popup_area,
+                    file_open_state,
+                    &theme,
+                    &hover_target,
+                    Some(&keybindings),
+                    desktop_overlay,
+                )
+            };
+            if let Some(layout) = layout {
+                if let Some(input) = layout.input_area {
+                    StatusBarRenderer::render_prompt(frame, input, &prompt, &theme);
+                    self.active_chrome_mut().palette = Some(crate::app::types::PaletteLayout {
+                        outer: layout.popup_area,
+                        input,
+                        list: layout.list_area,
+                        selected: None,
+                        scrollbar: Some(layout.scrollbar_area),
+                        preview: None,
+                    });
+                    self.active_chrome_mut().suggestions_outer_area = Some(layout.popup_area);
+                }
+                self.active_window_mut().file_browser_layout = Some(layout);
+            }
+            return;
+        }
 
         // Overlay prompts (Live Grep, issue #1796) get a dedicated
         // centred floating frame instead of the bottom-anchored popup.
@@ -2286,39 +2358,6 @@ impl Editor {
         // overlaps the dock column.
         if prompt.overlay {
             self.render_overlay_prompt(frame, chrome);
-            return;
-        }
-
-        if matches!(
-            prompt.prompt_type,
-            PromptType::OpenFile | PromptType::SwitchProject | PromptType::SaveFileAs
-        ) {
-            let hover_target = self.active_window().mouse_state.hover_target.clone();
-            let theme = self.theme.read().unwrap().clone();
-            let keybindings = self.keybindings.read().unwrap();
-            let kb_clone = keybindings.clone();
-            drop(keybindings);
-            let max_height = prompt_area.y.saturating_sub(1).min(20);
-            let popup_area = ratatui::layout::Rect {
-                // Anchor to the prompt line's x (right of a left dock,
-                // if any) so the picker never overlaps the dock column.
-                x: prompt_area.x,
-                y: prompt_area.y.saturating_sub(max_height),
-                width,
-                height: max_height,
-            };
-            let __win = self.active_window_mut();
-            let Some(file_open_state) = &mut __win.file_open_state else {
-                return;
-            };
-            __win.file_browser_layout = crate::view::ui::FileBrowserRenderer::render(
-                frame,
-                popup_area,
-                file_open_state,
-                &theme,
-                &hover_target,
-                Some(&kb_clone),
-            );
             return;
         }
 
@@ -3872,7 +3911,10 @@ impl Editor {
         let mut lines = Vec::new();
         for (idx, label) in items.iter().enumerate() {
             let style = if idx == core.highlighted {
-                Style::default().fg(highlight_fg).bg(highlight_bg)
+                Style::default()
+                    .fg(highlight_fg)
+                    .bg(highlight_bg)
+                    .add_modifier(ratatui::style::Modifier::BOLD)
             } else {
                 Style::default().fg(dropdown_fg).bg(dropdown_bg)
             };

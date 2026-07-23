@@ -4225,11 +4225,9 @@ fn test_file_explorer_shows_placeholder_during_slow_build() {
     let workdir = harness.temp_dir_path().unwrap().to_path_buf();
     fs::write(workdir.join("landed_marker.txt"), "hello\n").unwrap();
 
-    // The explorer panel draws a bordered box whose top-left corner sits at
-    // column 0; nothing else paints a `┌` at the start of a line, so it's a
-    // reliable, locale-independent "the sidebar is on screen" signal.
-    let panel_drawn =
-        |h: &EditorTestHarness| h.screen_to_string().lines().any(|l| l.starts_with('┌'));
+    // Desktop chrome is an open, continuous sidebar rather than the legacy
+    // boxed panel. Its stable title row is the public visible witness.
+    let panel_drawn = |h: &EditorTestHarness| h.screen_to_string().contains("File Explorer");
 
     // Sanity: the explorer starts hidden (no sidebar panel).
     harness.render().unwrap();
@@ -4260,11 +4258,11 @@ fn test_file_explorer_shows_placeholder_during_slow_build() {
         "the loading placeholder must say it is loading; \
          screen:\n{placeholder_frame}"
     );
-    // The chrome row (panel title + top border) is already final: record it
+    // The chrome row (panel title + shared divider) is already final: record it
     // now and compare after the build lands.
     let chrome_row = |s: &str| {
         s.lines()
-            .find(|l| l.starts_with('┌'))
+            .find(|l| l.contains("File Explorer"))
             .map(str::to_string)
             .unwrap_or_default()
     };

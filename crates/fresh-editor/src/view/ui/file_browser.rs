@@ -43,6 +43,22 @@ impl FileBrowserRenderer {
         hover_target: &Option<crate::app::HoverTarget>,
         keybindings: Option<&crate::input::keybindings::KeybindingResolver>,
     ) -> Option<FileBrowserLayout> {
+        Self::render_with_command_row(frame, area, state, theme, hover_target, keybindings, false)
+    }
+
+    /// Render the browser inside the desktop picker grammar.  The optional
+    /// command band belongs to the same outer frame as navigation and results;
+    /// its exact rect is returned for the prompt renderer and web scene.
+    #[allow(clippy::too_many_arguments)]
+    pub fn render_with_command_row(
+        frame: &mut Frame,
+        area: Rect,
+        state: &mut FileOpenState,
+        theme: &crate::view::theme::Theme,
+        hover_target: &Option<crate::app::HoverTarget>,
+        keybindings: Option<&crate::input::keybindings::KeybindingResolver>,
+        command_row: bool,
+    ) -> Option<FileBrowserLayout> {
         if area.height < 5 || area.width < 20 {
             return None;
         }
@@ -91,16 +107,47 @@ impl FileBrowserRenderer {
             return None;
         }
 
-        // Layout: Navigation (2-3 rows) | Header (1 row) | File list (remaining) | Scrollbar (1 col)
+        // Layout: optional command + separator | navigation | header | files.
+        // All child rectangles derive from this one painted outer block.
+        let command_height = u16::from(command_row);
+        let separator_height = u16::from(command_row);
         let nav_height = 2u16; // Navigation shortcuts section
         let header_height = 1u16;
         let scrollbar_width = 1u16;
 
         let content_width = inner_area.width.saturating_sub(scrollbar_width);
-        let list_height = inner_area.height.saturating_sub(nav_height + header_height);
+        let browser_y = inner_area
+            .y
+            .saturating_add(command_height + separator_height);
+        let list_height = inner_area
+            .height
+            .saturating_sub(command_height + separator_height + nav_height + header_height);
+
+        let input_area = command_row.then_some(Rect::new(
+            inner_area.x,
+            inner_area.y,
+            inner_area.width,
+            command_height,
+        ));
+        if command_row {
+            let separator = Paragraph::new("─".repeat(inner_area.width as usize)).style(
+                Style::default()
+                    .fg(theme.popup_border_fg)
+                    .bg(theme.popup_bg),
+            );
+            frame.render_widget(
+                separator,
+                Rect::new(
+                    inner_area.x,
+                    inner_area.y + command_height,
+                    inner_area.width,
+                    1,
+                ),
+            );
+        }
 
         // Navigation area
-        let nav_area = Rect::new(inner_area.x, inner_area.y, content_width, nav_height);
+        let nav_area = Rect::new(inner_area.x, browser_y, content_width, nav_height);
 
         // Header area
         let header_area = Rect::new(
@@ -148,6 +195,7 @@ impl FileBrowserRenderer {
 
         Some(FileBrowserLayout {
             popup_area: area,
+            input_area,
             nav_area,
             header_area,
             list_area,
@@ -674,6 +722,8 @@ fn fit_header_to_col_width(header: &str, col_width: usize) -> String {
 pub struct FileBrowserLayout {
     /// The overall popup area (including borders)
     pub popup_area: Rect,
+    /// Desktop-only prompt row inside the shared picker frame.
+    pub input_area: Option<Rect>,
     /// Navigation shortcuts area
     pub nav_area: Rect,
     /// Column headers area

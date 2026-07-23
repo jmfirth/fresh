@@ -223,6 +223,75 @@ fn web_scene_and_tui_cells_agree() {
 }
 
 #[test]
+fn transient_surface_scene_uses_the_painted_native_geometry() {
+    let cols = 120;
+    let rows = 35;
+    let mut ed =
+        build_editor(cols, rows, &[manifest_file("src/view/scene.rs")]).expect("build editor");
+    settle(&mut ed);
+
+    // Open File is a centered desktop picker. The bridge ships the same outer
+    // cells and input/list rects that native paint and hit testing cached.
+    apply_step(&mut ed, &json!({"action": "open"}));
+    settle(&mut ed);
+    let scene = scene_value(&mut ed, cols, rows);
+    let palette = &scene["regions"]["palette"];
+    assert_eq!(palette["overlay"], true);
+    assert_eq!(palette["outerRect"], palette["browserRect"]);
+    let outer = &palette["outerRect"];
+    let input = &palette["inputRect"];
+    let list = &palette["listRect"];
+    let inside = |child: &Value| {
+        child["x"].as_u64().unwrap() >= outer["x"].as_u64().unwrap()
+            && child["y"].as_u64().unwrap() >= outer["y"].as_u64().unwrap()
+            && child["x"].as_u64().unwrap() + child["w"].as_u64().unwrap()
+                <= outer["x"].as_u64().unwrap() + outer["w"].as_u64().unwrap()
+            && child["y"].as_u64().unwrap() + child["h"].as_u64().unwrap()
+                <= outer["y"].as_u64().unwrap() + outer["h"].as_u64().unwrap()
+    };
+    assert!(inside(input));
+    assert!(inside(list));
+    assert!(render_tui_cells(&mut ed, cols, rows).contains("Open file:"));
+    apply_step(&mut ed, &json!({"key": "Escape"}));
+
+    // Explorer context menus export the clamped painted box and one exact
+    // action rect per row; the browser does not reconstruct width or offsets.
+    open_explorer(&mut ed);
+    let scene = scene_value(&mut ed, cols, rows);
+    let explorer = &scene["regions"]["fileExplorer"]["rect"];
+    apply_step(
+        &mut ed,
+        &json!({
+            "kind": "down",
+            "button": "right",
+            "col": explorer["x"].as_u64().unwrap() + 1,
+            "row": explorer["y"].as_u64().unwrap() + 2
+        }),
+    );
+    let scene = scene_value(&mut ed, cols, rows);
+    let menu = &scene["regions"]["contextMenu"];
+    let menu_rect = &menu["rect"];
+    let items = menu["items"].as_array().expect("context menu items");
+    assert!(!items.is_empty());
+    for (index, item) in items.iter().enumerate() {
+        assert_eq!(item["selected"], index == 0);
+        assert_eq!(
+            item["rect"]["x"].as_u64().unwrap(),
+            menu_rect["x"].as_u64().unwrap() + 1
+        );
+        assert_eq!(
+            item["rect"]["y"].as_u64().unwrap(),
+            menu_rect["y"].as_u64().unwrap() + 1 + index as u64
+        );
+        assert_eq!(
+            item["rect"]["w"].as_u64().unwrap(),
+            menu_rect["w"].as_u64().unwrap() - 2
+        );
+        assert_eq!(item["rect"]["h"].as_u64().unwrap(), 1);
+    }
+}
+
+#[test]
 fn web_status_semantics_and_clicks_stay_inside_bar_with_oversized_right_survivor() {
     let cols = 30;
     let rows = 8;

@@ -798,11 +798,11 @@ function auxModalEls(m){
 // editor's hit-test resolves to that item (`item_idx = row - y - 1`).
 function contextMenuEl(cm){
   const el=div("region ctxmenu");
-  el.style.left=px(cm.x,CW)+"px"; el.style.top=px(cm.y,CH)+"px";
-  cm.items.forEach((label,i)=>{
-    const row=div("ctxitem"+(i===cm.highlighted?" sel":""));
-    row.textContent=label;
-    const cell={col:cm.x+1,row:cm.y+1+i};
+  place(el,cm.rect);
+  cm.items.forEach((item,i)=>{
+    const row=div("ctxitem"+(item.selected?" sel":""));
+    row.textContent=item.label;
+    const cell=rectCell(item.rect);
     row.onmousedown=e=>{ e.preventDefault(); e.stopPropagation(); sendMouse({kind:"down",button:"left",col:cell.col,row:cell.row}); };
     row.onmouseenter=()=>sendMouse({kind:"moved",col:cell.col,row:cell.row});
     el.appendChild(row);
@@ -889,4 +889,3 @@ function widgetSurfaceEls(s){
   out.push(el);
   return out;
 }
-

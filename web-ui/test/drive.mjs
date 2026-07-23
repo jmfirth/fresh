@@ -150,6 +150,18 @@ check('typing filtered the real suggestion list', sp2.regions.palette && sp2.reg
 await page.keyboard.press('Escape'); await page.waitForTimeout(150);
 check('Escape closed the palette', !(await scene(page)).regions.palette);
 
+console.log('\n[file/project discovery = centered native-geometry picker]');
+await page.request.post(URL + '/action', { data: { action: 'open' } });
+await page.waitForFunction(() => { const p=window.fresh.scene.regions.palette; return p&&p.promptType==='openfile'&&p.browserRect; }, { timeout: 6000 }).catch(() => {});
+const fbp=(await scene(page)).regions.palette;
+check('Open File uses the centered overlay contract', !!fbp&&fbp.overlay===true&&!!fbp.browserRect);
+check('file-browser cells consume the exact cached outer rect', JSON.stringify(fbp.outerRect)===JSON.stringify(fbp.browserRect));
+check('file-browser overlay is one bounded .pbrowser surface', (await page.locator('.pbrowser').count())===1);
+check('persistent status remains visible behind file discovery', (await page.locator('.statusbar').count())===1);
+await page.screenshot({ path: `${SHOTS}/23b-native-file-picker.png` });
+await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+check('Escape closes file discovery', !(await scene(page)).regions.palette);
+
 console.log('\n[popups = native HTML from the popup model, NOT cells]');
 await page.locator('body').click();
 await page.locator('.statusbar .seg[data-name="remote"]').first().click();   // opens the Remote indicator popup
@@ -159,9 +171,14 @@ check('editor reports a popup', (pv.regions.popups || []).length >= 1, 'popups='
 check('popup rendered as native .popup', (await page.locator('.popup').count()) >= 1);
 check('popup has native rows (.popup-row)', (await page.locator('.popup .popup-row').count()) >= 1);
 check('NO svg/cells inside the popup', (await page.locator('.popup svg').count()) === 0);
+const pp=pv.regions.popups[0];
+check('popup exports focus, boundary, and exact close geometry', pp.focused===true&&pp.bordered===true&&!!pp.closeRect, JSON.stringify(pp));
+const pcBox=await page.locator('.popup-close').boundingBox();
+const pcExpected=await page.evaluate(r=>{const m=window.fresh.metrics;return{x:m.ax+r.x*m.cw,y:m.ay+r.y*m.ch,w:r.w*m.cw,h:r.h*m.ch};},pp.closeRect);
+check('native popup close action occupies the exported cell rect', !!pcBox&&Math.abs(pcBox.x-pcExpected.x)<=2&&Math.abs(pcBox.y-pcExpected.y)<=2&&Math.abs(pcBox.width-pcExpected.w)<=2&&Math.abs(pcBox.height-pcExpected.h)<=2, JSON.stringify({box:pcBox,expected:pcExpected}));
 await page.screenshot({ path: `${SHOTS}/24-native-popup.png` });
-await page.keyboard.press('Escape'); await page.waitForTimeout(150);
-check('Escape closed the popup', ((await scene(page)).regions.popups || []).length === 0);
+await page.locator('.popup-close').click(); await page.waitForTimeout(150);
+check('exported close action closed the popup', ((await scene(page)).regions.popups || []).length === 0);
 
 console.log('\n[edit through the real pipeline]');
 // Click the center of pane 0's content rect (robust against a file explorer
@@ -187,6 +204,18 @@ await page.waitForFunction(() => { const fe = window.fresh.scene.regions.fileExp
 const fx = await scene(page);
 check('file explorer is a native tree in the scene', !!(fx.regions.fileExplorer && fx.regions.fileExplorer.rows.length > 0), 'rows=' + ((fx.regions.fileExplorer && fx.regions.fileExplorer.rows.length) || 0));
 check('explorer rendered as native .fx-row', (await page.locator('.fileexplorer .fx-row').count()) >= 1);
+await page.locator('.fileexplorer .fx-row').first().click({button:'right'});
+await page.waitForFunction(() => !!window.fresh.scene.regions.contextMenu, { timeout: 4000 }).catch(() => {});
+const cm=(await scene(page)).regions.contextMenu;
+check('explorer context menu exports its exact clamped box', !!cm&&!!cm.rect&&cm.rect.w>0&&cm.rect.h===cm.items.length+2);
+check('every context action exports one exact painted row rect', !!cm&&cm.items.every((it,i)=>
+  it.rect.x===cm.rect.x+1&&it.rect.y===cm.rect.y+1+i&&it.rect.w===cm.rect.w-2&&it.rect.h===1));
+check('context menu renders as one native anchored surface', (await page.locator('.ctxmenu').count())===1);
+const cmm=await page.evaluate(() => window.fresh.metrics), cmSecond=cm.items[Math.min(1,cm.items.length-1)].rect;
+await page.mouse.move(gx(cmm,cmSecond.x+0.5),gy(cmm,cmSecond.y+0.5)); await page.waitForTimeout(150);
+check('hover selection routes through the exported action rect', (await scene(page)).regions.contextMenu.highlighted===Math.min(1,cm.items.length-1));
+await page.mouse.click(gx(cmm,cm.rect.x+cm.rect.w+2),gy(cmm,cm.rect.y)); await page.waitForTimeout(150);
+check('outside click dismisses explorer context menu', !(await scene(page)).regions.contextMenu);
 // The explorer chrome must not be drawn from buffer CELLS (svg.cells). Decorative
 // file-type/folder icons are legitimate inline-SVG chrome (class "ficon"), so this
 // targets the buffer-cell class specifically rather than all SVG.
@@ -678,10 +707,9 @@ await page.waitForTimeout(800);
 const mf1 = await page.evaluate(() => window.fresh.frames);
 check('idle mousemove over an unchanged buffer pushes (almost) no frames', mf1 - mf0 <= 3, `frames ${mf0}->${mf1}`);
 
-console.log('\n[Open File prompt: input line surfaced at the bottom (cell browser stays in the pane)]');
-// Action::Open starts an OpenFile prompt whose file browser is drawn into the
-// PANE cells; the prompt's input line must still project so the web has a path
-// box to type into (the TUI draws it on the bottom prompt row).
+console.log('\n[Open File prompt: one centered browser owns input and results geometry]');
+// Action::Open starts an OpenFile prompt whose complete browser (including the
+// command row) is painted into one centered, core-owned rectangle.
 await page.keyboard.press('Escape'); await page.waitForTimeout(120);
 await page.request.post(URL + '/action', { data: { action: 'open' } });
 await page.waitForFunction(() => !!window.fresh.scene.regions.palette, { timeout: 5000 }).catch(() => {});
@@ -690,12 +718,13 @@ await page.waitForFunction(() => (window.fresh.scene.regions.palette || {}).quer
 const op = (await scene(page)).regions.palette;
 check('Open File projects a palette (scene.regions.palette non-null)', !!op && op.promptType === 'openfile', JSON.stringify(op && { q: op.query, t: op.promptType }));
 check('Open File input bar shows the typed path', !!op && op.query === 'src/', op && op.query);
-check('Open File has NO native suggestion list (browser is in the pane cells)', !!op && op.listRect == null && op.outerRect == null, JSON.stringify(op && { l: op.listRect, o: op.outerRect }));
-check('Open File renders a native input-only bar', (await page.locator('.palette.input-only .pinput').count()) >= 1);
-check('Open File does NOT render a suggestion list', (await page.locator('.palette .plist').count()) === 0);
-const opBox = await page.locator('.palette').boundingBox();
-const opGridBottom = await page.evaluate(() => { const m = window.fresh.metrics; return m.ay + window.fresh.scene.h * m.ch; });
-check('Open File input bar hugs the bottom of the cell grid (TUI prompt row)', !!opBox && Math.abs((opBox.y + opBox.height) - opGridBottom) <= 3, `bottom=${opBox && (opBox.y + opBox.height)} grid=${opGridBottom}`);
+check('Open File exports one outer/browser geometry authority', !!op && op.overlay === true && JSON.stringify(op.outerRect) === JSON.stringify(op.browserRect), JSON.stringify(op && { overlay: op.overlay, b: op.browserRect, o: op.outerRect }));
+check('Open File exports input and result rows inside its browser', !!op && !!op.inputRect && !!op.listRect && op.inputRect.y >= op.browserRect.y && op.listRect.y >= op.inputRect.y + op.inputRect.h && op.listRect.y + op.listRect.h <= op.browserRect.y + op.browserRect.h, JSON.stringify(op && { b: op.browserRect, i: op.inputRect, l: op.listRect }));
+check('Open File renders one bounded cell browser', (await page.locator('.pbrowser').count()) === 1);
+check('Open File does not duplicate the picker as a native palette', (await page.locator('.palette').count()) === 0);
+const opBox = await page.locator('.pbrowser').boundingBox();
+const opExpected = await page.evaluate(r => { const m=window.fresh.metrics; return { x:m.ax+r.x*m.cw, y:m.ay+r.y*m.ch, w:r.w*m.cw, h:r.h*m.ch }; }, op.browserRect);
+check('Open File browser pixels match the exported cell rect', !!opBox && Math.abs(opBox.x-opExpected.x)<=1 && Math.abs(opBox.y-opExpected.y)<=1 && Math.abs(opBox.width-opExpected.w)<=1 && Math.abs(opBox.height-opExpected.h)<=1, JSON.stringify({ box: opBox, expected: opExpected }));
 await page.screenshot({ path: `${SHOTS}/33-openfile-prompt.png` });
 await page.keyboard.press('Escape'); await page.waitForTimeout(150);
 check('Escape closed the Open File prompt', !(await scene(page)).regions.palette);
