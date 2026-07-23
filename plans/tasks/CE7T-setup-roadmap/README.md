@@ -4,6 +4,10 @@ title: Setup roadmap
 status: active
 priority: P0
 complexity: medium
+blocked_by:
+- NKV6
+- 2V42
+- 3X38
 touches:
 - AGENTS.md
 - ORCHESTRATOR.md
