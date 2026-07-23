@@ -209,6 +209,22 @@ The path must be the assigned worktree, not the main checkout, and the branch mu
 
 Worktrees isolate source and Cargo build state only when they use distinct directories. Agents must not write generated output into the main checkout or another worktree.
 
+### Reviewer isolation gate
+
+An independent reviewer never runs commands in the author's worktree. Before
+review, create a separate detached worktree at the exact source/evidence commit
+and report that review path. The author's path may be supplied only to identify
+the commit or inspect already-committed artifacts; it is not the review working
+directory.
+
+This includes read-looking validation commands: snapshot generators, test
+cleanup, formatter/build scripts, and harness teardown can write, stage, or
+delete files. A reviewer must never clean, restore, stage, regenerate, or remove
+anything in an author worktree. If unexpected changes appear in the detached
+review tree, stop and report their exact paths before cleanup. Remove only the
+reviewer's own detached worktree after its status is clean or its generated
+state has been explicitly adjudicated by the orchestrator.
+
 ## UI-specific review standard
 
 A UI diff is not accepted merely because it compiles or updates snapshots. Review it at four levels:
