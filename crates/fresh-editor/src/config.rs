@@ -1130,6 +1130,14 @@ pub struct EditorConfig {
     #[schemars(extend("x-section" = "Display"))]
     pub show_menu_bar: bool,
 
+    /// Temporary rollback opt-out for the desktop shell composition.
+    ///
+    /// Desktop is the product/default. This flag and its legacy witnesses are
+    /// migration scaffolding and must be deleted at daily-driver cutover (#3BDF).
+    #[serde(default = "default_false")]
+    #[schemars(extend("x-section" = "Display"))]
+    pub legacy_shell: bool,
+
     /// Enable the wave-animation screensaver. When the editor has been
     /// idle (no key or mouse input) for `screensaver_idle_minutes`, a
     /// decorative wave washes over the screen until you press a key or
@@ -1877,6 +1885,7 @@ impl Default for EditorConfig {
             quick_suggestions_delay_ms: default_quick_suggestions_delay(),
             suggest_on_trigger_characters: true,
             show_menu_bar: true,
+            legacy_shell: false,
             screensaver_enabled: false,
             screensaver_idle_minutes: default_screensaver_idle_minutes(),
             menu_bar_mnemonics: true,

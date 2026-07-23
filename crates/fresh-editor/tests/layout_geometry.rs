@@ -756,8 +756,8 @@ fn plugin_prompt_suggestion_edges_relayout_and_render_status_rows() {
         })
         .unwrap();
     harness.render().unwrap();
-    assert!(harness.get_row_text(bottom).contains("Plugin find:"));
-    assert!(harness.get_row_text(bottom - 1).contains("Ln"));
+    assert!(harness.get_row_text(bottom - 1).contains("Plugin find:"));
+    assert!(harness.get_row_text(bottom).contains("Ln"));
 
     harness
         .editor_mut()
@@ -776,7 +776,7 @@ fn plugin_prompt_suggestion_edges_relayout_and_render_status_rows() {
         .unwrap();
     harness.render().unwrap();
     harness.assert_screen_contains("one result");
-    assert!(!harness.get_row_text(bottom - 1).contains("Ln"));
+    assert!(harness.get_row_text(bottom).contains("Ln"));
 
     harness
         .editor_mut()
@@ -786,7 +786,8 @@ fn plugin_prompt_suggestion_edges_relayout_and_render_status_rows() {
         })
         .unwrap();
     harness.render().unwrap();
-    assert!(harness.get_row_text(bottom - 1).contains("Ln"));
+    assert!(harness.get_row_text(bottom - 1).contains("Plugin find:"));
+    assert!(harness.get_row_text(bottom).contains("Ln"));
 
     harness
         .editor_mut()

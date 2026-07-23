@@ -22,6 +22,18 @@ pub struct ShellLayoutSnapshot {
     pub prompt_line: Option<Rect>,
 }
 
+/// Test-facing copy of one split's complete one-row tab/control geometry.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SplitTabGeometrySnapshot {
+    pub bar: Rect,
+    pub tabs: Vec<(Rect, Rect)>,
+    pub left_scroll: Option<Rect>,
+    pub right_scroll: Option<Rect>,
+    pub new_tab: Option<Rect>,
+    pub maximize_split: Option<Rect>,
+    pub close_split: Option<Rect>,
+}
+
 impl From<crate::view::ui::ShellLayout> for ShellLayoutSnapshot {
     fn from(layout: crate::view::ui::ShellLayout) -> Self {
         Self {
@@ -114,11 +126,24 @@ impl ViewLineMapping {
 /// Fields: (popup_index, rect, inner_rect, scroll_offset, num_items, scrollbar_rect, total_lines)
 pub(crate) type PopupAreaLayout = (usize, Rect, Rect, usize, usize, Option<Rect>, usize);
 
+/// Authoritative geometry of a centered command/picker surface. Rendering,
+/// native-web projection, and pointer routing consume this one cached value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct PaletteLayout {
+    pub outer: Rect,
+    pub input: Rect,
+    pub list: Rect,
+    pub selected: Option<Rect>,
+    pub scrollbar: Option<Rect>,
+    pub preview: Option<Rect>,
+}
+
 /// Component-specific editor-chrome hit geometry (status segments, menu items,
 /// prompt overlays, popups) plus the screen-indexed cell-theme map. Complete
 /// outer-shell composition and content geometry live on [`WindowLayoutCache`].
 #[derive(Debug, Clone, Default)]
 pub(crate) struct ChromeLayout {
+    pub palette: Option<PaletteLayout>,
     /// Popup areas for mouse hit testing
     /// scrollbar_rect is Some if popup has a scrollbar
     pub popup_areas: Vec<PopupAreaLayout>,

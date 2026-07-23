@@ -764,6 +764,23 @@ fn render_split_tab_bar(
             }
         })
         .collect();
+    // Split controls own a stable trailing rail; tabs, overflow, and the new-tab
+    // action are laid out only in the remaining row, so no painted control can
+    // overlap a tab hit target.
+    let show_maximize_btn = has_multiple_splits || is_maximized;
+    let show_close_btn = has_multiple_splits && !is_maximized;
+    let controls_width = match (show_maximize_btn, show_close_btn) {
+        (true, true) => 5,
+        (true, false) | (false, true) => 3,
+        (false, false) => 0,
+    };
+    let tabs_rect = Rect::new(
+        layout.tabs_rect.x,
+        layout.tabs_rect.y,
+        layout.tabs_rect.width.saturating_sub(controls_width),
+        layout.tabs_rect.height,
+    );
+
     // Render tabs for this split and collect hit areas. The tab bar records its
     // theme-key runs into a local vec as it paints; apply them to the per-cell
     // map afterward (the map isn't borrowed here).
@@ -772,7 +789,7 @@ fn render_split_tab_bar(
         let mut rec = crate::app::types::CellThemeRecorder::new(&mut tab_runs);
         TabsRenderer::render_for_split(
             buf,
-            layout.tabs_rect,
+            tabs_rect,
             split_buffers,
             buffers,
             buffer_metadata,
@@ -796,8 +813,6 @@ fn render_split_tab_bar(
     // Split control buttons at the right side of the tabs row.
     //   Maximize/unmaximize: shown when multiple splits exist OR maximized.
     //   Close: shown when multiple splits exist AND not maximized.
-    let show_maximize_btn = has_multiple_splits || is_maximized;
-    let show_close_btn = has_multiple_splits && !is_maximized;
     if !show_maximize_btn && !show_close_btn {
         return;
     }

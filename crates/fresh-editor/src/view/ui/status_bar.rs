@@ -1575,6 +1575,40 @@ impl StatusBarRenderer {
         }
     }
 
+    /// Desktop collision priority. Configuration continues to own ordering;
+    /// this score decides only which right-side segments disappear under
+    /// pressure, so a low-value hint cannot evict connection/diagnostic state
+    /// merely because the user placed it earlier in the list.
+    fn collision_priority(kind: ElementKind) -> u8 {
+        match kind {
+            ElementKind::Palette => 0,
+            ElementKind::Clock => 1,
+            ElementKind::LineEnding | ElementKind::Encoding => 2,
+            ElementKind::Language | ElementKind::Normal => 3,
+            ElementKind::Custom => 4,
+            ElementKind::Lsp
+            | ElementKind::WarningBadge
+            | ElementKind::Update
+            | ElementKind::Messages
+            | ElementKind::ReadOnly
+            | ElementKind::RemoteDisconnected
+            | ElementKind::RemoteIndicator(_)
+            | ElementKind::WorkspaceTrust(_) => 5,
+        }
+    }
+
+    fn lowest_priority_right_index(
+        items: &[(Vec<Span<'static>>, usize, ElementKind, Option<String>)],
+    ) -> Option<usize> {
+        items
+            .iter()
+            .enumerate()
+            .min_by_key(|(index, (_, _, kind, _))| {
+                (Self::collision_priority(*kind), std::cmp::Reverse(*index))
+            })
+            .map(|(index, _)| index)
+    }
+
     /// Record an element's screen area for click/hover dispatch. Clickable
     /// built-ins land in the generic `clickable` list keyed by their
     /// `StatusBarClickable` id; plugin tokens (`ElementKind::Custom` carrying a
@@ -1761,10 +1795,9 @@ impl StatusBarRenderer {
         // cursor position aren't truncated to a single character on narrow
         // terminals (regression originally reported as
         // `t  LF  ASCII  Markdown ...`).  Drop low-priority right elements
-        // (configured right-most first) until the remaining right side fits
-        // alongside that minimum left budget.  We never drop the *first*
-        // right element so the user keeps at least one piece of right-side
-        // status if any was configured.
+        // (lowest semantic priority first) until the remaining right side fits
+        // alongside that minimum left budget. Surviving items retain their
+        // exact configured order. We always keep one right-side segment.
         let total_right_width: usize = right_items.iter().map(|(_, w, _, _)| *w).sum::<usize>()
             + separator_width * right_items.len().saturating_sub(1);
         let left_min_target = available_width
@@ -1775,14 +1808,11 @@ impl StatusBarRenderer {
         if total_right_width > right_budget && right_items.len() > 1 {
             let mut current = total_right_width;
             while current > right_budget && right_items.len() > 1 {
-                if let Some(dropped) = right_items.pop() {
-                    current = current.saturating_sub(dropped.1);
-                    // Also remove the separator that preceded the dropped
-                    // element (always present since we never drop the first)
-                    current = current.saturating_sub(separator_width);
-                } else {
-                    break;
-                }
+                let drop_index = Self::lowest_priority_right_index(&right_items)
+                    .expect("non-empty right-side status items");
+                let dropped = right_items.remove(drop_index);
+                current = current.saturating_sub(dropped.1);
+                current = current.saturating_sub(separator_width);
             }
         }
 
@@ -2667,6 +2697,39 @@ mod tests {
         .expect("theme should parse");
         assert_ne!(theme.status_separator_fg, theme.status_bar_fg);
         assert_ne!(theme.status_separator_bg, theme.status_bar_bg);
+    }
+
+    #[test]
+    fn desktop_collision_drops_low_value_items_without_reordering_survivors() {
+        let item = |kind| (Vec::<Span<'static>>::new(), 4, kind, None);
+        let mut items = vec![
+            item(ElementKind::Lsp),
+            item(ElementKind::Palette),
+            item(ElementKind::Encoding),
+            item(ElementKind::WarningBadge),
+            item(ElementKind::Clock),
+        ];
+
+        for _ in 0..3 {
+            let index = StatusBarRenderer::lowest_priority_right_index(&items).unwrap();
+            items.remove(index);
+        }
+
+        assert_eq!(
+            items
+                .iter()
+                .map(|(_, _, kind, _)| *kind)
+                .collect::<Vec<_>>(),
+            vec![ElementKind::Lsp, ElementKind::WarningBadge],
+            "critical survivors retain their configured relative order"
+        );
+
+        let tied = vec![item(ElementKind::Encoding), item(ElementKind::LineEnding)];
+        assert_eq!(
+            StatusBarRenderer::lowest_priority_right_index(&tied),
+            Some(1),
+            "equal-priority pressure drops the rightmost item first so earlier configured order is stable"
+        );
     }
 
     #[test]

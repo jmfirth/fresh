@@ -860,6 +860,8 @@ pub struct Window {
     /// Per-window chrome toggles. Each window can independently show
     /// or hide its menu bar / tab bar / status bar / prompt line.
     pub menu_bar_visible: bool,
+    /// Temporary old-shell rollback switch; desktop is the default product.
+    pub(crate) legacy_shell: bool,
     pub menu_bar_auto_shown: bool,
     pub tab_bar_visible: bool,
     pub status_bar_visible: bool,
@@ -2114,6 +2116,7 @@ impl Window {
             mouse_cursor_position: None,
             gpm_active: false,
             menu_bar_visible: resources.config.editor.show_menu_bar,
+            legacy_shell: resources.config.editor.legacy_shell,
             menu_bar_auto_shown: false,
             tab_bar_visible: resources.config.editor.show_tab_bar,
             status_bar_visible: resources.config.editor.show_status_bar,

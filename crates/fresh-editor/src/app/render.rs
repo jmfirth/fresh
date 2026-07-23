@@ -150,9 +150,23 @@ impl Editor {
         let dock_area = shell_layout.dock;
         let chrome_area = shell_layout.shell;
         let editor_content_area = shell_layout.workbench;
-        let file_explorer_layout = shell_layout.file_explorer.map(|outer| {
-            crate::view::ui::FileExplorerLayout::new(outer, self.active_window().file_explorer_side)
-        });
+        let file_explorer_layout =
+            shell_layout
+                .file_explorer
+                .map(|outer| match shell_layout.presentation {
+                    crate::view::ui::ShellPresentation::Desktop => {
+                        crate::view::ui::FileExplorerLayout::desktop(
+                            outer,
+                            self.active_window().file_explorer_side,
+                        )
+                    }
+                    crate::view::ui::ShellPresentation::Legacy => {
+                        crate::view::ui::FileExplorerLayout::new(
+                            outer,
+                            self.active_window().file_explorer_side,
+                        )
+                    }
+                });
 
         // Plugin commands drained below may change chrome-row visibility after
         // the workbench/dock/explorer choice is fixed for this frame. Start
@@ -761,6 +775,7 @@ impl Editor {
         // Initialize popup/suggestion layout state (rendered after status bar below)
         self.active_chrome_mut().suggestions_area = None;
         self.active_chrome_mut().suggestions_outer_area = None;
+        self.active_chrome_mut().palette = None;
         self.active_chrome_mut().prompt_results_area = None;
         self.active_chrome_mut().prompt_preview_area = None;
         self.active_window_mut().file_browser_layout = None;
@@ -782,8 +797,8 @@ impl Editor {
         let theme = self.theme.read().unwrap().clone();
         let keybindings_cloned = self.keybindings.read().unwrap().clone(); // Clone the keybindings
 
-        // Status bar (hidden when toggled off, or when a suggestions/file-
-        // browser popup covers the bottom row).
+        // Status bar. Desktop presentation keeps this anchor persistent;
+        // legacy presentation retains its popup/visibility suppression.
         self.render_status_bar_row(
             frame,
             painted_shell_layout.status_bar.unwrap_or_default(),
@@ -1710,8 +1725,12 @@ impl Editor {
         // Get update availability info
         let update_available = self.latest_version().map(|v| v.to_string());
 
-        // Render status bar (hidden when toggled off, or when suggestions/file browser popup is shown)
-        if self.active_window().status_bar_visible && !has_suggestions && !has_file_browser {
+        let status_visible = if self.active_window().legacy_shell {
+            self.active_window().status_bar_visible && !has_suggestions && !has_file_browser
+        } else {
+            true
+        };
+        if status_visible {
             // Get warning level for colored indicator (respects config setting)
             // LSP warning level is scoped to the current buffer's language
             let (warning_level, general_warning_count) =
@@ -3100,9 +3119,25 @@ impl Editor {
         use ratatui::text::{Line, Span};
         use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 
-        // Compute the overlay rect via the same percentage logic the
-        // popup engine uses. 90% × 90% of the terminal, centred.
-        let overlay_rect = Self::centered_overlay_rect(area, 90, 90);
+        // Quick Open is the compact desktop command surface; Live Grep keeps
+        // its larger results/preview composition. Both clamp on every edge.
+        let overlay_rect = if self
+            .active_window()
+            .prompt
+            .as_ref()
+            .is_some_and(|prompt| prompt.prompt_type == PromptType::QuickOpen)
+        {
+            let mut rect = Self::centered_overlay_rect(area, 100, 50);
+            let bounded_width = rect.width.min(60);
+            let bounded_height = rect.height.clamp(8, 16);
+            rect.x = area.x + area.width.saturating_sub(bounded_width) / 2;
+            rect.y = area.y + area.height.saturating_sub(bounded_height) / 2;
+            rect.width = bounded_width;
+            rect.height = bounded_height;
+            rect
+        } else {
+            Self::centered_overlay_rect(area, 90, 90)
+        };
 
         // Snapshot view-relevant state before any mutable borrows.
         let theme = self.theme.read().unwrap().clone();
@@ -3194,57 +3229,64 @@ impl Editor {
             frame.render_widget(Clear, overlay_rect);
         }
         let default_title: Vec<fresh_core::api::StyledText> = {
-            // Mirrors `updateOverlayTitle` in live_grep.ts (kept in
-            // sync deliberately so a Resume-replay overlay and a
-            // freshly-opened plugin overlay look identical). The
-            // input row's prefix already says "Live grep:", so the
-            // frame title doesn't repeat the feature name — it
-            // shows shortcut hints only. `resume_live_grep` is
-            // intentionally NOT shown here; that shortcut only
-            // matters once the overlay is closed.
-            use crate::input::keybindings::KeyContext;
-            use fresh_core::api::{OverlayColorSpec, OverlayOptions, StyledText};
-            let keybindings = self.keybindings.read().unwrap();
-            let mut hints: Vec<(String, &str)> = Vec::new();
-            if let Some(k) = keybindings
-                .find_keybinding_for_action("cycle_live_grep_provider", KeyContext::Prompt)
-            {
-                hints.push((k, "switch grep provider"));
-            }
-            if let Some(k) = keybindings
-                .find_keybinding_for_action("live_grep_export_quickfix", KeyContext::Prompt)
-            {
-                hints.push((k, "save matches"));
-            }
-            if hints.is_empty() {
-                Vec::new()
+            if prompt.prompt_type == PromptType::QuickOpen {
+                vec![fresh_core::api::StyledText {
+                    text: " Command Palette ".to_string(),
+                    style: None,
+                }]
             } else {
-                let hint_style = Some(OverlayOptions {
-                    fg: Some(OverlayColorSpec::ThemeKey("ui.help_key_fg".into())),
-                    ..OverlayOptions::default()
-                });
-                let sep_style = Some(OverlayOptions {
-                    fg: Some(OverlayColorSpec::ThemeKey("ui.popup_border_fg".into())),
-                    ..OverlayOptions::default()
-                });
-                let mut segs: Vec<StyledText> = Vec::new();
-                for (i, (k, verb)) in hints.into_iter().enumerate() {
-                    if i > 0 {
+                // Mirrors `updateOverlayTitle` in live_grep.ts (kept in
+                // sync deliberately so a Resume-replay overlay and a
+                // freshly-opened plugin overlay look identical). The
+                // input row's prefix already says "Live grep:", so the
+                // frame title doesn't repeat the feature name — it
+                // shows shortcut hints only. `resume_live_grep` is
+                // intentionally NOT shown here; that shortcut only
+                // matters once the overlay is closed.
+                use crate::input::keybindings::KeyContext;
+                use fresh_core::api::{OverlayColorSpec, OverlayOptions, StyledText};
+                let keybindings = self.keybindings.read().unwrap();
+                let mut hints: Vec<(String, &str)> = Vec::new();
+                if let Some(k) = keybindings
+                    .find_keybinding_for_action("cycle_live_grep_provider", KeyContext::Prompt)
+                {
+                    hints.push((k, "switch grep provider"));
+                }
+                if let Some(k) = keybindings
+                    .find_keybinding_for_action("live_grep_export_quickfix", KeyContext::Prompt)
+                {
+                    hints.push((k, "save matches"));
+                }
+                if hints.is_empty() {
+                    Vec::new()
+                } else {
+                    let hint_style = Some(OverlayOptions {
+                        fg: Some(OverlayColorSpec::ThemeKey("ui.help_key_fg".into())),
+                        ..OverlayOptions::default()
+                    });
+                    let sep_style = Some(OverlayOptions {
+                        fg: Some(OverlayColorSpec::ThemeKey("ui.popup_border_fg".into())),
+                        ..OverlayOptions::default()
+                    });
+                    let mut segs: Vec<StyledText> = Vec::new();
+                    for (i, (k, verb)) in hints.into_iter().enumerate() {
+                        if i > 0 {
+                            segs.push(StyledText {
+                                text: " · ".into(),
+                                style: sep_style.clone(),
+                            });
+                        }
                         segs.push(StyledText {
-                            text: " · ".into(),
-                            style: sep_style.clone(),
+                            text: k,
+                            style: hint_style.clone(),
+                        });
+                        segs.push(StyledText {
+                            text: format!(" {verb}"),
+                            style: None,
                         });
                     }
-                    segs.push(StyledText {
-                        text: k,
-                        style: hint_style.clone(),
-                    });
-                    segs.push(StyledText {
-                        text: format!(" {verb}"),
-                        style: None,
-                    });
+                    segs
                 }
-                segs
             }
         };
         let title_segs: &[fresh_core::api::StyledText] = if prompt.title.is_empty() {
@@ -3267,6 +3309,7 @@ impl Editor {
             .collect();
         let block = Block::default()
             .borders(Borders::ALL)
+            .title(Line::from(title_spans.clone()))
             .border_style(Style::default().fg(theme.popup_border_fg))
             .style(Style::default().bg(theme.suggestion_bg));
         let inner = block.inner(overlay_rect);
@@ -3388,8 +3431,13 @@ impl Editor {
         let status_gap: usize = if status_w > 0 && count_w > 0 { 2 } else { 0 };
         let right_cluster_w = status_w + status_gap + count_w + right_gap;
         let visible_input_width = (input_row.width as usize).saturating_sub(right_cluster_w);
-        let truncated_input: String = prompt
-            .input
+        let displayed_input = if prompt.prompt_type == PromptType::QuickOpen && prompt.input == ">"
+        {
+            ">command"
+        } else {
+            prompt.input.as_str()
+        };
+        let truncated_input: String = displayed_input
             .chars()
             .take(visible_input_width.saturating_sub(str_width(&prompt.message)))
             .collect();
@@ -3602,6 +3650,31 @@ impl Editor {
                     .style(Style::default().bg(theme.suggestion_bg)),
                 footer_row,
             );
+        }
+
+        if prompt.prompt_type == PromptType::QuickOpen {
+            let suggestions = self.active_chrome().suggestions_area;
+            let selected = suggestions.and_then(|(list, start, visible, _)| {
+                let index = prompt.selected_suggestion?;
+                let row = index.checked_sub(start)?;
+                (row < visible).then_some(Rect::new(
+                    list.x,
+                    list.y.saturating_add(row as u16),
+                    list.width,
+                    1,
+                ))
+            });
+            self.active_chrome_mut().palette = Some(crate::app::types::PaletteLayout {
+                outer: overlay_rect,
+                input: input_row,
+                list: suggestions
+                    .map(|(list, _, _, _)| list)
+                    .unwrap_or(results_area),
+                selected,
+                scrollbar: self.active_chrome().suggestions_scrollbar_rect,
+                preview: preview_area,
+            });
+            self.active_chrome_mut().suggestions_outer_area = Some(overlay_rect);
         }
 
         // Right-half preview pane: a real Buffer rendered via the

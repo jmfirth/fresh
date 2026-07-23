@@ -159,6 +159,9 @@ impl Editor {
         self.active_window_mut().goto_line_preview = None;
 
         let mut prompt = Prompt::with_suggestions(String::new(), PromptType::QuickOpen, vec![]);
+        // Desktop command discovery is a centered, bounded surface. The
+        // temporary legacy shell keeps its bottom-anchored picker unchanged.
+        prompt.overlay = !self.active_window().legacy_shell;
         prompt.input = prefix.to_string();
         prompt.cursor_pos = prefix.len();
         self.replace_active_prompt(Some(prompt));

@@ -121,9 +121,8 @@ fn test_mid_render_shell_rows_match_published_geometry() {
         });
     }
 
-    // Render once. The render must produce a frame where:
-    //   - the AsyncPrompt's label is on the bottom row, and
-    //   - the bottom row contains no status-bar leftovers.
+    // Render once. The desktop shell keeps status anchored to the bottom and
+    // inserts the AsyncPrompt's transient command row immediately above it.
     harness.render().unwrap();
 
     let bottom_row = harness.get_row_text(height - 1);
@@ -145,8 +144,8 @@ fn test_mid_render_shell_rows_match_published_geometry() {
     let status_area = shell.status_bar.expect("mid-render status row cached");
     let prompt_area = shell.prompt_line.expect("mid-render prompt row cached");
     assert_eq!(menu_area, Rect::new(0, 0, 200, 1));
-    assert_eq!(status_area, Rect::new(0, 48, 200, 1));
-    assert_eq!(prompt_area, Rect::new(0, 49, 200, 1));
+    assert_eq!(prompt_area, Rect::new(0, 48, 200, 1));
+    assert_eq!(status_area, Rect::new(0, 49, 200, 1));
     assert_eq!(shell.search_options, None);
 
     assert!(
@@ -161,22 +160,21 @@ fn test_mid_render_shell_rows_match_published_geometry() {
     );
 
     assert!(
-        bottom_row.contains("Base ref to compare against"),
-        "Expected AsyncPrompt label on bottom row after the injected\n\
+        harness
+            .get_row_text(prompt_area.y)
+            .contains("Base ref to compare against"),
+        "Expected AsyncPrompt label on the transient command row after the injected\n\
          StartPromptAsync was processed mid-render.\n\
-         Bottom row: {:?}\nFull screen:\n{}",
-        bottom_row,
+         Command row: {:?}\nFull screen:\n{}",
+        harness.get_row_text(prompt_area.y),
         screen,
     );
-    assert_eq!(prompt_area.y, height - 1);
+    assert_eq!(prompt_area.y, height - 2);
+    assert_eq!(status_area.y, height - 1);
     assert!(
-        !bottom_row.contains("XYZZY-bleed-marker"),
-        "Status-bar text from before the prompt opened leaked through\n\
-         the prompt's row — the layout was computed for prompt=None\n\
-         but the prompt was set Some mid-render, so the prompt slot is\n\
-         at the wrong y/height and the status bar paints the bottom\n\
-         row instead.\n\
-         Bottom row: {:?}\nFull screen:\n{}",
+        bottom_row.contains("XYZZY-bleed-marker"),
+        "Persistent desktop status must remain on the bottom row while a\n\
+         plugin prompt appears mid-render.\nBottom row: {:?}\nFull screen:\n{}",
         bottom_row,
         screen,
     );

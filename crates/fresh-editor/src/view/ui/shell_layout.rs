@@ -10,6 +10,18 @@ use ratatui::layout::{Constraint, Direction, Layout, Rect};
 
 const EDITOR_MIN_COLS_WITH_DOCK: u16 = 20;
 const DOCK_MIN_COLS: u16 = 24;
+/// Ratified minimum width of the desktop workbench after sidebar collapse.
+pub(crate) const DESKTOP_EDITOR_MIN_COLS: u16 = 40;
+
+/// Temporary composition selection while the old shell remains available as
+/// rollback scaffolding. Desktop is the product/default; Legacy is deleted at
+/// the daily-driver cutover together with `editor.legacy_shell` (#3BDF).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum ShellPresentation {
+    #[default]
+    Desktop,
+    Legacy,
+}
 
 /// Effective file-explorer presentation for one shell computation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,6 +44,7 @@ pub(crate) struct ShellLayoutInputs {
     pub search_options_visible: bool,
     pub prompt_line_visible: bool,
     pub file_explorer: Option<FileExplorerLayoutInput>,
+    pub presentation: ShellPresentation,
 }
 
 /// Named rectangles composing one rendered outer shell.
@@ -49,6 +62,7 @@ pub(crate) struct ShellLayout {
     pub status_bar: Option<Rect>,
     pub search_options: Option<Rect>,
     pub prompt_line: Option<Rect>,
+    pub presentation: ShellPresentation,
 }
 
 /// Compute all outer-shell rectangles without reading or mutating editor state.
@@ -59,31 +73,88 @@ pub(crate) struct ShellLayout {
 pub(crate) fn compute_shell_layout(inputs: ShellLayoutInputs) -> ShellLayout {
     let (dock, shell) = split_left_dock(inputs.frame, inputs.left_dock_width);
 
-    let rows = Layout::default()
-        .direction(Direction::Vertical)
-        .constraints([
-            Constraint::Length(u16::from(inputs.menu_bar_visible)),
-            Constraint::Min(0),
-            Constraint::Length(u16::from(inputs.status_bar_visible)),
-            Constraint::Length(u16::from(inputs.search_options_visible)),
-            Constraint::Length(u16::from(inputs.prompt_line_visible)),
-        ])
-        .split(shell);
+    let (menu_bar, main, status_bar, search_options, prompt_line) = match inputs.presentation {
+        ShellPresentation::Legacy => {
+            let rows = Layout::default()
+                .direction(Direction::Vertical)
+                .constraints([
+                    Constraint::Length(u16::from(inputs.menu_bar_visible)),
+                    Constraint::Min(0),
+                    Constraint::Length(u16::from(inputs.status_bar_visible)),
+                    Constraint::Length(u16::from(inputs.search_options_visible)),
+                    Constraint::Length(u16::from(inputs.prompt_line_visible)),
+                ])
+                .split(shell);
+            (
+                inputs.menu_bar_visible.then_some(rows[0]),
+                rows[1],
+                inputs.status_bar_visible.then_some(rows[2]),
+                inputs.search_options_visible.then_some(rows[3]),
+                inputs.prompt_line_visible.then_some(rows[4]),
+            )
+        }
+        ShellPresentation::Desktop => {
+            // Persistent status owns the bottom row. Prompt and search controls
+            // share one transient command row immediately above it and reserve
+            // no height while closed.
+            let command_visible = inputs.prompt_line_visible || inputs.search_options_visible;
+            let rows = Layout::default()
+                .direction(Direction::Vertical)
+                .constraints([
+                    Constraint::Length(u16::from(inputs.menu_bar_visible)),
+                    Constraint::Min(0),
+                    Constraint::Length(u16::from(command_visible)),
+                    Constraint::Length(1),
+                ])
+                .split(shell);
+            let command = rows[2];
+            let options_width = if inputs.search_options_visible {
+                command.width.min(48).min(command.width / 2)
+            } else {
+                0
+            };
+            let prompt_width = command.width.saturating_sub(options_width);
+            (
+                inputs.menu_bar_visible.then_some(rows[0]),
+                rows[1],
+                Some(rows[3]),
+                inputs.search_options_visible.then_some(Rect::new(
+                    command.x.saturating_add(prompt_width),
+                    command.y,
+                    options_width,
+                    command.height,
+                )),
+                inputs.prompt_line_visible.then_some(Rect::new(
+                    command.x,
+                    command.y,
+                    prompt_width,
+                    command.height,
+                )),
+            )
+        }
+    };
 
-    let main = rows[1];
-    let (file_explorer, workbench) = split_file_explorer(main, inputs.file_explorer);
+    let explorer = match (inputs.presentation, inputs.file_explorer) {
+        (ShellPresentation::Desktop, Some(explorer)) => {
+            let requested = explorer.width.to_cols(main.width);
+            (main.width.saturating_sub(requested) >= DESKTOP_EDITOR_MIN_COLS).then_some(explorer)
+        }
+        (_, explorer) => explorer,
+    };
+    let (file_explorer, workbench) = split_file_explorer(main, explorer);
 
     ShellLayout {
         frame: inputs.frame,
         dock,
         shell,
-        menu_bar: inputs.menu_bar_visible.then_some(rows[0]),
+        menu_bar,
         main,
         file_explorer,
         workbench,
-        status_bar: inputs.status_bar_visible.then_some(rows[2]),
-        search_options: inputs.search_options_visible.then_some(rows[3]),
-        prompt_line: inputs.prompt_line_visible.then_some(rows[4]),
+        status_bar,
+        search_options,
+        prompt_line,
+        presentation: inputs.presentation,
     }
 }
 
@@ -158,6 +229,7 @@ mod tests {
             search_options_visible: false,
             prompt_line_visible: false,
             file_explorer: None,
+            presentation: ShellPresentation::Desktop,
         }
     }
 
@@ -174,6 +246,7 @@ mod tests {
                 side: FileExplorerSide::Left,
                 width: ExplorerWidth::Columns(24),
             }),
+            presentation: ShellPresentation::Legacy,
         });
 
         assert_eq!(layout.dock, Some(Rect::new(0, 0, 30, 35)));
@@ -194,6 +267,7 @@ mod tests {
                 side: FileExplorerSide::Right,
                 width: ExplorerWidth::Columns(24),
             }),
+            presentation: ShellPresentation::Legacy,
             ..inputs(Rect::new(4, 3, 120, 35))
         });
 
@@ -220,6 +294,7 @@ mod tests {
                 side: FileExplorerSide::Left,
                 width: ExplorerWidth::Columns(24),
             }),
+            presentation: ShellPresentation::Legacy,
             ..inputs(Rect::new(0, 0, 3, 2))
         });
 
@@ -254,11 +329,53 @@ mod tests {
                 side: FileExplorerSide::Right,
                 width: ExplorerWidth::Columns(u16::MAX),
             }),
+            presentation: ShellPresentation::Legacy,
             ..inputs(Rect::new(u16::MAX, u16::MAX, 0, 0))
         });
 
         assert_eq!(layout.shell, layout.frame);
         assert_eq!(layout.workbench, layout.frame);
         assert_eq!(layout.file_explorer, Some(layout.frame));
+    }
+
+    #[test]
+    fn desktop_keeps_status_bottom_and_shares_one_transient_command_row() {
+        let layout = compute_shell_layout(ShellLayoutInputs {
+            frame: Rect::new(0, 0, 120, 35),
+            menu_bar_visible: true,
+            status_bar_visible: false,
+            search_options_visible: true,
+            prompt_line_visible: true,
+            ..inputs(Rect::new(0, 0, 120, 35))
+        });
+
+        assert_eq!(layout.menu_bar, Some(Rect::new(0, 0, 120, 1)));
+        assert_eq!(layout.main, Rect::new(0, 1, 120, 32));
+        assert_eq!(layout.prompt_line, Some(Rect::new(0, 33, 72, 1)));
+        assert_eq!(layout.search_options, Some(Rect::new(72, 33, 48, 1)));
+        assert_eq!(layout.status_bar, Some(Rect::new(0, 34, 120, 1)));
+    }
+
+    #[test]
+    fn desktop_sidebar_auto_collapse_preserves_desired_workbench_width() {
+        let explorer = Some(FileExplorerLayoutInput {
+            side: FileExplorerSide::Left,
+            width: ExplorerWidth::Columns(24),
+        });
+        let roomy = compute_shell_layout(ShellLayoutInputs {
+            frame: Rect::new(0, 0, 80, 24),
+            file_explorer: explorer,
+            ..inputs(Rect::new(0, 0, 80, 24))
+        });
+        assert_eq!(roomy.file_explorer, Some(Rect::new(0, 0, 24, 23)));
+        assert_eq!(roomy.workbench.width, 56);
+
+        let survival = compute_shell_layout(ShellLayoutInputs {
+            frame: Rect::new(0, 0, 60, 16),
+            file_explorer: explorer,
+            ..inputs(Rect::new(0, 0, 60, 16))
+        });
+        assert_eq!(survival.file_explorer, None);
+        assert_eq!(survival.workbench, Rect::new(0, 0, 60, 15));
     }
 }

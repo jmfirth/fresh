@@ -21,7 +21,7 @@ use std::fs;
 use std::path::Path;
 
 // These are migration-only old-shell witnesses. Delete them together with the
-// old shell and its migration gate at the daily-driver cutover; their purpose
+// old shell and its migration gate at the daily-driver cutover (#3BDF); their purpose
 // is rollback confidence while the desktop shell is being introduced, not a
 // permanent classic/desktop regression matrix.
 
@@ -29,6 +29,7 @@ const LEGACY_MIGRATION_TERMINAL_READY: &str = "LEGACY_MIGRATION_TERMINAL_READY";
 const CANONICAL_DESKTOP_TERMINAL_READY: &str = "CANONICAL_DESKTOP_TERMINAL_READY";
 const CANONICAL_DESKTOP_SURVIVAL_STAGING_WIDTH: u16 = 120;
 const CANONICAL_DESKTOP_SURVIVAL_STAGING_HEIGHT: u16 = 35;
+const ETV8_BEFORE_COMMIT: &str = "52fcf23587df55eecdba1d22f21998255eceae83";
 
 /// The migration witness is expected to run on supported Unix CI/dev hosts.
 /// Windows is explicitly ignored at the test declaration; other missing
@@ -179,6 +180,11 @@ fn realize_canonical_desktop_scenario(scenario: &CanonicalDesktopScenario) -> Ed
         }
     }
     harness.render().unwrap();
+    if scenario.surfaces.sidebar_desired_open {
+        harness
+            .wait_until(|h| find_text_in_file_explorer(h, scenario.selected_explorer_row).is_some())
+            .unwrap();
+    }
     if scenario.focus_owner == DesktopFocusOwner::Sidebar {
         assert!(
             harness.editor().file_explorer_is_focused(),
@@ -287,6 +293,60 @@ fn canonical_terminal_marker_count(harness: &EditorTestHarness) -> usize {
         .count()
 }
 
+fn assert_split_tab_targets_are_pairwise_disjoint(harness: &EditorTestHarness) -> usize {
+    let intersects = |a: Rect, b: Rect| {
+        a.width > 0
+            && a.height > 0
+            && b.width > 0
+            && b.height > 0
+            && a.x < b.right()
+            && a.right() > b.x
+            && a.y < b.bottom()
+            && a.bottom() > b.y
+    };
+    let mut control_count = 0;
+    for geometry in harness.editor().split_tab_geometry_for_tests() {
+        let mut targets = geometry
+            .tabs
+            .iter()
+            .enumerate()
+            .flat_map(|(index, (tab, close))| {
+                [
+                    (format!("tab-{index}"), *tab),
+                    (format!("tab-close-{index}"), *close),
+                ]
+            })
+            .collect::<Vec<_>>();
+        for (name, rect) in [
+            ("overflow-left", geometry.left_scroll),
+            ("overflow-right", geometry.right_scroll),
+            ("new-tab", geometry.new_tab),
+            ("maximize", geometry.maximize_split),
+            ("split-close", geometry.close_split),
+        ] {
+            if let Some(rect) = rect {
+                if matches!(name, "maximize" | "split-close") {
+                    control_count += 1;
+                }
+                targets.push((name.to_string(), rect));
+            }
+        }
+        for left in 0..targets.len() {
+            for right in left + 1..targets.len() {
+                assert!(
+                    !intersects(targets[left].1, targets[right].1),
+                    "tab target {} {:?} overlaps {} {:?}",
+                    targets[left].0,
+                    targets[left].1,
+                    targets[right].0,
+                    targets[right].1
+                );
+            }
+        }
+    }
+    control_count
+}
+
 #[test]
 fn canonical_desktop_fixture_realizes_the_representative_editor_scene() {
     let scenario = canonical_dark_desktop_scenarios()
@@ -298,6 +358,11 @@ fn canonical_desktop_fixture_realizes_the_representative_editor_scene() {
     assert_eq!(harness.buffer().area.width, 120);
     assert_eq!(harness.buffer().area.height, 35);
     let screen = harness.screen_to_string();
+    let shell = harness.editor().shell_layout_for_tests().unwrap();
+    assert_eq!(shell.menu_bar, Some(Rect::new(0, 0, 120, 1)));
+    assert_eq!(shell.file_explorer, Some(Rect::new(0, 1, 24, 33)));
+    assert_eq!(shell.workbench, Rect::new(24, 1, 96, 33));
+    assert_eq!(shell.status_bar, Some(Rect::new(0, 34, 120, 1)));
     for document in ["README.md", "commands.rs", "workbench.rs"] {
         assert!(
             screen.contains(document),
@@ -324,6 +389,41 @@ fn canonical_desktop_fixture_realizes_palette_overlay_input() {
     harness.assert_screen_contains("split");
     harness.assert_screen_contains("Split Vertical");
     harness.assert_screen_contains("workbench.rs");
+    let palette = harness.editor().palette_view().unwrap();
+    let outer = palette
+        .outer_rect
+        .expect("desktop palette has an outer rect");
+    assert_eq!((outer.x, outer.y, outer.w, outer.h), (30, 9, 60, 16));
+    let input = palette
+        .input_rect
+        .expect("desktop palette has an input row");
+    assert_eq!((input.x, input.y, input.w, input.h), (31, 10, 58, 1));
+    let list = palette.list_rect.expect("desktop palette has a list rect");
+    assert!(list.x >= outer.x && list.y > input.y);
+    assert!(list.x + list.w <= outer.x + outer.w);
+    assert!(list.y + list.h <= outer.y + outer.h);
+    assert_eq!(
+        harness
+            .editor()
+            .shell_layout_for_tests()
+            .unwrap()
+            .status_bar,
+        Some(Rect::new(0, 34, 120, 1)),
+        "opening the palette must not move shell rows"
+    );
+}
+
+#[test]
+fn canonical_desktop_palette_border_click_is_modal_and_does_not_fall_through() {
+    let scenario = canonical_dark_desktop_scenarios()
+        .into_iter()
+        .find(|scene| scene.scene == DesktopProofScene::Modality)
+        .unwrap();
+    let mut harness = realize_canonical_desktop_scenario(&scenario);
+    let outer = harness.editor().palette_view().unwrap().outer_rect.unwrap();
+    harness.mouse_click(outer.x, outer.y).unwrap();
+    harness.assert_screen_contains("Command Palette");
+    harness.assert_screen_contains("Split Vertical");
 }
 
 #[test]
@@ -338,11 +438,16 @@ fn canonical_desktop_fixture_realizes_constrained_pressure_inputs() {
     assert_eq!(harness.buffer().area.width, 80);
     assert_eq!(harness.buffer().area.height, 24);
     let screen = harness.screen_to_string();
+    let shell = harness.editor().shell_layout_for_tests().unwrap();
+    assert_eq!(shell.file_explorer, Some(Rect::new(0, 1, 24, 22)));
+    assert_eq!(shell.workbench, Rect::new(24, 1, 56, 22));
+    assert_eq!(shell.status_bar, Some(Rect::new(0, 23, 80, 1)));
     assert!(screen.contains("workbench.rs"));
     assert!(
         screen.contains('<'),
         "the deliberately long seven-document set must pressure the current tab strip enough to expose its overflow affordance\n{screen}"
     );
+    assert_split_tab_targets_are_pairwise_disjoint(&harness);
 }
 
 #[test]
@@ -369,6 +474,28 @@ fn canonical_desktop_fixture_realizes_existing_utility_dock_terminal() {
         "production OpenTerminalInDock must host the stable live PTY marker"
     );
     assert!(harness.screen_to_string().contains("workbench.rs"));
+    let terminal_content = harness
+        .editor()
+        .get_split_areas()
+        .iter()
+        .find(|(_, buffer, _, _, _, _)| {
+            harness
+                .editor()
+                .active_window()
+                .get_terminal_id(*buffer)
+                .is_some()
+        })
+        .map(|(_, _, content, _, _, _)| *content)
+        .expect("canonical utility dock terminal has rendered content geometry");
+    assert_eq!(
+        terminal_content.height, 9,
+        "ten-row leaf includes one tab row"
+    );
+    assert_eq!(terminal_content.bottom(), 34);
+    assert!(
+        assert_split_tab_targets_are_pairwise_disjoint(&harness) >= 2,
+        "side-by-side utility scene must expose split controls"
+    );
     find_workbench_vertical_boundary(&harness);
 }
 
@@ -393,12 +520,42 @@ fn canonical_desktop_survival_stages_and_restores_live_desired_regions() {
     let mut harness = realize_canonical_desktop_scenario(&scenario);
     assert_eq!(harness.buffer().area.width, 60);
     assert_eq!(harness.buffer().area.height, 16);
+    let survival_shell = harness.editor().shell_layout_for_tests().unwrap();
+    assert_eq!(survival_shell.menu_bar, Some(Rect::new(0, 0, 60, 1)));
+    assert_eq!(survival_shell.workbench, Rect::new(0, 1, 60, 14));
+    assert_eq!(survival_shell.status_bar, Some(Rect::new(0, 15, 60, 1)));
     let target_panel_markers = canonical_terminal_marker_count(&harness);
     let target_sidebar_visible =
         find_text_in_file_explorer(&harness, scenario.selected_explorer_row).is_some();
+    assert_eq!(
+        target_panel_markers,
+        0,
+        "60x16 must effectively collapse the desired-open panel before reducing editor content below eight rows\n{}",
+        harness.screen_to_string()
+    );
     assert!(
-        matches!(target_panel_markers, 0 | 2),
-        "60x16 must either hide the staged panel or retain both copies of its live PTY marker; got {target_panel_markers}\n{}",
+        !target_sidebar_visible,
+        "60x16 must effectively collapse the desired-open sidebar before reducing the workbench below forty columns\n{}",
+        harness.screen_to_string()
+    );
+    let regular_content = harness
+        .editor()
+        .get_split_areas()
+        .iter()
+        .filter(|(_, buffer, _, _, _, _)| {
+            harness
+                .editor()
+                .active_window()
+                .get_terminal_id(*buffer)
+                .is_none()
+        })
+        .map(|(_, _, content, _, _, _)| *content)
+        .collect::<Vec<_>>();
+    assert!(
+        regular_content
+            .iter()
+            .all(|content| content.width >= 40 && content.height >= 8),
+        "surviving editor leaves must retain at least 40x8 actual content cells; got {regular_content:?}\n{}",
         harness.screen_to_string()
     );
 
@@ -508,6 +665,48 @@ fn canonical_desktop_focus_and_boundaries_are_palette_independent() {
             "blurred selected row must retain the theme orientation cue under {}",
             scenario.theme.as_config_name()
         );
+    }
+}
+
+/// Publish the complete permanent desktop-shell evidence pack. This is
+/// explicit because it writes SVG, Markdown, manifest, and insta artifacts;
+/// normal test runs verify the focused contracts without rewriting evidence.
+#[test]
+#[ignore = "writes the 12-scene #ETV8 canonical review pack"]
+#[cfg_attr(windows, ignore)] // Panel scenes use deterministic /bin/cat.
+fn canonical_desktop_publish_review_pack() {
+    require_legacy_migration_terminal_support();
+    let after_commit = std::env::var("ETV8_REVIEW_AFTER_COMMIT")
+        .expect("set ETV8_REVIEW_AFTER_COMMIT to the tested implementation commit");
+    let scenarios = canonical_dark_desktop_scenarios()
+        .into_iter()
+        .chain(representative_light_desktop_scenarios())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        scenarios.len(),
+        12,
+        "ratified review matrix is 9 dark + 3 light"
+    );
+
+    for scenario in scenarios {
+        let mut harness = realize_canonical_desktop_scenario(&scenario);
+        let mut flow = scenario
+            .review_flow(ETV8_BEFORE_COMMIT, after_commit.as_str())
+            .unwrap();
+        harness
+            .capture_visual_step(
+                &mut flow,
+                &format!("{}_focused", scenario.focus_owner.as_str()),
+                &format!(
+                    "Desktop {} scene with {} focus at {}x{}",
+                    scenario.scene.as_str(),
+                    scenario.focus_owner.as_str(),
+                    scenario.grid.width,
+                    scenario.grid.height
+                ),
+            )
+            .unwrap();
+        flow.try_finalize().unwrap();
     }
 }
 
@@ -773,6 +972,7 @@ fn legacy_migration_terminal_split_visual() {
 
     let mut config = Config::default();
     config.editor.animations = false;
+    config.editor.legacy_shell = true;
     config.terminal.shell = Some(TerminalShellConfig {
         // Cat keeps the PTY live while avoiding a host shell prompt in the
         // snapshot; the test writes its stable marker directly below.
@@ -845,7 +1045,9 @@ fn legacy_migration_terminal_split_visual() {
 /// Remove at daily-driver cutover with the old shell and its migration gate.
 #[test]
 fn legacy_migration_chrome_click_uses_rendered_coordinates() {
-    let mut harness = EditorTestHarness::new(80, 24).unwrap();
+    let mut config = Config::default();
+    config.editor.legacy_shell = true;
+    let mut harness = EditorTestHarness::with_config(80, 24, config).unwrap();
     harness.render().unwrap();
 
     let (plus_col, plus_row) = harness.find_text_on_screen("+").unwrap_or_else(|| {

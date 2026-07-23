@@ -2,6 +2,7 @@ use crate::common::git_test_helper::GitTestRepo;
 use crate::common::harness::EditorTestHarness;
 use crossterm::event::{KeyCode, KeyModifiers};
 use fresh::config::Config;
+use ratatui::layout::Rect;
 use std::fs;
 
 /// Test file explorer toggle
@@ -3133,35 +3134,20 @@ fn test_externally_creating_gitignore_loads_rules_via_poll() {
     );
 }
 
-/// Helper: find the right border column of the file explorer on screen.
-///
-/// Scans for the box-drawing corner characters that ratatui's `Block` draws
-/// for the file explorer.  Tries "┐" (top-right) first on each row from the
-/// top, then falls back to "┘" (bottom-right).
+/// Helper: return the cached workbench-facing divider column. Desktop chrome
+/// paints exactly this one edge, and pointer routing consumes the same shell
+/// geometry.
 fn find_explorer_border_col(harness: &EditorTestHarness) -> u16 {
-    let height = 40u16; // match test terminal height
-                        // Look for ┐ (top-right corner) — it's on the top border row of the explorer block.
-    for row in 0..height {
-        let text = harness.get_row_text(row);
-        for (i, ch) in text.chars().enumerate() {
-            if ch == '┐' {
-                return i as u16;
-            }
-        }
+    let shell = harness
+        .editor()
+        .shell_layout_for_tests()
+        .expect("rendered shell geometry");
+    let explorer = shell.file_explorer.expect("rendered explorer geometry");
+    if explorer.x == shell.main.x {
+        explorer.right().saturating_sub(1)
+    } else {
+        explorer.x
     }
-    // Fallback: look for ┘ (bottom-right corner)
-    for row in (0..height).rev() {
-        let text = harness.get_row_text(row);
-        for (i, ch) in text.chars().enumerate() {
-            if ch == '┘' {
-                return i as u16;
-            }
-        }
-    }
-    panic!(
-        "Could not find file explorer border on screen.\nScreen:\n{}",
-        harness.screen_to_string()
-    );
 }
 
 /// Test that hovering on the file explorer right border highlights that border
@@ -3308,18 +3294,10 @@ fn test_file_explorer_right_side_left_border_drag_resizes() {
     harness.wait_for_file_explorer().unwrap();
     harness.render().unwrap();
 
-    let (title_col_before, title_row) = harness
+    let (_, title_row) = harness
         .find_text_on_screen("File Explorer")
         .expect("right-side explorer title should be rendered");
-    let left_border_before = harness
-        .get_row_text(title_row)
-        .chars()
-        .enumerate()
-        .take(title_col_before as usize)
-        .filter(|(_, ch)| *ch == '┌')
-        .map(|(col, _)| col as u16)
-        .last()
-        .expect("the explorer title should follow its rendered left border");
+    let left_border_before = find_explorer_border_col(&harness);
     let drag_row = title_row + 8;
     let drag_delta = 10;
     harness
@@ -3332,18 +3310,10 @@ fn test_file_explorer_right_side_left_border_drag_resizes() {
         .unwrap();
     harness.render().unwrap();
 
-    let (title_col_after, title_row_after) = harness
+    harness
         .find_text_on_screen("File Explorer")
         .expect("right-side explorer title should still be rendered after resize");
-    let left_border_after = harness
-        .get_row_text(title_row_after)
-        .chars()
-        .enumerate()
-        .take(title_col_after as usize)
-        .filter(|(_, ch)| *ch == '┌')
-        .map(|(col, _)| col as u16)
-        .last()
-        .expect("the resized explorer title should follow its rendered left border");
+    let left_border_after = find_explorer_border_col(&harness);
     let actual_delta = left_border_before as i32 - left_border_after as i32;
     assert!(
         (actual_delta - drag_delta as i32).abs() <= 2,
@@ -3576,9 +3546,9 @@ fn test_file_explorer_side_left() {
 
     let mut config = Config::default();
     config.file_explorer.side = FileExplorerSide::Left;
-    config.file_explorer.width = ExplorerWidth::Columns(30); // Fixed width for predictable test
+    config.file_explorer.width = ExplorerWidth::Columns(24);
 
-    let mut harness = EditorTestHarness::with_temp_project_and_config(120, 40, config).unwrap();
+    let mut harness = EditorTestHarness::with_temp_project_and_config(80, 24, config).unwrap();
     let project_root = harness.project_dir().unwrap();
     fs::write(project_root.join("test.txt"), "test").unwrap();
 
@@ -3586,16 +3556,12 @@ fn test_file_explorer_side_left() {
     harness.wait_for_file_explorer().unwrap();
     harness.render().unwrap();
 
+    let shell = harness.editor().shell_layout_for_tests().unwrap();
+    assert_eq!(shell.file_explorer, Some(Rect::new(0, 1, 24, 22)));
+    assert_eq!(shell.workbench, Rect::new(24, 1, 56, 22));
     let border_col = find_explorer_border_col(&harness);
-
-    // File explorer should be on the left side (~30% of 120 = ~36 cols is default width)
-    // Border should be around column 35-40 (well before the middle of screen at 60)
-    assert!(
-        border_col < 60,
-        "File explorer should be on the left side (border at col {}). Screen:\n{}",
-        border_col,
-        harness.screen_to_string()
-    );
+    assert_eq!(border_col, 23);
+    assert_eq!(harness.buffer()[(border_col, 8)].symbol(), "│");
 }
 
 /// Test that FileExplorerSide::Right renders explorer on the right side
@@ -3605,9 +3571,9 @@ fn test_file_explorer_side_right() {
 
     let mut config = Config::default();
     config.file_explorer.side = FileExplorerSide::Right;
-    config.file_explorer.width = ExplorerWidth::Columns(30); // Fixed width for predictable test
+    config.file_explorer.width = ExplorerWidth::Columns(24);
 
-    let mut harness = EditorTestHarness::with_temp_project_and_config(120, 40, config).unwrap();
+    let mut harness = EditorTestHarness::with_temp_project_and_config(80, 24, config).unwrap();
     let project_root = harness.project_dir().unwrap();
     fs::write(project_root.join("test.txt"), "test").unwrap();
 
@@ -3615,15 +3581,12 @@ fn test_file_explorer_side_right() {
     harness.wait_for_file_explorer().unwrap();
     harness.render().unwrap();
 
+    let shell = harness.editor().shell_layout_for_tests().unwrap();
+    assert_eq!(shell.workbench, Rect::new(0, 1, 56, 22));
+    assert_eq!(shell.file_explorer, Some(Rect::new(56, 1, 24, 22)));
     let border_col = find_explorer_border_col(&harness);
-
-    // File explorer should be on the right side (terminal width 120, so right side starts around col 80)
-    assert!(
-        border_col > 60,
-        "File explorer should be on the right side (border at col {}). Screen:\n{}",
-        border_col,
-        harness.screen_to_string()
-    );
+    assert_eq!(border_col, 56);
+    assert_eq!(harness.buffer()[(border_col, 8)].symbol(), "│");
 }
 
 /// Test that workspace serialization correctly persists file explorer side

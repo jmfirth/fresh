@@ -1010,6 +1010,40 @@ impl Editor {
         self.active_layout().shell_layout.map(Into::into)
     }
 
+    /// Last-rendered tab, overflow, new-tab, and split-control rectangles.
+    /// Integration tests use this to prove the shared paint/hit geometry is
+    /// pairwise disjoint under tab pressure.
+    pub fn split_tab_geometry_for_tests(&self) -> Vec<crate::app::types::SplitTabGeometrySnapshot> {
+        let layout = self.active_layout();
+        layout
+            .tab_layouts
+            .iter()
+            .map(|(split_id, tabs)| {
+                let control_rect = |areas: &[(LeafId, u16, u16, u16)]| {
+                    areas
+                        .iter()
+                        .find(|(id, _, _, _)| id == split_id)
+                        .map(|(_, row, start, end)| {
+                            ratatui::layout::Rect::new(*start, *row, end.saturating_sub(*start), 1)
+                        })
+                };
+                crate::app::types::SplitTabGeometrySnapshot {
+                    bar: tabs.bar_area,
+                    tabs: tabs
+                        .tabs
+                        .iter()
+                        .map(|tab| (tab.tab_area, tab.close_area))
+                        .collect(),
+                    left_scroll: tabs.left_scroll_area,
+                    right_scroll: tabs.right_scroll_area,
+                    new_tab: tabs.new_tab_area,
+                    maximize_split: control_rect(&layout.maximize_split_areas),
+                    close_split: control_rect(&layout.close_split_areas),
+                }
+            })
+            .collect()
+    }
+
     /// The active window's component-specific editor-chrome hit geometry and
     /// full-frame cell-theme map. Mouse hit-testing reads from here.
     pub(crate) fn active_chrome(&self) -> &crate::app::types::ChromeLayout {

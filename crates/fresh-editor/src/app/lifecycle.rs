@@ -517,9 +517,18 @@ impl crate::app::window::Window {
                 .prompt
                 .as_ref()
                 .is_some_and(|prompt| prompt.prompt_type.has_search_options()),
-            prompt_line_visible: (self.prompt_line_visible || self.prompt.is_some())
+            // The desktop command row is transient: unlike the rollback shell,
+            // its empty configured prompt line must not permanently consume a
+            // workbench row. An active non-overlay prompt still opens it.
+            prompt_line_visible: (self.prompt.is_some()
+                || (self.legacy_shell && self.prompt_line_visible))
                 && !prompt_is_overlay,
             file_explorer,
+            presentation: if self.legacy_shell {
+                crate::view::ui::ShellPresentation::Legacy
+            } else {
+                crate::view::ui::ShellPresentation::Desktop
+            },
         })
     }
 

@@ -258,20 +258,20 @@ fn web_scene_uses_the_last_rendered_shell_geometry() {
     assert_rect(&scene["regions"]["statusbar"]["rect"], 0, 23, 80, 1);
     assert_rect(&scene["regions"]["panes"][0]["tabBar"], 0, 1, 56, 1);
 
-    // Hidden chrome must remove its semantic rects, rather than exporting the
-    // previous rendered status/menu rows. The sidebar remains authoritative.
+    // Hiding optional menu chrome must not remove the desktop's persistent
+    // status anchor. The sidebar remains authoritative.
     configure_shell(&mut ed, FileExplorerSide::Right, false, false);
     let scene = scene_value(&mut ed, 80, 24);
     let shell = ed
         .shell_layout_for_tests()
         .expect("hidden-chrome shell layout");
     assert_eq!(shell.menu_bar, None);
-    assert_eq!(shell.status_bar, None);
-    assert_eq!(shell.file_explorer, Some(Rect::new(56, 0, 24, 24)));
-    assert_eq!(shell.workbench, Rect::new(0, 0, 56, 24));
+    assert_eq!(shell.status_bar, Some(Rect::new(0, 23, 80, 1)));
+    assert_eq!(shell.file_explorer, Some(Rect::new(56, 0, 24, 23)));
+    assert_eq!(shell.workbench, Rect::new(0, 0, 56, 23));
     assert!(scene["regions"]["menubar"].is_null());
-    assert!(scene["regions"]["statusbar"].is_null());
-    assert_rect(&scene["regions"]["fileExplorer"]["rect"], 56, 0, 24, 24);
+    assert_rect(&scene["regions"]["statusbar"]["rect"], 0, 23, 80, 1);
+    assert_rect(&scene["regions"]["fileExplorer"]["rect"], 56, 0, 24, 23);
     assert_rect(&scene["regions"]["panes"][0]["tabBar"], 0, 0, 56, 1);
 
     // A 3x2 frame has no paintable main area. The shell still computes safely,
@@ -282,8 +282,8 @@ fn web_scene_uses_the_last_rendered_shell_geometry() {
         .shell_layout_for_tests()
         .expect("constrained shell layout");
     assert_eq!(shell.menu_bar, Some(Rect::new(0, 0, 3, 1)));
-    assert_eq!(shell.file_explorer, Some(Rect::new(0, 1, 3, 0)));
-    assert_eq!(shell.workbench, Rect::new(3, 1, 0, 0));
+    assert_eq!(shell.file_explorer, None);
+    assert_eq!(shell.workbench, Rect::new(0, 1, 3, 0));
     assert_eq!(shell.status_bar, Some(Rect::new(0, 1, 3, 1)));
     assert_rect(&scene["regions"]["menubar"], 0, 0, 3, 1);
     assert_rect(&scene["regions"]["statusbar"]["rect"], 0, 1, 3, 1);

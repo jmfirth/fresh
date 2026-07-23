@@ -9,7 +9,7 @@ use crate::view::theme::Theme;
 use ratatui::{
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, Borders, List, ListItem, ListState},
+    widgets::{Block, Borders, List, ListItem, ListState, Paragraph},
     Frame,
 };
 
@@ -46,6 +46,45 @@ pub(crate) struct TrailingSlotBoundsCtx<'a> {
 }
 
 impl FileExplorerRenderer {
+    fn is_desktop(layout: crate::view::ui::FileExplorerLayout) -> bool {
+        layout.presentation == crate::view::ui::ShellPresentation::Desktop
+    }
+
+    /// Paint the desktop sidebar's single local header and its one shared
+    /// workbench-facing divider. The same `resize_boundary` cached for pointer
+    /// input supplies every divider cell below the header.
+    fn render_desktop_chrome(
+        frame: &mut Frame,
+        layout: crate::view::ui::FileExplorerLayout,
+        title: String,
+        title_style: Style,
+        border_style: Style,
+        theme: &Theme,
+    ) {
+        if layout.outer.width == 0 || layout.outer.height == 0 {
+            return;
+        }
+        frame.render_widget(
+            Block::default().style(Style::default().bg(theme.editor_bg)),
+            layout.outer,
+        );
+        frame.render_widget(
+            Paragraph::new(format!(" {title}")).style(title_style.bg(theme.editor_bg)),
+            layout.header,
+        );
+
+        let divider_x = layout.resize_boundary.x;
+        let divider = ratatui::layout::Rect::new(
+            divider_x,
+            layout.outer.y,
+            u16::from(layout.outer.width > 0),
+            layout.outer.height,
+        );
+        let divider_lines = (0..divider.height)
+            .map(|_| Line::from(Span::styled("│", border_style)))
+            .collect::<Vec<_>>();
+        frame.render_widget(Paragraph::new(divider_lines), divider);
+    }
     /// The explorer panel's title in its non-search state: `" File Explorer (kb) "`
     /// locally, `" [host] (kb) "` on a remote connection. Shared by the
     /// materialised panel and the loading placeholder
@@ -155,17 +194,36 @@ impl FileExplorerRenderer {
         let (title_style, border_style) =
             Self::panel_chrome_styles(remote_connection, is_focused, theme);
 
-        let block = Block::default()
-            .borders(Borders::ALL)
-            .title(title)
-            .title_style(title_style)
-            .border_style(border_style)
-            .style(Style::default().bg(theme.editor_bg));
-        let placeholder = Paragraph::new(rust_i18n::t!("explorer.loading").to_string())
-            .style(Style::default().fg(theme.line_number_fg))
-            .alignment(Alignment::Center)
-            .block(block);
-        frame.render_widget(placeholder, area);
+        if Self::is_desktop(layout) {
+            Self::render_desktop_chrome(
+                frame,
+                layout,
+                title.trim().to_string(),
+                title_style,
+                border_style,
+                theme,
+            );
+            let placeholder = Paragraph::new(rust_i18n::t!("explorer.loading").to_string())
+                .style(
+                    Style::default()
+                        .fg(theme.line_number_fg)
+                        .bg(theme.editor_bg),
+                )
+                .alignment(Alignment::Center);
+            frame.render_widget(placeholder, layout.content);
+        } else {
+            let block = Block::default()
+                .borders(Borders::ALL)
+                .title(title)
+                .title_style(title_style)
+                .border_style(border_style)
+                .style(Style::default().bg(theme.editor_bg));
+            let placeholder = Paragraph::new(rust_i18n::t!("explorer.loading").to_string())
+                .style(Style::default().fg(theme.line_number_fg))
+                .alignment(Alignment::Center)
+                .block(block);
+            frame.render_widget(placeholder, area);
+        }
 
         Self::render_close_button(frame, layout, theme, close_button_hovered);
     }
@@ -311,20 +369,30 @@ impl FileExplorerRenderer {
             Self::panel_chrome_styles(remote_connection, is_focused, theme);
 
         // Create the list widget
-        let list = List::new(items)
-            .block(
+        let mut list = List::new(items).highlight_style(if is_focused {
+            Style::default().bg(theme.selection_bg).fg(theme.editor_fg)
+        } else {
+            Style::default().bg(theme.current_line_bg)
+        });
+        if Self::is_desktop(layout) {
+            Self::render_desktop_chrome(
+                frame,
+                layout,
+                title.trim().to_string(),
+                title_style,
+                border_style,
+                theme,
+            );
+        } else {
+            list = list.block(
                 Block::default()
                     .borders(Borders::ALL)
                     .title(title)
                     .title_style(title_style)
                     .border_style(border_style)
                     .style(Style::default().bg(theme.editor_bg)),
-            )
-            .highlight_style(if is_focused {
-                Style::default().bg(theme.selection_bg).fg(theme.editor_fg)
-            } else {
-                Style::default().bg(theme.current_line_bg)
-            });
+            );
+        }
 
         // Create list state for scrolling
         // Since we're only passing visible items, the selection is relative to viewport
@@ -336,7 +404,12 @@ impl FileExplorerRenderer {
             }
         }
 
-        frame.render_stateful_widget(list, area, &mut list_state);
+        let list_area = if Self::is_desktop(layout) {
+            layout.content
+        } else {
+            area
+        };
+        frame.render_stateful_widget(list, list_area, &mut list_state);
 
         // Refine the selected row with its highlight keys (focused → selection
         // background, blurred → current-line background).

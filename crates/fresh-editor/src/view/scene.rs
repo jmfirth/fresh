@@ -348,7 +348,10 @@ pub struct PaletteView {
     pub visible_count: usize,
     pub total: usize,
     pub outer_rect: Option<RectView>,
+    pub input_rect: Option<RectView>,
     pub list_rect: Option<RectView>,
+    pub selected_rect: Option<RectView>,
+    pub scrollbar_rect: Option<RectView>,
     /// Content rect of the live-grep / quick-open preview pane (the buffer
     /// interior, inside the left border). The preview is real rendered cells,
     /// so the bridge slices them from this rect and the frontend draws them
@@ -466,6 +469,7 @@ impl Editor {
     /// floating overlay) is showing. Single derivation shared by both frontends.
     pub fn palette_view(&self) -> Option<PaletteView> {
         let chrome = self.active_chrome();
+        let palette_layout = chrome.palette;
         let sugg_outer = chrome.suggestions_outer_area;
         let sugg_area = chrome.suggestions_area;
         let prompt_results = chrome.prompt_results_area;
@@ -561,10 +565,20 @@ impl Editor {
             scroll_start,
             visible_count: visible,
             total,
-            outer_rect: sugg_outer.map(RectView::from),
-            list_rect: sugg_area
-                .map(|(r, _, _, _)| r)
-                .or(prompt_results)
+            outer_rect: palette_layout
+                .map(|layout| layout.outer)
+                .or(sugg_outer)
+                .map(RectView::from),
+            input_rect: palette_layout.map(|layout| RectView::from(layout.input)),
+            list_rect: palette_layout
+                .map(|layout| layout.list)
+                .or_else(|| sugg_area.map(|(r, _, _, _)| r).or(prompt_results))
+                .map(RectView::from),
+            selected_rect: palette_layout
+                .and_then(|layout| layout.selected)
+                .map(RectView::from),
+            scrollbar_rect: palette_layout
+                .and_then(|layout| layout.scrollbar)
                 .map(RectView::from),
             // Inner content of the preview pane: the stored area minus its
             // single left border column (matches `Block::borders(LEFT)` in

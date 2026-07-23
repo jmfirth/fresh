@@ -1786,6 +1786,7 @@ impl Editor {
                     let cfg = self.config.editor.clone();
                     let win = self.active_window_mut();
                     win.menu_bar_visible = cfg.show_menu_bar;
+                    win.legacy_shell = cfg.legacy_shell;
                     win.tab_bar_visible = cfg.show_tab_bar;
                     win.status_bar_visible = cfg.show_status_bar;
                     win.prompt_line_visible = cfg.show_prompt_line;

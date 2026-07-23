@@ -16,6 +16,7 @@ use ratatui::layout::Rect;
 /// cell is where the focused-row cursor is painted over the list text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FileExplorerLayout {
+    pub(crate) presentation: crate::view::ui::ShellPresentation,
     /// Placement is part of the snapshot because it determines which painted
     /// border is the resize handle.
     pub side: FileExplorerSide,
@@ -49,13 +50,41 @@ impl FileExplorerLayout {
     /// will be painted this frame. All arithmetic is saturating so a narrow
     /// terminal still produces a valid, safely non-hittable snapshot.
     pub fn new(outer: Rect, side: FileExplorerSide) -> Self {
+        Self::for_presentation(outer, side, crate::view::ui::ShellPresentation::Legacy)
+    }
+
+    /// Desktop workspace-sidebar geometry: one local header row, one shared
+    /// workbench-facing divider, and content filling every remaining cell.
+    pub(crate) fn desktop(outer: Rect, side: FileExplorerSide) -> Self {
+        Self::for_presentation(outer, side, crate::view::ui::ShellPresentation::Desktop)
+    }
+
+    fn for_presentation(
+        outer: Rect,
+        side: FileExplorerSide,
+        presentation: crate::view::ui::ShellPresentation,
+    ) -> Self {
         let header = Rect::new(outer.x, outer.y, outer.width, u16::from(outer.height > 0));
-        let content = Rect::new(
-            outer.x.saturating_add(u16::from(outer.width > 0)),
-            outer.y.saturating_add(u16::from(outer.height > 0)),
-            outer.width.saturating_sub(2),
-            outer.height.saturating_sub(2),
-        );
+        let desktop = presentation == crate::view::ui::ShellPresentation::Desktop;
+        let content = if desktop {
+            let divider = u16::from(outer.width > 0);
+            let x = outer.x.saturating_add(u16::from(
+                outer.width > 0 && side == FileExplorerSide::Right,
+            ));
+            Rect::new(
+                x,
+                outer.y.saturating_add(u16::from(outer.height > 0)),
+                outer.width.saturating_sub(divider),
+                outer.height.saturating_sub(u16::from(outer.height > 0)),
+            )
+        } else {
+            Rect::new(
+                outer.x.saturating_add(u16::from(outer.width > 0)),
+                outer.y.saturating_add(u16::from(outer.height > 0)),
+                outer.width.saturating_sub(2),
+                outer.height.saturating_sub(2),
+            )
+        };
         let cursor_column = Rect::new(
             content.x,
             content.y,
@@ -108,6 +137,7 @@ impl FileExplorerLayout {
         };
 
         Self {
+            presentation,
             side,
             outer,
             header,
@@ -240,6 +270,21 @@ mod tests {
         assert_eq!(layout.scrollbar, Rect::new(118, 5, 1, 10));
         assert_eq!(layout.resize_boundary, Rect::new(90, 5, 1, 11));
         assert_eq!(layout.resize_delta(90, 84), 6);
+    }
+
+    #[test]
+    fn desktop_sidebar_spends_one_shared_divider_and_no_outer_box_rows() {
+        let left = FileExplorerLayout::desktop(Rect::new(0, 1, 24, 33), FileExplorerSide::Left);
+        assert_eq!(left.header, Rect::new(0, 1, 24, 1));
+        assert_eq!(left.content, Rect::new(0, 2, 23, 32));
+        assert_eq!(left.resize_boundary, Rect::new(23, 2, 1, 32));
+        assert_eq!(left.content_origin, (1, 2));
+        assert_eq!(left.scrollbar, Rect::new(22, 2, 1, 32));
+
+        let right = FileExplorerLayout::desktop(Rect::new(56, 1, 24, 22), FileExplorerSide::Right);
+        assert_eq!(right.content, Rect::new(57, 2, 23, 21));
+        assert_eq!(right.resize_boundary, Rect::new(56, 2, 1, 21));
+        assert_eq!(right.content_origin, (58, 2));
     }
 
     #[test]

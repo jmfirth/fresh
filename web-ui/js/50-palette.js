@@ -100,13 +100,11 @@ function paletteInputOnlyEl(p){
 function scrollToCaret(q){ requestAnimationFrame(()=>{ q.scrollLeft = q.scrollWidth; }); }
 
 // Build the palette CARD (title / toolbar / input / list / preview). Placement
-// is decided from `paletteCentered`: a centered modal (CSS-positioned, input on
-// top) or the terminal-style bottom sheet (input under the list, hugging the
-// grid bottom). Either way the interior — and every row click / wheel route
-// back to the editor's logical suggestion cell rect — is identical; only the
-// container's geometry and the header/list order differ.
+// is decided by core prompt presentation. Desktop overlays consume the exact
+// cached cell geometry used by TUI paint and mouse routing; ordinary prompts
+// remain attached to the one-row command surface.
 function paletteCardEl(p, list){
-  const centered = paletteCentered;
+  const centered = !!p.overlay;
   // When the overlay has a preview pane, the card spans BOTH columns and lays
   // out exactly like the TUI's single box: a full-width header (title/toolbar/
   // input) on top, then a body split into results | preview below. Otherwise
@@ -118,10 +116,14 @@ function paletteCardEl(p, list){
   // Position the card on the outer rect, with the input bar stacked above it so
   // it reads as one palette. (Clicks use the list cell rect below.)
   if(centered){
-    // Centered modal: geometry is CSS-driven (transform-centered, capped by
-    // max-width/height). A preview overlay still sizes its card to the editor
-    // cell geometry so the results column lines up with the framed preview.
-    if(hasPreview){ el.style.width=Math.max(360,px(outer.w,CW))+"px"; }
+    // Core geometry is authoritative across TUI, native web, and hit testing.
+    el.style.left=px(outer.x,CW)+"px";
+    el.style.top=px(outer.y,CH)+"px";
+    el.style.transform="none";
+    el.style.width=px(outer.w,CW)+"px";
+    el.style.height=px(outer.h,CH)+"px";
+    el.style.maxWidth="none";
+    el.style.maxHeight="none";
   } else if(hasPreview){
     // Preview overlays (quick-open / live-grep) keep the editor's geometry so the
     // results column lines up with the framed preview cells beside it.
@@ -161,7 +163,8 @@ function paletteCardEl(p, list){
   // input bar (query + status + count)
   const bar=div("pinput");
   const q=document.createElement("span"); q.className="q";
-  q.innerHTML=esc(p.query||"")+'<span class="caret2">&nbsp;</span>';
+  const shownQuery=(centered && p.query===">")?">command":(p.query||"");
+  q.innerHTML=esc(shownQuery)+'<span class="caret2">&nbsp;</span>';
   bar.appendChild(q); scrollToCaret(q);
   if(p.status){ const st=document.createElement("span"); st.className="status"; st.textContent=p.status; bar.appendChild(st); }
   const cnt=document.createElement("span"); cnt.className="count";
@@ -208,7 +211,7 @@ function paletteEls(p){
   const list = p.listRect || p.outerRect;
   if(!list) return paletteInputOnlyEls(p);
   const card = paletteCardEl(p, list);
-  if(!paletteCentered) return [card];
+  if(!p.overlay) return [card];
   const scrim = div("modal-scrim");
   // Click-away dismiss: a command palette is lightweight, so tapping the
   // backdrop closes it (Escape through the real editor). stopPropagation keeps
@@ -216,4 +219,3 @@ function paletteEls(p){
   scrim.onmousedown=e=>{ e.preventDefault(); e.stopPropagation(); sendKey({key:"Escape"}); };
   return [scrim, card];
 }
-

@@ -580,6 +580,27 @@ fn build_visible_line(
     show_right: bool,
     theme: &crate::view::theme::Theme,
 ) -> (Vec<Span<'static>>, Option<u16>) {
+    use unicode_segmentation::UnicodeSegmentation;
+
+    fn visible_slice(text: &str, skip_cols: usize, max_cols: usize) -> (String, usize) {
+        let mut skipped = 0usize;
+        let mut used = 0usize;
+        let mut output = String::new();
+        for grapheme in text.graphemes(true) {
+            let width = str_width(grapheme);
+            if skipped < skip_cols {
+                skipped = skipped.saturating_add(width);
+                continue;
+            }
+            if used.saturating_add(width) > max_cols {
+                break;
+            }
+            output.push_str(grapheme);
+            used += width;
+        }
+        (output, used)
+    }
+
     let mut current_spans: Vec<Span<'static>> = Vec::new();
     let mut rendered_width = 0;
     let mut skip_chars_count = offset;
@@ -608,26 +629,19 @@ fn build_visible_line(
             let remaining_width = max_width
                 .saturating_sub(rendered_width)
                 .saturating_sub(right_reserve);
-            let truncated_content = span
-                .content
-                .chars()
-                .skip(skip_chars_count)
-                .take(remaining_width)
-                .collect::<String>();
+            let (truncated_content, truncated_width) =
+                visible_slice(&span.content, skip_chars_count, remaining_width);
             span.content = std::borrow::Cow::Owned(truncated_content);
             current_spans.push(span);
-            rendered_width += remaining_width;
+            rendered_width += truncated_width;
             break;
         }
 
-        let visible_content = span
-            .content
-            .chars()
-            .skip(skip_chars_count)
-            .collect::<String>();
+        let (visible_content, visible_width) =
+            visible_slice(&span.content, skip_chars_count, visible_chars_in_span);
         span.content = std::borrow::Cow::Owned(visible_content);
         current_spans.push(span);
-        rendered_width += visible_chars_in_span;
+        rendered_width += visible_width;
         skip_chars_count = 0;
     }
 
@@ -706,6 +720,7 @@ fn map_tab_hit_areas(
             };
 
         let tab_width = screen_end.saturating_sub(screen_start);
+        let name_width = screen_close_start.saturating_sub(screen_start);
         let close_width = screen_end.saturating_sub(screen_close_start);
 
         // Record this tab's visible cells with its actual keys: the active tab
@@ -730,7 +745,9 @@ fn map_tab_hit_areas(
         layout.tabs.push(TabHitArea {
             target: *target,
             label: resolved_names.get(target).cloned().unwrap_or_default(),
-            tab_area: Rect::new(screen_start, area.y, tab_width, 1),
+            // Name and close are sibling targets, not nested targets. This
+            // keeps pointer ownership independent of hit-test ordering.
+            tab_area: Rect::new(screen_start, area.y, name_width, 1),
             close_area: Rect::new(screen_close_start, area.y, close_width, 1),
         });
     }
@@ -1035,6 +1052,33 @@ mod tests {
         assert_eq!(tabs_render_width(200, 40), 37);
         // Degenerate: bar narrower than the button — fall back to full width.
         assert_eq!(tabs_render_width(100, 2), 2);
+    }
+
+    #[test]
+    fn visible_tab_clipping_respects_wide_and_combining_graphemes() {
+        let theme = crate::view::theme::Theme::from_json(
+            r#"{"name":"t","editor":{},"ui":{},"search":{},"diagnostic":{},"syntax":{}}"#,
+        )
+        .unwrap();
+        let text = "A界e\u{0301}Z";
+        let spans = vec![(Span::raw(text.to_string()), str_width(text))];
+
+        let (visible, _) = build_visible_line(
+            spans,
+            Rect::new(0, 0, 2, 1),
+            2, // lands inside the two-cell `界` glyph
+            2,
+            false,
+            false,
+            &theme,
+        );
+        let rendered = visible
+            .iter()
+            .map(|span| span.content.as_ref())
+            .collect::<String>();
+
+        assert_eq!(rendered, "e\u{0301}Z");
+        assert_eq!(str_width(&rendered), 2);
     }
 
     #[test]

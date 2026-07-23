@@ -44,6 +44,7 @@
         "page_width": 80,
         "syntax_highlighting": true,
         "show_menu_bar": true,
+        "legacy_shell": false,
         "screensaver_enabled": false,
         "screensaver_idle_minutes": 5,
         "menu_bar_mnemonics": true,
@@ -467,6 +468,12 @@
           "description": "Whether the menu bar is visible by default.\nThe menu bar provides access to menus (File, Edit, View, etc.) at the top of the screen.\nCan be toggled at runtime via command palette or keybinding.\nDefault: true",
           "type": "boolean",
           "default": true,
+          "x-section": "Display"
+        },
+        "legacy_shell": {
+          "description": "Temporary rollback opt-out for the desktop shell composition.\n\nDesktop is the product/default. This flag and its legacy witnesses are\nmigration scaffolding and must be deleted at daily-driver cutover (#3BDF).",
+          "type": "boolean",
+          "default": false,
           "x-section": "Display"
         },
         "screensaver_enabled": {
