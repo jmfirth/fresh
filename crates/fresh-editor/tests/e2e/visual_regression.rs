@@ -15,6 +15,7 @@ use fresh::model::event::{Event, OverlayFace};
 use fresh::test_api::Action;
 use fresh::view::overlay::OverlayNamespace;
 use portable_pty::{native_pty_system, PtySize};
+use ratatui::layout::Rect;
 use ratatui::style::Style;
 use std::fs;
 use std::path::Path;
@@ -26,6 +27,8 @@ use std::path::Path;
 
 const LEGACY_MIGRATION_TERMINAL_READY: &str = "LEGACY_MIGRATION_TERMINAL_READY";
 const CANONICAL_DESKTOP_TERMINAL_READY: &str = "CANONICAL_DESKTOP_TERMINAL_READY";
+const CANONICAL_DESKTOP_SURVIVAL_STAGING_WIDTH: u16 = 120;
+const CANONICAL_DESKTOP_SURVIVAL_STAGING_HEIGHT: u16 = 35;
 
 /// The migration witness is expected to run on supported Unix CI/dev hosts.
 /// Windows is explicitly ignored at the test declaration; other missing
@@ -60,12 +63,20 @@ fn realize_canonical_desktop_scenario(scenario: &CanonicalDesktopScenario) -> Ed
         });
     }
 
-    let mut harness = EditorTestHarness::with_temp_project_and_config(
-        scenario.grid.width,
-        scenario.grid.height,
-        config,
-    )
-    .unwrap();
+    // Survival starts roomy so every desired region and the live PTY can be
+    // proven before the 60x16 policy is allowed to collapse presentation.
+    // Waiting for panel output after shrinking would hang once #732W hides it.
+    let initial_grid = if scenario.survival.is_some() {
+        (
+            CANONICAL_DESKTOP_SURVIVAL_STAGING_WIDTH,
+            CANONICAL_DESKTOP_SURVIVAL_STAGING_HEIGHT,
+        )
+    } else {
+        (scenario.grid.width, scenario.grid.height)
+    };
+    let mut harness =
+        EditorTestHarness::with_temp_project_and_config(initial_grid.0, initial_grid.1, config)
+            .unwrap();
     let project_dir = harness.project_dir().unwrap();
     write_canonical_desktop_project(&project_dir).unwrap();
 
@@ -94,11 +105,13 @@ fn realize_canonical_desktop_scenario(scenario: &CanonicalDesktopScenario) -> Ed
     }
 
     if scenario.surfaces.sidebar_desired_open {
-        harness.editor_mut().focus_file_explorer();
+        harness.api_mut().dispatch(Action::FocusFileExplorer);
+        let selection_bg = harness.editor().theme().selection_bg;
         harness
             .wait_until(|h| {
-                h.screen_to_string()
-                    .contains(scenario.selected_explorer_row)
+                find_text_in_file_explorer(h, scenario.selected_explorer_row)
+                    .and_then(|(x, y)| h.get_cell_style(x, y))
+                    .is_some_and(|style| style.bg == Some(selection_bg))
             })
             .unwrap();
     }
@@ -132,11 +145,29 @@ fn realize_canonical_desktop_scenario(scenario: &CanonicalDesktopScenario) -> Ed
     match scenario.focus_owner {
         DesktopFocusOwner::Editor => {
             if scenario.surfaces.panel_desired_open {
-                harness.api_mut().dispatch(Action::ToggleUtilityDock);
+                // Leave the desired panel open and move from its leaf to a
+                // regular editor leaf through the production split action.
+                harness.api_mut().dispatch(Action::NextSplit);
             }
             harness.api_mut().dispatch(Action::FocusEditor);
         }
-        DesktopFocusOwner::Sidebar => harness.editor_mut().focus_file_explorer(),
+        DesktopFocusOwner::Sidebar => {
+            assert!(
+                harness.editor().file_explorer_visible(),
+                "canonical sidebar must remain visible before refocusing"
+            );
+            if scenario.surfaces.panel_desired_open {
+                // Terminal output can legitimately re-enter terminal mode
+                // while its leaf is active. Move to a workbench leaf first,
+                // then prove the public explorer action owns focus.
+                harness.api_mut().dispatch(Action::NextSplit);
+            }
+            harness.api_mut().dispatch(Action::FocusFileExplorer);
+            assert!(
+                harness.editor().file_explorer_is_focused(),
+                "public FocusFileExplorer must synchronously transfer focus"
+            );
+        }
         DesktopFocusOwner::Panel => {
             // OpenTerminalInDock already focuses the existing UtilityDock leaf.
             assert!(scenario.surfaces.panel_desired_open);
@@ -148,45 +179,112 @@ fn realize_canonical_desktop_scenario(scenario: &CanonicalDesktopScenario) -> Ed
         }
     }
     harness.render().unwrap();
+    if scenario.focus_owner == DesktopFocusOwner::Sidebar {
+        assert!(
+            harness.editor().file_explorer_is_focused(),
+            "sidebar scenario must finish with public FocusFileExplorer applied"
+        );
+    }
+    if scenario.survival.is_some() {
+        harness
+            .resize(scenario.grid.width, scenario.grid.height)
+            .unwrap();
+    }
     harness
 }
 
-fn find_workbench_vertical_boundary(harness: &EditorTestHarness, sidebar_width: u16) -> (u16, u16) {
+fn find_ascii_text_in_rect(
+    harness: &EditorTestHarness,
+    text: &str,
+    area: Rect,
+) -> Option<(u16, u16)> {
+    assert!(text.is_ascii(), "region text witness must be ASCII");
     let buffer = harness.buffer();
-    for y in 0..buffer.area.height {
-        for x in sidebar_width.saturating_add(1)..buffer.area.width {
-            if buffer[(x, y)].symbol() == "│" {
-                return (x, y);
+    let text_width = u16::try_from(text.len()).ok()?;
+    if text_width > area.width {
+        return None;
+    }
+
+    for y in area.y..area.bottom() {
+        for x in area.x..=area.right() - text_width {
+            let matches = text.bytes().enumerate().all(|(offset, byte)| {
+                buffer[(x + offset as u16, y)].symbol() == (byte as char).to_string()
+            });
+            if matches {
+                return Some((x, y));
             }
         }
     }
-    panic!(
-        "expected a vertical workbench split boundary beyond sidebar column {sidebar_width}\n{}",
+    None
+}
+
+fn find_text_in_file_explorer(harness: &EditorTestHarness, text: &str) -> Option<(u16, u16)> {
+    let area = harness.editor().shell_layout_for_tests()?.file_explorer?;
+    find_ascii_text_in_rect(harness, text, area)
+}
+
+fn find_text_in_workbench(harness: &EditorTestHarness, text: &str) -> Option<(u16, u16)> {
+    let area = harness.editor().shell_layout_for_tests()?.workbench;
+    find_ascii_text_in_rect(harness, text, area)
+}
+
+fn find_workbench_vertical_boundary(harness: &EditorTestHarness) -> (u16, u16) {
+    let workbench = harness
+        .editor()
+        .shell_layout_for_tests()
+        .expect("canonical frame must cache authoritative shell geometry")
+        .workbench;
+    let boundaries: Vec<_> = harness
+        .editor()
+        .get_separator_areas()
+        .iter()
+        .filter(|(_, direction, x, _, _)| {
+            *direction == fresh::model::event::SplitDirection::Vertical
+                && *x >= workbench.x
+                && *x < workbench.right()
+        })
+        .collect();
+    assert_eq!(
+        boundaries.len(),
+        1,
+        "canonical side-by-side workbench must expose exactly one authoritative vertical separator beyond the sidebar; got {boundaries:?}\n{}",
         harness.screen_to_string()
     );
+    let (_, _, x, y, length) = **boundaries.first().unwrap();
+    let witness_y = y + length / 2;
+    assert_eq!(
+        harness.buffer()[(x, witness_y)].symbol(),
+        "│",
+        "cached hit-test geometry must identify the rendered workbench boundary"
+    );
+    (x, witness_y)
 }
 
 fn selected_explorer_row_style(harness: &EditorTestHarness, selected_row: &str) -> Style {
-    let (x, y) = harness
-        .find_text_on_screen(selected_row)
-        .unwrap_or_else(|| {
-            panic!(
-                "expected selected explorer row {selected_row:?}\n{}",
-                harness.screen_to_string()
-            )
-        });
+    let (x, y) = find_text_in_file_explorer(harness, selected_row).unwrap_or_else(|| {
+        panic!(
+            "expected selected explorer row {selected_row:?} within cached sidebar geometry\n{}",
+            harness.screen_to_string()
+        )
+    });
     harness
         .get_cell_style(x, y)
         .expect("selected explorer row cell must have rendered style")
 }
 
 fn explorer_title_style(harness: &EditorTestHarness) -> Style {
-    let (x, y) = harness
-        .find_text_on_screen("File Explorer")
+    let (x, y) = find_text_in_file_explorer(harness, "File Explorer")
         .expect("canonical sidebar must render its title");
     harness
         .get_cell_style(x, y)
         .expect("explorer title cell must have rendered style")
+}
+
+fn canonical_terminal_marker_count(harness: &EditorTestHarness) -> usize {
+    harness
+        .screen_to_string()
+        .matches(CANONICAL_DESKTOP_TERMINAL_READY)
+        .count()
 }
 
 #[test]
@@ -207,8 +305,8 @@ fn canonical_desktop_fixture_realizes_the_representative_editor_scene() {
         );
     }
     assert!(
-        screen.contains('*'),
-        "one production-edited document must retain a visible dirty marker\n{screen}"
+        find_text_in_workbench(&harness, "commands.rs*").is_some(),
+        "the production-edited commands.rs tab must retain its own visible dirty marker in the workbench\n{screen}"
     );
 }
 
@@ -235,7 +333,6 @@ fn canonical_desktop_fixture_realizes_constrained_pressure_inputs() {
         .find(|scene| scene.scene == DesktopProofScene::ConstrainedDailyUse)
         .unwrap();
     assert!(scenario.surfaces.force_tab_overflow);
-    assert!(scenario.surfaces.force_status_collision);
     let harness = realize_canonical_desktop_scenario(&scenario);
 
     assert_eq!(harness.buffer().area.width, 80);
@@ -272,7 +369,86 @@ fn canonical_desktop_fixture_realizes_existing_utility_dock_terminal() {
         "production OpenTerminalInDock must host the stable live PTY marker"
     );
     assert!(harness.screen_to_string().contains("workbench.rs"));
-    find_workbench_vertical_boundary(&harness, scenario.surfaces.sidebar_width);
+    find_workbench_vertical_boundary(&harness);
+}
+
+#[test]
+#[cfg_attr(windows, ignore)] // The deterministic /bin/cat fixture is Unix-only.
+fn canonical_desktop_survival_stages_and_restores_live_desired_regions() {
+    require_legacy_migration_terminal_support();
+    let scenario = canonical_dark_desktop_scenarios()
+        .into_iter()
+        .find(|scene| scene.scene == DesktopProofScene::Survival)
+        .unwrap();
+    let survival = scenario
+        .survival
+        .expect("survival scene must carry its contract");
+    assert!(scenario.surfaces.sidebar_desired_open);
+    assert!(scenario.surfaces.panel_desired_open);
+    assert!(!survival.sidebar_effectively_open);
+    assert!(!survival.panel_effectively_open);
+    assert!(survival.restore_desired_regions_when_space_returns);
+    assert!(survival.restore_without_stealing_focus);
+
+    let mut harness = realize_canonical_desktop_scenario(&scenario);
+    assert_eq!(harness.buffer().area.width, 60);
+    assert_eq!(harness.buffer().area.height, 16);
+    let target_state = (
+        canonical_terminal_marker_count(&harness),
+        find_text_in_file_explorer(&harness, scenario.selected_explorer_row).is_some(),
+    );
+    assert!(
+        matches!(target_state, (0, false) | (2, true)),
+        "60x16 must either apply the future collapse or retain both regions as the explicit temporary legacy witness; got {target_state:?}\n{}",
+        harness.screen_to_string()
+    );
+
+    // Returning to a roomy grid must restore both desired regions and the
+    // original PTY session rather than opening a replacement terminal.
+    harness
+        .resize(
+            CANONICAL_DESKTOP_SURVIVAL_STAGING_WIDTH,
+            CANONICAL_DESKTOP_SURVIVAL_STAGING_HEIGHT,
+        )
+        .unwrap();
+    harness
+        .wait_until(|h| canonical_terminal_marker_count(h) == 2)
+        .unwrap();
+    assert!(
+        find_text_in_file_explorer(&harness, scenario.selected_explorer_row).is_some(),
+        "the desired sidebar must return when the roomy grid is restored\n{}",
+        harness.screen_to_string()
+    );
+    let active_buffer = harness.editor().active_buffer_id();
+    assert!(
+        harness
+            .editor()
+            .active_window()
+            .get_terminal_id(active_buffer)
+            .is_none(),
+        "restoring desired regions must not steal focus from the editor"
+    );
+    assert!(
+        !harness.editor().file_explorer_is_focused(),
+        "restoring the sidebar must not transfer focus to it"
+    );
+
+    harness
+        .resize(scenario.grid.width, scenario.grid.height)
+        .unwrap();
+    let final_state = (
+        canonical_terminal_marker_count(&harness),
+        find_text_in_file_explorer(&harness, scenario.selected_explorer_row).is_some(),
+    );
+    let policy_name = if target_state == (0, false) {
+        "future #732W collapse"
+    } else {
+        "temporary pre-#732W legacy visibility"
+    };
+    assert_eq!(
+        final_state, target_state,
+        "after restoration, returning to 60x16 must reproduce the {policy_name} state"
+    );
 }
 
 #[test]
@@ -295,14 +471,18 @@ fn canonical_desktop_focus_and_boundaries_are_palette_independent() {
         let mut harness = realize_canonical_desktop_scenario(&scenario);
         let focused_style = selected_explorer_row_style(&harness, scenario.selected_explorer_row);
         let focused_title_style = explorer_title_style(&harness);
-        assert!(
-            focused_style.bg.is_some(),
-            "focused selected explorer row must have an explicit rendered background under {}",
+        let (selection_bg, current_line_bg) = {
+            let theme = harness.editor().theme();
+            (theme.selection_bg, theme.current_line_bg)
+        };
+        assert_eq!(
+            focused_style.bg,
+            Some(selection_bg),
+            "focused selected explorer row must use the theme selection background under {}",
             scenario.theme.as_config_name()
         );
 
-        let (boundary_x, boundary_y) =
-            find_workbench_vertical_boundary(&harness, scenario.surfaces.sidebar_width);
+        let (boundary_x, boundary_y) = find_workbench_vertical_boundary(&harness);
         let boundary_style = harness.get_cell_style(boundary_x, boundary_y).unwrap();
         let (expected_boundary_fg, expected_boundary_bg) = {
             let theme = harness.editor().theme();
@@ -322,9 +502,10 @@ fn canonical_desktop_focus_and_boundaries_are_palette_independent() {
             "sidebar region focus must visibly quiet when editor takes focus under {}",
             scenario.theme.as_config_name()
         );
-        assert!(
-            blurred_style.bg.is_some(),
-            "blurred selected row must retain a rendered orientation cue under {}",
+        assert_eq!(
+            blurred_style.bg,
+            Some(current_line_bg),
+            "blurred selected row must retain the theme orientation cue under {}",
             scenario.theme.as_config_name()
         );
     }

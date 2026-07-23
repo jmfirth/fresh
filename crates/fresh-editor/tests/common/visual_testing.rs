@@ -190,9 +190,8 @@ const OVERFLOW_DESKTOP_DOCUMENTS: [DesktopFixtureDocument; 7] = [
         dirty: false,
     },
     DesktopFixtureDocument {
-        relative_path: "src/desktop_shell_status_collision_fixture.rs",
-        contents:
-            "pub const STATUS_PRESSURE: &str = \"branch + diagnostics + cursor + encoding\";\n",
+        relative_path: "src/desktop_shell_long_tab_fixture.rs",
+        contents: "pub const LONG_TAB_INPUT: &str = \"desktop shell overflow review\";\n",
         dirty: false,
     },
     DesktopFixtureDocument {
@@ -313,7 +312,6 @@ pub struct DesktopSurfaceIntent {
     pub side_by_side_split: bool,
     pub palette_open: bool,
     pub force_tab_overflow: bool,
-    pub force_status_collision: bool,
 }
 
 /// Ratified constrained-survival expectation. This is an input/behavior
@@ -395,7 +393,6 @@ impl CanonicalDesktopScenario {
                 side_by_side_split,
                 palette_open,
                 force_tab_overflow: force_pressure,
-                force_status_collision: force_pressure,
             },
             survival,
         }
@@ -1508,7 +1505,6 @@ mod tests {
             .unwrap();
         assert_eq!(constrained.documents, DesktopDocumentSet::OverflowDocuments);
         assert!(constrained.surfaces.force_tab_overflow);
-        assert!(constrained.surfaces.force_status_collision);
 
         let modality = dark
             .iter()
