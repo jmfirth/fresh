@@ -226,11 +226,11 @@ impl FileExplorerRenderer {
 
         // Seed the whole explorer rect with its surface keys so border/content
         // rows resolve to the explorer; the selected row is refined below.
-        for row in area.y..area.y + area.height {
+        for row in layout.outer.y..layout.outer.bottom() {
             rec.run(
-                area.x,
+                layout.outer.x,
                 row,
-                area.width,
+                layout.outer.width,
                 Some("editor.fg"),
                 Some("editor.bg"),
                 "File Explorer",
@@ -342,22 +342,21 @@ impl FileExplorerRenderer {
         // background, blurred → current-line background).
         if let Some(selected) = selected_index {
             if selected >= scroll_offset && selected < scroll_offset + viewport_height {
-                let row = area.y + 1 + (selected - scroll_offset) as u16;
-                let inner_x = area.x + 1;
-                let inner_w = area.width.saturating_sub(2);
                 let bg_key = if is_focused {
                     "editor.selection_bg"
                 } else {
                     "editor.current_line_bg"
                 };
-                rec.run(
-                    inner_x,
-                    row,
-                    inner_w,
-                    Some("editor.fg"),
-                    Some(bg_key),
-                    "File Explorer",
-                );
+                if let Some(selected_row) = layout.content_row(selected - scroll_offset) {
+                    rec.run(
+                        selected_row.x,
+                        selected_row.y,
+                        selected_row.width,
+                        Some("editor.fg"),
+                        Some(bg_key),
+                        "File Explorer",
+                    );
+                }
             }
         }
 
@@ -370,18 +369,15 @@ impl FileExplorerRenderer {
         if is_focused {
             if let Some(selected) = selected_index {
                 if selected >= scroll_offset && selected < scroll_offset + viewport_height {
-                    // Position at the left edge of the selected row (after border)
-                    let cursor_x = area.x + 1;
-                    let cursor_y = area.y + 1 + (selected - scroll_offset) as u16;
-
                     // Render a cursor indicator character that the hardware cursor will blink over
                     let cursor_indicator = ratatui::widgets::Paragraph::new("▌")
                         .style(Style::default().fg(theme.cursor));
-                    let cursor_area = ratatui::layout::Rect::new(cursor_x, cursor_y, 1, 1);
-                    frame.render_widget(cursor_indicator, cursor_area);
+                    if let Some(cursor_area) = layout.cursor_at(selected - scroll_offset) {
+                        frame.render_widget(cursor_indicator, cursor_area);
 
-                    // Position hardware cursor here for blinking effect
-                    frame.set_cursor_position((cursor_x, cursor_y));
+                        // Position hardware cursor here for blinking effect
+                        frame.set_cursor_position((cursor_area.x, cursor_area.y));
+                    }
                 }
             }
         }

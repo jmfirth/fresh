@@ -15,6 +15,7 @@ touches:
 - crates/fresh-editor/src/app/click_handlers.rs
 - crates/fresh-editor/src/app/scrollbar_input.rs
 - crates/fresh-editor/src/view/ui/mod.rs
+- crates/fresh-editor/src/view/ui/layout.rs
 opened: 2026-07-23
 started: 2026-07-23T03:28:27.698820-04:00
 closed: 2026-07-23
@@ -26,5 +27,6 @@ Create one semantic FileExplorerLayout for the sidebar outer rect, local header/
 ## Outcome
 
 - Added one cached `FileExplorerLayout` shared by sidebar paint, hover, clicks, resize, wheel routing, and trailing-slot hit testing. The right-side divider is now the workbench-adjacent left border and uses inverse drag direction.
+- Selected-row theme recording and cursor placement now consume named `content_row`/`cursor_at` geometry. Header actions exclusively own the top row, while resize begins below it, so even a three-column right sidebar has disjoint close and resize targets.
 - Expanded the footprint to the render/cache, click-handler, scrollbar-input, and UI re-export seams. The only remaining `file_explorer_area` value is a documented outer-rect projection for active #70YY to migrate the web scene; TUI input has no legacy path.
-- Proof: pure left/right/constrained geometry tests; rendered-coordinate E2Es for close, both divider directions, and wheel scrolling; placement, loading, empty/body, populated, and constrained-width witnesses; `cargo check -p fresh-editor --all-targets`; `cargo clippy -p fresh-editor --all-targets`; formatting and Planner checks.
+- Proof: pure left/right/constrained geometry tests, including the exact three-column right-sidebar precedence case; rendered-coordinate E2Es for close, both divider directions, and wheel scrolling; placement, loading, empty/body, populated, and constrained-width witnesses; the complete file-explorer E2E selection (98 passed, 5 ignored); `cargo check --all-targets`; `cargo clippy --all-features --all-targets`; formatting and Planner checks.

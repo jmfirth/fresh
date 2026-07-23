@@ -31,6 +31,8 @@ pub struct FileExplorerLayout {
     /// List body inside the panel border, including its dedicated scrollbar
     /// column. Rows in this rect map one-to-one to explorer display rows.
     pub content: Rect,
+    /// One-cell-wide cursor lane at the start of each content row.
+    pub cursor_column: Rect,
     /// Screen coordinate at which trailing row slots begin their content
     /// arithmetic. The first inner column is reserved for the focus cursor.
     pub content_origin: (u16, u16),
@@ -53,6 +55,12 @@ impl FileExplorerLayout {
             outer.y.saturating_add(u16::from(outer.height > 0)),
             outer.width.saturating_sub(2),
             outer.height.saturating_sub(2),
+        );
+        let cursor_column = Rect::new(
+            content.x,
+            content.y,
+            u16::from(content.width > 0),
+            content.height,
         );
         let content_origin = (
             content.x.saturating_add(u16::from(content.width > 0)),
@@ -81,14 +89,22 @@ impl FileExplorerLayout {
             close_button
         };
 
-        let resize_boundary = if outer.width == 0 {
+        // Header actions exclusively own the top row. Starting the resize
+        // boundary below it keeps even a three-column right sidebar's close
+        // action and resize handle disjoint.
+        let resize_boundary = if outer.width == 0 || outer.height <= 1 {
             Rect::new(outer.x, outer.y, 0, 0)
         } else {
             let x = match side {
                 FileExplorerSide::Left => outer.x.saturating_add(outer.width.saturating_sub(1)),
                 FileExplorerSide::Right => outer.x,
             };
-            Rect::new(x, outer.y, 1, outer.height)
+            Rect::new(
+                x,
+                outer.y.saturating_add(1),
+                1,
+                outer.height.saturating_sub(1),
+            )
         };
 
         Self {
@@ -98,6 +114,7 @@ impl FileExplorerLayout {
             actions,
             close_button,
             content,
+            cursor_column,
             content_origin,
             scrollbar,
             resize_boundary,
@@ -108,6 +125,31 @@ impl FileExplorerLayout {
     /// columns. This matches the width used while painting rows.
     pub fn content_width(self) -> usize {
         self.content.width.saturating_sub(1) as usize
+    }
+
+    /// Rectangle occupied by a visible content row.
+    pub fn content_row(self, visible_row: usize) -> Option<Rect> {
+        let offset = u16::try_from(visible_row).ok()?;
+        if offset >= self.content.height {
+            return None;
+        }
+
+        Some(Rect::new(
+            self.content.x,
+            self.content.y.saturating_add(offset),
+            self.content.width,
+            1,
+        ))
+    }
+
+    /// Cursor cell for a visible content row.
+    pub fn cursor_at(self, visible_row: usize) -> Option<Rect> {
+        let row = self.content_row(visible_row)?;
+        if self.cursor_column.width == 0 {
+            return None;
+        }
+
+        Some(Rect::new(self.cursor_column.x, row.y, 1, 1))
     }
 
     /// Convert an on-screen content row to a display-row offset.
@@ -170,10 +212,15 @@ mod tests {
         assert_eq!(layout.actions, Rect::new(37, 4, 3, 1));
         assert_eq!(layout.close_button, Rect::new(37, 4, 1, 1));
         assert_eq!(layout.content, Rect::new(11, 5, 28, 10));
+        assert_eq!(layout.cursor_column, Rect::new(11, 5, 1, 10));
         assert_eq!(layout.content_origin, (12, 5));
         assert_eq!(layout.scrollbar, Rect::new(38, 5, 1, 10));
-        assert_eq!(layout.resize_boundary, Rect::new(39, 4, 1, 12));
+        assert_eq!(layout.resize_boundary, Rect::new(39, 5, 1, 11));
         assert_eq!(layout.content_width(), 27);
+        assert_eq!(layout.content_row(0), Some(Rect::new(11, 5, 28, 1)));
+        assert_eq!(layout.content_row(9), Some(Rect::new(11, 14, 28, 1)));
+        assert_eq!(layout.content_row(10), None);
+        assert_eq!(layout.cursor_at(9), Some(Rect::new(11, 14, 1, 1)));
         assert_eq!(layout.display_row_at(5), Some(0));
         assert_eq!(layout.display_row_at(14), Some(9));
         assert_eq!(layout.display_row_at(4), None);
@@ -188,10 +235,24 @@ mod tests {
         assert_eq!(layout.actions, Rect::new(117, 4, 3, 1));
         assert_eq!(layout.close_button, Rect::new(117, 4, 1, 1));
         assert_eq!(layout.content, Rect::new(91, 5, 28, 10));
+        assert_eq!(layout.cursor_column, Rect::new(91, 5, 1, 10));
         assert_eq!(layout.content_origin, (92, 5));
         assert_eq!(layout.scrollbar, Rect::new(118, 5, 1, 10));
-        assert_eq!(layout.resize_boundary, Rect::new(90, 4, 1, 12));
+        assert_eq!(layout.resize_boundary, Rect::new(90, 5, 1, 11));
         assert_eq!(layout.resize_delta(90, 84), 6);
+    }
+
+    #[test]
+    fn three_column_right_sidebar_keeps_header_action_and_resize_disjoint() {
+        let layout = FileExplorerLayout::new(Rect::new(90, 4, 3, 4), FileExplorerSide::Right);
+
+        assert_eq!(layout.actions, Rect::new(90, 4, 3, 1));
+        assert_eq!(layout.close_button, Rect::new(90, 4, 1, 1));
+        assert_eq!(layout.resize_boundary, Rect::new(90, 5, 1, 3));
+        assert!(point_in_rect(layout.actions, 90, 4));
+        assert!(!point_in_rect(layout.resize_boundary, 90, 4));
+        assert!(!point_in_rect(layout.actions, 90, 5));
+        assert!(point_in_rect(layout.resize_boundary, 90, 5));
     }
 
     #[test]
