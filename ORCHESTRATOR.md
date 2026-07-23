@@ -291,6 +291,30 @@ Lead with the visible outcome or decision. Keep progress updates concise and con
 
 Surface visual forks early. A five-minute screenshot choice is better than several agents polishing the wrong hierarchy. Do not ask Justin to decide implementation details the code can answer, and do not hide subjective product decisions behind architecture language.
 
+### Agent completion and mailbox waiting
+
+Agent completion is event-driven. While a wave is active, keep the top-level
+orchestration turn alive with `wait_agent`; a completion or progress message
+wakes the orchestrator immediately. Prefer one interruptible 30-minute wait
+after dispatch over short renewals. It returns early for either an agent mailbox
+event or new user input; the timeout exists only to renew the live orchestration
+turn before a long idle loses useful context/cache locality.
+
+**A wait timeout is not progress and must be silent.** Do not narrate timeout
+intervals with “still waiting” commentary, and do not repeatedly call
+`list_agents` as a substitute for mailbox delivery. Empty waits are internal
+bookkeeping. Report only a material event: dispatch, useful progress, review
+finding, blocker, completion, integration result, or a decision Justin needs to
+make.
+
+Use `list_agents` only for recovery when mailbox state appears inconsistent.
+If a worker is unusually quiet relative to the task, send it one concise
+progress request; do not announce the request unless its answer reveals useful
+state. When Justin has asked for autonomous continuation, do not end the
+top-level turn merely because agents are still running: continue silent mailbox
+waiting, integrate completed work, and dispatch the next eligible wave. When no
+agent or integration work remains, yield normally.
+
 ### Moshi push notifications
 
 When Justin is away, send an iOS push with:
