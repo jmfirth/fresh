@@ -97,3 +97,11 @@ source: manual
 model: gpt-5.6-terra high
 retries: 0
 notes: Paused before investigation output so Sol can define the higher-leverage post-panel backlog.
+
+## 4659
+recorded: 2026-07-23
+outcome: success
+source: manual
+model: gpt-5.6-sol medium
+retries: 1
+notes: Source review found modal input routing regression; focused correction passed, then visual evidence passed 19/20.
