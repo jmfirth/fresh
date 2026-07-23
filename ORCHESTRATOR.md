@@ -61,6 +61,28 @@ The orchestrator may do serial keystone work, integration fixes, and voice-carry
 - Does not spawn sub-agents, push, or modify another agent's worktree.
 - Stops and reports when the brief's bail criterion is reached.
 
+## Model and effort routing
+
+Route by judgment risk and semantic blast radius, not by how many lines a task
+is expected to change:
+
+- **Sol:** use `medium` for most architecture, investigation, implementation,
+  and review work. Raise to `high` only for genuine keystones, ambiguous
+  cross-layer diagnosis, product/architecture adjudication, or the final review
+  of a high-risk change. Never dispatch Sol above `high`.
+- **Terra:** dispatch at `high`. It is the default substantial implementation
+  engine once the architecture and acceptance contract are bounded. Give it an
+  independent Sol review when a change crosses subsystem boundaries.
+- **Luna:** dispatch at `high`. Luna is faster and less capable than Terra but
+  expected to be more than capable for bounded, lower-risk implementation,
+  mechanical migrations, and deterministic test wiring. Begin with a controlled
+  trial whose expected outcome and validation are unambiguous; expand its role
+  from evidence, not benchmarks.
+
+Do not compensate for a vague brief by raising reasoning effort. Improve the
+task boundary and empirical proof first. Record model, effort context in the
+dispatch note when useful, outcome, and retries in Planner's dispatch ledger.
+
 ## Planner drives the wave
 
 Use Planner's own guide as the command reference. A practical orchestration loop is:
