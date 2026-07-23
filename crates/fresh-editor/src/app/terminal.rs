@@ -1687,11 +1687,10 @@ impl Window {
         let show_horizontal_scrollbar = self.config().editor.show_horizontal_scrollbar;
         let tab_bar_visible = self.tab_bar_visible;
 
-        let Some((manager, view_states)) = self.buffers.splits() else {
+        let Some((_, view_states)) = self.buffers.splits() else {
             return Vec::new();
         };
-        manager
-            .get_visible_buffers(workbench)
+        self.visible_split_buffers(workbench)
             .into_iter()
             .map(|(split_id, buffer_id, split_area)| {
                 let is_terminal = self.terminal_buffers.contains_key(&buffer_id);

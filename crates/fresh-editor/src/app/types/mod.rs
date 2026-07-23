@@ -1,3 +1,4 @@
+mod bottom_panel;
 mod buffer_group;
 mod buffer_meta;
 mod context_menu;
@@ -14,6 +15,12 @@ pub const DEFAULT_BACKGROUND_FILE: &str = "scripts/landscape-wide.txt";
 
 // buffer_group re-exports
 pub use buffer_group::{BufferGroup, BufferGroupId, GroupLayoutNode};
+
+// bottom_panel re-exports
+pub use bottom_panel::{
+    BottomPanelGeometry, BottomPanelLayout, BottomPanelPresentation,
+    DEFAULT_BOTTOM_PANEL_PREFERRED_HEIGHT, MIN_BOTTOM_PANEL_ROWS, MIN_EDITOR_CONTENT_ROWS,
+};
 
 // buffer_meta re-exports
 pub use buffer_meta::{BufferKind, BufferMetadata};

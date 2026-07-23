@@ -55,6 +55,13 @@ pub struct Workspace {
     /// Per-split view states (keyed by split_id)
     pub split_states: HashMap<usize, SerializedSplitViewState>,
 
+    /// Workspace-owned bottom-panel presentation preference. `None` is a
+    /// legacy workspace written before the panel had intentional state; the
+    /// owning window applies first-use defaults without changing its split or
+    /// terminal content model.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bottom_panel: Option<BottomPanelWorkspaceState>,
+
     /// Editor config overrides (toggles that differ from defaults)
     #[serde(default)]
     pub config_overrides: WorkspaceConfigOverrides,
@@ -250,6 +257,20 @@ pub struct SerializedSplitViewState {
     /// Compose width if in compose mode
     #[serde(default)]
     pub compose_width: Option<u16>,
+}
+
+/// Persisted presentation state for the existing `UtilityDock` leaf.
+///
+/// The selected utility reuses [`SerializedTabRef`], Fresh's existing stable
+/// workspace identifier for a split tab. Virtual/plugin utilities without a
+/// durable tab reference intentionally remain `None`; utility arbitration and
+/// a broader durable identity are owned by the later utility-policy work.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BottomPanelWorkspaceState {
+    pub desired_open: bool,
+    pub preferred_height_rows: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selected_utility: Option<SerializedTabRef>,
 }
 
 /// Per-file state within a split
@@ -1312,6 +1333,7 @@ impl Workspace {
             },
             active_split_id: 0,
             split_states: HashMap::new(),
+            bottom_panel: None,
             config_overrides: WorkspaceConfigOverrides::default(),
             file_explorer: FileExplorerState::default(),
             histories: WorkspaceHistories::default(),
@@ -1403,6 +1425,46 @@ mod tests {
 
         assert_eq!(workspace.version, restored.version);
         assert_eq!(workspace.working_dir, restored.working_dir);
+    }
+
+    #[test]
+    fn bottom_panel_workspace_state_round_trips_without_runtime_identity() {
+        let mut workspace = Workspace::new(PathBuf::from("/home/user/test"));
+        workspace.bottom_panel = Some(BottomPanelWorkspaceState {
+            desired_open: false,
+            preferred_height_rows: 12,
+            selected_utility: Some(SerializedTabRef::Terminal(3)),
+        });
+
+        let json = serde_json::to_string(&workspace).unwrap();
+        assert!(json.contains("bottom_panel"));
+        assert!(json.contains("preferred_height_rows"));
+        // The on-disk form carries a logical terminal index, not a BufferId,
+        // LeafId, or terminal runtime handle.
+        assert!(!json.contains("buffer_id"));
+        assert!(!json.contains("leaf_id"));
+
+        let restored: Workspace = serde_json::from_str(&json).unwrap();
+        let state = restored.bottom_panel.expect("bottom panel state");
+        assert!(!state.desired_open);
+        assert_eq!(state.preferred_height_rows, 12);
+        assert!(matches!(
+            state.selected_utility,
+            Some(SerializedTabRef::Terminal(3))
+        ));
+    }
+
+    #[test]
+    fn legacy_workspace_without_bottom_panel_state_still_deserializes() {
+        let workspace = Workspace::new(PathBuf::from("/home/user/test"));
+        let mut legacy = serde_json::to_value(workspace).unwrap();
+        legacy
+            .as_object_mut()
+            .expect("workspace object")
+            .remove("bottom_panel");
+
+        let restored: Workspace = serde_json::from_value(legacy).unwrap();
+        assert!(restored.bottom_panel.is_none());
     }
 
     #[test]

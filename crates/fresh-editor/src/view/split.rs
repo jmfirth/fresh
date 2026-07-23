@@ -76,6 +76,20 @@ pub enum SplitRole {
     UtilityDock,
 }
 
+/// How split geometry presents the existing singleton utility leaf for one
+/// frame. This is presentation-only: it never removes the underlying node,
+/// tab/view state, buffers, or terminal ownership.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UtilityDockPresentation {
+    /// Keep the utility leaf in the tree and give a direct horizontal utility
+    /// sibling an optional preferred total leaf height (including its existing
+    /// tab row). `None` retains the split tree's ordinary ratio/fixed sizing.
+    Visible { preferred_rows: Option<u16> },
+    /// Omit the utility leaf and every separator whose only purpose was to
+    /// divide it from editor content. Its sibling receives the full rect.
+    Hidden,
+}
+
 /// A node in the split tree
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum SplitNode {
@@ -798,6 +812,23 @@ impl SplitNode {
     /// leaves get the full rect that would have been given to the Grouped
     /// node. Visibility (which group is "active") is applied elsewhere.
     pub fn get_leaves_with_rects(&self, rect: Rect) -> Vec<(LeafId, BufferId, Rect)> {
+        self.get_leaves_with_utility_dock_presentation(
+            rect,
+            UtilityDockPresentation::Visible {
+                preferred_rows: None,
+            },
+        )
+    }
+
+    /// Geometry traversal with a transient presentation around the singleton
+    /// UtilityDock role. Existing callers that do not participate in bottom
+    /// panel presentation use [`Self::get_leaves_with_rects`] and therefore
+    /// retain ordinary ratio/fixed-size behavior.
+    fn get_leaves_with_utility_dock_presentation(
+        &self,
+        rect: Rect,
+        presentation: UtilityDockPresentation,
+    ) -> Vec<(LeafId, BufferId, Rect)> {
         match self {
             Self::Leaf {
                 buffer_id,
@@ -815,13 +846,64 @@ impl SplitNode {
                 fixed_second,
                 ..
             } => {
+                if presentation == UtilityDockPresentation::Hidden {
+                    match (first.is_only_utility_dock(), second.is_only_utility_dock()) {
+                        (true, false) => {
+                            return second
+                                .get_leaves_with_utility_dock_presentation(rect, presentation);
+                        }
+                        (false, true) => {
+                            return first
+                                .get_leaves_with_utility_dock_presentation(rect, presentation);
+                        }
+                        (true, true) => return Vec::new(),
+                        (false, false) => {}
+                    }
+                }
+
+                let (effective_first, effective_second) = match presentation {
+                    UtilityDockPresentation::Visible {
+                        preferred_rows: Some(preferred_rows),
+                    } if *direction == SplitDirection::Horizontal
+                        && first.is_only_utility_dock() =>
+                    {
+                        (Some(preferred_rows), None)
+                    }
+                    UtilityDockPresentation::Visible {
+                        preferred_rows: Some(preferred_rows),
+                    } if *direction == SplitDirection::Horizontal
+                        && second.is_only_utility_dock() =>
+                    {
+                        (None, Some(preferred_rows))
+                    }
+                    _ => (*fixed_first, *fixed_second),
+                };
                 let (first_rect, second_rect) =
-                    split_rect_ext(rect, *direction, *ratio, *fixed_first, *fixed_second);
-                let mut leaves = first.get_leaves_with_rects(first_rect);
-                leaves.extend(second.get_leaves_with_rects(second_rect));
+                    split_rect_ext(rect, *direction, *ratio, effective_first, effective_second);
+                let mut leaves =
+                    first.get_leaves_with_utility_dock_presentation(first_rect, presentation);
+                leaves.extend(
+                    second.get_leaves_with_utility_dock_presentation(second_rect, presentation),
+                );
                 leaves
             }
-            Self::Grouped { layout, .. } => layout.get_leaves_with_rects(rect),
+            Self::Grouped { layout, .. } => {
+                layout.get_leaves_with_utility_dock_presentation(rect, presentation)
+            }
+        }
+    }
+
+    /// True when this subtree consists solely of the singleton utility role.
+    /// It is intentionally recursive so a malformed/noncanonical relocated
+    /// dock can still hide safely without assuming it is the root's second
+    /// direct child.
+    fn is_only_utility_dock(&self) -> bool {
+        match self {
+            Self::Leaf { role, .. } => *role == Some(SplitRole::UtilityDock),
+            Self::Split { first, second, .. } => {
+                first.is_only_utility_dock() && second.is_only_utility_dock()
+            }
+            Self::Grouped { layout, .. } => layout.is_only_utility_dock(),
         }
     }
 
@@ -888,9 +970,24 @@ impl SplitNode {
         &self,
         rect: Rect,
     ) -> Vec<(ContainerId, SplitDirection, u16, u16, u16)> {
+        self.get_separators_with_utility_dock_presentation(
+            rect,
+            UtilityDockPresentation::Visible {
+                preferred_rows: None,
+            },
+        )
+    }
+
+    fn get_separators_with_utility_dock_presentation(
+        &self,
+        rect: Rect,
+        presentation: UtilityDockPresentation,
+    ) -> Vec<(ContainerId, SplitDirection, u16, u16, u16)> {
         match self {
             Self::Leaf { .. } => vec![],
-            Self::Grouped { layout, .. } => layout.get_separators_with_ids(rect),
+            Self::Grouped { layout, .. } => {
+                layout.get_separators_with_utility_dock_presentation(rect, presentation)
+            }
             Self::Split {
                 direction,
                 first,
@@ -900,8 +997,40 @@ impl SplitNode {
                 fixed_first,
                 fixed_second,
             } => {
+                if presentation == UtilityDockPresentation::Hidden {
+                    match (first.is_only_utility_dock(), second.is_only_utility_dock()) {
+                        (true, false) => {
+                            return second
+                                .get_separators_with_utility_dock_presentation(rect, presentation);
+                        }
+                        (false, true) => {
+                            return first
+                                .get_separators_with_utility_dock_presentation(rect, presentation);
+                        }
+                        (true, true) => return Vec::new(),
+                        (false, false) => {}
+                    }
+                }
+
+                let (effective_first, effective_second) = match presentation {
+                    UtilityDockPresentation::Visible {
+                        preferred_rows: Some(preferred_rows),
+                    } if *direction == SplitDirection::Horizontal
+                        && first.is_only_utility_dock() =>
+                    {
+                        (Some(preferred_rows), None)
+                    }
+                    UtilityDockPresentation::Visible {
+                        preferred_rows: Some(preferred_rows),
+                    } if *direction == SplitDirection::Horizontal
+                        && second.is_only_utility_dock() =>
+                    {
+                        (None, Some(preferred_rows))
+                    }
+                    _ => (*fixed_first, *fixed_second),
+                };
                 let (first_rect, second_rect) =
-                    split_rect_ext(rect, *direction, *ratio, *fixed_first, *fixed_second);
+                    split_rect_ext(rect, *direction, *ratio, effective_first, effective_second);
                 let mut separators = Vec::new();
 
                 // Add separator for this split (in the 1-char gap between first and second)
@@ -931,8 +1060,12 @@ impl SplitNode {
                 }
 
                 // Recursively get separators from children
-                separators.extend(first.get_separators_with_ids(first_rect));
-                separators.extend(second.get_separators_with_ids(second_rect));
+                separators.extend(
+                    first.get_separators_with_utility_dock_presentation(first_rect, presentation),
+                );
+                separators.extend(
+                    second.get_separators_with_utility_dock_presentation(second_rect, presentation),
+                );
                 separators
             }
         }
@@ -1486,42 +1619,101 @@ impl SplitManager {
 
     /// Get all visible buffer views with their rectangles
     pub fn get_visible_buffers(&self, viewport_rect: Rect) -> Vec<(LeafId, BufferId, Rect)> {
+        self.get_visible_buffers_with_utility_dock_presentation(
+            viewport_rect,
+            UtilityDockPresentation::Visible {
+                preferred_rows: None,
+            },
+        )
+    }
+
+    /// Get visible buffers after applying transient UtilityDock presentation.
+    /// The backing split tree is never edited. In particular, `Hidden`
+    /// removes the dock leaf and its separator from *geometry*, which keeps
+    /// rendering, mouse hit testing, and terminal relayout in agreement while
+    /// preserving the leaf/buffer/PTY for reveal.
+    pub fn get_visible_buffers_with_utility_dock_presentation(
+        &self,
+        viewport_rect: Rect,
+        presentation: UtilityDockPresentation,
+    ) -> Vec<(LeafId, BufferId, Rect)> {
         // If a split is maximized, only show that split taking up the full viewport
         if let Some(maximized_id) = self.maximized_split {
             if let Some(SplitNode::Leaf {
                 buffer_id,
                 split_id,
+                role,
                 ..
             }) = self.root.find(maximized_id)
             {
-                return vec![(*split_id, *buffer_id, viewport_rect)];
+                if !(presentation == UtilityDockPresentation::Hidden
+                    && *role == Some(SplitRole::UtilityDock))
+                {
+                    return vec![(*split_id, *buffer_id, viewport_rect)];
+                }
             }
             // Maximized split no longer exists, clear it and fall through
         }
-        self.root.get_leaves_with_rects(viewport_rect)
+        self.root
+            .get_leaves_with_utility_dock_presentation(viewport_rect, presentation)
     }
 
     /// Get all split separator positions for rendering borders
     /// Returns (direction, x, y, length) tuples
     pub fn get_separators(&self, viewport_rect: Rect) -> Vec<(SplitDirection, u16, u16, u16)> {
-        // No separators when a split is maximized
-        if self.maximized_split.is_some() {
-            return vec![];
-        }
-        self.root.get_separators(viewport_rect)
+        self.get_separators_with_utility_dock_presentation(
+            viewport_rect,
+            UtilityDockPresentation::Visible {
+                preferred_rows: None,
+            },
+        )
     }
 
-    /// Get all split separator positions with their split IDs (for mouse hit testing)
-    /// Returns (container_id, direction, x, y, length) tuples
+    pub fn get_separators_with_utility_dock_presentation(
+        &self,
+        viewport_rect: Rect,
+        presentation: UtilityDockPresentation,
+    ) -> Vec<(SplitDirection, u16, u16, u16)> {
+        self.get_separators_with_ids_and_utility_dock_presentation(viewport_rect, presentation)
+            .into_iter()
+            .map(|(_, direction, x, y, length)| (direction, x, y, length))
+            .collect()
+    }
+
+    /// Get separator hit geometry after applying the same transient utility
+    /// presentation used to draw leaves.
+    pub fn get_separators_with_ids_and_utility_dock_presentation(
+        &self,
+        viewport_rect: Rect,
+        presentation: UtilityDockPresentation,
+    ) -> Vec<(ContainerId, SplitDirection, u16, u16, u16)> {
+        // No separators when a split is maximized
+        if let Some(maximized_id) = self.maximized_split {
+            let maximized_utility = self
+                .root
+                .find(maximized_id)
+                .is_some_and(|node| node.role() == Some(SplitRole::UtilityDock));
+            if !(presentation == UtilityDockPresentation::Hidden && maximized_utility) {
+                return vec![];
+            }
+        }
+        self.root
+            .get_separators_with_utility_dock_presentation(viewport_rect, presentation)
+    }
+
+    /// Legacy separator-id accessor. New panel consumers must use
+    /// [`Self::get_separators_with_ids_and_utility_dock_presentation`] so
+    /// their hit regions match the rendered effective presentation.
     pub fn get_separators_with_ids(
         &self,
         viewport_rect: Rect,
     ) -> Vec<(ContainerId, SplitDirection, u16, u16, u16)> {
-        // No separators when a split is maximized
-        if self.maximized_split.is_some() {
-            return vec![];
-        }
-        self.root.get_separators_with_ids(viewport_rect)
+        self.get_separators_with_ids_and_utility_dock_presentation(
+            viewport_rect,
+            UtilityDockPresentation::Visible {
+                preferred_rows: None,
+            },
+        )
     }
 
     /// Get the current ratio of a split container
@@ -1771,9 +1963,21 @@ impl SplitManager {
     }
 
     /// Set the role tag on a leaf. No-op if `split_id` is not a leaf.
-    /// Caller is responsible for the "at most one leaf per role" invariant
-    /// — call `clear_role` on the previous holder first.
+    ///
+    /// Roles are singleton ownership markers. Transferring a role clears the
+    /// prior holder before tagging the new leaf, so callers cannot leave two
+    /// `UtilityDock` leaves in one split tree by forgetting an extra cleanup
+    /// step.
     pub fn set_leaf_role(&mut self, split_id: LeafId, new_role: Option<SplitRole>) {
+        if let Some(new_role) = new_role {
+            if let Some(previous_holder) = self.find_leaf_by_role(new_role) {
+                if previous_holder != split_id {
+                    if let Some(previous) = self.root.find_mut(previous_holder.into()) {
+                        previous.set_role(None);
+                    }
+                }
+            }
+        }
         if let Some(node) = self.root.find_mut(split_id.into()) {
             node.set_role(new_role);
         }
@@ -1796,6 +2000,17 @@ impl SplitManager {
             }
         }
         walk(&self.root, target)
+    }
+
+    /// The current rectangle of the singleton UtilityDock leaf, derived from
+    /// the same split geometry used by rendering and terminal relayout.
+    /// Bottom-panel presentation policy uses this as a presence/geometry fact;
+    /// it does not recreate split sizing or terminal arithmetic.
+    pub fn utility_dock_rect(&self, viewport_rect: Rect) -> Option<Rect> {
+        let dock_leaf = self.find_leaf_by_role(SplitRole::UtilityDock)?;
+        self.get_visible_buffers(viewport_rect)
+            .into_iter()
+            .find_map(|(leaf, _, rect)| (leaf == dock_leaf).then_some(rect))
     }
 
     /// Clear any leaf currently carrying the given role. Returns the leaf
@@ -2060,6 +2275,102 @@ mod tests {
         manager.set_label(split, "only".to_string());
         // Only split is labeled — returns None
         assert_eq!(manager.find_unlabeled_leaf(), None);
+    }
+
+    #[test]
+    fn utility_dock_role_transfer_keeps_the_role_singleton() {
+        let mut manager = SplitManager::new(BufferId(0));
+        let first = manager.active_split();
+        let second = manager
+            .split_active(SplitDirection::Vertical, BufferId(1), 0.5)
+            .expect("second leaf");
+
+        manager.set_leaf_role(first, Some(SplitRole::UtilityDock));
+        manager.set_leaf_role(second, Some(SplitRole::UtilityDock));
+
+        assert_eq!(
+            manager.find_leaf_by_role(SplitRole::UtilityDock),
+            Some(second)
+        );
+        assert_eq!(manager.leaf_role(first), None);
+        assert_eq!(manager.leaf_role(second), Some(SplitRole::UtilityDock));
+    }
+
+    #[test]
+    fn hidden_utility_dock_prunes_its_leaf_and_separator_but_not_the_tree() {
+        let mut manager = SplitManager::new(BufferId(0));
+        let left = manager.active_split();
+        let right = manager
+            .split_active(SplitDirection::Vertical, BufferId(1), 0.5)
+            .expect("right editor leaf");
+        let dock = manager
+            .split_root_positioned(SplitDirection::Horizontal, BufferId(2), 0.7, false)
+            .expect("dock leaf");
+        manager.set_leaf_role(dock, Some(SplitRole::UtilityDock));
+
+        let workbench = Rect::new(0, 0, 120, 33);
+        let shown = manager.get_visible_buffers_with_utility_dock_presentation(
+            workbench,
+            UtilityDockPresentation::Visible {
+                preferred_rows: Some(10),
+            },
+        );
+        assert_eq!(shown.len(), 3);
+        assert_eq!(
+            shown
+                .iter()
+                .find(|(leaf, _, _)| *leaf == dock)
+                .map(|(_, _, rect)| rect.height),
+            Some(10)
+        );
+
+        let hidden = manager.get_visible_buffers_with_utility_dock_presentation(
+            workbench,
+            UtilityDockPresentation::Hidden,
+        );
+        assert_eq!(hidden.len(), 2);
+        assert!(hidden.iter().all(|(leaf, _, rect)| {
+            *leaf != dock && rect.y == workbench.y && rect.height == workbench.height
+        }));
+        assert!(hidden.iter().any(|(leaf, _, _)| *leaf == left));
+        assert!(hidden.iter().any(|(leaf, _, _)| *leaf == right));
+        assert!(manager
+            .get_separators_with_utility_dock_presentation(
+                workbench,
+                UtilityDockPresentation::Hidden
+            )
+            .iter()
+            .all(|(direction, _, _, _)| *direction == SplitDirection::Vertical));
+
+        // Projection must not mutate leaf identity, tab ownership, or the
+        // terminal/file buffer that happens to occupy the utility leaf.
+        assert_eq!(manager.root().count_leaves(), 3);
+        assert_eq!(manager.buffer_for_split(dock), Some(BufferId(2)));
+        assert_eq!(manager.leaf_role(dock), Some(SplitRole::UtilityDock));
+    }
+
+    #[test]
+    fn focus_history_returns_the_most_recent_non_utility_leaf() {
+        let mut manager = SplitManager::new(BufferId(0));
+        let first = manager.active_split();
+        let second = manager
+            .split_active(SplitDirection::Vertical, BufferId(1), 0.5)
+            .expect("second editor leaf");
+        let dock = manager
+            .split_root_positioned(SplitDirection::Horizontal, BufferId(2), 0.7, false)
+            .expect("dock leaf");
+        manager.set_leaf_role(dock, Some(SplitRole::UtilityDock));
+
+        manager.set_active_split(first);
+        manager.set_active_split(second);
+        manager.set_active_split(dock);
+
+        assert_eq!(
+            manager.last_focused_where(|leaf| {
+                manager.leaf_role(leaf) != Some(SplitRole::UtilityDock)
+            }),
+            Some(second)
+        );
     }
 
     /// Regression test: opening the Utility Dock when a vertical split

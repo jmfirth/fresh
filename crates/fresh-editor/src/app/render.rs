@@ -180,10 +180,8 @@ impl Editor {
             let visible_buffers = self
                 .windows
                 .get(&self.active_window)
-                .and_then(|w| w.buffers.splits())
-                .map(|(mgr, _)| mgr)
                 .expect("active window must have a populated split layout")
-                .get_visible_buffers(editor_content_area);
+                .visible_split_buffers(editor_content_area);
 
             let mut total_new_lines = 0usize;
             for (split_id, buffer_id, split_area) in visible_buffers {
@@ -533,6 +531,8 @@ impl Editor {
                         .collect()
                 })
                 .unwrap_or_default();
+        let __utility_dock_presentation =
+            __win.utility_dock_presentation_for_workbench(editor_content_area);
         let __event_logs_mut = &mut __win.event_logs;
         let __grouped_ref = &__win.grouped_subtrees;
         let __composite_buffers_mut = &mut __win.composite_buffers;
@@ -583,6 +583,7 @@ impl Editor {
                     __cell_theme_map_mut,
                     size.width,
                     &mut pending_hardware_cursor,
+                    __utility_dock_presentation,
                     split_draw_tab_bar,
                 )
             })
@@ -739,9 +740,15 @@ impl Editor {
         // apply_all runs at the end of render) so the first frame of the
         // effect lands on the same paint that made the buffer visible.
         self.drain_pending_vb_animations();
+        let utility_dock_presentation = self
+            .active_window()
+            .utility_dock_presentation_for_workbench(editor_content_area);
         let mut separator_areas = self
             .split_manager_mut()
-            .get_separators_with_ids(editor_content_area);
+            .get_separators_with_ids_and_utility_dock_presentation(
+                editor_content_area,
+                utility_dock_presentation,
+            );
         // Grouped subtrees live in a side-map outside the main split tree, so
         // their inner separators are not visited by `get_separators_with_ids`
         // above. The renderer collected them (using the same content rect it
@@ -2570,6 +2577,8 @@ impl Editor {
                 .unwrap_or_default();
         let __preview_metadata = &__win_for_preview.buffer_metadata;
         let __preview_buffer_id = __win_for_preview.preview.map(|(_, b)| b);
+        let preview_utility_dock_presentation =
+            __win_for_preview.utility_dock_presentation_for_workbench(inner);
         let __preview_event_logs = &mut __win_for_preview.event_logs;
         let __preview_composite_buffers = &mut __win_for_preview.composite_buffers;
         let __preview_composite_view_states = &mut __win_for_preview.composite_view_states;
@@ -2626,6 +2635,7 @@ impl Editor {
                     &mut scratch_cell_theme_map,
                     inner.width,
                     &mut scratch_pending_cursor,
+                    preview_utility_dock_presentation,
                     preview_draw_tab_bar,
                 );
                 preview_split_areas = result.0;
@@ -4069,6 +4079,8 @@ impl Editor {
             .get_mut(&active_window_id)
             .expect("active window must exist");
         let tab_bar_visible = __win_l.tab_bar_visible;
+        let utility_dock_presentation =
+            __win_l.utility_dock_presentation_for_workbench(editor_content_area);
         let theme = self.theme.read().unwrap().clone();
         let view_line_mappings = __win_l
             .buffers
@@ -4091,6 +4103,7 @@ impl Editor {
                     self.config.editor.show_horizontal_scrollbar,
                     self.config.editor.diagnostics_inline_text,
                     self.config.editor.show_tilde,
+                    utility_dock_presentation,
                 )
             })
             .expect("active window must have a populated split layout");

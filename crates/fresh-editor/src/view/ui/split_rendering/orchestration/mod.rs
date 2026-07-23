@@ -36,7 +36,7 @@ use crate::model::buffer::Buffer;
 use crate::model::event::{BufferId, EventLog, LeafId, SplitDirection};
 use crate::state::EditorState;
 use crate::view::folding::FoldManager;
-use crate::view::split::SplitManager;
+use crate::view::split::{SplitManager, UtilityDockPresentation};
 use crate::view::ui::tabs::TabsRenderer;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
@@ -112,6 +112,7 @@ pub(crate) fn render_content(
     cell_theme_map: &mut Vec<crate::app::types::CellThemeInfo>,
     screen_width: u16,
     pending_hardware_cursor: &mut Option<(u16, u16)>,
+    utility_dock_presentation: UtilityDockPresentation,
     // When false, the tab bar computes its layout but paints no cells (web
     // renders tabs natively). Panes always draw. TUI passes `true`.
     draw_tab_bar: bool,
@@ -149,7 +150,8 @@ pub(crate) fn render_content(
         ..
     } = cfg;
 
-    let base_visible = split_manager.get_visible_buffers(area);
+    let base_visible = split_manager
+        .get_visible_buffers_with_utility_dock_presentation(area, utility_dock_presentation);
     let active_split_id = split_manager.active_split();
     let has_multiple_splits = base_visible.len() > 1;
 
@@ -608,7 +610,8 @@ pub(crate) fn render_content(
 
     // Render split separators — for both the main tree and any
     // active Grouped subtrees dispatched at render time.
-    let separators = split_manager.get_separators(area);
+    let separators = split_manager
+        .get_separators_with_utility_dock_presentation(area, utility_dock_presentation);
     for (direction, x, y, length) in separators {
         render_separator(buf, direction, x, y, length, theme);
     }
@@ -1062,8 +1065,10 @@ pub(crate) fn compute_content_layout(
     show_horizontal_scrollbar: bool,
     diagnostics_inline_text: bool,
     show_tilde: bool,
+    utility_dock_presentation: UtilityDockPresentation,
 ) -> HashMap<LeafId, Vec<ViewLineMapping>> {
-    let visible_buffers = split_manager.get_visible_buffers(area);
+    let visible_buffers = split_manager
+        .get_visible_buffers_with_utility_dock_presentation(area, utility_dock_presentation);
     let active_split_id = split_manager.active_split();
     let mut view_line_mappings: HashMap<LeafId, Vec<ViewLineMapping>> = HashMap::new();
 

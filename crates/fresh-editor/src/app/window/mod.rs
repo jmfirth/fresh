@@ -45,7 +45,7 @@ pub mod process_group;
 pub use buffers::WindowBuffers;
 pub use process_group::{LocalSignaller, ProcessGroupEntry, ProcessGroups, Signaller};
 
-use crate::app::types::{ChromeLayout, WindowLayoutCache};
+use crate::app::types::{BottomPanelPresentation, ChromeLayout, WindowLayoutCache};
 use crate::app::window_resources::WindowResources;
 use crate::model::event::{Event, LeafId};
 use crate::services::lsp::diagnostics::AnchoredDiagnostic;
@@ -242,6 +242,11 @@ pub struct Window {
     /// claimed and the user dives elsewhere, the new window starts
     /// with an empty dock and rebuilds on demand.
     pub panel_ids: HashMap<String, BufferId>,
+
+    /// Presentation policy for the existing singleton `UtilityDock` leaf.
+    /// It owns user intent and never owns/destroys the leaf, its buffers, or
+    /// terminal runtime.
+    pub bottom_panel: BottomPanelPresentation,
 
     /// Buffers attached to this window. Each window owns its
     /// `EditorState`s outright; closing the window drops them.
@@ -1980,6 +1985,7 @@ impl Window {
             remote_reconnect_error: None,
             lsp,
             panel_ids: HashMap::new(),
+            bottom_panel: BottomPanelPresentation::default(),
             buffers: WindowBuffers::new(),
             buffer_metadata: HashMap::new(),
             terminal_manager: crate::services::terminal::TerminalManager::new(id),
@@ -2282,8 +2288,7 @@ impl Window {
             return workbench.width;
         };
         let active = manager.active_split();
-        manager
-            .get_visible_buffers(workbench)
+        self.visible_split_buffers(workbench)
             .into_iter()
             .find_map(|(leaf, _, area)| (leaf == active).then_some(area.width))
             .unwrap_or(workbench.width)
@@ -2713,6 +2718,164 @@ impl Window {
         self.split_manager_mut()
             .expect("active window must have a populated split layout")
             .set_active_split(target);
+    }
+
+    /// Derive this frame's bottom-panel presentation from the same shell and
+    /// split content layouts that rendering and terminal relayout already use.
+    /// The candidate height is reduced only as far as necessary to protect the
+    /// constitution's eight actual editor-content rows; if even the minimum
+    /// useful utility leaf cannot fit, the effective presentation is hidden.
+    pub(crate) fn bottom_panel_layout(&self) -> crate::app::types::BottomPanelLayout {
+        let shell_layout = self.effective_shell_layout.unwrap_or_else(|| {
+            self.compute_effective_shell_layout(
+                ratatui::layout::Rect::new(0, 0, self.terminal_width, self.terminal_height),
+                None,
+            )
+        });
+        self.bottom_panel_layout_for_workbench(shell_layout.workbench)
+    }
+
+    pub(crate) fn bottom_panel_layout_for_workbench(
+        &self,
+        workbench: ratatui::layout::Rect,
+    ) -> crate::app::types::BottomPanelLayout {
+        use crate::app::types::{BottomPanelGeometry, MIN_BOTTOM_PANEL_ROWS};
+        use crate::view::split::UtilityDockPresentation;
+
+        let Some((manager, view_states)) = self.buffers.splits() else {
+            return self.bottom_panel.layout(BottomPanelGeometry {
+                workbench,
+                utility_dock_rect: None,
+                min_editor_content_rows: None,
+            });
+        };
+        let has_dock = manager
+            .find_leaf_by_role(crate::view::split::SplitRole::UtilityDock)
+            .is_some();
+        if !has_dock {
+            return self.bottom_panel.layout(BottomPanelGeometry {
+                workbench,
+                utility_dock_rect: None,
+                min_editor_content_rows: None,
+            });
+        }
+
+        let preferred = self.bottom_panel.preferred_height_rows();
+        let candidates: Box<dyn Iterator<Item = u16>> = if self.bottom_panel.desired_open() {
+            Box::new((MIN_BOTTOM_PANEL_ROWS..=preferred).rev())
+        } else {
+            Box::new(std::iter::once(preferred))
+        };
+        let mut last_geometry = None;
+        for preferred_rows in candidates {
+            let presentation = UtilityDockPresentation::Visible {
+                preferred_rows: Some(preferred_rows),
+            };
+            let visible =
+                manager.get_visible_buffers_with_utility_dock_presentation(workbench, presentation);
+            let utility_dock_rect = visible.iter().find_map(|(leaf, _, rect)| {
+                (manager.leaf_role(*leaf) == Some(crate::view::split::SplitRole::UtilityDock))
+                    .then_some(*rect)
+            });
+            let min_editor_content_rows = visible
+                .iter()
+                .filter(|(leaf, _, _)| {
+                    manager.leaf_role(*leaf) != Some(crate::view::split::SplitRole::UtilityDock)
+                })
+                .map(|(split_id, buffer_id, split_area)| {
+                    crate::view::ui::split_rendering::split_content_layout(
+                        crate::view::ui::split_rendering::SplitContentLayoutInputs {
+                            split_area: *split_area,
+                            tab_bar_visible: self.tab_bar_visible,
+                            suppress_chrome: view_states
+                                .get(split_id)
+                                .is_some_and(|view| view.suppress_chrome),
+                            scrollable: self
+                                .buffers
+                                .get(buffer_id)
+                                .is_none_or(|state| state.scrollable),
+                            terminal_showing_live_grid: self
+                                .terminal_buffers
+                                .contains_key(buffer_id)
+                                && !self.split_terminal_scrollback(*split_id, *buffer_id),
+                            show_vertical_scrollbar: self.config().editor.show_vertical_scrollbar,
+                            show_horizontal_scrollbar: self
+                                .config()
+                                .editor
+                                .show_horizontal_scrollbar,
+                        },
+                    )
+                    .content_rect
+                    .height
+                })
+                .min();
+            let geometry = BottomPanelGeometry {
+                workbench,
+                utility_dock_rect,
+                min_editor_content_rows,
+            };
+            let layout = self.bottom_panel.layout(geometry);
+            if layout.effectively_visible || !self.bottom_panel.desired_open() {
+                return layout;
+            }
+            last_geometry = Some(geometry);
+        }
+
+        self.bottom_panel
+            .layout(last_geometry.unwrap_or(BottomPanelGeometry {
+                workbench,
+                utility_dock_rect: None,
+                min_editor_content_rows: None,
+            }))
+    }
+
+    /// The transient split-geometry mode for this workbench frame. Every
+    /// geometry consumer must take this from the window rather than deciding
+    /// independently whether the utility leaf is present.
+    pub(crate) fn utility_dock_presentation_for_workbench(
+        &self,
+        workbench: ratatui::layout::Rect,
+    ) -> crate::view::split::UtilityDockPresentation {
+        let layout = self.bottom_panel_layout_for_workbench(workbench);
+        match layout.panel_rows {
+            Some(preferred_rows) => crate::view::split::UtilityDockPresentation::Visible {
+                preferred_rows: Some(preferred_rows),
+            },
+            None => crate::view::split::UtilityDockPresentation::Hidden,
+        }
+    }
+
+    pub(crate) fn visible_split_buffers(
+        &self,
+        workbench: ratatui::layout::Rect,
+    ) -> Vec<(LeafId, BufferId, ratatui::layout::Rect)> {
+        self.buffers
+            .splits()
+            .map(|(manager, _)| {
+                manager.get_visible_buffers_with_utility_dock_presentation(
+                    workbench,
+                    self.utility_dock_presentation_for_workbench(workbench),
+                )
+            })
+            .unwrap_or_default()
+    }
+
+    /// Find the most recently focused normal editor leaf for a focused-panel
+    /// collapse. The split manager's LRU intentionally survives a presentation
+    /// collapse because the UtilityDock leaf itself stays alive.
+    pub(crate) fn bottom_panel_focus_return_target(&self) -> Option<(LeafId, BufferId)> {
+        use crate::view::split::SplitRole;
+
+        let (manager, _) = self.buffers.splits()?;
+        let is_editor_leaf = |leaf| manager.leaf_role(leaf) != Some(SplitRole::UtilityDock);
+        let leaf = manager.last_focused_where(is_editor_leaf).or_else(|| {
+            manager
+                .root()
+                .leaf_split_ids()
+                .into_iter()
+                .find(|leaf| is_editor_leaf(*leaf))
+        })?;
+        manager.buffer_for_split(leaf).map(|buffer| (leaf, buffer))
     }
 
     /// Restore per-file state (cursors, scroll, etc.) for a buffer in a

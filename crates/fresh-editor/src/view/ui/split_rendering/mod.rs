@@ -34,7 +34,7 @@ use crate::model::buffer::Buffer;
 use crate::model::event::{BufferId, EventLog, LeafId, SplitDirection};
 use crate::primitives::ansi_background::AnsiBackground;
 use crate::state::EditorState;
-use crate::view::split::SplitManager;
+use crate::view::split::{SplitManager, UtilityDockPresentation};
 use ratatui::layout::Rect;
 use std::collections::HashMap;
 
@@ -159,6 +159,7 @@ impl SplitRenderer {
         cell_theme_map: &mut Vec<crate::app::types::CellThemeInfo>,
         screen_width: u16,
         pending_hardware_cursor: &mut Option<(u16, u16)>,
+        utility_dock_presentation: UtilityDockPresentation,
         // Forwarded to the tab-bar renderer: when false the tab bar lays out but
         // paints no cells (web renders tabs natively); panes always draw.
         draw_tab_bar: bool,
@@ -202,6 +203,7 @@ impl SplitRenderer {
             cell_theme_map,
             screen_width,
             pending_hardware_cursor,
+            utility_dock_presentation,
             draw_tab_bar,
         )
     }
@@ -225,6 +227,7 @@ impl SplitRenderer {
         show_horizontal_scrollbar: bool,
         diagnostics_inline_text: bool,
         show_tilde: bool,
+        utility_dock_presentation: UtilityDockPresentation,
     ) -> HashMap<LeafId, Vec<ViewLineMapping>> {
         orchestration::compute_content_layout(
             area,
@@ -244,6 +247,7 @@ impl SplitRenderer {
             show_horizontal_scrollbar,
             diagnostics_inline_text,
             show_tilde,
+            utility_dock_presentation,
         )
     }
 

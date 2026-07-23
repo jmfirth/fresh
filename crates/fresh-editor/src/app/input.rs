@@ -1401,43 +1401,7 @@ impl Editor {
                 self.handle_action(Action::PluginAction("resume_live_grep".to_string()))?;
             }
             Action::ToggleUtilityDock => {
-                use crate::view::split::SplitRole;
-                if let Some(dock_leaf) = self
-                    .windows
-                    .get(&self.active_window)
-                    .and_then(|w| w.buffers.splits())
-                    .map(|(mgr, _)| mgr)
-                    .expect("active window must have a populated split layout")
-                    .find_leaf_by_role(SplitRole::UtilityDock)
-                {
-                    let active = self
-                        .windows
-                        .get(&self.active_window)
-                        .and_then(|w| w.buffers.splits())
-                        .map(|(mgr, _)| mgr)
-                        .expect("active window must have a populated split layout")
-                        .active_split();
-                    if active == dock_leaf {
-                        // Already focused — no editor-leaf history yet,
-                        // so just cycle to the next leaf via the
-                        // existing Alt+] command. Phase 7 will track a
-                        // proper "previous editor split" pointer.
-                        self.next_split();
-                    } else {
-                        let dock_buffer = self
-                            .windows
-                            .get(&self.active_window)
-                            .and_then(|w| w.buffers.splits())
-                            .and_then(|(mgr, _)| mgr.buffer_for_split(dock_leaf))
-                            .expect("utility dock leaf must have a buffer");
-                        self.focus_split(dock_leaf, dock_buffer);
-                    }
-                } else {
-                    self.set_status_message(
-                        "No Utility Dock open — invoke a dock-aware utility (Diagnostics, Search/Replace, …)"
-                            .to_string(),
-                    );
-                }
+                self.toggle_bottom_panel();
             }
             Action::CycleLiveGrepProvider => {
                 // Only meaningful while the Live Grep overlay is open. Detect via prompt state —
@@ -3144,6 +3108,12 @@ impl Editor {
         use crate::model::event::SplitDirection;
         use crate::view::split::SplitRole;
 
+        // Record this before the command changes dock focus. A constrained
+        // panel can create/reuse the ordinary terminal leaf but must return to
+        // this editor target instead of routing terminal input to an
+        // auto-collapsed presentation.
+        let focus_return_target = self.active_window().bottom_panel_focus_return_target();
+
         if let Some(dock_leaf) = self
             .windows
             .get(&self.active_window)
@@ -3159,6 +3129,16 @@ impl Editor {
                 .expect("active window must have a populated split layout")
                 .set_active_split(dock_leaf);
             self.open_terminal();
+            self.active_window_mut().bottom_panel.reveal();
+            if !self
+                .active_window()
+                .bottom_panel_layout()
+                .effectively_visible
+            {
+                if let Some((editor_leaf, editor_buffer)) = focus_return_target {
+                    self.focus_split(editor_leaf, editor_buffer);
+                }
+            }
             return Ok(());
         }
 
@@ -3221,11 +3201,23 @@ impl Editor {
             .expect("active window must have a populated split layout")
             .set_active_split(new_leaf);
 
+        self.active_window_mut().bottom_panel.reveal();
+
         // Mirror open_terminal's post-attach bookkeeping. The buffer was
         // created via `create_terminal_buffer_detached` (empty scrollback set),
         // so it is live in this split; focus the terminal pane.
         self.active_window_mut().key_context = crate::input::keybindings::KeyContext::Terminal;
         self.relayout();
+
+        if !self
+            .active_window()
+            .bottom_panel_layout()
+            .effectively_visible
+        {
+            if let Some((editor_leaf, editor_buffer)) = focus_return_target {
+                self.focus_split(editor_leaf, editor_buffer);
+            }
+        }
 
         let exit_key = self
             .keybindings
@@ -3246,5 +3238,54 @@ impl Editor {
             buffer_id
         );
         Ok(())
+    }
+
+    /// Toggle the presentation around the singleton UtilityDock leaf.
+    ///
+    /// A focused panel collapses back to the split manager's most recently
+    /// focused editor leaf. Revealing records desired-open state and focuses
+    /// the dock only when the current shell/split geometry can actually show
+    /// it; survival auto-collapse therefore never steals focus.
+    fn toggle_bottom_panel(&mut self) {
+        use crate::view::split::SplitRole;
+
+        let dock = self
+            .active_window()
+            .buffers
+            .splits()
+            .and_then(|(manager, _)| {
+                manager
+                    .find_leaf_by_role(SplitRole::UtilityDock)
+                    .and_then(|leaf| {
+                        manager
+                            .buffer_for_split(leaf)
+                            .map(|buffer| (leaf, buffer, manager.active_split() == leaf))
+                    })
+            });
+        let Some((dock_leaf, dock_buffer, dock_is_focused)) = dock else {
+            self.set_status_message(
+                "No Utility Dock open — invoke a dock-aware utility (Diagnostics, Search/Replace, …)"
+                    .to_string(),
+            );
+            return;
+        };
+
+        if dock_is_focused {
+            let focus_return_target = self.active_window().bottom_panel_focus_return_target();
+            self.active_window_mut().bottom_panel.collapse();
+            if let Some((editor_leaf, editor_buffer)) = focus_return_target {
+                self.focus_split(editor_leaf, editor_buffer);
+            }
+            return;
+        }
+
+        self.active_window_mut().bottom_panel.reveal();
+        if self
+            .active_window()
+            .bottom_panel_layout()
+            .effectively_visible
+        {
+            self.focus_split(dock_leaf, dock_buffer);
+        }
     }
 }

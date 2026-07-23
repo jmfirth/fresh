@@ -123,6 +123,250 @@ fn relayout_ptys_match_renderer_across_shell_and_topology_transitions() {
 }
 
 #[test]
+fn collapsed_utility_dock_is_absent_from_geometry_without_destroying_its_pty() {
+    use fresh::view::split::SplitRole;
+
+    let mut harness = EditorTestHarness::new(120, 35).unwrap();
+    harness.api_mut().dispatch(Action::OpenTerminalInDock);
+    let Some(dock_leaf) = harness
+        .editor()
+        .split_manager_for_tests()
+        .find_leaf_by_role(SplitRole::UtilityDock)
+    else {
+        eprintln!("Skipping dock PTY preservation test: terminal unavailable");
+        return;
+    };
+    let dock_buffer = harness
+        .editor()
+        .split_manager_for_tests()
+        .buffer_for_split(dock_leaf)
+        .expect("dock leaf has a buffer");
+    let Some(terminal_id) = harness
+        .editor()
+        .active_window()
+        .get_terminal_id(dock_buffer)
+    else {
+        eprintln!("Skipping dock PTY preservation test: terminal unavailable");
+        return;
+    };
+
+    harness.render().unwrap();
+    let pty_size_before_collapse = harness
+        .editor()
+        .terminal_manager()
+        .get(terminal_id)
+        .expect("dock terminal has a PTY handle")
+        .size();
+    assert!(harness
+        .editor()
+        .get_split_areas()
+        .iter()
+        .any(|(_, buffer, _, _, _, _)| *buffer == dock_buffer));
+
+    // The dock is focused after OpenTerminalInDock, so Toggle is a user
+    // collapse. It returns focus to the MRU editor leaf but must retain the
+    // dock's leaf, tab, buffer, and PTY while removing every visible rect.
+    harness.api_mut().dispatch(Action::ToggleUtilityDock);
+    harness.render().unwrap();
+
+    assert_ne!(
+        harness.editor().split_manager_for_tests().active_split(),
+        dock_leaf,
+        "focused collapse must return to an editor leaf"
+    );
+    assert!(harness
+        .editor()
+        .get_split_areas()
+        .iter()
+        .all(|(_, buffer, _, _, _, _)| *buffer != dock_buffer));
+    assert_eq!(
+        harness
+            .editor()
+            .terminal_manager()
+            .get(terminal_id)
+            .expect("hidden dock terminal remains alive")
+            .size(),
+        pty_size_before_collapse,
+        "hidden dock must be omitted from resize rather than receiving a zero grid"
+    );
+    assert_eq!(
+        harness
+            .editor()
+            .split_manager_for_tests()
+            .buffer_for_split(dock_leaf),
+        Some(dock_buffer),
+        "collapse is presentation only"
+    );
+    assert!(harness
+        .editor()
+        .split_view_state_for_tests(dock_leaf)
+        .expect("hidden dock keeps its view state")
+        .has_buffer(dock_buffer));
+
+    // Repeated reveal reuses the same singleton leaf and terminal tab.
+    harness.api_mut().dispatch(Action::ToggleUtilityDock);
+    harness.render().unwrap();
+    assert!(harness
+        .editor()
+        .get_split_areas()
+        .iter()
+        .any(|(_, buffer, _, _, _, _)| *buffer == dock_buffer));
+    assert_eq!(
+        harness
+            .editor()
+            .split_manager_for_tests()
+            .find_leaf_by_role(SplitRole::UtilityDock),
+        Some(dock_leaf)
+    );
+}
+
+#[test]
+fn utility_dock_threshold_uses_shell_geometry_and_resize_never_reclaims_focus() {
+    use fresh::view::split::SplitRole;
+
+    let mut harness = EditorTestHarness::new(120, 35).unwrap();
+    harness.api_mut().dispatch(Action::OpenTerminalInDock);
+    let Some(dock_leaf) = harness
+        .editor()
+        .split_manager_for_tests()
+        .find_leaf_by_role(SplitRole::UtilityDock)
+    else {
+        eprintln!("Skipping dock threshold test: terminal unavailable");
+        return;
+    };
+    let dock_buffer = harness
+        .editor()
+        .split_manager_for_tests()
+        .buffer_for_split(dock_leaf)
+        .expect("dock leaf has a buffer");
+    if harness
+        .editor()
+        .active_window()
+        .get_terminal_id(dock_buffer)
+        .is_none()
+    {
+        eprintln!("Skipping dock threshold test: terminal unavailable");
+        return;
+    }
+
+    harness.render().unwrap();
+    assert!(harness
+        .editor()
+        .get_split_areas()
+        .iter()
+        .any(|(_, buffer, _, _, _, _)| *buffer == dock_buffer));
+
+    // At 80×24 the shell still leaves enough actual editor-content rows for
+    // the minimum visible dock. At 60×16 it does not, so only the geometry
+    // collapses; desired-open stays intact and the dock leaf remains alive.
+    harness.resize(80, 24).unwrap();
+    harness.render().unwrap();
+    assert!(harness
+        .editor()
+        .get_split_areas()
+        .iter()
+        .any(|(_, buffer, _, _, _, _)| *buffer == dock_buffer));
+
+    harness.resize(60, 16).unwrap();
+    harness.render().unwrap();
+    let areas_at_60x16 = harness.editor().get_split_areas();
+    assert!(
+        areas_at_60x16
+            .iter()
+            .all(|(_, buffer, _, _, _, _)| *buffer != dock_buffer),
+        "60×16 must survival-collapse the dock; rendered areas: {areas_at_60x16:?}"
+    );
+    let editor_after_survival_collapse = harness.editor().split_manager_for_tests().active_split();
+    assert_ne!(editor_after_survival_collapse, dock_leaf);
+
+    harness.resize(120, 35).unwrap();
+    harness.render().unwrap();
+    assert!(harness
+        .editor()
+        .get_split_areas()
+        .iter()
+        .any(|(_, buffer, _, _, _, _)| *buffer == dock_buffer));
+    assert_eq!(
+        harness.editor().split_manager_for_tests().active_split(),
+        editor_after_survival_collapse,
+        "automatic reappearance must not steal focus back from the editor"
+    );
+}
+
+#[test]
+fn resize_auto_collapse_does_not_take_focus_from_a_prompt() {
+    use fresh::view::split::SplitRole;
+
+    let mut harness = EditorTestHarness::new(120, 35).unwrap();
+    harness.api_mut().dispatch(Action::OpenTerminalInDock);
+    let Some(dock_leaf) = harness
+        .editor()
+        .split_manager_for_tests()
+        .find_leaf_by_role(SplitRole::UtilityDock)
+    else {
+        eprintln!("Skipping prompt focus test: terminal unavailable");
+        return;
+    };
+    let dock_buffer = harness
+        .editor()
+        .split_manager_for_tests()
+        .buffer_for_split(dock_leaf)
+        .expect("dock leaf has a buffer");
+    if harness
+        .editor()
+        .active_window()
+        .get_terminal_id(dock_buffer)
+        .is_none()
+    {
+        eprintln!("Skipping prompt focus test: terminal unavailable");
+        return;
+    }
+
+    harness
+        .editor_mut()
+        .start_prompt("Find: ".to_string(), PromptType::Search);
+    harness.resize(60, 16).unwrap();
+    harness.render().unwrap();
+
+    assert!(harness.editor().active_window().prompt.is_some());
+    assert_eq!(
+        harness.editor().split_manager_for_tests().active_split(),
+        dock_leaf,
+        "a resize must not mutate split focus behind a prompt"
+    );
+}
+
+#[test]
+fn open_terminal_in_dock_reuses_the_existing_singleton_leaf() {
+    use fresh::view::split::SplitRole;
+
+    let mut harness = EditorTestHarness::new(120, 35).unwrap();
+    harness.api_mut().dispatch(Action::OpenTerminalInDock);
+    let Some(first_dock_leaf) = harness
+        .editor()
+        .split_manager_for_tests()
+        .find_leaf_by_role(SplitRole::UtilityDock)
+    else {
+        eprintln!("Skipping dock singleton command test: terminal unavailable");
+        return;
+    };
+    let leaf_count_after_first_open = harness
+        .editor()
+        .split_manager_for_tests()
+        .root()
+        .count_leaves();
+
+    harness.api_mut().dispatch(Action::OpenTerminalInDock);
+
+    let manager = harness.editor().split_manager_for_tests();
+    assert_eq!(
+        manager.find_leaf_by_role(SplitRole::UtilityDock),
+        Some(first_dock_leaf)
+    );
+    assert_eq!(manager.root().count_leaves(), leaf_count_after_first_open);
+}
+
+#[test]
 fn plugin_topology_commands_relayout_existing_and_new_terminal_splits() {
     use fresh_core::api::PluginCommand;
 

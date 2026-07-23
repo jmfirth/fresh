@@ -362,7 +362,37 @@ impl Editor {
             window.apply_layout(shell_layout);
         }
 
+        // A survival collapse must not leave normal editor input targeting an
+        // unpainted dock.  Keep this Editor-scoped, though: a prompt, modal,
+        // file explorer, or background workspace owns focus more strongly
+        // than a resize does.  In those cases the dock's active leaf stays
+        // intact and only its transient geometry changes.
+        if self.active_bottom_panel_focus_can_return() {
+            self.active_window_mut()
+                .restore_focus_from_auto_collapsed_bottom_panel();
+        }
+
         self.notify_layout_changed();
+    }
+
+    /// A resize may return split focus from an effectively-hidden utility
+    /// dock only while ordinary editor/terminal input owns the active window.
+    /// Higher overlay layers and the file explorer deliberately retain their
+    /// focus model; revealing again never reclaims focus automatically.
+    fn active_bottom_panel_focus_can_return(&self) -> bool {
+        use crate::app::overlay::LayerKind;
+        use crate::input::keybindings::KeyContext;
+
+        if !matches!(
+            self.active_window().key_context,
+            KeyContext::Normal | KeyContext::Terminal
+        ) {
+            return false;
+        }
+        !self
+            .overlay_layers()
+            .iter()
+            .any(|layer| layer.kind != LayerKind::Editor && layer.owns_keyboard)
     }
 
     /// Requested editor-global dock width. Constraint handling belongs to
@@ -497,7 +527,9 @@ impl crate::app::window::Window {
     /// (non-painted) shell, seed regular visible viewports from their exact
     /// split content rectangles, and resize visible terminal PTYs. Paint may
     /// still refine grouped inner-panel viewports; terminal PTYs have no
-    /// paint-time sync, which is why their grid size is pushed here.
+    /// paint-time sync, which is why their grid size is pushed here. Split
+    /// focus remains Editor-scoped and is reconciled by [`Editor::relayout`]
+    /// after every window has adopted geometry.
     pub(crate) fn apply_layout(&mut self, shell_layout: crate::view::ui::ShellLayout) {
         self.terminal_width = shell_layout.frame.width;
         self.terminal_height = shell_layout.frame.height;
@@ -524,16 +556,10 @@ impl crate::app::window::Window {
         // width (dock/explorer/split-aware), not the whole-window width, so
         // a half-width vertical split scrolls correctly too.
         let split_widths: std::collections::HashMap<_, _> = self
-            .buffers
-            .splits()
-            .map(|(manager, _)| {
-                manager
-                    .get_visible_buffers(shell_layout.workbench)
-                    .into_iter()
-                    .map(|(split_id, _, area)| (split_id, area.width))
-                    .collect()
-            })
-            .unwrap_or_default();
+            .visible_split_buffers(shell_layout.workbench)
+            .into_iter()
+            .map(|(split_id, _, area)| (split_id, area.width))
+            .collect();
         let visible: Vec<_> = content_rects
             .into_iter()
             .map(|(split_id, buffer_id, _)| {

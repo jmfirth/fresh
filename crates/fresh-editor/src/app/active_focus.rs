@@ -110,6 +110,31 @@ impl Editor {
 }
 
 impl Window {
+    /// If a resize makes the currently focused panel ineffective, restore the
+    /// split manager's most recently focused editor leaf through the same
+    /// focus authority as keyboard/mouse transitions. Desired-open remains
+    /// untouched; a later resize can reveal the panel without moving focus.
+    pub(crate) fn restore_focus_from_auto_collapsed_bottom_panel(&mut self) -> bool {
+        use crate::view::split::SplitRole;
+
+        let focused_dock = self.buffers.splits().is_some_and(|(manager, _)| {
+            manager.leaf_role(manager.active_split()) == Some(SplitRole::UtilityDock)
+        });
+        if !focused_dock || self.bottom_panel_layout().effectively_visible {
+            return false;
+        }
+        let Some((editor_leaf, editor_buffer)) = self.bottom_panel_focus_return_target() else {
+            return false;
+        };
+        match self.focus_split(editor_leaf, editor_buffer) {
+            FocusSplitOutcome::Handled => {}
+            FocusSplitOutcome::DelegateToActiveBuffer(buffer) => {
+                self.set_active_buffer(buffer);
+            }
+        }
+        true
+    }
+
     /// Window-side body of `set_active_buffer`. Mutates per-window state
     /// (focus loss, prompt cancel, split manager, view-state, terminal
     /// mode toggle, tab visibility, and the dependent terminal-sync /

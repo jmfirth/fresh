@@ -33,11 +33,11 @@ use crate::services::terminal::TerminalId;
 use crate::state::ViewMode;
 use crate::view::split::{SplitNode, SplitViewState};
 use crate::workspace::{
-    FileExplorerState, PersistedFileWorkspace, SearchOptions, SerializedBookmark, SerializedCursor,
-    SerializedFileState, SerializedFoldRange, SerializedScroll, SerializedSplitDirection,
-    SerializedSplitNode, SerializedSplitViewState, SerializedTabRef, SerializedTerminalWorkspace,
-    SerializedViewMode, UnnamedBufferRef, Workspace, WorkspaceConfigOverrides, WorkspaceError,
-    WorkspaceHistories, WORKSPACE_VERSION,
+    BottomPanelWorkspaceState, FileExplorerState, PersistedFileWorkspace, SearchOptions,
+    SerializedBookmark, SerializedCursor, SerializedFileState, SerializedFoldRange,
+    SerializedScroll, SerializedSplitDirection, SerializedSplitNode, SerializedSplitViewState,
+    SerializedTabRef, SerializedTerminalWorkspace, SerializedViewMode, UnnamedBufferRef, Workspace,
+    WorkspaceConfigOverrides, WorkspaceError, WorkspaceHistories, WORKSPACE_VERSION,
 };
 
 use super::bookmarks::{Bookmark, BookmarkState};
@@ -2198,6 +2198,13 @@ impl crate::app::window::Window {
             true,
         );
 
+        self.restore_bottom_panel_presentation(
+            workspace.bottom_panel.as_ref(),
+            &path_to_buffer,
+            &terminal_buffer_map,
+            &unnamed_buffer_map,
+        );
+
         if let Some(&new_active_split) = split_id_map.get(&workspace.active_split_id) {
             self.buffers
                 .split_manager_mut()
@@ -2211,6 +2218,53 @@ impl crate::app::window::Window {
 
         // Replay hot-exit changes onto the file-backed buffers we opened.
         self.restore_hot_exit_changes(&path_to_buffer);
+    }
+
+    /// Restore presentation intent after the ordinary split tree and its tabs
+    /// exist. A legacy workspace with a UtilityDock leaf predates this state,
+    /// so it keeps the freshly-created window's first-use default rather than
+    /// inferring mutable presentation intent from the serialized split. The
+    /// saved utility tab is reused only when it resolves to a tab that still
+    /// belongs to that leaf.
+    fn restore_bottom_panel_presentation(
+        &mut self,
+        persisted: Option<&BottomPanelWorkspaceState>,
+        path_to_buffer: &HashMap<PathBuf, BufferId>,
+        terminal_buffers: &HashMap<usize, BufferId>,
+        unnamed_buffers: &HashMap<String, BufferId>,
+    ) {
+        let dock_leaf = self.buffers.splits().and_then(|(manager, _)| {
+            manager.find_leaf_by_role(crate::view::split::SplitRole::UtilityDock)
+        });
+        let current_utility = dock_leaf.and_then(|leaf| {
+            self.buffers
+                .splits()
+                .and_then(|(manager, _)| manager.buffer_for_split(leaf))
+        });
+        let presentation =
+            bottom_panel_presentation_from_workspace_state(persisted, &self.bottom_panel);
+        let requested_utility = persisted
+            .and_then(|state| state.selected_utility.as_ref())
+            .and_then(|tab| {
+                resolve_tab_ref(tab, path_to_buffer, terminal_buffers, unnamed_buffers)
+            });
+
+        let selected_utility = dock_leaf
+            .zip(requested_utility)
+            .filter(|(leaf, buffer)| {
+                self.buffers
+                    .split_view_states()
+                    .and_then(|states| states.get(leaf))
+                    .is_some_and(|view| view.has_buffer(*buffer))
+            })
+            .map(|(_, buffer)| buffer)
+            .or(current_utility);
+
+        self.bottom_panel = presentation;
+
+        if let Some((leaf, buffer)) = dock_leaf.zip(selected_utility) {
+            self.set_pane_buffer(leaf, buffer);
+        }
     }
 
     /// Build a `Window` directly from a persisted `Workspace`: construct
@@ -2323,6 +2377,24 @@ impl crate::app::window::Window {
             &terminal_indices,
             mgr.labels(),
         );
+
+        let selected_utility = mgr
+            .find_leaf_by_role(crate::view::split::SplitRole::UtilityDock)
+            .and_then(|leaf| mgr.buffer_for_split(leaf))
+            .and_then(|buffer_id| {
+                serialize_tab_ref(
+                    buffer_id,
+                    &self.buffer_metadata,
+                    &self.root,
+                    &terminal_id_map,
+                    &terminal_indices,
+                )
+            });
+        let bottom_panel = Some(BottomPanelWorkspaceState {
+            desired_open: self.bottom_panel.desired_open(),
+            preferred_height_rows: self.bottom_panel.preferred_height_rows(),
+            selected_utility,
+        });
 
         let active_buffers: HashMap<LeafId, BufferId> = mgr
             .root()
@@ -2468,6 +2540,7 @@ impl crate::app::window::Window {
             split_layout,
             active_split_id: SplitId::from(mgr.active_split()).0,
             split_states,
+            bottom_panel,
             config_overrides,
             file_explorer,
             histories,
@@ -2553,6 +2626,68 @@ fn serialize_split_node(
             role: None,
         }
     })
+}
+
+/// Serialize one existing split tab identity for a presentation preference.
+/// This intentionally shares the workspace's ordinary tab vocabulary instead
+/// of creating a parallel utility identifier registry.
+fn serialize_tab_ref(
+    buffer_id: BufferId,
+    buffer_metadata: &HashMap<BufferId, super::types::BufferMetadata>,
+    working_dir: &Path,
+    terminal_buffers: &HashMap<BufferId, TerminalId>,
+    terminal_indices: &HashMap<TerminalId, usize>,
+) -> Option<SerializedTabRef> {
+    if let Some(terminal_id) = terminal_buffers.get(&buffer_id) {
+        if let Some(index) = terminal_indices.get(terminal_id) {
+            return Some(SerializedTabRef::Terminal(*index));
+        }
+    }
+
+    let metadata = buffer_metadata.get(&buffer_id)?;
+    let path = metadata.file_path()?;
+    if path.as_os_str().is_empty() {
+        return metadata
+            .recovery_id
+            .as_ref()
+            .map(|recovery_id| SerializedTabRef::Unnamed(recovery_id.clone()));
+    }
+    let persisted_path = path
+        .strip_prefix(working_dir)
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|_| path.clone());
+    Some(SerializedTabRef::File(persisted_path))
+}
+
+fn resolve_tab_ref(
+    tab: &SerializedTabRef,
+    path_to_buffer: &HashMap<PathBuf, BufferId>,
+    terminal_buffers: &HashMap<usize, BufferId>,
+    unnamed_buffers: &HashMap<String, BufferId>,
+) -> Option<BufferId> {
+    match tab {
+        SerializedTabRef::File(path) => path_to_buffer.get(path).copied(),
+        SerializedTabRef::Terminal(index) => terminal_buffers.get(index).copied(),
+        SerializedTabRef::Unnamed(recovery_id) => unnamed_buffers.get(recovery_id).copied(),
+    }
+}
+
+/// Restore durable presentation intent without letting an old workspace infer
+/// a new preference from the presence of a UtilityDock split. `None` is the
+/// additive-backcompat case: preserve the freshly-created window's documented
+/// first-use default exactly.
+fn bottom_panel_presentation_from_workspace_state(
+    persisted: Option<&BottomPanelWorkspaceState>,
+    first_use_default: &crate::app::types::BottomPanelPresentation,
+) -> crate::app::types::BottomPanelPresentation {
+    persisted
+        .map(|state| {
+            crate::app::types::BottomPanelPresentation::from_persisted(
+                state.desired_open,
+                state.preferred_height_rows,
+            )
+        })
+        .unwrap_or_else(|| first_use_default.clone())
 }
 
 /// Like `serialize_split_node` but returns `None` for subtrees that only
@@ -2925,4 +3060,46 @@ fn get_expanded_dirs(
     }
 
     expanded
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn documented_first_use_default_is_open_with_ten_total_rows() {
+        let presentation = crate::app::types::BottomPanelPresentation::default();
+
+        assert!(presentation.desired_open());
+        assert_eq!(
+            presentation.preferred_height_rows(),
+            crate::app::types::DEFAULT_BOTTOM_PANEL_PREFERRED_HEIGHT
+        );
+        assert_eq!(presentation.preferred_height_rows(), 10);
+    }
+
+    #[test]
+    fn legacy_workspace_restore_preserves_the_first_use_default() {
+        let first_use_default = crate::app::types::BottomPanelPresentation::default();
+
+        let restored = bottom_panel_presentation_from_workspace_state(None, &first_use_default);
+
+        assert_eq!(restored, first_use_default);
+    }
+
+    #[test]
+    fn persisted_workspace_presentation_overrides_first_use_default() {
+        let first_use_default = crate::app::types::BottomPanelPresentation::default();
+        let persisted = BottomPanelWorkspaceState {
+            desired_open: false,
+            preferred_height_rows: 14,
+            selected_utility: None,
+        };
+
+        let restored =
+            bottom_panel_presentation_from_workspace_state(Some(&persisted), &first_use_default);
+
+        assert!(!restored.desired_open());
+        assert_eq!(restored.preferred_height_rows(), 14);
+    }
 }
