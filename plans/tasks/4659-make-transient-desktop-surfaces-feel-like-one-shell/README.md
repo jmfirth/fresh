@@ -28,6 +28,12 @@ touches:
 - web-ui/css/50-popups.css
 - web-ui/css/60-polish.css
 - web-ui/test/drive.mjs
+- crates/fresh-editor/src/view/ui/file_browser.rs
+- crates/fresh-editor/tests/e2e/file_explorer.rs
+- web-ui/css/35-editor.css
+- web-ui/js/50-palette.js
+- web-ui/js/65-widgets.js
+- crates/fresh-editor/tests/scene_parity.rs
 opened: 2026-07-23
 started: 2026-07-23T15:29:05.056358-04:00
 active_form: Unifying transient desktop surfaces
@@ -103,3 +109,43 @@ backend styling, and browser pixel matching. Bail if the work needs a new
 persistent row, changes the shell axes/canonical grids/focus grammar/collapse
 order, replaces the prompt or popup model, or changes feature semantics merely
 to make a screenshot convenient.
+
+## Author handoff (2026-07-23)
+
+Source candidate: `9768d1d736a3dbfd915311e74423bde5f1f38e6c`
+
+- Desktop Open File, Switch Project, and Save As now mount the existing
+  `FileOpenState`/`FileBrowserLayout` in the accepted centered picker. The
+  cached outer, command-input, result-list, and scrollbar rectangles are shared
+  by paint, mouse routing, scene projection, and native web presentation.
+- Anchored popups and explorer/tab context menus project their painted boundary,
+  focus/transient/bordered state, close action, and action-row rectangles. TUI
+  focus/selection gains a bold non-color cue; web consumes those rectangles
+  directly. Explorer loading/error placeholders retain the populated tree's
+  content origin.
+- Updated the duplicate browser assertion that explicitly required Open File to
+  have no `outerRect`/`listRect`, render `.palette.input-only`, and hug the grid
+  bottom. It now requires one centered `browserRect == outerRect`, contained
+  input/list rectangles, no duplicate native palette, and exact cell-to-pixel
+  browser geometry.
+
+Validation:
+
+- `cargo fmt -- --check`
+- `cargo check --all-targets`
+- `cargo clippy --all-features --all-targets` (passes with existing warnings)
+- focused Open File canonical-size, prompt-transition, context-menu, completion,
+  Live Grep, explorer loading/error, and canonical desktop E2E tests
+- `cargo test -p fresh-editor --test scene_parity --features web` (8 passed)
+- `cargo test -p fresh-editor --test layout_geometry` (63 passed)
+- `cargo check -p fresh-editor --features web`
+- changed JavaScript and browser-driver syntax checks
+- `web-ui/test/run.sh`: all picker/popup/context-menu/explorer assertions pass;
+  broad run remains non-green only in unrelated #E070 terminal interactions
+  (two Ctrl+Space assertions and Alt-drag selection). One of two runs also had
+  the existing terminal path-link probe time out; it passed the preceding run.
+- `planner check`
+
+The task remains active for independent source review and the requested visual
+rubric/review pack. No final SVG artifact pack was generated or published in
+this wave. No Tier-C boundary was crossed.
