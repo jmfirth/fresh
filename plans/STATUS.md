@@ -45,19 +45,22 @@
   review caught and the correction proved FileOpenState wheel ownership and
   full overlay-before-terminal modality. The final six-scene pack passed
   independent direct SVG review at 19/20, with all hard visual axes at 2/2.
-- The full web browser suite exposed two baseline-identical terminal interaction
-  witness failures at both `6eaeadcdd` and the integrated panel tree. #E070 is a
-  P3 interaction-polish task to investigate and stabilize the owning timing/state
-  boundaries; the new bottom-panel DOM actions themselves pass.
-- The proposed post-panel tail is intentionally small: #4659 authors the common
-  transient desktop surfaces; #E070 closes the disjoint browser stability debt;
-  #HSF1 qualifies one pinned desktop-default candidate through deterministic and
-  Justin-approved real-use proof; only its explicit GO unlocks #3BDF deletion.
-- Tier-C review is still required for the dogfood threshold, web cutover scope,
-  Orchestrator widget-dock coexistence, Explorer-only/right-side sidebar scope,
-  core Output deferral, and retirement of legacy-era status/prompt toggles.
-  #ZQ8N remains active until root/Justin reviews those calls and the backlog.
-- Work is paused after Wave 7 at Justin's direction. #E070 remains pending and
-  is reserved as the next bounded Luna Max trial when work resumes; it owns the
-  known terminal browser repeatability failures and must not be folded into
-  desktop-surface acceptance.
+- Justin's live repo-build review is a decisive persistent-shell NO-GO. The new
+  palette and transient surfaces look excellent, but with overlays closed the
+  editor still reads as polished Fresh rather than a TTT-class terminal desktop
+  application. The prior 19/20 persistent-shell rubric proved coherence but not
+  a sufficiently meaningful identity change; that score is superseded.
+- #56C4 reopens the P3 persistent workbench as the current critical path. It
+  requires an explicit cell-level target checkpoint before production, stronger
+  sidebar/tab/split/dock/status region ownership, identical before/after proof,
+  and a one-look identity gate that palette-only or subtle chrome cannot pass.
+- Justin removed `web-ui` from product and cutover scope. #E070 is cancelled;
+  browser parity, pixels, and browser-only failures no longer consume desktop
+  shell implementation or qualification effort.
+- Three Tier-C calls are ratified: preserve but exclude the Orchestrator widget
+  dock from the canonical shell; accept Explorer-only with right placement
+  noncanonical; and defer a core Output product. The #HSF1 dogfood threshold and
+  #3BDF treatment of legacy status/prompt controls remain open human decisions.
+- Work resumed. The ordered tail is #56C4 persistent-workbench correction,
+  #HSF1 daily-driver qualification, then #3BDF legacy-shell deletion only after
+  an explicit GO.

@@ -70,12 +70,12 @@ dual-shell configuration or test matrix.
    config control. Classify unrelated historical/protocol uses rather than
    deleting by string match.
 2. Replay #HSF1's desktop-default journey, canonical review packs, geometry,
-   scene parity, prompt/session tests, browser suite, schema generation, plugin
+   scene parity, prompt/session tests, schema generation, plugin
    type checks, fmt/clippy/check, and full nextest gate on the deletion commit.
 3. Prove an old config containing `editor.legacy_shell: true` cannot select old
    composition and that workspace/session restore still preserves desktop
    sidebar/panel/focus state.
-4. Require one independent Terra `xhigh` source/evidence review. Artifact
+4. Require one independent Sol `medium` source/evidence review. Artifact
    deletions need deterministic path/manifest verification; direct visual
    review is required only if surviving rendered bytes change. Any unexpected
    visible delta returns to the appropriate canonical pack.

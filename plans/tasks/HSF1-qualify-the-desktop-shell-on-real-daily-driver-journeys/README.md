@@ -7,7 +7,7 @@ complexity: hard
 tracks:
 - daily-driver-cutover
 blocked_by:
-- E070
+- 56C4
 touches:
 - docs/desktop-shell/daily-driver-qualification.md
 - crates/fresh-editor/tests/e2e/daily_driver.rs
@@ -15,7 +15,6 @@ touches:
 - crates/fresh-editor/tests/e2e/visual_regression.rs
 - crates/fresh-editor/tests/common/visual_testing.rs
 - crates/fresh-editor/docs/visual-regression
-- web-ui/test/drive.mjs
 - plans/STATUS.md
 opened: 2026-07-23
 active_form: Qualifying the desktop daily-driver candidate
@@ -54,10 +53,10 @@ matrix must exercise the desktop default with no config override:
    60x16; switch dark/light; traverse editor/sidebar/panel/overlay focus by
    keyboard and mouse; resize both dividers; prove modal precedence and
    restoration without focus steal.
-5. **Presentation parity:** run the canonical desktop and transient-surface
-   review packs, TUI/web scene parity, bottom-panel DOM actions, and the
-   stabilized terminal browser witnesses from #E070. Browser visual restyling
-   is not implied; shared semantics and actions are.
+5. **Presentation integrity:** run the canonical persistent-workbench and
+   transient-surface review packs, shared TUI scene/geometry/action witnesses,
+   and the bottom-panel mouse/action routes. The browser UI is not a product or
+   cutover target for this fork.
 
 ## Cutover evidence
 
@@ -67,8 +66,8 @@ matrix must exercise the desktop default with no config override:
   surface; model-only checks remain in focused unit/integration tests.
 - Run the focused journey, `cargo nextest run --locked --all-features
   --all-targets`, all canonical visual/geometry/scene gates, plugin type checks
-  when relevant, and the complete browser suite under #E070's repeatability
-  contract. Record exact commands and results.
+  when relevant. Record exact commands and results. Browser-only suites and
+  failures do not gate this TUI qualification.
 - Publish `docs/desktop-shell/daily-driver-qualification.md` with candidate
   commit, environments, matrix results, inspected artifact paths, open-defect
   ledger, known platform limitations, and an explicit GO or NO-GO. Never
@@ -76,7 +75,7 @@ matrix must exercise the desktop default with no config override:
 - Complete the Justin-ratified dogfood window using the desktop default only.
   Record real session dates and journeys, not elapsed idle time. Authorization
   requires the ratified severity threshold and Justin/root's explicit GO.
-- Require one independent Terra `xhigh` audit of source-neutral evidence,
+- Require one independent Sol `medium` audit of source-neutral evidence,
   discriminating witnesses, failure ledger, and reproducibility. Justin/root
   owns the final product judgment; the reviewer cannot average away a known
   correctness or visual-contract failure.
@@ -84,5 +83,5 @@ matrix must exercise the desktop default with no config override:
 The task is complete only with GO evidence. A NO-GO leaves it pending/blocked
 on concrete follow-ups. Defer core Output invention, additional sidebar modes,
 plugin utility persistence/namespacing, GUI backend restyling, browser pixel
-parity, and unrelated upstream-core improvements unless Justin explicitly makes
+or semantic work, and unrelated upstream-core improvements unless Justin explicitly makes
 one a cutover prerequisite.

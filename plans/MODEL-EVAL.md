@@ -16,8 +16,9 @@ wave merely to collect cleaner model data.
   against a concrete measured constraint that makes Sol `medium` unsuitable.
 - **GPT-5.6 Luna:** `max` is the next targeted experiment. The first trials at
   other efforts showed unacceptable time-to-accepted-change, so reserve Max for
-  one bounded diagnostic task with an early progress budget and independent Sol
-  review. #E070 is the designated trial when work resumes.
+  one future bounded diagnostic task with an early progress budget and
+  independent Sol review. The former #E070 trial was cancelled when web UI left
+  product scope; do not invent replacement work merely to benchmark Luna.
 
 Escalate by judgment risk and semantic blast radius, not line count. Record the
 model, effort, reported tokens/cost when available, elapsed time when useful,

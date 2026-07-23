@@ -7,7 +7,8 @@ complexity: hard
 tracks:
 - bottom-panel
 blocked_by:
-- 'human: Ratify the six Tier-C daily-driver-cutover calls: dogfood threshold, web scope, widget-dock coexistence, Explorer/right-sidebar scope, Output deferral, and legacy status/prompt controls (recommendations are recorded in this task).'
+- 'human: Choose the #HSF1 dogfood duration and allowed defect threshold.'
+- 'human: At legacy-shell deletion, remove show_status_bar/show_prompt_line or define new desktop semantics for them.'
 touches:
 - plans/tracks/roadmap/README.md
 - plans/tracks/interaction-polish/README.md
@@ -36,9 +37,10 @@ Synthesize the completed shell foundation, desktop frame, and terminal-first pan
   product gap is not a speculative behavior rewrite: permanent desktop visual
   proof stops at Quick Open and the main shell, while common transient surfaces
   still span older presentations. #4659 is one coherent Tier-B polish slice.
-- The two #E070 browser failures are baseline-identical and belong to an
-  interaction/timing boundary, not the new panel DOM controls. It remains a
-  disjoint P3 lane rather than hidden acceptance debt in another task.
+- Justin's repo-build review supersedes the earlier persistent-shell visual
+  score: transient surfaces and palette are strong, but the overlay-closed
+  workbench remains too recognizably old Fresh. #56C4 is now the P3 critical
+  path and the rubric must require a one-look structural identity change.
 - `editor.legacy_shell` still selects a real composition branch and keeps two
   migration visual packs. Desktop also makes status persistent and the command
   row transient while legacy-era `show_status_bar` / `show_prompt_line`
@@ -54,46 +56,44 @@ Implementation/value order is:
 2. **P3 — #4659 (P0, epic, pending):** make prompts, pickers, popups, context
    menus, and representative empty/loading/error states read as one desktop
    shell. It owns the visible polish critical path.
-3. **P3 — #E070 (P1, medium, pending):** stabilize terminal browser witnesses
-   in parallel when collision-free. Its repeatability evidence is required for
-   qualification, but it does not expand terminal UX.
+3. **P3 — #56C4 (P0, hard, pending):** recompose the persistent workbench
+   behind a reviewed target checkpoint and strengthen the visual identity gate.
 4. **P4 — #HSF1 (P0, hard, pending):** qualify one pinned candidate through
    deterministic local/LSP/terminal/utility/restore/daemon/remote-shaped,
-   constrained, pointer, visual, and browser journeys plus the ratified human
+   constrained, pointer, and visual journeys plus the ratified human
    dogfood window. Findings become owning-layer follow-ups; GO is evidence, not
    a declaration.
 5. **P4 — #3BDF (P0, hard, draft):** only after #HSF1 GO, delete the legacy
    selector/branch/witnesses and replay the qualification matrix desktop-only.
 
-No additional microtasks are justified by the live evidence. P3 findings and
+Web UI is outside product/cutover scope and #E070 is cancelled. No additional
+microtasks are justified by the live evidence. P3 findings and
 dogfood defects should become tasks only when a failing journey identifies an
 owning layer and reproducible outcome.
 
 ## Tier-C choices for Justin/root
 
-These are intentionally unresolved; recommendations make review concrete but
-do not ratify the answer:
+The answered choices remain here as decision context; only items 1 and 6 are
+still unresolved:
 
 1. **Dogfood authorization:** choose the minimum real-use window and allowed
    defect severity for #HSF1. Recommendation: at least three substantive coding
    sessions across two days, zero open crash/data-loss/input-trap/correctness
    defects, and no known visual-constitution violation; cosmetic follow-ups may
    remain only when explicitly accepted.
-2. **Cutover scope of web:** decide whether browser visual parity is launch
-   scope or only semantic/action parity. Recommendation: require full browser
-   suite stability and shared scene/action geometry, but defer a browser pixel
-   redesign because `web-ui` is a distinct presentation surface.
-3. **Orchestrator widget dock:** decide whether it may coexist as a separate
+2. **Cutover scope of web — answered:** browser UI is outside product and
+   cutover scope. Do not require browser semantic, action, or pixel parity.
+3. **Orchestrator widget dock — answered:** it may coexist as a separate
    optional outer dock, must merge into the workspace sidebar, or is excluded
    from the canonical daily-driver candidate. Recommendation: exclude it from
    canonical silhouette scoring while preserving existing behavior; plan a
    later composition slice only if Justin uses it in the qualification window.
-4. **Sidebar destination:** decide whether Explorer-only is sufficient for
+4. **Sidebar destination — answered:** Explorer-only is sufficient for
    cutover and whether the right-side preference survives. Recommendation:
    accept Explorer-only for this cutover, preserve the already-working mirrored
    right placement as noncanonical configuration, and defer new modes until a
    concrete daily workflow demands one.
-5. **Output product:** decide whether a core Output channel/history/streaming
+5. **Output product — answered:** a core Output channel/history/streaming
    model is mandatory before cutover. Recommendation: no; #QPSD supports
    existing opt-in named/plugin output, and inventing core Output now would be
    scope without user evidence.
@@ -106,3 +106,7 @@ do not ratify the answer:
 Until these choices are ratified, #HSF1 remains executable up to the human GO
 boundary and #3BDF remains draft. Record accepted decisions here or in the
 visual constitution before dispatch changes that depend on them.
+
+## Decisions
+
+- **Ratify the six Tier-C daily-driver-cutover calls: dogfood threshold, web scope, widget-dock coexistence, Explorer/right-sidebar scope, Output deferral, and legacy status/prompt controls (recommendations are recorded in this task).** → Justin ratified: web UI is outside product/cutover scope; exclude the Orchestrator widget dock from the canonical shell while preserving it; Explorer-only is sufficient and right placement remains noncanonical; defer a core Output product. Dogfood threshold and legacy bar-control deletion remain open. _(answered 2026-07-23)_

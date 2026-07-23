@@ -37,6 +37,12 @@ The main product effort is a desktop-style shell inspired by `ttt`: cleaner chro
 
 The goal is not a pixel-perfect `ttt` clone. `ttt` is evidence that terminal UI can have taste. The target is closer to VS Code, Zed, or Sublime in composition while remaining terminal-native and unmistakably Fresh.
 
+The **terminal UI is the product surface for this fork**. `web-ui/` is outside
+the desktop-shell roadmap and cutover gate: do not spend implementation or
+review effort on browser parity, browser pixels, or browser-only failures unless
+Justin explicitly reopens that scope. Preserve unrelated existing web code; do
+not make it a shadow acceptance matrix for TUI work.
+
 This is a **hard product/UX fork with an upstream-tracking editor core**. Upstreamable seams and reviewable commits are valuable because they keep the mature engine easy to update; likely upstream acceptance does not determine the product. Generic fixes, tests, and refactors may still flow upstream independently. If we later propose work upstream, branch rewriting can omit `AGENTS.md`, `ORCHESTRATOR.md`, `.planner/`, and `plans/`; those files are still committed here because they are how this project operates.
 
 The old Fresh shell may remain temporarily while the new shell reaches functional parity, because comparison and rollback are useful during migration. It is scaffolding with an expiry, not a second supported product. The roadmap must name when it can be removed. Do not accept permanent abstraction cost, configuration surface, or test matrices whose only purpose is keeping both shells alive.
@@ -94,7 +100,7 @@ Today an integrated terminal is a buffer shown in a split. An IDE-style persiste
 | `crates/fresh-input-parser/`, `crates/fresh-winterm/` | Terminal input and Windows terminal support |
 | `docs/` | User and internal documentation, visual-regression SVGs |
 | `scripts/` | Existing build, schema, release, and screenshot helpers |
-| `web-ui/` | Browser/native-web presentation surface; do not assume a TUI change applies unchanged here |
+| `web-ui/` | Existing browser/native-web presentation surface; outside this fork's desktop-shell product and cutover scope |
 | `.planner/` | Committed pointer telling Planner that its root is `plans/` |
 | `plans/` | Committed roadmap, tasks, tracks, generated index, and project journal |
 
