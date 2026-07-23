@@ -5,7 +5,7 @@
   "description": "Canonical semantic fixture; Ratatui text is authoritative and SVG is review-only.",
   "review_context": {
     "before_commit": "52fcf23587df55eecdba1d22f21998255eceae83",
-    "after_commit": "f008eac4543768c330d0d1e2dbb2ec57dc4c8034",
+    "after_commit": "39761c7c55ee9c38b0659ab80fe5133be5c56f22",
     "cell_grid": {
       "width": 120,
       "height": 35
