@@ -4,37 +4,31 @@ use crate::common::harness::EditorTestHarness;
 /// when invoking the audit_mode plugin's "Review PR Branch" command
 /// from the command palette under auto-hide mode.
 ///
-/// `Editor::render` (`crates/fresh-editor/src/app/render.rs:402`) drains
-/// the plugin manager's command queue *after* the layout has been
-/// computed but *before* the prompt/status bar are rendered. Any
-/// plugin command queued just before this render — for example, the
-/// `StartPromptAsync` that `editor.prompt(...)` queues from the
-/// audit_mode handler — gets dispatched at line 402 and sets
-/// `self.prompt = Some(AsyncPrompt)`. The cached `main_chunks` still
-/// reflects the prior `prompt = None` state, so the prompt slot is at
-/// `(y = size.height, h = 0)` (off-screen) and the status bar lands on
-/// the bottom row. The user sees status-bar text where the prompt
-/// input should be.
+/// `Editor::render` drains the plugin manager before layout, then again
+/// after render hooks but before the menu/status/prompt rows are painted.
+/// A plugin response arriving between those drains can therefore change
+/// shell-row visibility after the frame-start workbench is fixed.
 ///
-/// To reproduce deterministically without spinning up the real plugin
-/// runtime, the test uses `PluginManager::test_inject_command` to
-/// queue a `StartPromptAsync` immediately before a single `render()`
-/// call. The render fires the in-render `process_commands()` call,
-/// which dispatches the injected command mid-render, triggering the
-/// race exactly as the audit_mode flow does.
+/// To reproduce deterministically without timing or a real plugin thread,
+/// `test_inject_command_after_next_drain` makes the pre-layout drain empty
+/// and releases commands to the post-hook drain. This test changes both a
+/// top row (hidden→visible menu) and a bottom row (new async prompt), then
+/// proves the published shell cache names the rows actually painted while
+/// retaining the frame-start workbench for one-frame structural settling.
 ///
 #[test]
-fn test_mid_render_start_prompt_async_keeps_prompt_visible() {
+fn test_mid_render_shell_rows_match_published_geometry() {
     use fresh_core::api::{JsCallbackId, PluginCommand};
+    use ratatui::layout::Rect;
 
     // Match the user-reported environment (200x50 tmux pane, default
     // auto-hide prompt line).
     let mut harness = EditorTestHarness::new(200, 50).unwrap();
-    harness
-        .editor_mut()
-        .active_window_mut()
-        .toggle_prompt_line();
-    assert!(!harness.editor().active_window().prompt_line_visible);
+    {
+        let window = harness.editor_mut().active_window_mut();
+        window.menu_bar_visible = false;
+        window.prompt_line_visible = false;
+    }
 
     // Set a status message so the bottom row's status-bar content is
     // distinguishable from the editor body. The marker word lets the
@@ -54,18 +48,22 @@ fn test_mid_render_start_prompt_async_keeps_prompt_visible() {
         bottom_baseline,
     );
 
-    // Queue a StartPromptAsync command — this is exactly what the
-    // audit_mode plugin's `editor.prompt(label, initial)` call sends.
-    // The command will be picked up by `Editor::render`'s mid-render
-    // `process_commands()` call.
-    harness
-        .editor_mut()
-        .plugin_manager_mut()
-        .test_inject_command(PluginCommand::StartPromptAsync {
+    // Release both commands only after the renderer's next (pre-layout)
+    // command drain. SetSetting makes the menu visible and also synchronizes
+    // bar visibility from config; StartPromptAsync supplies prompt content.
+    {
+        let mut plugin_manager = harness.editor_mut().plugin_manager_mut();
+        plugin_manager.test_inject_command_after_next_drain(PluginCommand::SetSetting {
+            plugin_name: "shell-layout-regression".to_string(),
+            path: "editor.show_menu_bar".to_string(),
+            value: serde_json::Value::Bool(true),
+        });
+        plugin_manager.test_inject_command_after_next_drain(PluginCommand::StartPromptAsync {
             label: "Base ref to compare against (default: master): ".to_string(),
             initial_value: "master".to_string(),
             callback_id: JsCallbackId(1),
         });
+    }
 
     // Render once. The render must produce a frame where:
     //   - the AsyncPrompt's label is on the bottom row, and
@@ -74,6 +72,37 @@ fn test_mid_render_start_prompt_async_keeps_prompt_visible() {
 
     let bottom_row = harness.get_row_text(height - 1);
     let screen = harness.screen_to_string();
+    let shell = harness
+        .editor()
+        .shell_layout_for_tests()
+        .expect("render publishes shell geometry");
+
+    // Frame-start geometry had no menu or prompt, so the workbench occupied
+    // every row except the status bar. It stays fixed for this frame even
+    // though late shell rows overlay its first and last cells.
+    assert_eq!(shell.frame, Rect::new(0, 0, 200, 50));
+    assert_eq!(shell.shell, shell.frame);
+    assert_eq!(shell.main, Rect::new(0, 0, 200, 49));
+    assert_eq!(shell.workbench, Rect::new(0, 0, 200, 49));
+
+    let menu_area = shell.menu_bar.expect("mid-render menu row cached");
+    let status_area = shell.status_bar.expect("mid-render status row cached");
+    let prompt_area = shell.prompt_line.expect("mid-render prompt row cached");
+    assert_eq!(menu_area, Rect::new(0, 0, 200, 1));
+    assert_eq!(status_area, Rect::new(0, 48, 200, 1));
+    assert_eq!(prompt_area, Rect::new(0, 49, 200, 1));
+    assert_eq!(shell.search_options, None);
+
+    assert!(
+        harness.get_row_text(menu_area.y).contains("File"),
+        "cached menu row must be the row actually painted\nFull screen:\n{screen}",
+    );
+    assert!(
+        harness
+            .get_row_text(status_area.y)
+            .contains("XYZZY-bleed-marker"),
+        "cached status row must be the row actually painted\nFull screen:\n{screen}",
+    );
 
     assert!(
         bottom_row.contains("Base ref to compare against"),
@@ -83,6 +112,7 @@ fn test_mid_render_start_prompt_async_keeps_prompt_visible() {
         bottom_row,
         screen,
     );
+    assert_eq!(prompt_area.y, height - 1);
     assert!(
         !bottom_row.contains("XYZZY-bleed-marker"),
         "Status-bar text from before the prompt opened leaked through\n\

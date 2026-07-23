@@ -1004,6 +1004,12 @@ impl Editor {
         &mut self.active_window_mut().layout_cache
     }
 
+    /// Last rendered outer-shell geometry for integration tests which verify
+    /// that cached input geometry matches painted cells.
+    pub fn shell_layout_for_tests(&self) -> Option<crate::app::types::ShellLayoutSnapshot> {
+        self.active_layout().shell_layout.map(Into::into)
+    }
+
     /// The active window's component-specific editor-chrome hit geometry and
     /// full-frame cell-theme map. Mouse hit-testing reads from here.
     pub(crate) fn active_chrome(&self) -> &crate::app::types::ChromeLayout {

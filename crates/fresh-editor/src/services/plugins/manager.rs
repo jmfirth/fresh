@@ -37,6 +37,10 @@ pub struct PluginManager {
     /// integration tests in `tests/` can use it without an extra
     /// feature flag.
     pending_injected_commands: Vec<super::api::PluginCommand>,
+    /// Test-only commands which become pending *after* the next command drain.
+    /// This deterministically models a plugin response arriving between the
+    /// renderer's pre-layout and post-hook drains.
+    deferred_injected_commands: Vec<super::api::PluginCommand>,
 }
 
 impl PluginManager {
@@ -78,6 +82,7 @@ impl PluginManager {
                             inner: Some(handle),
                             window_registry: Some(window_registry),
                             pending_injected_commands: Vec::new(),
+                            deferred_injected_commands: Vec::new(),
                         }
                     }
                     Err(e) => {
@@ -93,6 +98,7 @@ impl PluginManager {
                 inner: None,
                 window_registry: None,
                 pending_injected_commands: Vec::new(),
+                deferred_injected_commands: Vec::new(),
             }
         }
 
@@ -109,6 +115,7 @@ impl PluginManager {
             Self {
                 _phantom: std::marker::PhantomData,
                 pending_injected_commands: Vec::new(),
+                deferred_injected_commands: Vec::new(),
             }
         }
     }
@@ -127,18 +134,26 @@ impl PluginManager {
     /// manager's pending queue as if it had arrived from the plugin
     /// thread. Returned by the next `process_commands()` call.
     ///
-    /// Intended for tests that need to deterministically reproduce
-    /// renderer/plugin races (e.g. the mid-render `process_commands`
-    /// path in `Editor::render`) without spinning up the real plugin
-    /// runtime. Production code should not call this.
+    /// Production code should not call this.
     pub fn test_inject_command(&mut self, command: super::api::PluginCommand) {
         self.pending_injected_commands.push(command);
+    }
+
+    /// Inject a command immediately after the next `process_commands()` call.
+    ///
+    /// The renderer drains once before layout and again after render hooks.
+    /// Tests use this to make the first drain empty and the second return the
+    /// command, reproducing a real plugin response arriving mid-frame without
+    /// timing or a live plugin thread.
+    pub fn test_inject_command_after_next_drain(&mut self, command: super::api::PluginCommand) {
+        self.deferred_injected_commands.push(command);
     }
 
     /// Check if the plugin system is active (has a running plugin thread,
     /// or — in tests — has commands queued via [`Self::test_inject_command`]).
     pub fn is_active(&self) -> bool {
-        if !self.pending_injected_commands.is_empty() {
+        if !self.pending_injected_commands.is_empty() || !self.deferred_injected_commands.is_empty()
+        {
             return true;
         }
         #[cfg(feature = "plugins")]
@@ -323,6 +338,7 @@ impl PluginManager {
         // plugin thread would have produced if the inject call were a
         // genuine plugin response.
         let mut commands = std::mem::take(&mut self.pending_injected_commands);
+        self.pending_injected_commands = std::mem::take(&mut self.deferred_injected_commands);
         #[cfg(feature = "plugins")]
         {
             if let Some(ref mut manager) = self.inner {

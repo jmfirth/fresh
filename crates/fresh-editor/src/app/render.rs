@@ -151,23 +151,14 @@ impl Editor {
         );
         let dock_area = shell_layout.dock;
         let chrome_area = shell_layout.shell;
-        let menu_bar_area = shell_layout.menu_bar.unwrap_or_default();
         let editor_content_area = shell_layout.workbench;
 
-        {
-            let cache = self.active_layout_mut();
-            cache.shell_layout = Some(shell_layout);
-            // Transitional aliases for existing input and scene consumers.
-            // #4E8X migrates those consumers to `shell_layout` directly.
-            cache.file_explorer_area = shell_layout.file_explorer;
-            cache.editor_content_area = Some(shell_layout.workbench);
-        }
-
-        // Bottom chrome can change after plugin commands are drained below.
-        // Keep that transient recomputation separate from the complete shell
-        // published above: current behavior intentionally keeps the already-
-        // chosen workbench for this frame and settles fully on the next frame.
-        let mut bottom_shell_layout = shell_layout;
+        // Plugin commands drained below may change chrome-row visibility after
+        // the workbench/dock/explorer choice is fixed for this frame. Start
+        // from that structural geometry, then replace only the rows that are
+        // actually painted late. The resulting hybrid is the authoritative
+        // geometry for this frame and is published after the bounded drain.
+        let mut painted_shell_layout = shell_layout;
 
         // Split the main content area into the explorer sidebar (when shown)
         // and the editor content area beside it. Painting the explorer is a
@@ -417,14 +408,27 @@ impl Editor {
                     has_suggestions,
                     has_file_browser,
                 );
-                // Preserve the frame-start dock/explorer choice exactly as the
-                // legacy bounded recomputation did: only bottom rows may
-                // change during this frame. A newly mounted dock or explorer
-                // takes effect coherently on the next complete render.
+                // Preserve the frame-start dock/explorer/workbench choice
+                // exactly as the legacy bounded recomputation did: only shell
+                // rows painted late may change during this frame. A newly
+                // mounted structural panel takes effect on the next render.
                 bottom_inputs.left_dock_width = None;
                 bottom_inputs.file_explorer = None;
-                bottom_shell_layout = crate::view::ui::compute_shell_layout(bottom_inputs);
+                let recomputed_rows = crate::view::ui::compute_shell_layout(bottom_inputs);
+                painted_shell_layout.menu_bar = recomputed_rows.menu_bar;
+                painted_shell_layout.status_bar = recomputed_rows.status_bar;
+                painted_shell_layout.search_options = recomputed_rows.search_options;
+                painted_shell_layout.prompt_line = recomputed_rows.prompt_line;
             }
+        }
+
+        {
+            let cache = self.active_layout_mut();
+            cache.shell_layout = Some(painted_shell_layout);
+            // Transitional aliases for existing input and scene consumers.
+            // #4E8X migrates those consumers to `shell_layout` directly.
+            cache.file_explorer_area = painted_shell_layout.file_explorer;
+            cache.editor_content_area = Some(painted_shell_layout.workbench);
         }
 
         // Render editor content (same for both layouts)
@@ -783,7 +787,7 @@ impl Editor {
         // browser popup covers the bottom row).
         self.render_status_bar_row(
             frame,
-            bottom_shell_layout.status_bar.unwrap_or_default(),
+            painted_shell_layout.status_bar.unwrap_or_default(),
             &display_name,
             &theme,
             &keybindings_cloned,
@@ -795,7 +799,7 @@ impl Editor {
         // shown only while a search-style prompt is active.
         self.render_search_options_bar(
             frame,
-            bottom_shell_layout.search_options.unwrap_or_default(),
+            painted_shell_layout.search_options.unwrap_or_default(),
             show_search_options,
             &theme,
             &keybindings_cloned,
@@ -804,7 +808,7 @@ impl Editor {
         // Prompt input line (non-overlay prompts only).
         self.render_prompt_line(
             frame,
-            bottom_shell_layout.prompt_line.unwrap_or_default(),
+            painted_shell_layout.prompt_line.unwrap_or_default(),
             &prompt,
             &theme,
         );
@@ -826,7 +830,7 @@ impl Editor {
         // so they overlay on top of both (fixes bottom border being overwritten by status bar)
         self.render_prompt_popups(
             frame,
-            bottom_shell_layout.prompt_line.unwrap_or_default(),
+            painted_shell_layout.prompt_line.unwrap_or_default(),
             chrome_area,
         );
 
@@ -890,7 +894,7 @@ impl Editor {
         // `render`.
 
         // Menu bar, drawn last so its dropdowns sit above all other content.
-        self.render_menu_bar(frame, menu_bar_area);
+        self.render_menu_bar(frame, painted_shell_layout.menu_bar.unwrap_or_default());
 
         // Tab / file-explorer / new-tab context menus (TUI cell drawing only).
         self.render_context_menus(frame);

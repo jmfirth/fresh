@@ -35,7 +35,7 @@ pub use hover::HoverTarget;
 
 // layout re-exports
 pub(crate) use layout::{ChromeLayout, WindowLayoutCache};
-pub use layout::{OverlayPreviewState, ViewLineMapping};
+pub use layout::{OverlayPreviewState, ShellLayoutSnapshot, ViewLineMapping};
 
 // lsp_state re-exports
 pub use lsp_state::LspMenuItem;

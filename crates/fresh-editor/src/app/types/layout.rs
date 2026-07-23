@@ -3,6 +3,42 @@ use crate::model::event::{BufferId, ContainerId, LeafId, SplitDirection};
 use ratatui::layout::Rect;
 use std::collections::{HashMap, HashSet};
 
+/// Test-facing projection of the last rendered outer-shell geometry.
+///
+/// Kept separate from the internal `ShellLayout` policy type so integration
+/// tests can prove render/cache agreement without making the shell's evolving
+/// implementation type part of Fresh's public API.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ShellLayoutSnapshot {
+    pub frame: Rect,
+    pub dock: Option<Rect>,
+    pub shell: Rect,
+    pub menu_bar: Option<Rect>,
+    pub main: Rect,
+    pub file_explorer: Option<Rect>,
+    pub workbench: Rect,
+    pub status_bar: Option<Rect>,
+    pub search_options: Option<Rect>,
+    pub prompt_line: Option<Rect>,
+}
+
+impl From<crate::view::ui::ShellLayout> for ShellLayoutSnapshot {
+    fn from(layout: crate::view::ui::ShellLayout) -> Self {
+        Self {
+            frame: layout.frame,
+            dock: layout.dock,
+            shell: layout.shell,
+            menu_bar: layout.menu_bar,
+            main: layout.main,
+            file_explorer: layout.file_explorer,
+            workbench: layout.workbench,
+            status_bar: layout.status_bar,
+            search_options: layout.search_options,
+            prompt_line: layout.prompt_line,
+        }
+    }
+}
+
 /// Mapping from visual row to buffer positions for mouse click handling
 /// Each entry represents one visual row with byte position info for click handling
 #[derive(Debug, Clone, Default)]
