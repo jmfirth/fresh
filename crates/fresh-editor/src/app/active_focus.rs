@@ -40,6 +40,15 @@ pub(super) enum FocusSplitOutcome {
     DelegateToActiveBuffer(BufferId),
 }
 
+/// Result of selecting a buffer through the Window focus authority.
+pub(super) enum SetActiveBufferOutcome {
+    Changed,
+    Unchanged,
+    /// The pane-buffer was already selected, but synchronizing its terminal
+    /// projection changed Terminal↔Normal context.
+    ContextChanged,
+}
+
 impl Editor {
     /// Set the active buffer and trigger all necessary side effects.
     ///
@@ -49,13 +58,18 @@ impl Editor {
     /// wrapper only adds the editor-wide plugin state snapshot
     /// refresh + the `buffer_activated` plugin hook.
     pub(super) fn set_active_buffer(&mut self, buffer_id: BufferId) {
-        if !self.active_window_mut().set_active_buffer(buffer_id) {
-            return;
-        }
+        let outcome = self.active_window_mut().set_active_buffer(buffer_id);
         // The Window body already synced the `terminal_mode` flag; finish
         // the restored-terminal transition (re-enable editing, drop the
         // stale screen tail, resize the PTY) that only the Editor level can.
-        self.complete_terminal_mode_side_effects();
+        match outcome {
+            SetActiveBufferOutcome::Changed => self.complete_terminal_mode_side_effects(),
+            SetActiveBufferOutcome::ContextChanged => {
+                self.complete_terminal_mode_side_effects();
+                return;
+            }
+            SetActiveBufferOutcome::Unchanged => return,
+        }
         // Switching buffers can consume a buffer-scoped search prompt and can
         // reveal a terminal that was hidden behind a tab. Settle those
         // geometry transitions before publishing plugin state or hooks.
@@ -140,18 +154,23 @@ impl Window {
     /// mode toggle, tab visibility, and the dependent terminal-sync /
     /// file-explorer-follow per-window side effects).
     ///
-    /// Returns `true` when the active buffer actually changed (so the
-    /// caller fires the editor-wide plugin snapshot + hook), `false`
-    /// if the requested buffer was already active.
-    pub(super) fn set_active_buffer(&mut self, buffer_id: BufferId) -> bool {
+    /// Distinguishes a buffer change from a no-op whose terminal context still
+    /// changed, so the Editor layer can complete restored-terminal side
+    /// effects without publishing a false buffer-activation hook.
+    pub(super) fn set_active_buffer(&mut self, buffer_id: BufferId) -> SetActiveBufferOutcome {
         if self.active_buffer() == buffer_id {
             // Selection and focus can be established before this orchestration
             // runs (for example, role-based plugin routing attaches a buffer
             // and then asks the focus authority to settle side effects). Even
             // a no-op buffer selection must project Terminal↔Normal from the
             // now-authoritative active leaf/buffer pair.
+            let previous_context = self.key_context.clone();
             self.sync_terminal_mode_flags();
-            return false;
+            return if self.key_context == previous_context {
+                SetActiveBufferOutcome::Unchanged
+            } else {
+                SetActiveBufferOutcome::ContextChanged
+            };
         }
 
         // Dismiss transient popups and clear hover state when switching buffers
@@ -199,7 +218,7 @@ impl Window {
             self.sync_file_explorer_to_active_file();
         }
 
-        true
+        SetActiveBufferOutcome::Changed
     }
 
     /// Project the `key_context` Terminal↔Normal edge from the per-split

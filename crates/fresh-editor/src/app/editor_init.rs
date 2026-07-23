@@ -2044,6 +2044,28 @@ impl Editor {
         self.active_window().key_context.clone()
     }
 
+    /// Re-focus the already-active pane/buffer through the production focus
+    /// authority. Used to prove no-op selection still settles terminal edges.
+    #[doc(hidden)]
+    pub fn focus_active_buffer_for_tests(&mut self) {
+        let split = self.split_manager().active_split();
+        let buffer = self.active_buffer();
+        self.focus_split(split, buffer);
+    }
+
+    /// Reproduce the post-restore terminal state: the backing buffer contains
+    /// a synchronized read-only screen tail, while the active split is marked
+    /// for live-grid presentation and awaits focus-side completion.
+    #[doc(hidden)]
+    pub fn prepare_active_terminal_restore_for_tests(&mut self) {
+        self.enter_terminal_scrollback();
+        let split = self.split_manager().active_split();
+        let buffer = self.active_buffer();
+        self.active_window_mut()
+            .set_split_terminal_scrollback(split, buffer, false);
+        self.active_window_mut().key_context = crate::input::keybindings::KeyContext::Normal;
+    }
+
     /// Test-only accessor for a leaf's `SplitViewState`, so tab-list
     /// regression tests can verify which buffers are open in a given
     /// pane (the dock should only contain the buffer the user

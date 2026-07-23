@@ -50,6 +50,55 @@ fn open_terminal_or_skip(harness: &mut EditorTestHarness) -> bool {
 }
 
 #[test]
+fn noop_focus_completes_an_already_active_restored_terminal_transition() {
+    let mut harness = EditorTestHarness::new(120, 35).unwrap();
+    if !open_terminal_or_skip(&mut harness) {
+        return;
+    }
+    harness.render().unwrap();
+    let buffer = harness.editor().active_buffer_id();
+    let split = harness.editor().split_manager_for_tests().active_split();
+
+    harness
+        .editor_mut()
+        .prepare_active_terminal_restore_for_tests();
+    let stale_tail_len = harness
+        .editor()
+        .get_buffer_content(buffer)
+        .unwrap_or_default()
+        .len();
+    assert_eq!(harness.editor().key_context_for_tests(), KeyContext::Normal);
+    assert!(harness.editor().active_window().is_editing_disabled());
+    assert!(!harness
+        .editor()
+        .active_window()
+        .split_terminal_scrollback(split, buffer));
+
+    harness.editor_mut().focus_active_buffer_for_tests();
+    harness.render().unwrap();
+
+    assert_eq!(
+        harness.editor().key_context_for_tests(),
+        KeyContext::Terminal
+    );
+    assert!(!harness.editor().active_window().is_editing_disabled());
+    assert!(!harness
+        .editor()
+        .active_window()
+        .split_terminal_scrollback(split, buffer));
+    assert!(
+        harness
+            .editor()
+            .get_buffer_content(buffer)
+            .unwrap_or_default()
+            .len()
+            <= stale_tail_len,
+        "live-mode completion must truncate, never extend, the synchronized screen tail"
+    );
+    assert_visible_terminal_ptys_match_rendered_content(&harness);
+}
+
+#[test]
 fn relayout_ptys_match_renderer_across_shell_and_topology_transitions() {
     let mut harness = EditorTestHarness::new(120, 35).unwrap();
     if !open_terminal_or_skip(&mut harness) {
