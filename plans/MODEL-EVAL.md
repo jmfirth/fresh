@@ -1,0 +1,113 @@
+# Model routing and effort evaluation
+
+This is a secondary operational ledger. The product roadmap remains the work:
+**Fresh's power, ttt's taste.** Model evaluation must ride real roadmap tasks;
+never create benchmark theater, duplicate implementation, or delay a product
+wave merely to collect cleaner model data.
+
+## Current routing defaults
+
+- **GPT-5.6 Sol:** `high`, never above `high`. Architecture, ambiguous
+  cross-layer diagnosis, product judgment, and independent review.
+- **GPT-5.6 Terra:** `xhigh`. Default substantial implementation engine when
+  architecture and acceptance are bounded.
+- **GPT-5.6 Luna:** `xhigh`. Faster, less intelligent than Terra, but expected
+  to be capable on bounded lower-risk implementation and deterministic test
+  wiring.
+- **Luna Ultra:** targeted experiment, not the default. Use on real bounded
+  work where independent Sol review already exists or is mandatory.
+
+Escalate by judgment risk and semantic blast radius, not line count. Record the
+model, effort, reported tokens/cost when available, elapsed time when useful,
+retries, independent-review findings, and final acceptance in Planner's
+dispatch ledger and this file when the result materially changes routing.
+
+## Artificial Analysis Agentic Index 1.1 reference
+
+Justin supplied this table on 2026-07-23. It is preserved verbatim as routing
+evidence and has not been independently verified in this repository. `CostUSD`
+is the chart's benchmark cost, not a claim about the cost of one Fresh task.
+
+| Model | Setting | CostUSD | IndexScore |
+|---|---:|---:|---:|
+| GPT-5.6 Luna | Light | 120 | 42 |
+| GPT-5.6 Luna | Medium | 160 | 38 |
+| GPT-5.6 Luna | High | 200 | 59 |
+| GPT-5.6 Luna | Extra High | 300 | 70 |
+| GPT-5.6 Luna | Ultra | 420 | 75 |
+| GPT-5.6 Luna | Max | 500 | 72 |
+| GPT-5.6 Terra | Medium | 320 | 54 |
+| GPT-5.6 Terra | High | 460 | 64 |
+| GPT-5.6 Terra | Extra High | 650 | 70 |
+| GPT-5.6 Terra | Ultra | 950 | 78 |
+| GPT-5.6 Terra | Max | 1850 | 79 |
+| GPT-5.6 Sol | Light | 520 | 59 |
+| GPT-5.6 Sol | Medium | 720 | 68 |
+| GPT-5.6 Sol | High | 1050 | 74 |
+| GPT-5.6 Sol | Extra High | 1450 | 77.5 |
+| GPT-5.6 Sol | Ultra | 2500 | 80 |
+| GPT-5.5 | Light | 500 | 46 |
+| GPT-5.5 | Medium | 600 | 58 |
+| GPT-5.5 | High | 950 | 72 |
+| GPT-5.5 | Ultra | 1700 | 76.5 |
+| Claude Opus 4.8 | Medium | 1050 | 67 |
+| Claude Opus 4.8 | Max | 2500 | 72.5 |
+| Claude Fable 5 | Single | 3700 | 77.5 |
+| Gemini 3.1 Pro Preview | High | 650 | 43 |
+
+### Routing interpretation
+
+- Luna `xhigh` is the chart's standout default-value point: 70 at 300.
+- Luna `ultra` is the anomaly worth testing: 75 at 420, above Sol `high`'s 74
+  at 1050 and near Terra `ultra`'s 78 at 950.
+- Terra `xhigh` is the bounded-work judgment tier: the aggregate score equals
+  Luna `xhigh`, so Terra must earn its premium through lower semantic-perimeter
+  risk on real tasks.
+- Sol `high` is the architecture/review knee. Higher Sol efforts are prohibited
+  here because their chart gains are small relative to cost.
+- Aggregate solve score does not measure product taste, architectural judgment,
+  failure severity, or whether green authored tests omitted the dangerous case.
+  Independent review remains part of the router.
+
+## Real-task trial ledger
+
+### #SF7T — visual review-pack manifests
+
+**Luna `high` initial author — completed**
+
+- Commit: `83dea49fc39c62f7a2f28daa9351e8d72e6daecd`
+- Reported tokens: 152,134
+- Authored validation: 8 focused tests, fmt, diff check, Planner check
+- Local quality: small readable footprint, deterministic serialization, useful
+  pure tests, no baseline churn
+- Independent Sol `high` result: `REWORK`
+- Review findings: grid claim was not typed or checked against the captured
+  buffer; manifest failures were swallowed and could partially publish; actual
+  snapshot path was absent; tests did not exercise filesystem emission or prove
+  legacy behavior; schema/version and machine-facing types were underspecified.
+- Interpretation: strong bounded implementation, incomplete auditability and
+  semantic-perimeter reasoning. Independent review was necessary.
+
+**Luna `ultra` review rework — in progress**
+
+- Session: `019f8ddc-7051-7d62-b3bc-b1a4ec6812f9`
+- Objective: correct the five reviewed classes without scope expansion, then
+  receive another independent Sol `high` review.
+- This is a targeted Ultra experiment. Luna `xhigh` remains the default.
+
+## Evaluation rule
+
+After roughly ten accepted implementation tasks—or earlier if a severe pattern
+is obvious—compare:
+
+1. First-pass acceptance versus rework.
+2. Number and severity of independent-review findings.
+3. Whether misses were local coding errors or broader semantic/judgment errors.
+4. Retries and orchestrator integration effort.
+5. Wall time and reported tokens/cost where available.
+6. Cost per accepted change, not benchmark score or authored-test greenness.
+
+Change routing only when real-task evidence is strong enough to outweigh one
+task's variance. Do not hold the Fresh roadmap open waiting for ten perfect
+samples.
+

@@ -81,6 +81,9 @@ is expected to change:
 Do not compensate for a vague brief by raising reasoning effort. Improve the
 task boundary and empirical proof first. Record model, effort context in the
 dispatch note when useful, outcome, and retries in Planner's dispatch ledger.
+The preserved benchmark table, routing interpretation, and real-task trial
+ledger live in [`plans/MODEL-EVAL.md`](plans/MODEL-EVAL.md); model evaluation is
+secondary instrumentation and must not displace roadmap work.
 
 ## Planner drives the wave
 
