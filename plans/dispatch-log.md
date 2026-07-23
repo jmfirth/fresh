@@ -65,3 +65,11 @@ source: manual
 model: gpt-5.6-sol/high
 retries: 2
 notes: Takeover accepted after fixing false-positive region witnesses and decoupling staged panel/sidebar survival; canonical 8/8 and helper 19/19 green integrated.
+
+## 732W
+recorded: 2026-07-23
+outcome: success
+source: manual
+model: gpt-5.6-terra/xhigh
+retries: 3
+notes: Accepted after MRU/plugin reveal/maximize/resize and symmetric terminal focus corrections; 47 geometry + 3017 lib + canonical 8/8 integrated green.

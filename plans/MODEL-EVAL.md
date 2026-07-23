@@ -170,3 +170,22 @@ samples.
 - Interpretation: Sol reached concrete implementation and an accepted product
   boundary where Luna did not, but still benefited materially from adversarial
   review. Model tier does not replace proof design.
+
+### #732W — bottom-panel presentation state
+
+**Terra `xhigh` author — accepted after three review corrections**
+
+- Commits: `df04cb238`, `7e1f381b7`, `4f20e274e`, `ed25215da`
+- Result: per-window desired/effective panel policy, geometry pruning without
+  tree/PTY destruction, persistence, focus-safe collapse/reveal, singleton
+  utility routing, preferred-row resizing, and symmetric terminal focus
+  transitions.
+- Independent Sol `high` preflight shaped the initial design, then review found
+  MRU bypasses, plugin reveal/maximize/resize seams, and two key-context
+  asymmetries. Terra corrected each class with real-action probes; integrated
+  validation passes 47 geometry tests, 3,017 library tests, the canonical 8/8
+  fixture, and web-scene parity.
+- Interpretation: Terra handled a broad cross-layer implementation coherently,
+  but accepted quality still depended on repeated Sol perimeter review. Route
+  similarly stateful interaction work as Terra-author/Sol-review, budgeting
+  review iterations rather than assuming first-pass closure.
