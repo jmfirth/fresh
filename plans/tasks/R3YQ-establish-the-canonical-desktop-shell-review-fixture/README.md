@@ -18,7 +18,7 @@ opened: 2026-07-23
 started: 2026-07-23T08:59:19.292284-04:00
 closed: 2026-07-23
 active_form: Establishing the desktop-shell review fixture
-closed_reason: 'Hardened the canonical fixture after independent review: survival stages a live PTY/sidebar at 120x35 before 60x16 and proves legacy visibility or future collapse plus restoration; explorer focus/readiness and dirty-tab witnesses are region-specific; split styling uses authoritative rendered/hit-test geometry. Removed the unused status-collision claim and deferred real evidence to #ETV8. Canonical, helper, layout, full visual, check, clippy, formatting, diff, and Planner gates pass; no visual artifacts changed.'
+closed_reason: 'Hardened the canonical fixture after independent review: survival stages a live PTY/sidebar at 120x35 before 60x16, accepts independent mixed effective states during migration, proves each desired region/content restores roomily, and verifies each target behavior repeats independently. Explorer/dirty witnesses use authoritative regions, split styling uses rendered/hit-test geometry, and exact integrated collapse plus status-collision evidence is deferred to #ETV8. Default/runtime canonical, formatting, diff, and Planner gates pass; no visual artifacts changed.'
 validation:
 - cargo test -p fresh-editor --test e2e_tests canonical_desktop_
 - cargo test -p fresh-editor --test e2e_tests canonical_scene_builds_honest_manifest_context_and_artifact_paths
@@ -40,10 +40,12 @@ The fixture intentionally emits no permanent snapshots, SVGs, Markdown reports,
 or manifests until #ETV8 supplies the coherent desktop frame. #ETV8 consumes the
 named cases for authoritative Ratatui text captures and adds the real
 status-collision pressure/evidence; #732W supplies the live desired/effective
-panel state needed to prove the rendered 60x16 collapse result. R3YQ stages the
-live terminal and selected explorer row at 120x35 before shrinking, then accepts
-only the explicitly temporary legacy visibility or the future collapse plus
-roomy-grid restoration/content-preservation behavior.
+panel state. R3YQ stages the live terminal and selected explorer row at 120x35
+before shrinking, permits independent panel/sidebar effective states during the
+migration, and proves each region's content restores at a roomy grid before its
+own 60x16 state repeats. #ETV8 owns the final integrated `(panel hidden, sidebar
+hidden)` target assertion once both policies and the coherent desktop frame
+exist.
 
 The realizer uses public actions for explorer focus and constrains the selected
 row witness to the sidebar columns. Dirty state is proven by the exact

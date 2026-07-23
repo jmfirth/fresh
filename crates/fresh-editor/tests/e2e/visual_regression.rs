@@ -393,13 +393,12 @@ fn canonical_desktop_survival_stages_and_restores_live_desired_regions() {
     let mut harness = realize_canonical_desktop_scenario(&scenario);
     assert_eq!(harness.buffer().area.width, 60);
     assert_eq!(harness.buffer().area.height, 16);
-    let target_state = (
-        canonical_terminal_marker_count(&harness),
-        find_text_in_file_explorer(&harness, scenario.selected_explorer_row).is_some(),
-    );
+    let target_panel_markers = canonical_terminal_marker_count(&harness);
+    let target_sidebar_visible =
+        find_text_in_file_explorer(&harness, scenario.selected_explorer_row).is_some();
     assert!(
-        matches!(target_state, (0, false) | (2, true)),
-        "60x16 must either apply the future collapse or retain both regions as the explicit temporary legacy witness; got {target_state:?}\n{}",
+        matches!(target_panel_markers, 0 | 2),
+        "60x16 must either hide the staged panel or retain both copies of its live PTY marker; got {target_panel_markers}\n{}",
         harness.screen_to_string()
     );
 
@@ -413,6 +412,9 @@ fn canonical_desktop_survival_stages_and_restores_live_desired_regions() {
         .unwrap();
     harness
         .wait_until(|h| canonical_terminal_marker_count(h) == 2)
+        .unwrap();
+    harness
+        .wait_until(|h| find_text_in_file_explorer(h, scenario.selected_explorer_row).is_some())
         .unwrap();
     assert!(
         find_text_in_file_explorer(&harness, scenario.selected_explorer_row).is_some(),
@@ -436,18 +438,16 @@ fn canonical_desktop_survival_stages_and_restores_live_desired_regions() {
     harness
         .resize(scenario.grid.width, scenario.grid.height)
         .unwrap();
-    let final_state = (
-        canonical_terminal_marker_count(&harness),
-        find_text_in_file_explorer(&harness, scenario.selected_explorer_row).is_some(),
-    );
-    let policy_name = if target_state == (0, false) {
-        "future #732W collapse"
-    } else {
-        "temporary pre-#732W legacy visibility"
-    };
+    let final_panel_markers = canonical_terminal_marker_count(&harness);
+    let final_sidebar_visible =
+        find_text_in_file_explorer(&harness, scenario.selected_explorer_row).is_some();
     assert_eq!(
-        final_state, target_state,
-        "after restoration, returning to 60x16 must reproduce the {policy_name} state"
+        final_panel_markers, target_panel_markers,
+        "after roomy restoration, returning to 60x16 must reproduce the panel's independent effective state"
+    );
+    assert_eq!(
+        final_sidebar_visible, target_sidebar_visible,
+        "after roomy restoration, returning to 60x16 must reproduce the sidebar's independent effective state"
     );
 }
 
