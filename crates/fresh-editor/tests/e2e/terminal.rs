@@ -15,6 +15,7 @@ use crate::common::harness::EditorTestHarness;
 use crossterm::event::{KeyCode, KeyModifiers};
 use fresh::config::{Config, TerminalShellConfig};
 use fresh::services::terminal::TerminalState;
+use fresh::test_api::Action;
 use portable_pty::{native_pty_system, PtySize};
 
 fn harness_or_skip(width: u16, height: u16) -> Option<EditorTestHarness> {
@@ -208,6 +209,55 @@ fn tab_context_menu_click_beats_mouse_capturing_terminal() {
         !screen.contains("*Terminal 0*"),
         "clicking 'Close' should have closed the terminal tab. Screen:\n{screen}"
     );
+}
+
+/// A desktop file picker is modal before terminal mouse forwarding. Its file
+/// rows must remain actionable even when the buffer underneath is an
+/// alternate-screen terminal that requested mouse reports.
+#[test]
+fn file_picker_click_beats_mouse_capturing_terminal() {
+    let mut harness = harness_or_return!(120, 30);
+    let marker = harness.editor().working_dir().join("modal-picker-proof.rs");
+    std::fs::write(&marker, "fn modal_picker_selected() {}\n").unwrap();
+
+    harness.editor_mut().open_terminal();
+    assert!(harness.editor().is_terminal_mode());
+    let buffer_id = harness.editor().active_buffer_id();
+    let terminal_id = harness
+        .editor()
+        .active_window()
+        .get_terminal_id(buffer_id)
+        .expect("active buffer should be a terminal");
+    if let Some(handle) = harness.editor().terminal_manager().get(terminal_id) {
+        if let Ok(mut state) = handle.state.lock() {
+            state.process_output(b"\x1b[?1049h\x1b[?1000h\x1b[?1006h");
+        }
+    }
+    harness.render().unwrap();
+
+    harness.api_mut().dispatch(Action::Open);
+    harness
+        .wait_until(|h| h.screen_to_string().contains("modal-picker-proof.rs"))
+        .unwrap();
+
+    // Outside-card input is swallowed by the same overlay-modal boundary.
+    harness.mouse_click(0, 2).unwrap();
+    harness.assert_screen_contains("modal-picker-proof.rs");
+
+    // This cell is simultaneously over the terminal grid. Before the modal
+    // forwarding gate was shared by all overlays, the PTY consumed the click
+    // and FileOpenState never selected the row; Enter therefore could not open
+    // the file.
+    let (col, row) = harness
+        .find_text_on_screen("modal-picker-proof.rs")
+        .expect("picker row should be visible");
+    harness.mouse_click(col, row).unwrap();
+    harness
+        .send_key(KeyCode::Enter, KeyModifiers::NONE)
+        .unwrap();
+    harness
+        .wait_until(|h| h.screen_to_string().contains("modal_picker_selected"))
+        .unwrap();
 }
 
 /// Test opening a terminal creates a buffer and switches to it

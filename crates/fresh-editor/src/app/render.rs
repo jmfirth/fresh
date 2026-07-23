@@ -2345,7 +2345,6 @@ impl Editor {
                         scrollbar: Some(layout.scrollbar_area),
                         preview: None,
                     });
-                    self.active_chrome_mut().suggestions_outer_area = Some(layout.popup_area);
                 }
                 self.active_window_mut().file_browser_layout = Some(layout);
             }

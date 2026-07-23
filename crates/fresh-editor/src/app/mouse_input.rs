@@ -157,15 +157,12 @@ impl Editor {
             return result;
         }
 
-        // Quick Open is a global modal surface. The card's own controls keep
-        // using the normal prompt routes, but every event outside its cached
-        // outer rect is consumed before terminal, menu, sidebar, status, tab,
-        // split, or scrollbar routing can observe it.
-        let palette_open =
-            self.active_window().prompt.as_ref().is_some_and(|prompt| {
-                prompt.prompt_type == PromptType::QuickOpen && prompt.overlay
-            });
-        if palette_open
+        // Every overlay prompt is a global modal surface. Its own controls keep
+        // using the normal prompt/file-browser routes, but every event outside
+        // its cached outer rect is consumed before terminal, menu, sidebar,
+        // status, tab, split, or scrollbar routing can observe it.
+        let overlay_prompt_open = self.overlay_prompt_active();
+        if overlay_prompt_open
             && self
                 .active_chrome()
                 .palette
@@ -227,7 +224,7 @@ impl Editor {
         // the precedence at this single fork mirrors the modal-capture ladder
         // in `dispatch_modal_mouse`.
         let context_menu_open = self.active_window().context_menu_core().is_some();
-        if !chrome_drag_active && !context_menu_open && !palette_open {
+        if !chrome_drag_active && !context_menu_open && !overlay_prompt_open {
             let forwarding = self.config.terminal.mouse_forwarding;
             if let Some(result) = self.active_window_mut().try_forward_mouse_to_terminal(
                 col,
@@ -528,17 +525,19 @@ impl Editor {
         if modifiers.contains(crossterm::event::KeyModifiers::SHIFT) {
             self.active_window_mut()
                 .handle_horizontal_scroll(col, row, delta)?;
+        } else if self.is_file_open_active()
+            && self.is_mouse_over_file_browser(col, row)
+            && self.handle_file_open_scroll(delta)
+        {
+            // A structured file picker owns its browser scroll even when its
+            // desktop presentation is an overlay. FileOpenState, not the
+            // prompt's (empty) suggestion list, is the content authority.
         } else if self.handle_overlay_prompt_scroll(col, row, delta) {
             // Floating-overlay prompt (Live Grep): the wheel scrolls the pane
             // under the pointer — the preview when over it, otherwise the
             // result list (without moving the selection). See issue #2119.
         } else if self.handle_prompt_scroll(delta) {
             // bottom-anchored prompt consumed the scroll (moves selection)
-        } else if self.is_file_open_active()
-            && self.is_mouse_over_file_browser(col, row)
-            && self.handle_file_open_scroll(delta)
-        {
-            // file browser consumed the scroll
         } else if self.is_mouse_over_any_popup(col, row) {
             self.scroll_popup(delta);
         } else if self.floating_widget_panel.is_some() {

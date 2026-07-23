@@ -152,7 +152,7 @@ impl FileBrowserRenderer {
         // Header area
         let header_area = Rect::new(
             inner_area.x,
-            inner_area.y + nav_height,
+            browser_y + nav_height,
             content_width,
             header_height,
         );
@@ -160,7 +160,7 @@ impl FileBrowserRenderer {
         // File list area
         let list_area = Rect::new(
             inner_area.x,
-            inner_area.y + nav_height + header_height,
+            browser_y + nav_height + header_height,
             content_width,
             list_height,
         );
@@ -168,7 +168,7 @@ impl FileBrowserRenderer {
         // Scrollbar area
         let scrollbar_area = Rect::new(
             inner_area.x + content_width,
-            inner_area.y + nav_height + header_height,
+            browser_y + nav_height + header_height,
             scrollbar_width,
             list_height,
         );

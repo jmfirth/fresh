@@ -843,11 +843,19 @@ fn test_file_browser_mouse_scroll() {
     let screen_after = harness.screen_to_string();
     assert!(
         screen_after.contains("Navigation:"),
-        "File browser should still be open after scrolling"
+        "File browser should still be open after scrolling. Screen:\n{screen_after}"
+    );
+    assert_ne!(
+        screen_after, screen_before,
+        "wheel input must scroll FileOpenState rather than the prompt's empty suggestions"
+    );
+    assert!(
+        !screen_after.contains("file_00.txt"),
+        "the first file should leave the visible result window after scrolling down"
     );
 
     // Now scroll back up
-    for _ in 0..5 {
+    for _ in 0..6 {
         harness
             .send_mouse(MouseEvent {
                 kind: MouseEventKind::ScrollUp,
@@ -864,6 +872,10 @@ fn test_file_browser_mouse_scroll() {
     assert!(
         screen_final.contains("Navigation:"),
         "File browser should still be open after scrolling up"
+    );
+    assert!(
+        screen_final.contains("file_00.txt"),
+        "scrolling back to the top must restore the first FileOpenState row"
     );
 }
 
@@ -925,7 +937,7 @@ fn test_file_browser_click_updates_prompt() {
 /// Test that opening file browser with a buffer in a subdir shows correct prompt path
 #[test]
 #[cfg_attr(windows, ignore)] // Uses Unix-style path separators in assertions
-fn test_file_browser_prompt_shows_buffer_directory() {
+fn test_file_browser_shows_buffer_directory() {
     // Use wide terminal because macOS temp paths can be very long
     let mut harness = EditorTestHarness::with_temp_project(160, 24).unwrap();
     let project_root = harness.project_dir().unwrap();
@@ -973,29 +985,32 @@ fn test_file_browser_prompt_shows_buffer_directory() {
         .wait_until(|h| h.screen_to_string().contains("input.rs"))
         .expect("File list should load and show sibling files");
 
-    // The prompt should show the directory path of the open file
-    // It will be an absolute path since the file was opened via direct path resolution
+    // The structured browser title shows the directory authority; the command
+    // row remains an empty filename/filter input.
     let expected_suffix = "src/components/";
 
-    // Get prompt line using harness helper (knows screen layout)
-    let prompt_line = harness.get_prompt_line();
-    let prompt_line = prompt_line.trim();
-
-    // Check that prompt starts with "Open file: " and ends with the expected directory
+    let screen = harness.screen_to_string();
+    let command_line = screen
+        .lines()
+        .find(|line| line.contains("Open file: "))
+        .expect("centered picker should render its command row")
+        .trim();
     assert!(
-        prompt_line.starts_with("Open file: "),
-        "Prompt should start with 'Open file: '\nActual: '{}'",
-        prompt_line,
+        command_line.contains("│Open file:"),
+        "centered command row should remain visible. Screen:\n{screen}"
     );
+    let title_line = screen
+        .lines()
+        .find(|line| line.contains("components ─"))
+        .expect("browser title should show the active buffer directory");
     assert!(
-        prompt_line.ends_with(expected_suffix),
-        "Prompt should end with '{}'\nActual: '{}'",
+        title_line.contains(expected_suffix.trim_end_matches('/')),
+        "Browser title should contain '{}'\nActual: '{}'",
         expected_suffix,
-        prompt_line,
+        title_line,
     );
 
     // Verify all expected files are in the list (already waited for input.rs above)
-    let screen = harness.screen_to_string();
     assert!(
         screen.contains("button.rs"),
         "Should show the current file in the list"
