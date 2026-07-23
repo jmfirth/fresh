@@ -1,7 +1,7 @@
 ---
 id: QPSD
 title: Unify utility selection and reveal policy in the bottom panel
-status: active
+status: complete
 priority: P1
 complexity: hard
 tracks:
@@ -43,6 +43,7 @@ touches:
 - crates/fresh-editor/docs/visual-regression
 opened: 2026-07-23
 started: 2026-07-23T13:32:01.978310-04:00
+closed: 2026-07-23
 active_form: Unifying bottom-panel utility policy
 ---
 Extend the proven terminal-first panel policy to diagnostics/problems, references, output, quickfix, search/replace, and plugin virtual buffers that already target SplitRole::UtilityDock. Define one arbitration rule for selecting/reusing tabs, whether each command reveals and/or focuses the panel, returning to the previous utility, close behavior, and grouped utility buffers. Preserve existing buffers, plugin modes, scroll state, and singleton role. Add command-by-command behavior tests and do not introduce shell-specific copies of utility content or widget-dock semantics.

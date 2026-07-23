@@ -32,8 +32,13 @@
   action rail, nondestructive collapse, shared native/web geometry, exact PTY
   resize and mouse translation, pointer-driven evidence, and editor-first
   survival. Independent source review passed and visual review scored 19/20.
-- Current critical path: #QPSD, unifying utility selection and reveal policy in
-  the accepted panel without changing its terminal runtime or shell silhouette.
+- Wave 6 closed: #QPSD gives the accepted panel one host-owned utility identity,
+  reveal/select/focus, close/MRU, and persistence policy across Terminal,
+  Problems, References, Quickfix, Search/Replace, and existing plugin utility
+  producers. Source proof passed independent review; the regenerated 13-scene
+  visual pack passed independent direct SVG review at 19/20, with every hard
+  visual axis at 2/2. The panel’s terminal-first hierarchy and shell silhouette
+  remain intact.
 - The full web browser suite exposed two baseline-identical terminal interaction
   witness failures at both `6eaeadcdd` and the integrated panel tree. #E070 is a
   P3 interaction-polish task to investigate and stabilize the owning timing/state
