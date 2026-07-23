@@ -8,6 +8,7 @@ mod common;
 
 use common::harness::{copy_plugin, copy_plugin_lib, EditorTestHarness};
 use crossterm::event::{KeyCode, KeyModifiers};
+use fresh::input::keybindings::KeyContext;
 use fresh::model::event::SplitDirection;
 use fresh::test_api::Action;
 use fresh::view::prompt::PromptType;
@@ -450,6 +451,13 @@ fn explicit_plugin_utility_role_reveals_existing_collapsed_dock() {
     };
     harness.api_mut().dispatch(Action::ToggleUtilityDock);
     assert!(!harness.editor().active_window().bottom_panel.desired_open());
+    if !open_terminal_or_skip(&mut harness) {
+        return;
+    }
+    assert_eq!(
+        harness.editor().key_context_for_tests(),
+        KeyContext::Terminal
+    );
 
     create_plugin_utility(&mut harness, "*existing-utility*", "existing-utility");
     harness.render().unwrap();
@@ -459,6 +467,15 @@ fn explicit_plugin_utility_role_reveals_existing_collapsed_dock() {
         harness.editor().split_manager_for_tests().active_split(),
         dock_leaf
     );
+    assert_eq!(
+        harness
+            .editor()
+            .split_manager_for_tests()
+            .buffer_for_split(dock_leaf),
+        Some(harness.editor().active_buffer_id()),
+        "the explicit utility buffer is the selected dock tab"
+    );
+    assert_eq!(harness.editor().key_context_for_tests(), KeyContext::Normal);
     assert!(harness
         .editor()
         .get_split_areas()
@@ -471,6 +488,13 @@ fn explicit_plugin_utility_role_reveals_when_creating_the_first_dock_leaf() {
     use fresh::view::split::{SplitRole, UtilityDockSide};
 
     let mut harness = EditorTestHarness::new(120, 35).unwrap();
+    if !open_terminal_or_skip(&mut harness) {
+        return;
+    }
+    assert_eq!(
+        harness.editor().key_context_for_tests(),
+        KeyContext::Terminal
+    );
     harness
         .editor_mut()
         .set_bottom_panel_desired_open_for_tests(false);
@@ -494,6 +518,11 @@ fn explicit_plugin_utility_role_reveals_when_creating_the_first_dock_leaf() {
     );
     assert!(harness.editor().active_window().bottom_panel.desired_open());
     assert_eq!(manager.active_split(), dock_leaf);
+    assert_eq!(
+        manager.buffer_for_split(dock_leaf),
+        Some(harness.editor().active_buffer_id())
+    );
+    assert_eq!(harness.editor().key_context_for_tests(), KeyContext::Normal);
 }
 
 #[test]
@@ -508,7 +537,17 @@ fn utility_dock_rejects_maximize_and_remains_coherent_across_collapse_reveal() {
         .find_leaf_by_role(SplitRole::UtilityDock)
         .unwrap();
 
-    harness.api_mut().dispatch(Action::ToggleMaximizeSplit);
+    harness.render().unwrap();
+    let (_, row, start_col, end_col) = harness
+        .editor()
+        .get_maximize_split_areas()
+        .iter()
+        .copied()
+        .find(|(leaf, _, _, _)| *leaf == dock_leaf)
+        .expect("rendered dock chrome publishes a maximize hit area");
+    harness
+        .mouse_click(start_col + (end_col - start_col) / 2, row)
+        .unwrap();
     assert!(!harness.editor().split_manager_for_tests().is_maximized());
     assert_eq!(
         harness.editor().split_manager_for_tests().active_split(),

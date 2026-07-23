@@ -2038,6 +2038,12 @@ impl Editor {
         }
     }
 
+    /// Test-only focus-context projection for interaction regressions.
+    #[doc(hidden)]
+    pub fn key_context_for_tests(&self) -> crate::input::keybindings::KeyContext {
+        self.active_window().key_context.clone()
+    }
+
     /// Test-only accessor for a leaf's `SplitViewState`, so tab-list
     /// regression tests can verify which buffers are open in a given
     /// pane (the dock should only contain the buffer the user

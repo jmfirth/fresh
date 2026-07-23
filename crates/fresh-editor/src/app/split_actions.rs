@@ -409,6 +409,12 @@ impl Editor {
         &self.active_layout().separator_areas
     }
 
+    /// Get cached maximize-button hit areas for interaction tests.
+    #[doc(hidden)]
+    pub fn get_maximize_split_areas(&self) -> &[(LeafId, u16, u16, u16)] {
+        &self.active_layout().maximize_split_areas
+    }
+
     /// Get cached tab layouts for testing
     pub fn get_tab_layouts(
         &self,

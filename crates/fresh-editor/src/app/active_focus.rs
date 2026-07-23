@@ -145,6 +145,12 @@ impl Window {
     /// if the requested buffer was already active.
     pub(super) fn set_active_buffer(&mut self, buffer_id: BufferId) -> bool {
         if self.active_buffer() == buffer_id {
+            // Selection and focus can be established before this orchestration
+            // runs (for example, role-based plugin routing attaches a buffer
+            // and then asks the focus authority to settle side effects). Even
+            // a no-op buffer selection must project Terminal↔Normal from the
+            // now-authoritative active leaf/buffer pair.
+            self.sync_terminal_mode_flags();
             return false;
         }
 
@@ -252,6 +258,11 @@ impl Window {
             .map(|s| s.interactive_widget_panel)
             .unwrap_or(false);
         if self.is_non_scrollable_buffer(buffer_id) && !is_interactive_widget_panel {
+            // Usually this is a swallowed pointer focus and the active pair is
+            // unchanged. Role-based selection may already have made the fixed
+            // panel active, though, so always settle terminal context before
+            // reporting the focus request handled.
+            self.sync_terminal_mode_flags();
             return FocusSplitOutcome::Handled;
         }
 
