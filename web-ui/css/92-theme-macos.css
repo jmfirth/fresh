@@ -22,8 +22,6 @@
      bar; APPY tracks that inset, so cell hit-testing stays exact. */
   body.macfam{background:var(--surface-2)}
   body.macfam:not(.mobile) #app{left:0;top:28px;right:0;bottom:0}
-  body.macfam:not(.mobile) .menubar{clip-path:none}
-
   /* SF system font for chrome, a notch smaller than the buffer (macOS chrome is
      ~13px). The buffer stays monospace (svg.cells is pinned to --mono-family);
      letter-spacing:normal drops the cell-tracking that proportional text does

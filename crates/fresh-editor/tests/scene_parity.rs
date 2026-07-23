@@ -10,6 +10,7 @@
 
 use fresh::config::{ExplorerWidth, FileExplorerSide};
 use fresh::webui::{apply_step, build_editor, render_tui_cells, scene_value};
+use fresh_core::api::{PluginCommand, WidgetSpec};
 use ratatui::layout::Rect;
 use serde_json::{json, Value};
 use std::path::PathBuf;
@@ -68,6 +69,25 @@ fn open_explorer(ed: &mut fresh::app::Editor) {
 
 fn assert_rect(value: &Value, x: u16, y: u16, w: u16, h: u16) {
     assert_eq!(value, &json!({ "x": x, "y": y, "w": w, "h": h }));
+}
+
+fn mount_left_dock(ed: &mut fresh::app::Editor) {
+    ed.handle_plugin_command(PluginCommand::MountFloatingWidget {
+        plugin: "scene-parity".to_string(),
+        panel_id: 70,
+        spec: WidgetSpec::Spacer {
+            cols: 1,
+            flex: false,
+            key: None,
+        },
+        width_pct: 25,
+        height_pct: 100,
+        as_dock: true,
+        focus_marker: false,
+        title: None,
+        closable: false,
+    })
+    .expect("mount left dock");
 }
 
 #[test]
@@ -280,4 +300,42 @@ fn web_scene_uses_the_last_rendered_shell_geometry() {
     assert!(scene["regions"]["menubar"].is_null());
     assert!(scene["regions"]["statusbar"].is_null());
     assert!(scene["regions"]["fileExplorer"].is_null());
+}
+
+#[test]
+fn docked_web_scene_offsets_each_shell_region_once() {
+    let file = manifest_file("src/view/scene.rs");
+    let mut ed = build_editor(120, 35, &[file]).expect("build editor");
+    configure_shell(&mut ed, FileExplorerSide::Left, true, true);
+    open_explorer(&mut ed);
+    mount_left_dock(&mut ed);
+
+    let scene = scene_value(&mut ed, 120, 35);
+    let shell = ed.shell_layout_for_tests().expect("docked shell layout");
+
+    // The plugin dock claims the first 32 columns. Every browser-native
+    // shell region begins in the remaining shell, while the workbench begins
+    // after the explorer. Before #70YY this would have emitted a full-width
+    // menu at x=0 reconstructed from editor_content_area.
+    assert_eq!(shell.dock, Some(Rect::new(0, 0, 32, 35)));
+    assert_eq!(shell.menu_bar, Some(Rect::new(32, 0, 88, 1)));
+    assert_eq!(shell.file_explorer, Some(Rect::new(32, 1, 24, 33)));
+    assert_eq!(shell.workbench, Rect::new(56, 1, 64, 33));
+    assert_eq!(shell.status_bar, Some(Rect::new(32, 34, 88, 1)));
+
+    assert_rect(&scene["regions"]["menubar"], 32, 0, 88, 1);
+    assert_rect(&scene["regions"]["fileExplorer"]["rect"], 32, 1, 24, 33);
+    assert_rect(&scene["regions"]["statusbar"]["rect"], 32, 34, 88, 1);
+    assert_rect(&scene["regions"]["panes"][0]["tabBar"], 56, 1, 64, 1);
+    let widgets = scene["regions"]["widgets"]
+        .as_array()
+        .expect("widget surface array");
+    assert!(
+        widgets.iter().any(|w| {
+            // The native widget occupies the 31-cell content region. Its
+            // right-hand divider is the final cell in the 32-cell shell dock.
+            w["kind"] == "dock" && w["rect"] == json!({ "x": 0, "y": 0, "w": 31, "h": 35 })
+        }),
+        "dock widget was not projected: {widgets:#?}"
+    );
 }

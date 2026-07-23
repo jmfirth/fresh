@@ -24,12 +24,6 @@
     radial-gradient(60rem 45rem at -8% 22%, rgba(64,140,230,.55), transparent 60%),
     radial-gradient(55rem 40rem at 55% 122%, rgba(255,130,90,.40), transparent 60%),
     linear-gradient(135deg,#12233f 0%,#1a2d4e 45%,#0c1930 100%) #0f1c33}
-  /* The pipeline's menubar row spans the FULL grid width (in the TUI the dock
-     paints over its left half); with the dock card inset, that leftover strip
-     would show in the sidebar↔device gap — clip it to the screen. layoutShell
-     keeps --clip-left at the dock's pixel width (0 when no dock). */
-  body.theme-cosmos:not(.mobile) .menubar{clip-path:inset(0 0 0 var(--clip-left,0px))}
-
   /* ---- the device ---- */
   #device{position:fixed;display:none;pointer-events:none;border-radius:28px;
     font-family:var(--font-family);font-size:12px;letter-spacing:.16em;color:#a3adb9;

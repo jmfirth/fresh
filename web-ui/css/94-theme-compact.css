@@ -12,8 +12,6 @@
 
   /* Full-bleed: reclaim the Cosmos wallpaper margin + bezel for the editor. */
   body.theme-compact:not(.mobile) #app{left:0;top:0;right:0;bottom:0}
-  body.theme-compact:not(.mobile) .menubar{clip-path:none}
-
   /* ---- flatten the frame: quiet bars, hairline rules, no heavy fills ---- */
   body.theme-compact .menubar{background:var(--shell);border-bottom:1px solid var(--hairline);padding:0 2px}
   body.theme-compact .menu{padding:0 8px}

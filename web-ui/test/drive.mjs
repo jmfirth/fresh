@@ -33,6 +33,40 @@ const scene = p => p.evaluate(() => JSON.parse(JSON.stringify(window.fresh.scene
 const gx = (m, col) => m.ax + col * m.cw;
 const gy = (m, row) => m.ay + row * m.ch;
 const paneText = s => s.regions.panes[0].cells.map(r => r.map(x => x.t).join('')).join('\n');
+// Shell rectangles emitted by the editor are already dock-offset.  A shell
+// theme must position the native menubar from that rectangle once, never
+// carve out the dock a second time with CSS clipping.
+const dockedMenuUsesSceneGeometry = p => p.evaluate(() => {
+  const s = window.fresh.scene;
+  const dock = (s.regions.widgets || []).find(w => w.kind === 'dock');
+  const menu = s.regions.menubar;
+  const status = s.regions.statusbar;
+  const explorer = s.regions.fileExplorer;
+  const pane = s.regions.panes[0];
+  const el = document.querySelector('.menubar');
+  const m = window.fresh.metrics;
+  if (!dock || !menu || !status || !pane || !el) {
+    return { valid: false, reason: 'missing dock/menu/status/pane element' };
+  }
+
+  const box = el.getBoundingClientRect();
+  const expectedLeft = m.ax + menu.x * m.cw;
+  const expectedWidth = menu.w * m.cw;
+  const dockShellRight = dock.rect.x + dock.rect.w + 1; // native dock's divider cell
+  const workbenchX = explorer ? explorer.rect.x + explorer.rect.w : dockShellRight;
+  const valid = menu.x === dockShellRight &&
+    menu.w === s.w - dockShellRight &&
+    status.rect.x === menu.x &&
+    (!explorer || explorer.rect.x === menu.x) &&
+    (!pane.tabBar || pane.tabBar.x === workbenchX) &&
+    Math.abs(box.left - expectedLeft) < 1 &&
+    Math.abs(box.width - expectedWidth) < 1 &&
+    getComputedStyle(el).clipPath === 'none';
+  return { valid, dock: dock.rect, menu, status: status.rect, explorer: explorer && explorer.rect,
+    tabBar: pane.tabBar, dom: { left: box.left, width: box.width,
+      expectedLeft, expectedWidth, clipPath: getComputedStyle(el).clipPath,
+      transform: getComputedStyle(el).transform } };
+});
 
 const browser = await chromium.launch({ ...(EXE ? { executablePath: EXE } : {}), headless: true, args: ['--no-sandbox'] });
 // 1280×960: the COSMOS shell (wallpaper margin + bezel) insets the cell grid
@@ -166,8 +200,11 @@ if (!((await scene(page)).regions.widgets || []).length) {
   await page.request.post(URL + '/action', { data: { action: 'orchestrator_dock_toggle' } });
 }
 await page.waitForFunction(() => { const w = window.fresh.scene.regions.widgets; return w && w.length > 0; }, { timeout: 8000 }).catch(() => {});
-await page.waitForTimeout(300);
+await page.waitForTimeout(450); // let the optional dock entrance/FLIP transition settle
 check('editor reports a widget surface', !!((await scene(page)).regions.widgets || []).length);
+const cosmosDockGeometry = await dockedMenuUsesSceneGeometry(page);
+check('default Cosmos dock: menu uses its server rect without a second CSS clip',
+  cosmosDockGeometry.valid, JSON.stringify(cosmosDockGeometry));
 // The redesigned dock (hierarchical folder tree) collapses the filter
 // toggles behind a "Filters" disclosure — expand it so the full toolbar
 // (view / project / worktree / hide-trivial / Manage) is rendered.
@@ -865,6 +902,16 @@ check('Winamp: chrome palette layered inline (navy selection + LCD-green accent)
     const r = document.documentElement.style;
     return r.getPropertyValue('--sel').trim() === '#313c90' && r.getPropertyValue('--accent').trim() === '#4ef07f';
   }) && (await svgFamily()) === cosmosBufFont);
+if (!((await scene(page)).regions.widgets || []).some(w => w.kind === 'dock')) {
+  await page.request.post(URL + '/action', { data: { action: 'orchestrator_dock_toggle' } });
+}
+await page.waitForFunction(() => (window.fresh.scene.regions.widgets || []).some(w => w.kind === 'dock'), { timeout: 8000 }).catch(() => {});
+await page.waitForTimeout(450); // let the optional dock entrance/FLIP transition settle
+const winampDockGeometry = await dockedMenuUsesSceneGeometry(page);
+check('Winamp dock: menu uses its server rect without a second CSS clip',
+  winampDockGeometry.valid, JSON.stringify(winampDockGeometry));
+await page.request.post(URL + '/action', { data: { action: 'orchestrator_dock_toggle' } });
+await page.waitForFunction(() => !(window.fresh.scene.regions.widgets || []).some(w => w.kind === 'dock'), { timeout: 8000 }).catch(() => {});
 await page.screenshot({ path: `${SHOTS}/33b-theme-winamp.png` });
 // The floating switcher: clicking the pill opens a 3-row menu; a row switches.
 await page.locator('#themebtn').click();

@@ -100,18 +100,14 @@ function layoutShell(){
   const dev=document.getElementById("device");
   if(!dev) return;
   // The bezel is a shell-theme decoration (COSMOS hardware / Winamp skin
-  // window); the macOS / compact web themes run full-bleed, so the device is
-  // hidden and the menubar clip (which carves out the dock↔bezel gap) is
-  // neutralised for them.
+  // window); the macOS / compact web themes run full-bleed, so their device
+  // decoration is hidden.
   if(isMobile()||!scene||!shellTheme()){
     dev.classList.remove("on");
-    document.documentElement.style.setProperty("--clip-left","0px");
     return;
   }
   dev.classList.add("on");
   const dw=dockWidthPx();
-  // Clip full-grid-width chrome rows (menubar) to the screen — see the CSS.
-  document.documentElement.style.setProperty("--clip-left", dw+"px");
   dev.style.left=(APPX+dw-SHELL.side)+"px";
   dev.style.top=(APPY-SHELL.top)+"px";
   dev.style.width=(px(scene.w||0,CW)-dw+2*SHELL.side)+"px";
@@ -158,4 +154,3 @@ function place(el, r){ el.style.left=px(r.x,CW)+"px"; el.style.top=px(r.y,CH)+"p
 function div(cls){ const d=document.createElement("div"); d.className=cls; return d; }
 // cell coordinate to forward to the editor for a click on a chrome rect
 const rectCell = r => ({ col: r.x + Math.floor(r.w/2), row: r.y });
-
