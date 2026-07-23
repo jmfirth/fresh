@@ -420,9 +420,6 @@ impl Editor {
             let cache = self.active_layout_mut();
             cache.shell_layout = Some(painted_shell_layout);
             cache.file_explorer = file_explorer_layout;
-            // Transitional projection for the independently-owned web scene
-            // migration (#70YY). TUI pointer input reads `file_explorer`.
-            cache.file_explorer_area = file_explorer_layout.map(|layout| layout.outer);
             cache.editor_content_area = Some(painted_shell_layout.workbench);
         }
 

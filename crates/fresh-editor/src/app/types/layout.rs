@@ -266,10 +266,6 @@ pub(crate) struct WindowLayoutCache {
     /// the last frame. Mouse and hover input must use this rather than
     /// reconstructing local panel offsets.
     pub file_explorer: Option<crate::view::ui::FileExplorerLayout>,
-    /// Temporary outer-rect projection for the web scene. #70YY owns moving
-    /// that consumer to its shell-layout export; new TUI input must use
-    /// [`Self::file_explorer`] instead.
-    pub file_explorer_area: Option<Rect>,
     /// Editor content area (excluding file explorer)
     pub editor_content_area: Option<Rect>,
     /// Individual split areas with their scrollbar areas and thumb positions

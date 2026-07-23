@@ -25,3 +25,11 @@ source: manual
 model: luna/high→luna/ultra→terra/xhigh
 retries: 2
 notes: High and Ultra needed independent-review rework; Terra xhigh closed the final auditability perimeter in one bounded correction pass.
+
+## 3G5N
+recorded: 2026-07-23
+outcome: success
+source: manual
+model: gpt-5.6-terra/xhigh
+retries: 1
+notes: Integrated after independent review removed local paint arithmetic and width-3 right-sidebar input overlap.

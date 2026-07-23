@@ -32,7 +32,7 @@ fn harness_with_explorer() -> EditorTestHarness {
     let mut h = EditorTestHarness::with_temp_project(100, 30).unwrap();
     h.editor_mut().focus_file_explorer();
     h.wait_for_file_explorer().unwrap();
-    h.render().unwrap(); // populate cached_layout.file_explorer_area
+    h.render().unwrap(); // populate cached semantic file-explorer geometry
     h
 }
 
