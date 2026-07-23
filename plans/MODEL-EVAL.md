@@ -157,3 +157,16 @@ samples.
   for this repository yet, even on bounded deterministic test infrastructure.
   Reconsider only with a much smaller mechanical task and a strict early
   progress budget.
+
+**Sol `high` takeover — accepted after two review corrections**
+
+- Commits: `8f6df2ee3`, `ec4b3b4e2`, `76450da5c`
+- Result: reusable 12-scene canonical fixture contract and public-flow
+  witnesses, with no premature desktop snapshot/SVG baselines.
+- Independent review caught false-positive explorer/split/status witnesses and
+  a roadmap-order coupling between panel/sidebar survival. Both classes were
+  corrected; the integrated canonical suite passes 8/8 and the shared helper
+  suite 19/19.
+- Interpretation: Sol reached concrete implementation and an accepted product
+  boundary where Luna did not, but still benefited materially from adversarial
+  review. Model tier does not replace proof design.

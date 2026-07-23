@@ -57,3 +57,11 @@ source: manual
 model: gpt-5.6-luna/xhigh
 retries: 0
 notes: Interrupted after 181,944 tokens and no edits; repository archaeology repeated the Luna Ultra latency pattern. Reassigned to Sol high.
+
+## R3YQ
+recorded: 2026-07-23
+outcome: success
+source: manual
+model: gpt-5.6-sol/high
+retries: 2
+notes: Takeover accepted after fixing false-positive region witnesses and decoupling staged panel/sidebar survival; canonical 8/8 and helper 19/19 green integrated.
