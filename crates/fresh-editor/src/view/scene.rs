@@ -422,8 +422,19 @@ impl Editor {
     /// segment *text* is lifted from the rendered `buf` for now. Single
     /// derivation shared by both frontends.
     pub fn status_view(&self) -> Option<StatusView> {
+        // The semantic bar occupies the exact row the shell laid out for this
+        // rendered frame. ChromeLayout supplies the rendered segment model,
+        // while ShellLayout supplies the authoritative outer rectangle.
+        let rect = self
+            .active_layout()
+            .shell_layout?
+            .status_bar
+            .filter(|r| r.width > 0 && r.height > 0)?;
         let chrome = self.active_chrome();
         let (sy, sx, sw) = chrome.status_bar.area?;
+        if (sx, sy, sw) != (rect.x, rect.y, rect.width) {
+            return None;
+        }
 
         // Read the status bar's semantic model captured by the renderer — no
         // cell scraping. Each rendered element (indicators + text) is a segment,
@@ -445,12 +456,7 @@ impl Editor {
             .collect();
 
         Some(StatusView {
-            rect: RectView {
-                x: sx,
-                y: sy,
-                w: sw,
-                h: 1,
-            },
+            rect: RectView::from(rect),
             segments,
         })
     }
@@ -729,7 +735,15 @@ impl Editor {
     /// through `handle_mouse` at the sidebar's content cells, which the existing
     /// file-explorer hit-test resolves to the same display index.
     pub fn file_explorer_view(&self) -> Option<FileExplorerView> {
-        let rect = self.active_layout().file_explorer_area?;
+        // The semantic scene is a consumer of the last rendered shell, not
+        // the transitional explorer alias retained for native input callers.
+        // Do not export a zero-area sidebar: no cells were painted and a web
+        // client must not manufacture an off-screen interaction surface.
+        let rect = self
+            .active_layout()
+            .shell_layout?
+            .file_explorer
+            .filter(|r| r.width > 0 && r.height > 0)?;
         let view = self.file_explorer()?;
         let tree = view.tree();
         let rows = view

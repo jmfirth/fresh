@@ -8,7 +8,9 @@
 //! rendering (`render_tui_cells`). If the two renderers ever diverged on what
 //! the chrome *is*, this fails.
 
+use fresh::config::{ExplorerWidth, FileExplorerSide};
 use fresh::webui::{apply_step, build_editor, render_tui_cells, scene_value};
+use ratatui::layout::Rect;
 use serde_json::{json, Value};
 use std::path::PathBuf;
 
@@ -34,6 +36,38 @@ fn first_item_label(menu: &Value) -> Option<String> {
             None
         }
     })
+}
+
+fn configure_shell(
+    ed: &mut fresh::app::Editor,
+    side: FileExplorerSide,
+    menu_bar_visible: bool,
+    status_bar_visible: bool,
+) {
+    let window = ed.active_window_mut();
+    window.menu_bar_visible = menu_bar_visible;
+    window.status_bar_visible = status_bar_visible;
+    window.file_explorer_side = side;
+    // Fixed columns make the geometry proof independent of a workspace's
+    // persisted percentage preference.
+    window.file_explorer_width = ExplorerWidth::Columns(24);
+}
+
+fn open_explorer(ed: &mut fresh::app::Editor) {
+    if !ed.active_window().file_explorer_visible {
+        ed.toggle_file_explorer();
+    }
+    // Directory materialization is asynchronous. Wait on the semantic state
+    // the renderer needs instead of guessing a delay; nextest owns the outer
+    // timeout if that state can never arrive.
+    while ed.file_explorer().is_none() {
+        apply_step(ed, &json!({}));
+        std::thread::yield_now();
+    }
+}
+
+fn assert_rect(value: &Value, x: u16, y: u16, w: u16, h: u16) {
+    assert_eq!(value, &json!({ "x": x, "y": y, "w": w, "h": h }));
 }
 
 #[test]
@@ -166,4 +200,84 @@ fn web_scene_and_tui_cells_agree() {
         );
         apply_step(&mut ed, &json!({"key": "Escape"}));
     }
+}
+
+#[test]
+fn web_scene_uses_the_last_rendered_shell_geometry() {
+    let file = manifest_file("src/view/scene.rs");
+    let mut ed = build_editor(120, 35, &[file.clone()]).expect("build editor");
+    configure_shell(&mut ed, FileExplorerSide::Left, true, true);
+    open_explorer(&mut ed);
+
+    // 120x35: exact menu, sidebar, workbench, and status rectangles agree
+    // between the semantic browser scene and the cached frame the Ratatui
+    // renderer just painted.
+    let scene = scene_value(&mut ed, 120, 35);
+    let shell = ed.shell_layout_for_tests().expect("rendered shell layout");
+    assert_eq!(shell.frame, Rect::new(0, 0, 120, 35));
+    assert_eq!(shell.menu_bar, Some(Rect::new(0, 0, 120, 1)));
+    assert_eq!(shell.file_explorer, Some(Rect::new(0, 1, 24, 33)));
+    assert_eq!(shell.workbench, Rect::new(24, 1, 96, 33));
+    assert_eq!(shell.status_bar, Some(Rect::new(0, 34, 120, 1)));
+    assert_rect(&scene["regions"]["menubar"], 0, 0, 120, 1);
+    assert_rect(&scene["regions"]["fileExplorer"]["rect"], 0, 1, 24, 33);
+    assert_rect(&scene["regions"]["statusbar"]["rect"], 0, 34, 120, 1);
+    assert_rect(&scene["regions"]["panes"][0]["tabBar"], 24, 1, 96, 1);
+
+    // 80x24 with a right explorer: scene rectangles must reflect the new
+    // rendered frame, not a prior 120x35 cache or a content-area heuristic.
+    configure_shell(&mut ed, FileExplorerSide::Right, true, true);
+    let scene = scene_value(&mut ed, 80, 24);
+    let shell = ed.shell_layout_for_tests().expect("resized shell layout");
+    assert_eq!(shell.menu_bar, Some(Rect::new(0, 0, 80, 1)));
+    assert_eq!(shell.file_explorer, Some(Rect::new(56, 1, 24, 22)));
+    assert_eq!(shell.workbench, Rect::new(0, 1, 56, 22));
+    assert_eq!(shell.status_bar, Some(Rect::new(0, 23, 80, 1)));
+    assert_rect(&scene["regions"]["menubar"], 0, 0, 80, 1);
+    assert_rect(&scene["regions"]["fileExplorer"]["rect"], 56, 1, 24, 22);
+    assert_rect(&scene["regions"]["statusbar"]["rect"], 0, 23, 80, 1);
+    assert_rect(&scene["regions"]["panes"][0]["tabBar"], 0, 1, 56, 1);
+
+    // Hidden chrome must remove its semantic rects, rather than exporting the
+    // previous rendered status/menu rows. The sidebar remains authoritative.
+    configure_shell(&mut ed, FileExplorerSide::Right, false, false);
+    let scene = scene_value(&mut ed, 80, 24);
+    let shell = ed
+        .shell_layout_for_tests()
+        .expect("hidden-chrome shell layout");
+    assert_eq!(shell.menu_bar, None);
+    assert_eq!(shell.status_bar, None);
+    assert_eq!(shell.file_explorer, Some(Rect::new(56, 0, 24, 24)));
+    assert_eq!(shell.workbench, Rect::new(0, 0, 56, 24));
+    assert!(scene["regions"]["menubar"].is_null());
+    assert!(scene["regions"]["statusbar"].is_null());
+    assert_rect(&scene["regions"]["fileExplorer"]["rect"], 56, 0, 24, 24);
+    assert_rect(&scene["regions"]["panes"][0]["tabBar"], 0, 0, 56, 1);
+
+    // A 3x2 frame has no paintable main area. The shell still computes safely,
+    // but the semantic scene must not export zero-area sidebar targets.
+    configure_shell(&mut ed, FileExplorerSide::Left, true, true);
+    let scene = scene_value(&mut ed, 3, 2);
+    let shell = ed
+        .shell_layout_for_tests()
+        .expect("constrained shell layout");
+    assert_eq!(shell.menu_bar, Some(Rect::new(0, 0, 3, 1)));
+    assert_eq!(shell.file_explorer, Some(Rect::new(0, 1, 3, 0)));
+    assert_eq!(shell.workbench, Rect::new(3, 1, 0, 0));
+    assert_eq!(shell.status_bar, Some(Rect::new(0, 1, 3, 1)));
+    assert_rect(&scene["regions"]["menubar"], 0, 0, 3, 1);
+    assert_rect(&scene["regions"]["statusbar"]["rect"], 0, 1, 3, 1);
+    assert!(scene["regions"]["fileExplorer"].is_null());
+
+    // Zero-sized frames are valid Ratatui inputs. They publish no semantic
+    // chrome, never stale geometry from the preceding constrained frame.
+    let scene = scene_value(&mut ed, 0, 0);
+    let shell = ed
+        .shell_layout_for_tests()
+        .expect("zero-sized shell layout");
+    assert_eq!(shell.frame, Rect::new(0, 0, 0, 0));
+    assert_eq!(shell.workbench, Rect::new(0, 0, 0, 0));
+    assert!(scene["regions"]["menubar"].is_null());
+    assert!(scene["regions"]["statusbar"].is_null());
+    assert!(scene["regions"]["fileExplorer"].is_null());
 }

@@ -78,6 +78,10 @@ impl Editor {
 
         // Reset per-cell theme key map for this frame
         self.active_chrome_mut().reset_cell_theme_map();
+        // Status geometry is valid only for the frame that painted it. Clear
+        // the semantic/hit-test record before a hidden or popup-suppressed
+        // status row can otherwise leak its previous rectangle to consumers.
+        self.active_chrome_mut().status_bar = Default::default();
 
         self.pre_sync_and_scroll_sync();
 

@@ -1509,15 +1509,18 @@ fn scene_json(editor: &mut Editor, cols: u16, rows: u16) -> Value {
     let submenu_path = get("submenuPath");
     let dropdown = get("dropdown");
 
-    // --- per-window geometry from the pipeline's layout cache ---
+    // --- per-window geometry from the last rendered shell frame ---
+    //
+    // The web renderer suppresses chrome cells but still runs the full
+    // Ratatui pipeline. Consume the shell value that pipeline published; do
+    // not infer a chrome rectangle from a content rectangle that may belong
+    // to an older or differently composed frame.
+    let shell_layout = editor.active_layout().shell_layout;
     let layout = editor.active_layout();
-    let content = layout.editor_content_area.unwrap_or(Rect::new(0, 0, w, h));
-    // The menu bar spans the FULL width at row 0 — exactly as the TUI draws it,
-    // *above* any left dock (the dock/file-explorer carve the rows below). Using
-    // `content.x` here would shift the whole menu right when a left dock opens.
-    // Per-menu title x still comes from the editor's MenuLayout cell positions
-    // (so titles + their dropdowns align); only the container is full-width.
-    let menubar_rect = (content.y > 0).then(|| Rect::new(0, 0, w, content.y));
+    // A zero-area rect has no cells and was not painted. The native frontend
+    // must not receive a phantom target for it.
+    let painted_rect = |rect: Option<Rect>| rect.filter(|r| r.width > 0 && r.height > 0);
+    let menubar_rect = shell_layout.and_then(|shell| painted_rect(shell.menu_bar));
 
     let panes: Vec<Value> = layout
         .split_areas
