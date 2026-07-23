@@ -6,6 +6,8 @@ priority: P0
 complexity: hard
 tracks:
 - bottom-panel
+blocked_by:
+- 'human: Ratify the six Tier-C daily-driver-cutover calls: dogfood threshold, web scope, widget-dock coexistence, Explorer/right-sidebar scope, Output deferral, and legacy status/prompt controls (recommendations are recorded in this task).'
 touches:
 - plans/tracks/roadmap/README.md
 - plans/tracks/interaction-polish/README.md
