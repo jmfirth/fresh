@@ -987,6 +987,48 @@ impl Editor {
     /// Returns None if trying to confirm a disabled command
     pub fn confirm_prompt(&mut self) -> Option<(String, PromptType, Option<usize>)> {
         if let Some(prompt) = self.active_window_mut().prompt.take() {
+            // These prompt kinds resolve confirmation through the selected
+            // suggestion. Live Grep's value is opaque result identity, so it
+            // shares this path even though its input remains the search query.
+            let resolves_selected_suggestion = !prompt.sync_input_on_navigate
+                && matches!(
+                    &prompt.prompt_type,
+                    PromptType::OpenFile
+                        | PromptType::SwitchProject
+                        | PromptType::SaveFileAs
+                        | PromptType::StopLspServer
+                        | PromptType::RestartLspServer
+                        | PromptType::SelectTheme { .. }
+                        | PromptType::SelectLocale
+                        | PromptType::SwitchToTab
+                        | PromptType::SetLanguage
+                        | PromptType::SetEncoding
+                        | PromptType::SetLineEnding
+                        | PromptType::Plugin { .. }
+                        | PromptType::LiveGrep
+                );
+            let disabled_selection = resolves_selected_suggestion
+                .then(|| {
+                    prompt
+                        .selected_suggestion
+                        .and_then(|index| prompt.suggestions.get(index))
+                        .filter(|suggestion| suggestion.disabled)
+                        .map(|suggestion| suggestion.text.clone())
+                })
+                .flatten();
+            if let Some(command) = disabled_selection {
+                // Disabled means rejected, not dismissed. Restore the prompt
+                // before returning so Enter behaves like Tab: the user stays
+                // in the surface and can choose an enabled item. This check
+                // also precedes Live Grep caching/overlay cleanup because a
+                // rejected confirmation must have no commit side effects.
+                self.set_status_message(
+                    t!("error.command_not_available", command = command).to_string(),
+                );
+                self.replace_active_prompt(Some(prompt));
+                return None;
+            }
+
             // Capture Live Grep state on confirm too (issue #1796).
             // `cancel_prompt` already does this; without it here,
             // pressing Enter on a result jumps to the file but loses
@@ -1025,42 +1067,10 @@ impl Editor {
                 // When sync_input_on_navigate is set, the input field is kept in sync
                 // with the selected suggestion, so always use the input value
                 prompt.input.clone()
-            } else if matches!(
-                prompt.prompt_type,
-                PromptType::OpenFile
-                    | PromptType::SwitchProject
-                    | PromptType::SaveFileAs
-                    | PromptType::StopLspServer
-                    | PromptType::RestartLspServer
-                    | PromptType::SelectTheme { .. }
-                    | PromptType::SelectLocale
-                    | PromptType::SwitchToTab
-                    | PromptType::SetLanguage
-                    | PromptType::SetEncoding
-                    | PromptType::SetLineEnding
-                    | PromptType::Plugin { .. }
-                    // Resume re-opens Live Grep as a core-driven
-                    // PromptType::LiveGrep whose suggestions carry the
-                    // match location in `value`. Resolve to the selected
-                    // suggestion's value here, while the prompt still
-                    // exists — the confirm handler runs after the prompt
-                    // is taken and can no longer look it up.
-                    | PromptType::LiveGrep
-            ) {
+            } else if resolves_selected_suggestion {
                 // Use the selected suggestion if any
                 if let Some(selected_idx) = prompt.selected_suggestion {
                     if let Some(suggestion) = prompt.suggestions.get(selected_idx) {
-                        // Don't confirm disabled suggestions
-                        if suggestion.disabled {
-                            self.set_status_message(
-                                t!(
-                                    "error.command_not_available",
-                                    command = suggestion.text.clone()
-                                )
-                                .to_string(),
-                            );
-                            return None;
-                        }
                         // Use the selected suggestion value
                         suggestion.get_value().to_string()
                     } else {

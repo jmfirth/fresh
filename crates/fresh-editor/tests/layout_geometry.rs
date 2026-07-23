@@ -234,6 +234,66 @@ fn plugin_prompt_suggestion_edges_relayout_and_render_status_rows() {
 }
 
 #[test]
+fn disabled_plugin_suggestion_keeps_prompt_and_terminal_geometry_coherent() {
+    use fresh_core::api::PluginCommand;
+    use fresh_core::command::Suggestion;
+
+    let mut harness = EditorTestHarness::new(100, 30).unwrap();
+    if !open_terminal_or_skip(&mut harness) {
+        return;
+    }
+    harness.api_mut().dispatch(Action::TogglePromptLine);
+    harness
+        .editor_mut()
+        .handle_plugin_command(PluginCommand::StartPrompt {
+            label: "Choose action: ".into(),
+            prompt_type: "disabled-geometry".into(),
+            floating_overlay: false,
+        })
+        .unwrap();
+    harness
+        .editor_mut()
+        .handle_plugin_command(PluginCommand::SetPromptSuggestions {
+            suggestions: vec![Suggestion {
+                text: "Unavailable action".into(),
+                description: None,
+                value: None,
+                disabled: Some(true),
+                description_spans: None,
+                keybinding: None,
+                source: None,
+            }],
+            selected_index: Some(0),
+        })
+        .unwrap();
+    harness.render().unwrap();
+    let before = harness
+        .editor()
+        .shell_layout_for_tests()
+        .expect("prompt frame publishes shell geometry");
+    assert!(before.prompt_line.is_some());
+    harness.assert_screen_contains("Choose action:");
+    harness.assert_screen_contains("Unavailable action");
+    assert_visible_terminal_ptys_match_rendered_content(&harness);
+
+    // Enter is the ordinary user confirmation path. A disabled selection is
+    // rejected without dismissing the prompt or returning its row to the PTY.
+    harness
+        .send_key(KeyCode::Enter, KeyModifiers::NONE)
+        .unwrap();
+    harness.render().unwrap();
+    let after = harness
+        .editor()
+        .shell_layout_for_tests()
+        .expect("rejected confirmation republishes shell geometry");
+    assert_eq!(after.prompt_line, before.prompt_line);
+    assert_eq!(after.workbench, before.workbench);
+    harness.assert_screen_contains("Choose action:");
+    harness.assert_screen_contains("Unavailable action");
+    assert_visible_terminal_ptys_match_rendered_content(&harness);
+}
+
+#[test]
 fn tab_drag_topology_relayouts_the_moved_terminal() {
     let mut harness = EditorTestHarness::new(100, 30).unwrap();
     if !open_terminal_or_skip(&mut harness) {

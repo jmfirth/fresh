@@ -64,6 +64,7 @@ Acceptance: terminal PTY rows/columns agree with rendered terminal content for n
 - Regular split painting and PTY sizing share `split_content_layout`, including tab suppression, live-terminal vertical-scrollbar reclamation, horizontal scrollbars, and non-scrollable buffers.
 - Plugin resize dedupe keys on the OS frame dimensions plus the focused split's actual content rectangle, so a host resize still notifies plugins when a fully saturated side surface leaves focused content unchanged.
 - Runtime shell inputs now settle through the relayout funnel across prompt consume/cancel and suggestion edges, file-browser materialization, menu auto-show/hide, settings/reload, explorer initialization, tab drag, split ratio/maximize/close/focus paths, and plugin virtual-buffer/terminal topology changes.
+- Confirming a disabled selected suggestion is explicitly non-consuming: the prompt is restored through the same funnel before return, and validation runs before Live Grep caching or overlay cleanup. This matches disabled Tab completion and the existing invalid-confirmation paths.
 - Direct PTY/cache equality assertions live in the focused `layout_geometry` integration target rather than broad E2E modules. Rendered user-flow tests separately cover prompt rows, settings/reload, menu behavior, tab drag, and terminal scrollbar transitions.
 - Fixed-size coverage proves PTY equality with painted content at 120x35 across peer splits, UtilityDock, both explorer sides, hidden chrome, search/prompt rows, a mounted plugin left dock, and plugin-created splits. The existing visual-regression baselines remained unchanged.
 
@@ -73,6 +74,7 @@ Acceptance: terminal PTY rows/columns agree with rendered terminal content for n
 - `cargo test -p fresh-editor --lib view::ui::split_rendering::layout::tests`
 - `cargo test -p fresh-editor --lib layout_notification_signature_preserves_os_frame_dimensions -- --nocapture`
 - `cargo test -p fresh-editor --test layout_geometry -- --nocapture`
+- `cargo test -p fresh-editor --test e2e_tests prompt -- --nocapture`
 - `cargo test -p fresh-editor --test e2e_tests test_terminal_mode_hides_scrollbar_and_reclaims_width -- --nocapture`
 - `cargo test -p fresh-editor --test e2e_tests prompt_row_transitions_render_without_waiting_for_resize -- --nocapture`
 - `cargo test -p fresh-editor --test e2e_tests test_toggle_menu_bar_visibility_and_auto_show -- --nocapture`
