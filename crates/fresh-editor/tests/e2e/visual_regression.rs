@@ -35,6 +35,45 @@ const BOTTOM_PANEL_REVIEW_BEFORE_COMMIT: &str = "d24cbd733";
 const BOTTOM_PANEL_REVIEW_SOURCE_COMMIT: &str = "6284420c5";
 const UTILITY_POLICY_REVIEW_BEFORE_COMMIT: &str = "0c92614e5";
 const UTILITY_POLICY_REVIEW_SOURCE_COMMIT: &str = "f125e9778";
+const TRANSIENT_SURFACES_REVIEW_BEFORE_COMMIT: &str = "c5925d5f992b39a0e89fbc5d84a63c1a7018cbbf";
+const TRANSIENT_SURFACES_REVIEW_SOURCE_COMMIT: &str = "0f539345c3fbf5300a91d17192ca6678cfebd357";
+const TRANSIENT_SURFACES_REVIEW_HANDOFF_COMMIT: &str = "be8ccdcec8ab2c96afedebe3bdb1bc7d84d55b46";
+
+fn transient_surfaces_review_flow(
+    scenario: &CanonicalDesktopScenario,
+    suffix: &str,
+) -> anyhow::Result<VisualFlow> {
+    let mut review_context = scenario.review_context(
+        TRANSIENT_SURFACES_REVIEW_BEFORE_COMMIT,
+        TRANSIENT_SURFACES_REVIEW_SOURCE_COMMIT,
+    );
+    review_context.scene = format!("#4659 {suffix}");
+    review_context.focus_owner = "step-specific transient surface".into();
+    review_context.references.extend([
+        ReviewReference::identifier("#4659:transient-desktop-surfaces"),
+        ReviewReference::identifier(format!(
+            "source-review-handoff:{TRANSIENT_SURFACES_REVIEW_HANDOFF_COMMIT}"
+        )),
+        ReviewReference::identifier("#ETV8:canonical-desktop-matrix"),
+        ReviewReference::identifier("#8YZW:terminal-first-bottom-panel"),
+    ]);
+    review_context.constitution_clauses = vec![
+        "Product silhouette".into(),
+        "Sidebar".into(),
+        "Canonical proof scenes".into(),
+        "Focus grammar".into(),
+        "Overlays".into(),
+        "Status and command surfaces".into(),
+        "Editor-first survival policy".into(),
+    ];
+
+    Ok(VisualFlow::new(
+        &format!("Transient Surfaces #4659 {suffix}"),
+        "Transient Surfaces #4659 Review",
+        "Corrected-source evidence layered onto the unchanged #ETV8/#8YZW canonical matrix.",
+    )
+    .with_review_context(review_context)?)
+}
 
 /// Keep #8YZW's review artifacts distinct from the prior #ETV8 canonical
 /// publication. The scene fixture remains the same ratified matrix, while the
@@ -385,6 +424,39 @@ fn find_ascii_text_in_rect(
 fn find_text_in_file_explorer(harness: &EditorTestHarness, text: &str) -> Option<(u16, u16)> {
     let area = harness.editor().shell_layout_for_tests()?.file_explorer?;
     find_ascii_text_in_rect(harness, text, area)
+}
+
+fn select_file_browser_row(harness: &mut EditorTestHarness, text: &str) {
+    harness
+        .wait_until(|h| {
+            h.editor()
+                .active_window()
+                .file_browser_layout
+                .as_ref()
+                .and_then(|layout| find_ascii_text_in_rect(h, text, layout.list_area))
+                .is_some()
+        })
+        .unwrap();
+    let list = harness
+        .editor()
+        .active_window()
+        .file_browser_layout
+        .as_ref()
+        .expect("file picker publishes its painted layout")
+        .list_area;
+    let (x, y) = find_ascii_text_in_rect(harness, text, list)
+        .unwrap_or_else(|| panic!("file picker list should contain {text:?}"));
+    harness.mouse_click(x, y).unwrap();
+}
+
+fn normalize_file_browser_review_path(harness: &mut EditorTestHarness) {
+    harness
+        .editor_mut()
+        .active_window_mut()
+        .file_open_state
+        .as_mut()
+        .expect("file picker state is active")
+        .current_dir = Path::new("/workspace/fresh-canonical/src").to_path_buf();
 }
 
 fn find_text_in_workbench(harness: &EditorTestHarness, text: &str) -> Option<(u16, u16)> {
@@ -987,6 +1059,133 @@ fn canonical_desktop_publish_review_pack() {
             .unwrap();
         flow.try_finalize().unwrap();
     }
+}
+
+/// Publish the compact #4659 delta pack. The permanent #ETV8 canonical matrix
+/// and #8YZW panel pack remain untouched; these six witnesses cover only the
+/// transient surfaces changed by the corrected source candidate.
+#[test]
+#[ignore = "writes the compact corrected-source #4659 transient-surface review pack"]
+#[cfg_attr(windows, ignore)] // Light/survival canonical fixtures use deterministic /bin/cat.
+fn transient_surfaces_publish_review_pack() {
+    use fresh::services::fs::SlowFsConfig;
+    use std::time::Duration;
+
+    require_legacy_migration_terminal_support();
+
+    let dark_main = canonical_dark_desktop_scenarios()
+        .into_iter()
+        .find(|scenario| {
+            scenario.grid == crate::common::visual_testing::CellGrid::new(120, 35)
+                && scenario.scene == DesktopProofScene::IntendedComposition
+        })
+        .expect("canonical matrix includes the dark 120x35 composition");
+    let mut harness = realize_canonical_desktop_scenario(&dark_main);
+    let mut dark_flow = transient_surfaces_review_flow(&dark_main, "dark-120x35").unwrap();
+
+    harness.api_mut().dispatch(Action::GotoLine);
+    harness.type_text("3").unwrap();
+    harness.assert_screen_contains("Go to line:");
+    harness
+        .capture_visual_step(
+            &mut dark_flow,
+            "command_row_goto_line",
+            "Dark one-row Go to Line command surface above the persistent status row.",
+        )
+        .unwrap();
+    harness.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();
+
+    harness.api_mut().dispatch(Action::Open);
+    harness
+        .wait_until(|h| h.screen_to_string().contains("Navigation:"))
+        .unwrap();
+    normalize_file_browser_review_path(&mut harness);
+    select_file_browser_row(&mut harness, "commands.rs");
+    harness
+        .capture_visual_step(
+            &mut dark_flow,
+            "file_picker_selected",
+            "Dark centered Open File picker with command row, selected result, bounded frame, and workbench preserved beneath it.",
+        )
+        .unwrap();
+    harness.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();
+
+    let (explorer_x, explorer_y) =
+        find_text_in_file_explorer(&harness, dark_main.selected_explorer_row)
+            .expect("canonical selected explorer row is visible");
+    harness.mouse_right_click(explorer_x, explorer_y).unwrap();
+    harness.assert_screen_contains("New File");
+    harness
+        .capture_visual_step(
+            &mut dark_flow,
+            "explorer_context_menu",
+            "Dark explorer context menu anchored to its selected tree row with a visible focused action.",
+        )
+        .unwrap();
+
+    let mut slow = SlowFsConfig::none();
+    slow.read_dir_delay = Duration::from_secs(2);
+    let mut loading = EditorTestHarness::with_slow_fs(120, 35, slow).unwrap();
+    fs::write(
+        loading.temp_dir_path().unwrap().join("landed_marker.txt"),
+        "loading proof\n",
+    )
+    .unwrap();
+    loading
+        .send_key(KeyCode::Char('b'), KeyModifiers::CONTROL)
+        .unwrap();
+    loading.render().unwrap();
+    loading.assert_screen_contains("Loading");
+    loading
+        .capture_visual_step(
+            &mut dark_flow,
+            "explorer_loading",
+            "Dark explorer loading state retains the populated tree content origin and final sidebar chrome.",
+        )
+        .unwrap();
+    dark_flow.try_finalize().unwrap();
+
+    let light = representative_light_desktop_scenarios()
+        .into_iter()
+        .find(|scenario| scenario.grid.width == 80 && scenario.grid.height == 24)
+        .expect("canonical matrix includes the representative light 80x24 scene");
+    let mut light_harness = realize_canonical_desktop_scenario(&light);
+    let mut light_flow = transient_surfaces_review_flow(&light, "light-80x24").unwrap();
+    light_harness.api_mut().dispatch(Action::Open);
+    light_harness
+        .wait_until(|h| h.screen_to_string().contains("Navigation:"))
+        .unwrap();
+    normalize_file_browser_review_path(&mut light_harness);
+    select_file_browser_row(&mut light_harness, "commands.rs");
+    light_harness
+        .capture_visual_step(
+            &mut light_flow,
+            "file_picker_selected",
+            "Light centered picker proves selection, focus, and boundary hierarchy without relying on the dark palette.",
+        )
+        .unwrap();
+    light_flow.try_finalize().unwrap();
+
+    let survival = canonical_dark_desktop_scenarios()
+        .into_iter()
+        .find(|scenario| scenario.scene == DesktopProofScene::Survival)
+        .expect("canonical matrix includes the dark 60x16 survival scene");
+    let mut survival_harness = realize_canonical_desktop_scenario(&survival);
+    let mut survival_flow = transient_surfaces_review_flow(&survival, "dark-60x16").unwrap();
+    survival_harness.api_mut().dispatch(Action::Open);
+    survival_harness
+        .wait_until(|h| h.screen_to_string().contains("Open file:"))
+        .unwrap();
+    normalize_file_browser_review_path(&mut survival_harness);
+    select_file_browser_row(&mut survival_harness, "commands.rs");
+    survival_harness
+        .capture_visual_step(
+            &mut survival_flow,
+            "file_picker_survival",
+            "At 60x16 the bounded picker clamps on-screen while editor-first sidebar/panel survival remains intact.",
+        )
+        .unwrap();
+    survival_flow.try_finalize().unwrap();
 }
 
 /// Publish task-specific evidence for the terminal-first panel without

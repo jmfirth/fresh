@@ -1,0 +1,20 @@
+---
+source: crates/fresh-editor/tests/common/visual_testing.rs
+expression: "&screen_text"
+---
+ File   Edit   View   Selection   Go   LSP   Help           
+ README.md ×   commands.rs* ×   workbench.rs ×   +          
+▾ 1┌ /workspace/fresh-canonical/src ────────────────────┐   
+  2│Open file: commands.rs                              │   
+  3│────────────────────────────────────────────────────│   
+  4│ ☐ Show Hidden (Alt+.) │ ☑ Detect Encoding (Alt+E)  │   
+~  │ Navigation:  ..  │  /  │  ~  │  Documents  │  Down │   
+~  │ Name▲                      Size        Modified    │   
+~  │../                            --              --   │   
+~  │commands.rs                  66 B        just now   │   
+~  │desktop_shell_long_t...      66 B        just now   │   
+~  │utility_panel_intera...      45 B        just now   │   
+~  │workbench.rs                 54 B        just now   │   
+~  └────────────────────────────────────────────────────┘   
+~                                                           
+ Trusted  Local  Ln 1, Col...  LF  ASCII  Rust   LSP (off)

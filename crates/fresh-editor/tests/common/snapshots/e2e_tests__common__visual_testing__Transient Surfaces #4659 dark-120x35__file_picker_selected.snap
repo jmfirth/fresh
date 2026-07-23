@@ -1,0 +1,39 @@
+---
+source: crates/fresh-editor/tests/common/visual_testing.rs
+expression: "&screen_text"
+---
+ File   Edit   View   Selection   Go   LSP   Help                                                                       
+ File Explorer       × │ README.md ×   commands.rs* ×   workbench.rs ×   +                                              
+▼ project_root       ● │▾ 1 │ pub fn workbench_axes() -> (u16, u16) {                                                   
+  > docs               │  2 │     (40, 8)                                                                               
+  > notes   ┌ /workspace/fresh-canonical/src ──────────────────────────────────────────────────────────────┐            
+  ▼ src     │Open file: commands.rs                                                                        │            
+      comman│──────────────────────────────────────────────────────────────────────────────────────────────│            
+      deskto│ ☐ Show Hidden (Alt+.) │ ☑ Detect Encoding (Alt+E)                                            │            
+      utilit│ Navigation:  ..  │  /  │  ~  │  Documents  │  Downloads                                      │            
+      workbe│ Name▲                                                                Size        Modified    │            
+    README.m│../                                                                      --              --   │            
+            │commands.rs                                                            66 B        just now   │            
+            │desktop_shell_long_tab_fixture.rs                                      66 B        just now   │            
+            │utility_panel_interaction_contract.rs                                  45 B        just now   │            
+            │workbench.rs                                                           54 B        just now   │            
+            │                                                                                              │            
+            │                                                                                              │            
+            │                                                                                              │            
+            │                                                                                              │            
+            │                                                                                              │            
+            │                                                                                              │            
+            │                                                                                              │            
+            │                                                                                              │            
+            │                                                                                              │            
+            │                                                                                              │            
+            │                                                                                              │            
+            │                                                                                              │            
+            │                                                                                              │            
+            │                                                                                              │            
+            └──────────────────────────────────────────────────────────────────────────────────────────────┘            
+                       │~                                                                                               
+                       │~                                                                                               
+                       │~                                                                                               
+                       │~                                                                                               
+ Trusted  Local  Ln 1, Col 1    Search cancelled.                         LF  ASCII  Rust   LSP (off)   Palette: Ctrl+P

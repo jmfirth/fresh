@@ -1,0 +1,28 @@
+---
+source: crates/fresh-editor/tests/common/visual_testing.rs
+expression: "&screen_text"
+---
+ File   Edit   View   Selection   Go   LSP   Explorer   Help                    
+ File Explorer       × │< workbench.rs ×     +  □ × │ workbench.rs ×   +    □ × 
+▼ project_root       ● │  1 │ pub fn                │  1 │ pub fn               
+  > ┌ /workspace/fresh-canonical/src ──────────────────────────────────────┐    
+  > │Open file: commands.rs                                                │    
+  ▼ │──────────────────────────────────────────────────────────────────────│    
+    │ ☐ Show Hidden (Alt+.) │ ☑ Detect Encoding (Alt+E)                    │    
+    │ Navigation:  ..  │  /  │  ~  │  Documents  │  Downloads              │    
+    │ Name▲                                        Size        Modified    │    
+▌   │../                                              --              --   │    
+    │commands.rs                                    66 B        just now   │    
+    │desktop_shell_long_tab_fixture.rs              66 B        just now   │    
+    │utility_panel_interaction_contract.rs          45 B        just now   │────
+    │workbench.rs                                   54 B        just now   │+ ▾ 
+    │                                                                      │    
+    │                                                                      │    
+    │                                                                      │    
+    │                                                                      │    
+    │                                                                      │    
+    │                                                                      │    
+    └──────────────────────────────────────────────────────────────────────┘    
+                       │                                                        
+                       │                                                        
+ Trusted  Local  Ln 1, Col 1      LF  ASCII  Rust   LSP (off)   Palette: Ctrl+P
