@@ -3150,6 +3150,24 @@ fn find_explorer_border_col(harness: &EditorTestHarness) -> u16 {
     }
 }
 
+#[test]
+fn failed_initialization_retains_sidebar_with_stable_error_message() {
+    let mut harness = EditorTestHarness::with_temp_project(80, 24).unwrap();
+    {
+        let window = harness.editor_mut().active_window_mut();
+        window.file_explorer_visible = true;
+        window.file_explorer = None;
+        window.file_explorer_sync_in_progress = false;
+        window.file_explorer_init_error = Some("remote directory unavailable".to_string());
+    }
+    harness.render().unwrap();
+
+    let shell = harness.editor().shell_layout_for_tests().unwrap();
+    assert_eq!(shell.file_explorer.unwrap().width, 24);
+    harness.assert_screen_contains("Explorer unavailable");
+    harness.assert_screen_contains("remote directory");
+}
+
 /// Test that hovering on the file explorer right border highlights that border
 /// and does NOT overwrite the adjacent editor column.
 #[test]

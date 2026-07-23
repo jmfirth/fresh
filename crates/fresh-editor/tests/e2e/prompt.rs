@@ -56,24 +56,11 @@ fn prompt_row_transitions_render_without_waiting_for_resize() {
     );
 }
 
-/// Regression test for the mid-render plugin command race observed
-/// when invoking the audit_mode plugin's "Review PR Branch" command
-/// from the command palette under auto-hide mode.
-///
-/// `Editor::render` drains the plugin manager before layout, then again
-/// after render hooks but before the menu/status/prompt rows are painted.
-/// A plugin response arriving between those drains can therefore change
-/// shell-row visibility after the frame-start workbench is fixed.
-///
-/// To reproduce deterministically without timing or a real plugin thread,
-/// `test_inject_command_after_next_drain` makes the pre-layout drain empty
-/// and releases commands to the post-hook drain. This test changes both a
-/// top row (hidden→visible menu) and a bottom row (new async prompt), then
-/// proves the published shell cache names the rows actually painted while
-/// retaining the frame-start workbench for one-frame structural settling.
-///
+/// A plugin command arriving after frame start waits for the next frame rather
+/// than producing a hybrid of old workbench cells and new chrome rows. Prove
+/// both structural directions: StartPrompt and CancelPrompt.
 #[test]
-fn test_mid_render_shell_rows_match_published_geometry() {
+fn test_mid_render_shell_commands_settle_at_frame_boundaries() {
     use fresh_core::api::{JsCallbackId, PluginCommand};
     use ratatui::layout::Rect;
 
@@ -121,28 +108,42 @@ fn test_mid_render_shell_rows_match_published_geometry() {
         });
     }
 
-    // Render once. The desktop shell keeps status anchored to the bottom and
-    // inserts the AsyncPrompt's transient command row immediately above it.
+    // This render exposes the deferred commands only after its frame-start
+    // drain. It must remain entirely in the original shell state.
     harness.render().unwrap();
+    let first = harness
+        .editor()
+        .shell_layout_for_tests()
+        .expect("render publishes shell geometry");
+    assert_eq!(first.frame, Rect::new(0, 0, 200, 50));
+    assert_eq!(first.main, Rect::new(0, 0, 200, 49));
+    assert_eq!(first.workbench, first.main);
+    assert_eq!(first.menu_bar, None);
+    assert_eq!(first.prompt_line, None);
+    assert_eq!(first.status_bar, Some(Rect::new(0, 49, 200, 1)));
+    assert!(!harness
+        .screen_to_string()
+        .contains("Base ref to compare against"));
+    assert!(harness
+        .get_row_text(height - 1)
+        .contains("XYZZY-bleed-marker"));
 
-    let bottom_row = harness.get_row_text(height - 1);
+    // Next frame drains both commands before layout. Painted cells and cached
+    // geometry must now agree on menu → workbench → command → status.
+    harness.render().unwrap();
     let screen = harness.screen_to_string();
     let shell = harness
         .editor()
         .shell_layout_for_tests()
-        .expect("render publishes shell geometry");
-
-    // Frame-start geometry had no menu or prompt, so the workbench occupied
-    // every row except the status bar. It stays fixed for this frame even
-    // though late shell rows overlay its first and last cells.
+        .expect("render publishes settled shell geometry");
     assert_eq!(shell.frame, Rect::new(0, 0, 200, 50));
     assert_eq!(shell.shell, shell.frame);
-    assert_eq!(shell.main, Rect::new(0, 0, 200, 49));
-    assert_eq!(shell.workbench, Rect::new(0, 0, 200, 49));
+    assert_eq!(shell.main, Rect::new(0, 1, 200, 47));
+    assert_eq!(shell.workbench, shell.main);
 
-    let menu_area = shell.menu_bar.expect("mid-render menu row cached");
-    let status_area = shell.status_bar.expect("mid-render status row cached");
-    let prompt_area = shell.prompt_line.expect("mid-render prompt row cached");
+    let menu_area = shell.menu_bar.expect("menu row cached");
+    let status_area = shell.status_bar.expect("status row cached");
+    let prompt_area = shell.prompt_line.expect("prompt row cached");
     assert_eq!(menu_area, Rect::new(0, 0, 200, 1));
     assert_eq!(prompt_area, Rect::new(0, 48, 200, 1));
     assert_eq!(status_area, Rect::new(0, 49, 200, 1));
@@ -163,8 +164,7 @@ fn test_mid_render_shell_rows_match_published_geometry() {
         harness
             .get_row_text(prompt_area.y)
             .contains("Base ref to compare against"),
-        "Expected AsyncPrompt label on the transient command row after the injected\n\
-         StartPromptAsync was processed mid-render.\n\
+        "Expected AsyncPrompt label after StartPromptAsync settled at frame start.\n\
          Command row: {:?}\nFull screen:\n{}",
         harness.get_row_text(prompt_area.y),
         screen,
@@ -172,12 +172,141 @@ fn test_mid_render_shell_rows_match_published_geometry() {
     assert_eq!(prompt_area.y, height - 2);
     assert_eq!(status_area.y, height - 1);
     assert!(
-        bottom_row.contains("XYZZY-bleed-marker"),
-        "Persistent desktop status must remain on the bottom row while a\n\
-         plugin prompt appears mid-render.\nBottom row: {:?}\nFull screen:\n{}",
-        bottom_row,
+        harness
+            .get_row_text(height - 1)
+            .contains("XYZZY-bleed-marker"),
+        "Persistent desktop status must remain on the bottom row.\nFull screen:\n{}",
         screen,
     );
+
+    // Inverse transition: a late CancelPrompt also waits one complete frame.
+    harness
+        .editor_mut()
+        .plugin_manager_mut()
+        .test_inject_command_after_next_drain(PluginCommand::CancelPrompt);
+    harness.render().unwrap();
+    let waiting = harness
+        .editor()
+        .shell_layout_for_tests()
+        .expect("waiting frame publishes geometry");
+    assert_eq!(waiting, shell, "late cancel cannot alter the current frame");
+    assert!(harness
+        .screen_to_string()
+        .contains("Base ref to compare against"));
+
+    harness.render().unwrap();
+    let closed = harness
+        .editor()
+        .shell_layout_for_tests()
+        .expect("cancelled frame publishes geometry");
+    assert_eq!(closed.menu_bar, Some(Rect::new(0, 0, 200, 1)));
+    assert_eq!(closed.main, Rect::new(0, 1, 200, 48));
+    assert_eq!(closed.workbench, closed.main);
+    assert_eq!(closed.prompt_line, None);
+    assert_eq!(closed.status_bar, Some(Rect::new(0, 49, 200, 1)));
+    assert!(!harness
+        .screen_to_string()
+        .contains("Base ref to compare against"));
+}
+
+/// Quick Open owns the entire pointer channel, not merely the cells painted by
+/// its card. Probe each major underlying chrome route outside the card.
+#[test]
+fn quick_open_swallows_outside_clicks_before_all_underlying_surfaces() {
+    use crossterm::event::{KeyCode, KeyModifiers};
+    use fresh::test_api::Action;
+
+    let mut harness = EditorTestHarness::with_temp_project(120, 35).unwrap();
+    let project = harness.project_dir().unwrap();
+    let file = project.join("modal-proof.rs");
+    std::fs::write(
+        &file,
+        (0..100)
+            .map(|line| format!("fn line_{line}() {{}}"))
+            .collect::<Vec<_>>()
+            .join("\n"),
+    )
+    .unwrap();
+    harness.open_file(&file).unwrap();
+    harness.editor_mut().focus_file_explorer();
+    harness.wait_for_file_explorer().unwrap();
+    harness.editor_mut().active_window_mut().focus_editor();
+    harness.api_mut().dispatch(Action::SplitVertical);
+    harness.render().unwrap();
+
+    harness
+        .send_key(KeyCode::Char('p'), KeyModifiers::CONTROL)
+        .unwrap();
+    harness.wait_for_prompt().unwrap();
+    harness.render().unwrap();
+
+    let palette = harness
+        .editor()
+        .palette_outer_for_tests()
+        .expect("Quick Open publishes its modal card");
+    let shell = harness.editor().shell_layout_for_tests().unwrap();
+    let explorer = shell.file_explorer.expect("explorer is visible");
+    let tab = harness
+        .editor()
+        .get_tab_layouts()
+        .values()
+        .flat_map(|layout| layout.tabs.iter())
+        .find(|tab| tab.tab_area.width > 0)
+        .expect("visible tab")
+        .tab_area;
+    let (_, _, scrollbar, _, _) = harness
+        .editor()
+        .get_split_areas()
+        .first()
+        .map(|(_, _, content, scrollbar, thumb_start, thumb_end)| {
+            (*content, *scrollbar, *scrollbar, *thumb_start, *thumb_end)
+        })
+        .expect("visible split geometry");
+    let (_, _, separator_x, separator_y, _) = *harness
+        .editor()
+        .get_separator_areas()
+        .first()
+        .expect("vertical split separator");
+
+    let points = [
+        ("menu", shell.menu_bar.unwrap().x, shell.menu_bar.unwrap().y),
+        (
+            "explorer",
+            explorer.x.saturating_add(1),
+            explorer.y.saturating_add(2),
+        ),
+        (
+            "status",
+            shell.status_bar.unwrap().x,
+            shell.status_bar.unwrap().y,
+        ),
+        ("tab", tab.x, tab.y),
+        ("split", separator_x, separator_y),
+        ("scrollbar", scrollbar.x, scrollbar.y),
+    ];
+    let cursor_before = harness.cursor_position();
+    let active_split_before = harness.editor().active_window().effective_active_split();
+    for (surface, col, row) in points {
+        assert!(
+            col < palette.x || col >= palette.right() || row < palette.y || row >= palette.bottom(),
+            "{surface} probe unexpectedly landed inside palette {palette:?}: ({col},{row})"
+        );
+        harness.mouse_click(col, row).unwrap();
+        assert!(
+            harness.editor().palette_outer_for_tests().is_some(),
+            "{surface} click dismissed Quick Open"
+        );
+        assert_eq!(
+            harness.cursor_position(),
+            cursor_before,
+            "{surface} click leaked"
+        );
+        assert_eq!(
+            harness.editor().active_window().effective_active_split(),
+            active_split_before,
+            "{surface} click changed the active split"
+        );
+    }
 }
 
 /// Test that the prompt is rendered correctly

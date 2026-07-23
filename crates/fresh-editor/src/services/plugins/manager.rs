@@ -141,9 +141,9 @@ impl PluginManager {
 
     /// Inject a command immediately after the next `process_commands()` call.
     ///
-    /// The renderer drains once before layout and again after render hooks.
-    /// Tests use this to make the first drain empty and the second return the
-    /// command, reproducing a real plugin response arriving mid-frame without
+    /// The renderer drains exactly once at frame start. Tests use this to make
+    /// that drain empty and expose the command to the following frame, which
+    /// models a real plugin response arriving after structural layout without
     /// timing or a live plugin thread.
     pub fn test_inject_command_after_next_drain(&mut self, command: super::api::PluginCommand) {
         self.deferred_injected_commands.push(command);

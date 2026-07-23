@@ -582,10 +582,16 @@ fn build_visible_line(
 ) -> (Vec<Span<'static>>, Option<u16>) {
     use unicode_segmentation::UnicodeSegmentation;
 
-    fn visible_slice(text: &str, skip_cols: usize, max_cols: usize) -> (String, usize) {
+    fn visible_slice(
+        text: &str,
+        skip_cols: usize,
+        max_cols: usize,
+        elide_clipped_head: bool,
+    ) -> (String, usize) {
         let mut skipped = 0usize;
         let mut used = 0usize;
         let mut output = String::new();
+        let mut head_pending = elide_clipped_head;
         for grapheme in text.graphemes(true) {
             let width = str_width(grapheme);
             if skipped < skip_cols {
@@ -595,7 +601,13 @@ fn build_visible_line(
             if used.saturating_add(width) > max_cols {
                 break;
             }
-            output.push_str(grapheme);
+            if head_pending {
+                output.push('…');
+                output.push_str(&" ".repeat(width.saturating_sub(1)));
+                head_pending = false;
+            } else {
+                output.push_str(grapheme);
+            }
             used += width;
         }
         (output, used)
@@ -629,16 +641,22 @@ fn build_visible_line(
             let remaining_width = max_width
                 .saturating_sub(rendered_width)
                 .saturating_sub(right_reserve);
+            let elide_head = skip_chars_count > 0 && span.content.as_ref() != "× ";
             let (truncated_content, truncated_width) =
-                visible_slice(&span.content, skip_chars_count, remaining_width);
+                visible_slice(&span.content, skip_chars_count, remaining_width, elide_head);
             span.content = std::borrow::Cow::Owned(truncated_content);
             current_spans.push(span);
             rendered_width += truncated_width;
             break;
         }
 
-        let (visible_content, visible_width) =
-            visible_slice(&span.content, skip_chars_count, visible_chars_in_span);
+        let elide_head = skip_chars_count > 0 && span.content.as_ref() != "× ";
+        let (visible_content, visible_width) = visible_slice(
+            &span.content,
+            skip_chars_count,
+            visible_chars_in_span,
+            elide_head,
+        );
         span.content = std::borrow::Cow::Owned(visible_content);
         current_spans.push(span);
         rendered_width += visible_width;
@@ -667,6 +685,29 @@ fn build_visible_line(
     }
 
     (current_spans, right_indicator_x)
+}
+
+/// Snap a logical scroll column to the first complete grapheme boundary at or
+/// after it. Painting already omits a wide grapheme when the requested offset
+/// lands inside that grapheme; normalizing once makes hit targets and overflow
+/// indicators consume that identical effective offset.
+fn normalize_scroll_offset(spans: &[(Span<'static>, usize)], requested: usize) -> usize {
+    use unicode_segmentation::UnicodeSegmentation;
+
+    let mut column = 0usize;
+    for (span, _) in spans {
+        for grapheme in span.content.graphemes(true) {
+            let end = column.saturating_add(str_width(grapheme));
+            if requested <= column {
+                return requested;
+            }
+            if requested < end {
+                return end;
+            }
+            column = end;
+        }
+    }
+    requested.min(column)
 }
 
 /// Map each rendered tab's logical column range to its on-screen hit areas
@@ -893,7 +934,7 @@ impl TabsRenderer {
         // (ensure_active_tab_visible drives it); only clamp to avoid extremes.
         let total_width: usize = final_spans.iter().map(|(_, w)| w).sum();
         let max_offset = total_width.saturating_sub(max_width);
-        let offset = tab_scroll_offset.min(total_width);
+        let offset = normalize_scroll_offset(&final_spans, tab_scroll_offset.min(total_width));
         tracing::trace!(
             "render_for_split: tab_scroll_offset={}, max_offset={}, offset={}, total={}, max_width={}",
             tab_scroll_offset, max_offset, offset, total_width, max_width
@@ -1077,8 +1118,56 @@ mod tests {
             .map(|span| span.content.as_ref())
             .collect::<String>();
 
-        assert_eq!(rendered, "e\u{0301}Z");
+        assert_eq!(rendered, "…Z");
         assert_eq!(str_width(&rendered), 2);
+    }
+
+    #[test]
+    fn wide_grapheme_scroll_uses_one_normalized_offset_for_paint_and_hits() {
+        let theme = crate::view::theme::Theme::from_json(
+            r#"{"name":"t","editor":{},"ui":{},"search":{},"diagnostic":{},"syntax":{}}"#,
+        )
+        .unwrap();
+        let name = Span::raw("A界".to_string());
+        let close = Span::raw("× ".to_string());
+        let spans = vec![(name, 3), (close, 2)];
+        let offset = normalize_scroll_offset(&spans, 2);
+        assert_eq!(offset, 3, "offset inside 界 must snap past the glyph");
+
+        let (visible, _) = build_visible_line(
+            spans,
+            Rect::new(0, 0, 2, 1),
+            offset,
+            2,
+            false,
+            false,
+            &theme,
+        );
+        let painted = visible
+            .iter()
+            .map(|span| span.content.as_ref())
+            .collect::<String>();
+        assert_eq!(painted, "× ");
+
+        let target = TabTarget::Buffer(BufferId(7));
+        let mut layout = TabLayout::new(Rect::new(0, 0, 2, 1));
+        let names = HashMap::from([(target, "A界".to_string())]);
+        map_tab_hit_areas(
+            &mut layout,
+            &[target],
+            &names,
+            &[(0, 5, 3)],
+            Rect::new(0, 0, 2, 1),
+            offset,
+            2,
+            0,
+            target,
+            true,
+            None,
+        );
+        assert_eq!(layout.tabs[0].tab_area, Rect::new(0, 0, 0, 1));
+        assert_eq!(layout.tabs[0].close_area, Rect::new(0, 0, 2, 1));
+        assert_eq!(layout.hit_test(0, 0), Some(TabHit::CloseButton(target)));
     }
 
     #[test]

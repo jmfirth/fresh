@@ -560,6 +560,10 @@ pub struct Window {
     /// Whether a file-explorer rebuild is in flight (debounce flag).
     pub file_explorer_sync_in_progress: bool,
 
+    /// Stable failure text retained after the initial tree build fails. The
+    /// sidebar stays mounted and renders this message until a retry succeeds.
+    pub file_explorer_init_error: Option<String>,
+
     /// Width of the file-explorer panel.
     pub file_explorer_width: crate::config::ExplorerWidth,
 
@@ -2048,6 +2052,7 @@ impl Window {
             scroll_sync_manager: crate::view::scroll_sync::ScrollSyncManager::new(),
             file_explorer_visible: false,
             file_explorer_sync_in_progress: false,
+            file_explorer_init_error: None,
             file_explorer_width: resources.config.file_explorer.width,
             file_explorer_side: resources.config.file_explorer.side,
             pending_file_explorer_show_hidden: None,

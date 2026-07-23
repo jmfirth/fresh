@@ -317,9 +317,9 @@ impl Editor {
                 AsyncMessage::FileExplorerInitialized { window, view } => {
                     self.handle_file_explorer_initialized(window, view);
                 }
-                AsyncMessage::FileExplorerInitFailed { window } => {
+                AsyncMessage::FileExplorerInitFailed { window, error } => {
                     if let Some(win) = self.windows.get_mut(&window) {
-                        win.file_explorer_init_failed();
+                        win.file_explorer_init_failed(error);
                         self.relayout();
                     }
                 }

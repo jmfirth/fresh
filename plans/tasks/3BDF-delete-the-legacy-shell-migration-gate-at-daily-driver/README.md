@@ -1,16 +1,24 @@
 ---
 id: 3BDF
-title: Delete the legacy shell migration gate at daily-driver cutover
+title: 'P4: Delete the legacy shell migration gate at daily-driver cutover'
 status: draft
 priority: P1
 complexity: medium
 tracks:
 - daily-driver-cutover
 touches:
+- crates/fresh-editor/plugins/config-schema.json
 - crates/fresh-editor/src/config.rs
 - crates/fresh-editor/src/partial_config.rs
+- crates/fresh-editor/src/app/editor_init.rs
 - crates/fresh-editor/src/app/lifecycle.rs
+- crates/fresh-editor/src/app/prompt_lifecycle.rs
+- crates/fresh-editor/src/app/render.rs
+- crates/fresh-editor/src/app/settings_actions.rs
 - crates/fresh-editor/src/app/window/mod.rs
+- crates/fresh-editor/src/view/scene.rs
+- crates/fresh-editor/src/view/ui/mod.rs
+- crates/fresh-editor/src/view/ui/shell_layout.rs
 - crates/fresh-editor/tests/e2e/visual_regression.rs
 - crates/fresh-editor/tests/common/snapshots
 - crates/fresh-editor/docs/visual-regression

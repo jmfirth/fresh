@@ -300,7 +300,10 @@ pub enum AsyncMessage {
     /// Initial file-explorer build failed for the requesting window. Carries
     /// the window id (see `FileExplorerInitialized`) so the column reservation
     /// taken in `init_file_explorer` is released on the right window.
-    FileExplorerInitFailed { window: fresh_core::WindowId },
+    FileExplorerInitFailed {
+        window: fresh_core::WindowId,
+        error: String,
+    },
 
     /// File explorer node toggle completed
     FileExplorerToggleNode(NodeId),

@@ -107,16 +107,11 @@ impl Editor {
             }
         }
 
-        // Determine if we need to show search options bar.
-        // (Held in mutable bindings because the in-render
-        // `process_commands` block below can dispatch commands —
-        // e.g. `StartPromptAsync`, `SetPromptSuggestions` — that
-        // mutate `self.active_window_mut().prompt`. When that happens we recompute these
-        // flags and re-split `main_chunks` so the bottom-row
-        // rendering uses an up-to-date layout. See the
-        // "Recompute layout if mid-render commands changed state"
-        // block below.)
-        let mut show_search_options = self.active_prompt_has_search_options();
+        // Structural prompt/chrome state was frozen by the frame-start command
+        // drain above. Commands produced by render hooks wait for the next
+        // frame so every painted cell and every published rectangle describe
+        // one coherent shell decision.
+        let show_search_options = self.active_prompt_has_search_options();
 
         // Hide status bar when suggestions popup or file browser
         // popup is shown — those popups float just above the prompt
@@ -124,18 +119,18 @@ impl Editor {
         // wrong. Floating-overlay prompts (Live Grep, issue #1796)
         // are exempt because their suggestions live inside the
         // centred frame, not above the bottom row.
-        let mut prompt_is_overlay = self
+        let prompt_is_overlay = self
             .active_window()
             .prompt
             .as_ref()
             .is_some_and(|p| p.overlay);
-        let mut has_suggestions = self
+        let has_suggestions = self
             .active_window()
             .prompt
             .as_ref()
             .is_some_and(|p| !p.suggestions.is_empty())
             && !prompt_is_overlay;
-        let mut has_file_browser = self.active_window().prompt.as_ref().is_some_and(|p| {
+        let has_file_browser = self.active_window().prompt.as_ref().is_some_and(|p| {
             matches!(
                 p.prompt_type,
                 PromptType::OpenFile | PromptType::SwitchProject | PromptType::SaveFileAs
@@ -168,12 +163,7 @@ impl Editor {
                     }
                 });
 
-        // Plugin commands drained below may change chrome-row visibility after
-        // the workbench/dock/explorer choice is fixed for this frame. Start
-        // from that structural geometry, then replace only the rows that are
-        // actually painted late. The resulting hybrid is the authoritative
-        // geometry for this frame and is published after the bounded drain.
-        let mut painted_shell_layout = shell_layout;
+        let painted_shell_layout = shell_layout;
 
         // Split the main content area into the explorer sidebar (when shown)
         // and the editor content area beside it. Painting the explorer is a
@@ -340,92 +330,8 @@ impl Editor {
                 "lines_changed hooks total"
             );
 
-            // Process any plugin commands (like AddOverlay) that resulted from the hooks.
-            //
-            // This is non-blocking: we collect whatever the plugin has sent so far.
-            // The plugin thread runs in parallel; by the time we reach this point
-            // it has typically already processed the hooks and sent back
-            // conceal/overlay commands. On rare occasions (high CPU load), the
-            // response arrives one frame late, which is imperceptible at 60fps —
-            // each arriving decoration command sets `plugin_render_requested`, so
-            // a follow-up render cycle picks up anything missed here. (Cursor
-            // movement no longer participates: cursor-dependent decorations carry
-            // activation scopes evaluated at render time, see view/activation.rs.)
-            #[cfg(not(feature = "plugins"))]
-            let dispatched_any = false;
-            #[cfg(feature = "plugins")]
-            let dispatched_any = {
-                let commands = self.plugin_manager.write().unwrap().process_commands();
-                let dispatched_any = !commands.is_empty();
-                for command in commands {
-                    if let Err(e) = self.handle_plugin_command(command) {
-                        tracing::error!("Error handling plugin command: {}", e);
-                    }
-                }
-                dispatched_any
-            };
-
             // Flush any deferred grammar rebuilds as a single batch
             self.flush_pending_grammars();
-
-            // Recompute the bottom-row layout if the in-render command
-            // dispatch above mutated state that affects it. Without
-            // this, a `StartPromptAsync` (or similar) processed
-            // mid-render leaves `main_chunks` reflecting the prior
-            // `self.active_window_mut().prompt = None` shape — the prompt slot ends up at
-            // (y = size.height, h = 0) and the status bar paints the
-            // bottom row in place of the prompt input. Conservative:
-            // we recompute on *any* dispatched commands rather than
-            // enumerating layout-affecting variants — Layout::split is
-            // cheap, and this avoids a maintenance-burden whitelist
-            // that would silently regress as new `PluginCommand`
-            // variants are added.
-            //
-            // Bounded — single drain + single recompute. We do not
-            // call `process_commands` again, so commands queued by
-            // hooks fired inside the dispatch above wait for the next
-            // render or `editor_tick` (the existing one-frame-late
-            // behaviour the comment above already accepts).
-            //
-            // `main_content_area` (and the file-explorer / split
-            // rendering derived from it earlier in this render) is
-            // intentionally NOT re-derived: those areas were already
-            // painted, and the bottom-row recompute may overwrite a
-            // single row of main content where the new status bar /
-            // prompt now sits. That brief overlap self-corrects on
-            // the next frame, where the layout is built consistently
-            // from the start.
-            if dispatched_any {
-                show_search_options = self.active_prompt_has_search_options();
-                prompt_is_overlay = self
-                    .active_window()
-                    .prompt
-                    .as_ref()
-                    .is_some_and(|p| p.overlay);
-                has_suggestions = self
-                    .active_window()
-                    .prompt
-                    .as_ref()
-                    .is_some_and(|p| !p.suggestions.is_empty())
-                    && !prompt_is_overlay;
-                has_file_browser = self.active_window().prompt.as_ref().is_some_and(|p| {
-                    matches!(
-                        p.prompt_type,
-                        PromptType::OpenFile | PromptType::SwitchProject | PromptType::SaveFileAs
-                    )
-                }) && self.active_window_mut().file_open_state.is_some();
-                // Preserve the frame-start dock/explorer/workbench choice
-                // exactly as the legacy bounded recomputation did: only shell
-                // rows painted late may change during this frame. A newly
-                // mounted structural panel takes effect on the next render.
-                let recomputed_rows = self
-                    .active_window()
-                    .compute_effective_shell_layout(chrome_area, None);
-                painted_shell_layout.menu_bar = recomputed_rows.menu_bar;
-                painted_shell_layout.status_bar = recomputed_rows.status_bar;
-                painted_shell_layout.search_options = recomputed_rows.search_options;
-                painted_shell_layout.prompt_line = recomputed_rows.prompt_line;
-            }
         }
 
         {
@@ -553,6 +459,7 @@ impl Editor {
         let __composite_view_states_mut = &mut __win.composite_view_states;
         let __cell_theme_map_mut = &mut __win.chrome_layout.cell_theme_map;
         let __tab_bar_visible = __win.tab_bar_visible;
+        let __editor_focused = __win.key_context != KeyContext::FileExplorer;
         let (
             split_areas,
             tab_layouts,
@@ -591,6 +498,7 @@ impl Editor {
                     hovered_close_split,
                     hovered_maximize_split,
                     is_maximized,
+                    __editor_focused,
                     __tab_bar_visible,
                     self.session_mode || !self.software_cursor_only,
                     &__scrollback_view_splits,
@@ -1646,7 +1554,7 @@ impl Editor {
             // local and remote alike) tree build: the layout and chrome of
             // the first frame are already final.
             let keybindings = self.keybindings.read().unwrap();
-            FileExplorerRenderer::render_loading(
+            FileExplorerRenderer::render_placeholder(
                 frame,
                 layout,
                 is_focused,
@@ -1655,6 +1563,7 @@ impl Editor {
                 &self.theme.read().unwrap(),
                 close_button_hovered,
                 remote_connection.as_deref(),
+                __win.file_explorer_init_error.as_deref(),
             );
         }
         self.active_chrome_mut().apply_theme_runs(&fe_runs);
@@ -2648,6 +2557,7 @@ impl Editor {
                     None,
                     None,
                     false, // not maximized
+                    false, // preview chrome never owns global editor focus
                     preview_tab_bar_visible,
                     self.session_mode || !self.software_cursor_only,
                     &__preview_scrollback_splits,
@@ -3127,14 +3037,7 @@ impl Editor {
             .as_ref()
             .is_some_and(|prompt| prompt.prompt_type == PromptType::QuickOpen)
         {
-            let mut rect = Self::centered_overlay_rect(area, 100, 50);
-            let bounded_width = rect.width.min(60);
-            let bounded_height = rect.height.clamp(8, 16);
-            rect.x = area.x + area.width.saturating_sub(bounded_width) / 2;
-            rect.y = area.y + area.height.saturating_sub(bounded_height) / 2;
-            rect.width = bounded_width;
-            rect.height = bounded_height;
-            rect
+            Self::quick_open_overlay_rect(area)
         } else {
             Self::centered_overlay_rect(area, 90, 90)
         };
@@ -4267,6 +4170,21 @@ impl Editor {
         }
     }
 
+    /// Compact Quick Open geometry. Minimum-size preferences are applied
+    /// before the final physical clamp, so even 0–7-row frames cannot publish
+    /// a rectangle outside the terminal.
+    pub(super) fn quick_open_overlay_rect(area: ratatui::layout::Rect) -> ratatui::layout::Rect {
+        let requested = Self::centered_overlay_rect(area, 100, 50);
+        let width = requested.width.min(60).min(area.width);
+        let height = requested.height.clamp(8, 16).min(area.height);
+        ratatui::layout::Rect::new(
+            area.x + area.width.saturating_sub(width) / 2,
+            area.y + area.height.saturating_sub(height) / 2,
+            width,
+            height,
+        )
+    }
+
     /// Render the currently-mounted floating widget panel: dim the
     /// background outside the centered rect, draw the frame, paint
     /// the panel's rendered entries inside, and place the hardware
@@ -5294,4 +5212,22 @@ fn byte_to_screen_col(text: &str, target_byte: usize) -> usize {
         byte += ch.len_utf8();
     }
     col
+}
+
+#[cfg(test)]
+mod desktop_geometry_tests {
+    use super::Editor;
+    use ratatui::layout::Rect;
+
+    #[test]
+    fn quick_open_rect_is_physically_bounded_at_heights_zero_through_seven() {
+        for height in 0..=7 {
+            let area = Rect::new(11, 13, 100, height);
+            let palette = Editor::quick_open_overlay_rect(area);
+            assert!(palette.x >= area.x && palette.right() <= area.right());
+            assert!(palette.y >= area.y && palette.bottom() <= area.bottom());
+            assert_eq!(palette.height, height);
+            assert!(palette.width <= 60);
+        }
+    }
 }

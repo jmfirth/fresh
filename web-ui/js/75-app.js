@@ -153,9 +153,6 @@ function renderMobileChrome(reg){
     // show/hide the Termux-style modifier row (local view preference)
     const tog=div("m-sheet-item"); tog.innerHTML='<span class="m-sheet-ic">'+(mShowMods?"☑":"☐")+'</span>Modifier keys';
     tog.onclick=e=>{ e.stopPropagation(); mShowMods=!mShowMods; mSheetOpen=false; resize(); }; sh.appendChild(tog);
-    // centered-modal vs bottom-sheet command palette (local view preference)
-    const pct=div("m-sheet-item"); pct.innerHTML='<span class="m-sheet-ic">'+(paletteCentered?"☑":"☐")+'</span>Centered palette';
-    pct.onclick=e=>{ e.stopPropagation(); mSheetOpen=false; setPaletteCentered(!paletteCentered); }; sh.appendChild(pct);
     // web-ui theme cycle (local view preference; the desktop pill is hidden on mobile)
     const thm=div("m-sheet-item"); thm.innerHTML='<span class="m-sheet-ic">◐</span>Theme: '+esc(WEB_THEME_LABELS[webTheme]);
     thm.onclick=e=>{ e.stopPropagation(); mSheetOpen=false; cycleWebTheme(1); }; sh.appendChild(thm);
@@ -345,15 +342,6 @@ document.addEventListener("keydown",e=>{
      (e.key==="="||e.key==="+"||e.key==="-"||e.key==="_"||e.key==="0")){
     e.preventDefault();
     setZoom(e.key==="0" ? 1 : zoom + ((e.key==="-"||e.key==="_") ? -0.1 : 0.1));
-    return;
-  }
-  // Palette placement toggle: Ctrl/Cmd+Alt+P is FRONTEND-OWNED (like zoom) —
-  // it flips the command palette between the centered modal and the bottom
-  // sheet and never reaches the editor. Alt distinguishes it from the editor's
-  // own Ctrl/Cmd+P (quick open), which still forwards normally.
-  if((e.ctrlKey||e.metaKey) && e.altKey && (e.key==="p"||e.key==="P"||e.code==="KeyP")){
-    e.preventDefault();
-    setPaletteCentered(!paletteCentered);
     return;
   }
   // Alt-selection toggle: Ctrl/Cmd+Alt+S is FRONTEND-OWNED (like the two

@@ -68,9 +68,37 @@ impl FileExplorerRenderer {
             Block::default().style(Style::default().bg(theme.editor_bg)),
             layout.outer,
         );
+        // The trailing action rail owns its cells exclusively. Prefer the
+        // full title, drop the keybinding suffix when it does not fit, then
+        // clip on grapheme boundaries as the final narrow-panel fallback.
+        let label_x = layout.header.x.saturating_add(u16::from(
+            layout.side == crate::config::FileExplorerSide::Right,
+        ));
+        let label_width = layout.actions.x.saturating_sub(label_x);
+        let full = format!(" {title}");
+        let title_without_key = title
+            .rfind(" (")
+            .map(|cut| format!(" {}", &title[..cut]))
+            .unwrap_or_else(|| full.clone());
+        let chosen = if str_width(&full) <= label_width as usize {
+            full
+        } else {
+            title_without_key
+        };
+        let mut used = 0usize;
+        let clipped = unicode_segmentation::UnicodeSegmentation::graphemes(chosen.as_str(), true)
+            .take_while(|grapheme| {
+                let next = used.saturating_add(str_width(grapheme));
+                let fits = next <= label_width as usize;
+                if fits {
+                    used = next;
+                }
+                fits
+            })
+            .collect::<String>();
         frame.render_widget(
-            Paragraph::new(format!(" {title}")).style(title_style.bg(theme.editor_bg)),
-            layout.header,
+            Paragraph::new(clipped).style(title_style.bg(theme.editor_bg)),
+            ratatui::layout::Rect::new(label_x, layout.header.y, label_width, 1),
         );
 
         let divider_x = layout.resize_boundary.x;
@@ -129,9 +157,9 @@ impl FileExplorerRenderer {
         } else if is_focused {
             (
                 Style::default()
-                    .fg(theme.editor_bg)
-                    .bg(theme.editor_fg)
-                    .add_modifier(Modifier::BOLD),
+                    .fg(theme.editor_fg)
+                    .bg(theme.editor_bg)
+                    .add_modifier(Modifier::BOLD | Modifier::UNDERLINED),
                 Style::default().fg(theme.cursor),
             )
         } else {
@@ -169,7 +197,7 @@ impl FileExplorerRenderer {
     /// the load, so a slow (e.g. remote) build never causes a two-stage
     /// paint of the surrounding window.
     #[allow(clippy::too_many_arguments)]
-    pub fn render_loading(
+    pub fn render_placeholder(
         frame: &mut Frame,
         layout: crate::view::ui::FileExplorerLayout,
         is_focused: bool,
@@ -178,6 +206,7 @@ impl FileExplorerRenderer {
         theme: &Theme,
         close_button_hovered: bool,
         remote_connection: Option<&str>,
+        init_error: Option<&str>,
     ) {
         use ratatui::layout::Alignment;
         use ratatui::widgets::Paragraph;
@@ -203,7 +232,10 @@ impl FileExplorerRenderer {
                 border_style,
                 theme,
             );
-            let placeholder = Paragraph::new(rust_i18n::t!("explorer.loading").to_string())
+            let placeholder_text = init_error
+                .map(|error| format!("Explorer unavailable\n{error}"))
+                .unwrap_or_else(|| rust_i18n::t!("explorer.loading").to_string());
+            let placeholder = Paragraph::new(placeholder_text)
                 .style(
                     Style::default()
                         .fg(theme.line_number_fg)
@@ -218,7 +250,10 @@ impl FileExplorerRenderer {
                 .title_style(title_style)
                 .border_style(border_style)
                 .style(Style::default().bg(theme.editor_bg));
-            let placeholder = Paragraph::new(rust_i18n::t!("explorer.loading").to_string())
+            let placeholder_text = init_error
+                .map(|error| format!("Explorer unavailable\n{error}"))
+                .unwrap_or_else(|| rust_i18n::t!("explorer.loading").to_string());
+            let placeholder = Paragraph::new(placeholder_text)
                 .style(Style::default().fg(theme.line_number_fg))
                 .alignment(Alignment::Center)
                 .block(block);

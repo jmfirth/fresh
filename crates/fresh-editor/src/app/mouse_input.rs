@@ -157,6 +157,23 @@ impl Editor {
             return result;
         }
 
+        // Quick Open is a global modal surface. The card's own controls keep
+        // using the normal prompt routes, but every event outside its cached
+        // outer rect is consumed before terminal, menu, sidebar, status, tab,
+        // split, or scrollbar routing can observe it.
+        let palette_open =
+            self.active_window().prompt.as_ref().is_some_and(|prompt| {
+                prompt.prompt_type == PromptType::QuickOpen && prompt.overlay
+            });
+        if palette_open
+            && self
+                .active_chrome()
+                .palette
+                .is_some_and(|palette| !in_rect(col, row, palette.outer))
+        {
+            return Ok(false);
+        }
+
         // Cancel LSP rename prompt on any mouse interaction
         let mut needs_render = false;
         if let Some(ref prompt) = self.active_window_mut().prompt {
@@ -210,7 +227,7 @@ impl Editor {
         // the precedence at this single fork mirrors the modal-capture ladder
         // in `dispatch_modal_mouse`.
         let context_menu_open = self.active_window().context_menu_core().is_some();
-        if !chrome_drag_active && !context_menu_open {
+        if !chrome_drag_active && !context_menu_open && !palette_open {
             let forwarding = self.config.terminal.mouse_forwarding;
             if let Some(result) = self.active_window_mut().try_forward_mouse_to_terminal(
                 col,

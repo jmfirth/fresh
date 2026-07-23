@@ -21,6 +21,53 @@ use crate::common::harness::EditorTestHarness;
 use fresh_core::{BufferId, WindowId};
 
 #[test]
+fn runtime_legacy_shell_setting_reaches_every_live_window() {
+    let mut config = fresh::config::Config::default();
+    config.editor.show_prompt_line = true;
+    let mut harness = EditorTestHarness::with_config(80, 24, config).unwrap();
+    let other = tempfile::TempDir::new().unwrap();
+    let second = harness
+        .editor_mut()
+        .create_window_at(other.path().to_path_buf(), "second".to_string());
+
+    harness.editor_mut().handle_set_setting(
+        "editor.legacy_shell".to_string(),
+        serde_json::Value::Bool(true),
+    );
+    for id in [WindowId(1), second] {
+        harness.editor_mut().set_active_window(id);
+        harness.render().unwrap();
+        assert!(
+            harness
+                .editor()
+                .shell_layout_for_tests()
+                .unwrap()
+                .prompt_line
+                .is_some(),
+            "legacy configured prompt row missing in window {id:?}"
+        );
+    }
+
+    harness.editor_mut().handle_set_setting(
+        "editor.legacy_shell".to_string(),
+        serde_json::Value::Bool(false),
+    );
+    for id in [WindowId(1), second] {
+        harness.editor_mut().set_active_window(id);
+        harness.render().unwrap();
+        assert_eq!(
+            harness
+                .editor()
+                .shell_layout_for_tests()
+                .unwrap()
+                .prompt_line,
+            None,
+            "desktop shell did not reach window {id:?}"
+        );
+    }
+}
+
+#[test]
 fn editor_boots_with_one_base_session() {
     let harness = EditorTestHarness::new(80, 24).unwrap();
     let editor = harness.editor();

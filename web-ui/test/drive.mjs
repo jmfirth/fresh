@@ -550,7 +550,7 @@ const m2 = await page.evaluate(() => window.fresh.metrics);
 check('Ctrl+0 resets zoom and restores the measured base metrics', m2.zoom === 1 && m2.cw === m0.cw && m2.ch === m0.ch, JSON.stringify(m2));
 await page.waitForTimeout(400);   // let the reset resize round-trip settle
 
-console.log('\n[TUI-parity placement: dropdown flush under the menu bar; palette bottom-sheet + centered-modal modes]');
+console.log('\n[TUI-parity placement: dropdown flush under the menu bar; core-owned centered palette]');
 // The dropdown panel is placed on the pipeline's full bordered box, whose top
 // edge is the row directly under the menu bar — no border-row gap.
 await page.locator('.menubar .menu', { hasText: 'File' }).first().click();
@@ -579,29 +579,10 @@ check('opening the palette does not blank the buffer cells beneath it (no bottom
   `before=${rowsBefore} after=${nonBlankRows(await scene(page))}`);
 await page.keyboard.press('Escape'); await page.waitForTimeout(150);
 
-// Bottom-sheet placement: card bottom at the cell grid's bottom edge, input bar
-// UNDER the list (the terminal's order), and no scrim.
-await page.evaluate(() => window.fresh.setPaletteCentered(false));
-await page.locator('body').click();
-await page.keyboard.press('Control+p');
-await page.waitForFunction(() => !!window.fresh.scene.regions.palette, { timeout: 5000 }).catch(() => {});
-await page.waitForTimeout(200);
-check('bottom-sheet placement has no scrim', (await page.locator('.modal-scrim').count()) === 0);
-const palBox = await page.locator('.palette').boundingBox();
 const gridBottom = await page.evaluate(() => { const m = window.fresh.metrics; return m.ay + window.fresh.scene.h * m.ch; });
-check('palette hugs the bottom of the cell grid (TUI placement)',
-  !!palBox && Math.abs((palBox.y + palBox.height) - gridBottom) <= 2, `bottom=${palBox && (palBox.y + palBox.height)} grid=${gridBottom}`);
-check('palette input bar sits BELOW the suggestion list (terminal order)',
-  await page.evaluate(() => {
-    const bar = document.querySelector('.palette .pinput'), list = document.querySelector('.palette .plist');
-    return !!bar && !!list && bar.getBoundingClientRect().top >= list.getBoundingClientRect().bottom - 1;
-  }));
-await page.keyboard.press('Escape'); await page.waitForTimeout(150);
-
-// Centered-modal placement: a `.modal-scrim` backdrop, the card centered in the
+// Core-owned placement: a `.modal-scrim` backdrop, the card centered in the
 // viewport (not hugging the bottom), and the input bar ABOVE the list — the
 // familiar command-palette order.
-await page.evaluate(() => window.fresh.setPaletteCentered(true));
 await page.locator('body').click();
 await page.keyboard.press('Control+p');
 await page.waitForFunction(() => !!window.fresh.scene.regions.palette, { timeout: 5000 }).catch(() => {});

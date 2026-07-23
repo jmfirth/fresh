@@ -101,6 +101,7 @@ pub(crate) fn render_content(
     hovered_close_split: Option<LeafId>,
     hovered_maximize_split: Option<LeafId>,
     is_maximized: bool,
+    editor_focused: bool,
     tab_bar_visible: bool,
     session_mode: bool,
     // The splits whose active buffer is a terminal being shown in read-only
@@ -301,7 +302,7 @@ pub(crate) fn render_content(
                 grouped_subtrees,
                 &split_buffers,
                 theme,
-                is_active,
+                is_active && editor_focused,
                 tab_scroll_offset,
                 tab_hover_for_split,
                 preview_buffer,

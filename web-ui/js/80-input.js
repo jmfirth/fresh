@@ -19,7 +19,7 @@
 // Shift/Ctrl. The gutter stays user-select:none (see the CSS) so cross-pane
 // drags copy code, not line numbers.
 let natsel=false, natselLeftDown=false;
-// Frontend-owned view preference (same class as `zoom`/`paletteCentered`,
+// Frontend-owned view preference (same class as `zoom`,
 // persisted in localStorage, never editor state): whether holding Alt
 // engages native selection at all. Ctrl+Alt+S toggles it for users whose
 // workflow clashes with Alt-drag.
@@ -234,12 +234,11 @@ mqMobile.addEventListener("change", resize);
 // live #app page origin (ax/ay) so drivers can map grid→page pixels under the
 // COSMOS shell inset.
 window.fresh = { get scene(){return scene;}, refresh, sendKey, resize, setZoom,
-  setPaletteCentered, setNatselEnabled, setWebTheme, cycleWebTheme,
+  setNatselEnabled, setWebTheme, cycleWebTheme,
   get webTheme(){return webTheme;}, get webThemes(){return WEB_THEMES.slice();},
   get frames(){return frameCount;}, get seq(){return lastSeq;},
   get wsOpen(){return wsIsOpen();}, get lastFrameKeys(){return lastFrameKeys;},
   get renderedRegions(){return renderedRegions;},
-  get paletteCentered(){return paletteCentered;},
   get natselEnabled(){return natselEnabled;},
   get metrics(){ syncAppOrigin(); return {cw:CW, ch:CH, font:FONT, zoom, ax:APPX, ay:APPY}; } };
 // Set the mobile class BEFORE the first resize()/layoutShell(): both read

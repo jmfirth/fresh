@@ -1636,6 +1636,7 @@ impl crate::app::window::Window {
         // lands (`install_initialized_file_explorer`) or fails
         // (`FileExplorerInitFailed`). Mirrors `sync_file_explorer_to_active_file`.
         self.file_explorer_sync_in_progress = true;
+        self.file_explorer_init_error = None;
         runtime.spawn(async move {
             match FileTree::new(root_path, fs_manager).await {
                 Ok(mut tree) => {
@@ -1657,7 +1658,10 @@ impl crate::app::window::Window {
                     // forever on a build failure (mid-build connection drop,
                     // vanished dir). Narrow recovery: only this failure path.
                     #[allow(clippy::let_underscore_must_use)]
-                    let _ = sender.send(AsyncMessage::FileExplorerInitFailed { window: window_id });
+                    let _ = sender.send(AsyncMessage::FileExplorerInitFailed {
+                        window: window_id,
+                        error: e.to_string(),
+                    });
                 }
             }
         });
@@ -1706,6 +1710,7 @@ impl crate::app::window::Window {
         }
         view.set_compact_directories(defaults.compact_directories);
         self.file_explorer = Some(view);
+        self.file_explorer_init_error = None;
         // The initial build is done; release the column reservation set in
         // `init_file_explorer`. Clear it *before* the expand-to-path sync below
         // so that sync can re-acquire it (it early-returns if it's still set).
@@ -1717,11 +1722,11 @@ impl crate::app::window::Window {
         }
     }
 
-    /// Release the sidebar-column reservation after a failed initial build
-    /// (see `init_file_explorer`). The explorer stays `None`, so the column
-    /// collapses back to the editor rather than hanging blank forever.
-    pub(crate) fn file_explorer_init_failed(&mut self) {
+    /// Retain the sidebar after a failed initial build and expose a stable
+    /// diagnostic scene instead of silently making the requested panel vanish.
+    pub(crate) fn file_explorer_init_failed(&mut self, error: String) {
         self.file_explorer_sync_in_progress = false;
+        self.file_explorer_init_error = Some(error);
     }
 
     /// Install an async expand-to-path result onto *this* window (routed

@@ -10,7 +10,7 @@ use crate::common::visual_testing::{
     DesktopProofScene, VisualFlow,
 };
 use crossterm::event::{KeyCode, KeyModifiers};
-use fresh::config::{Config, ExplorerWidth, TerminalShellConfig};
+use fresh::config::{Config, ExplorerWidth, StatusBarElement, TerminalShellConfig};
 use fresh::model::event::{Event, OverlayFace};
 use fresh::test_api::Action;
 use fresh::view::overlay::OverlayNamespace;
@@ -57,6 +57,22 @@ fn realize_canonical_desktop_scenario(scenario: &CanonicalDesktopScenario) -> Ed
     config.editor.animations = false;
     config.theme = scenario.theme.as_config_name().into();
     config.file_explorer.width = ExplorerWidth::Columns(scenario.surfaces.sidebar_width);
+    if scenario.scene == DesktopProofScene::ConstrainedDailyUse {
+        // Deliberately over-subscribe the right rail. The screenshot must show
+        // critical Local/Trusted state surviving while low-value Palette/Clock
+        // hints disappear, rather than merely exercising status code with a
+        // layout that happens to fit.
+        config.editor.status_bar.right = vec![
+            StatusBarElement::Palette,
+            StatusBarElement::Clock,
+            StatusBarElement::LineEnding,
+            StatusBarElement::Encoding,
+            StatusBarElement::Language,
+            StatusBarElement::RemoteIndicator,
+            StatusBarElement::WorkspaceTrust,
+        ];
+        config.editor.status_bar.separator = " | ".to_string();
+    }
     if scenario.surfaces.panel_desired_open {
         config.terminal.shell = Some(TerminalShellConfig {
             command: "/bin/cat".to_string(),
@@ -443,6 +459,15 @@ fn canonical_desktop_fixture_realizes_constrained_pressure_inputs() {
     assert_eq!(shell.workbench, Rect::new(24, 1, 56, 22));
     assert_eq!(shell.status_bar, Some(Rect::new(0, 23, 80, 1)));
     assert!(screen.contains("workbench.rs"));
+    let status = harness.get_row_text(shell.status_bar.unwrap().y);
+    assert!(
+        status.contains("Local") && status.contains("Trusted"),
+        "critical authority/trust segments must survive constrained status pressure: {status:?}"
+    );
+    assert!(
+        !status.contains("Ctrl+P") && !status.contains(":"),
+        "low-value palette/clock hints should be dropped before critical state: {status:?}"
+    );
     assert!(
         screen.contains('<'),
         "the deliberately long seven-document set must pressure the current tab strip enough to expose its overflow affordance\n{screen}"

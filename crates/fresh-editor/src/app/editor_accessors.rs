@@ -1010,6 +1010,12 @@ impl Editor {
         self.active_layout().shell_layout.map(Into::into)
     }
 
+    /// Authoritative outer rect of the currently-rendered Quick Open card.
+    #[doc(hidden)]
+    pub fn palette_outer_for_tests(&self) -> Option<ratatui::layout::Rect> {
+        self.active_chrome().palette.map(|palette| palette.outer)
+    }
+
     /// Last-rendered tab, overflow, new-tab, and split-control rectangles.
     /// Integration tests use this to prove the shared paint/hit geometry is
     /// pairwise disjoint under tab pressure.

@@ -1,6 +1,6 @@
 // Web-UI theme system — a FRONTEND-owned look for the *chrome*, chosen by the
 // user and independent of the editor's TUI colour theme (which still owns every
-// buffer cell). Same class as zoom / paletteCentered / altselect: a pure view
+// buffer cell). Same class as zoom / altselect: a pure view
 // preference persisted in localStorage, never editor state.
 //
 // (web-ui/js — concatenated in filename order into the page's single <script>

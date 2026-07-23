@@ -6,7 +6,7 @@ use std::path::Path;
 use crate::app::types::CellThemeRecorder;
 use crate::app::WarningLevel;
 use crate::config::{StatusBarConfig, StatusBarElement, VirtualSpaceMode};
-use crate::primitives::display_width::{char_width, str_width};
+use crate::primitives::display_width::str_width;
 use crate::state::EditorState;
 use crate::view::prompt::Prompt;
 use chrono::Timelike;
@@ -616,6 +616,8 @@ pub fn truncate_path(path: &Path, max_len: usize) -> TruncatedPath {
 
 /// Truncate a string to fit within `max_width` display columns, appending "..." if truncated.
 fn truncate_to_width(s: &str, max_width: usize) -> String {
+    use unicode_segmentation::UnicodeSegmentation;
+
     let width = str_width(s);
     if width <= max_width {
         return s.to_string();
@@ -625,14 +627,24 @@ fn truncate_to_width(s: &str, max_width: usize) -> String {
         return if max_width >= 3 {
             "...".to_string()
         } else {
-            s.chars().take(max_width).collect()
+            let mut used = 0usize;
+            s.graphemes(true)
+                .take_while(|grapheme| {
+                    let next = used.saturating_add(str_width(grapheme));
+                    let fits = next <= max_width;
+                    if fits {
+                        used = next;
+                    }
+                    fits
+                })
+                .collect()
         };
     }
     let mut w = 0;
     let truncated: String = s
-        .chars()
-        .take_while(|ch| {
-            let cw = char_width(*ch);
+        .graphemes(true)
+        .take_while(|grapheme| {
+            let cw = str_width(grapheme);
             if w + cw <= truncate_at {
                 w += cw;
                 true
@@ -1620,7 +1632,13 @@ impl StatusBarRenderer {
         row: u16,
         start_col: u16,
         end_col: u16,
+        frame_right: u16,
     ) {
+        let start_col = start_col.min(frame_right);
+        let end_col = end_col.min(frame_right).max(start_col);
+        if start_col == end_col {
+            return;
+        }
         if let Some(id) = Self::clickable_for_kind(kind) {
             layout.clickable.push((id, row, start_col, end_col));
         }
@@ -1816,6 +1834,25 @@ impl StatusBarRenderer {
             }
         }
 
+        // A single configured token can itself be wider than the frame. It is
+        // the mandatory survivor of pressure dropping, so clip that survivor
+        // before placement; paint, semantic projection, and click geometry
+        // then share the same in-frame width.
+        if right_items.len() == 1 && right_items[0].1 > available_width {
+            let (item_spans, width, _, _) = &mut right_items[0];
+            let text = item_spans
+                .iter()
+                .map(|span| span.content.as_ref())
+                .collect::<String>();
+            let clipped = truncate_to_width(&text, available_width);
+            let style = item_spans
+                .first()
+                .map(|span| span.style)
+                .unwrap_or(base_style);
+            *width = str_width(&clipped);
+            *item_spans = vec![Span::styled(clipped, style)];
+        }
+
         let right_width: usize = right_items.iter().map(|(_, w, _, _)| *w).sum::<usize>()
             + separator_width * right_items.len().saturating_sub(1);
 
@@ -1889,6 +1926,7 @@ impl StatusBarRenderer {
                     area.y,
                     area.x + start_col as u16,
                     area.x + (start_col + width) as u16,
+                    area.right(),
                 );
                 if let Some(text) = seg_text {
                     layout.segments.push(StatusSegmentInfo {
@@ -1939,6 +1977,7 @@ impl StatusBarRenderer {
                     area.y,
                     area.x + start_col as u16,
                     area.x + (start_col + truncated_width) as u16,
+                    area.right(),
                 );
                 if let Some(text) = seg_text {
                     layout.segments.push(StatusSegmentInfo {
@@ -2011,6 +2050,7 @@ impl StatusBarRenderer {
                 area.y,
                 current_col,
                 current_col + width as u16,
+                area.right(),
             );
             if !draw {
                 // Web-only semantic model; skip the allocation on the TUI path.
@@ -2729,6 +2769,27 @@ mod tests {
             StatusBarRenderer::lowest_priority_right_index(&tied),
             Some(1),
             "equal-priority pressure drops the rightmost item first so earlier configured order is stable"
+        );
+    }
+
+    #[test]
+    fn oversized_right_survivor_clips_text_and_click_geometry_to_frame() {
+        let clipped = truncate_to_width("界界界界界", 5);
+        assert!(str_width(&clipped) <= 5);
+
+        let mut layout = StatusBarLayout::default();
+        StatusBarRenderer::update_layout_for_element(
+            &mut layout,
+            ElementKind::Encoding,
+            None,
+            2,
+            4,
+            100,
+            10,
+        );
+        assert_eq!(
+            layout.clickable,
+            vec![(StatusBarClickable::Encoding, 2, 4, 10)]
         );
     }
 

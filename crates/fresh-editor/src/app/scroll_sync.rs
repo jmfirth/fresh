@@ -27,6 +27,20 @@ impl crate::app::window::Window {
             active_buffer,
             available_width
         );
+        let controls_width = self
+            .buffers
+            .splits()
+            .map(|(manager, _)| {
+                if manager.is_maximized() {
+                    3
+                } else if manager.root().leaf_split_ids().len() > 1 {
+                    5
+                } else {
+                    0
+                }
+            })
+            .unwrap_or(0);
+        let available_width = available_width.saturating_sub(controls_width);
         let group_names: std::collections::HashMap<LeafId, String> = self
             .grouped_subtrees
             .iter()

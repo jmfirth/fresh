@@ -123,23 +123,6 @@ function setZoom(z){
   if(scene) render();   // re-place everything at the new metrics now…
   resize();             // …then the editor re-fits cols/rows to the new cell size
 }
-// Command-palette placement — a pure frontend view preference (same class as
-// `zoom` / `mShowMods`), persisted in localStorage, never editor state.
-// `true`  → float the palette as a centered modal over the whole view (a
-//           `.modal-scrim` dims the dock / explorer / buffers behind it);
-// `false` → keep the terminal-style sheet hugging the bottom of the grid.
-// The editor is unaffected either way: row clicks/scroll still route through
-// its logical suggestion cell rect, so only the pixels move. Toggle with the
-// frontend-owned Ctrl/Cmd+Alt+P chord or the mobile ⋮ sheet.
-let paletteCentered = true;
-try{ if(localStorage.getItem("fresh.palette.centered")==="0") paletteCentered=false; }catch(_){}
-function setPaletteCentered(on){
-  on=!!on;
-  if(on===paletteCentered) return;
-  paletteCentered=on;
-  try{ localStorage.setItem("fresh.palette.centered", on?"1":"0"); }catch(_){}
-  if(scene) render();
-}
 // Browser zoom or a monitor move changes devicePixelRatio without any event;
 // the matchMedia re-arm pattern fires once per change — re-measure (rounding
 // of the advance can shift with rasterization) and re-fit the grid.
