@@ -81,12 +81,24 @@ planner collisions <id>
 planner wave
 planner wave --risk
 
+# Publish occupancy before worktrees fork
+planner dispatch <id>
+
 # After integration
+planner dispatch record <id> --outcome success --model <model> --retries <n> --source manual
 planner recent
 planner backrefs <id>
 planner check
 planner index
 ```
+
+`planner dispatch <id>` is the occupancy write, not merely a brief printer.
+Run it on the integration branch for every selected task, then commit the active
+task state **before** creating agent worktrees. Agents inherit the same visible
+wave and an already-active task. Starting only inside an agent branch hides the
+work from the orchestrator's `status`, collision model, and human UI until
+integration. When a result lands, append its structured outcome to the dispatch
+ledger so model/risk accuracy can improve from real work rather than anecdotes.
 
 Planner is advisory about decomposition and collision. Read the task bodies and code before dispatch. A shared track does not necessarily mean shared files; different tracks can still collide in `app/render.rs`, `config.rs`, snapshots, or generated Planner artifacts.
 
