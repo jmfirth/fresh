@@ -173,8 +173,11 @@ impl Editor {
                 AsyncMessage::LspImplementation {
                     request_id,
                     locations,
+                    error,
                 } => {
-                    if let Err(e) = self.handle_implementation_response(request_id, locations) {
+                    if let Err(e) =
+                        self.handle_implementation_response(request_id, locations, error)
+                    {
                         tracing::error!("Error handling implementation response: {}", e);
                     }
                 }
@@ -194,8 +197,9 @@ impl Editor {
                 AsyncMessage::LspReferences {
                     request_id,
                     locations,
+                    error,
                 } => {
-                    if let Err(e) = self.handle_references_response(request_id, locations) {
+                    if let Err(e) = self.handle_references_response(request_id, locations, error) {
                         tracing::error!("Error handling references response: {}", e);
                     }
                 }

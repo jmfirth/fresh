@@ -53,6 +53,40 @@ impl Editor {
         self.close_buffer_internal(id)
     }
 
+    /// Start the standard modified-buffer close confirmation without changing
+    /// tabs, focus, or split topology. Utility targets must make this check
+    /// before selecting an MRU replacement or removing their final dock leaf.
+    /// Returns `true` when close handling must stop for user confirmation.
+    fn prompt_if_modified_before_tab_close(&mut self, buffer_id: BufferId) -> bool {
+        let modified = self
+            .windows
+            .get(&self.active_window)
+            .map(|window| &window.buffers)
+            .expect("active window present")
+            .get(&buffer_id)
+            .is_some_and(|state| state.buffer.is_modified());
+        if !modified {
+            return false;
+        }
+
+        let name = self.get_buffer_display_name(buffer_id);
+        let save_key = t!("prompt.key.save").to_string();
+        let discard_key = t!("prompt.key.discard").to_string();
+        let cancel_key = t!("prompt.key.cancel").to_string();
+        self.start_prompt(
+            t!(
+                "prompt.buffer_modified",
+                name = name,
+                save_key = save_key,
+                discard_key = discard_key,
+                cancel_key = cancel_key
+            )
+            .to_string(),
+            PromptType::ConfirmCloseBuffer { buffer_id },
+        );
+        true
+    }
+
     /// Internal helper to close a buffer (shared by close_buffer and force_close_buffer)
     fn close_buffer_internal(&mut self, id: BufferId) -> anyhow::Result<()> {
         // Discard any async pastes whose anchors live in this buffer:
@@ -569,32 +603,8 @@ impl Editor {
 
         if is_last_viewport {
             // Last viewport of this buffer - need to close buffer entirely
-            if let Some(state) = self
-                .windows
-                .get(&self.active_window)
-                .map(|w| &w.buffers)
-                .expect("active window present")
-                .get(&buffer_id)
-            {
-                if state.buffer.is_modified() {
-                    // Buffer has unsaved changes - prompt for confirmation
-                    let name = self.get_buffer_display_name(buffer_id);
-                    let save_key = t!("prompt.key.save").to_string();
-                    let discard_key = t!("prompt.key.discard").to_string();
-                    let cancel_key = t!("prompt.key.cancel").to_string();
-                    self.start_prompt(
-                        t!(
-                            "prompt.buffer_modified",
-                            name = name,
-                            save_key = save_key,
-                            discard_key = discard_key,
-                            cancel_key = cancel_key
-                        )
-                        .to_string(),
-                        PromptType::ConfirmCloseBuffer { buffer_id },
-                    );
-                    return false;
-                }
+            if self.prompt_if_modified_before_tab_close(buffer_id) {
+                return false;
             }
             // If this is the only tab in this split AND there are other
             // splits, close the split rather than swap it to a fallback
@@ -750,6 +760,14 @@ impl Editor {
         let Some(closing_index) = targets.iter().position(|target| *target == closing) else {
             return false;
         };
+
+        // This guard must run before either branch mutates the dock. In
+        // particular, closing a final modified utility used to remove the
+        // leaf and only then discover `close_buffer` would reject it; a
+        // non-final close similarly exposed its replacement before failing.
+        if self.prompt_if_modified_before_tab_close(buffer_id) {
+            return false;
+        }
 
         if targets.len() == 1 {
             // The final target means no dock, never an empty shell-owned

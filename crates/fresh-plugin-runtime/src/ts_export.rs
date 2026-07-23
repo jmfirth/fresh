@@ -649,10 +649,12 @@ interface HookEventMap {
   lsp_references: {
     symbol: string;
     locations: { file: string; line: number; column: number }[];
+    error: string | null;
   };
   lsp_implementation: {
     symbol: string;
     locations: { file: string; line: number; column: number }[];
+    error: string | null;
   };
   lsp_server_request: {
     language: string;

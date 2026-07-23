@@ -1662,6 +1662,7 @@ impl LspState {
                 let _ = self.async_tx.send(AsyncMessage::LspImplementation {
                     request_id,
                     locations,
+                    error: None,
                 });
                 Ok(())
             }
@@ -1671,6 +1672,7 @@ impl LspState {
                 let _ = self.async_tx.send(AsyncMessage::LspImplementation {
                     request_id,
                     locations: vec![],
+                    error: Some(e.clone()),
                 });
                 Err(e)
             }
@@ -1922,6 +1924,7 @@ impl LspState {
                 let _ = self.async_tx.send(AsyncMessage::LspReferences {
                     request_id,
                     locations,
+                    error: None,
                 });
                 Ok(())
             }
@@ -1931,6 +1934,7 @@ impl LspState {
                 let _ = self.async_tx.send(AsyncMessage::LspReferences {
                     request_id,
                     locations: Vec::new(),
+                    error: Some(e.clone()),
                 });
                 Err(e)
             }
@@ -3395,6 +3399,7 @@ impl LspTask {
                         let _ = state.async_tx.send(AsyncMessage::LspImplementation {
                             request_id,
                             locations: vec![],
+                            error: Some("LSP server is not initialized".to_string()),
                         });
                     }
                 }
@@ -3455,6 +3460,7 @@ impl LspTask {
                         let _ = state.async_tx.send(AsyncMessage::LspReferences {
                             request_id,
                             locations: Vec::new(),
+                            error: Some("LSP server is not initialized".to_string()),
                         });
                     }
                 }

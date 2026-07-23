@@ -13,6 +13,9 @@
 mod common;
 
 use fresh::config::Config;
+use fresh::services::plugins::api::PluginCommand;
+use fresh::test_api::Action;
+use fresh::view::split::SplitRole;
 use fresh::workspace::{find_workspace_file_by_root, Workspace};
 use std::path::Path;
 use tempfile::TempDir;
@@ -218,6 +221,123 @@ fn closing_restored_terminal_with_only_dashboard_drops_it_from_workspace() {
         "a closed terminal must not survive in the saved workspace (it would be \
          resurrected on the next restart); got {} terminal(s)",
         after.terminals.len()
+    );
+}
+
+/// A selected plugin utility is runtime-only, but it must not cause the
+/// UtilityDock's durable terminal to vanish from a real save/restore cycle.
+/// The restore deliberately runs in a new editor instance: inspecting just
+/// `capture_workspace` would miss the deserialization fallback that chooses a
+/// surviving dock target.
+#[test]
+fn selected_runtime_utility_restores_its_durable_dock_terminal() {
+    if !pty_available() {
+        eprintln!("Skipping utility-dock workspace restore test: PTY not available");
+        return;
+    }
+
+    let temp = TempDir::new().unwrap();
+    let project_dir = temp.path().join("project");
+    std::fs::create_dir(&project_dir).unwrap();
+    let project_dir = project_dir.canonicalize().unwrap();
+
+    {
+        let mut harness = EditorTestHarness::with_config_and_working_dir(
+            100,
+            30,
+            Config::default(),
+            project_dir.clone(),
+        )
+        .unwrap();
+
+        harness.api_mut().dispatch(Action::OpenTerminalInDock);
+        let dock = harness
+            .editor()
+            .split_manager_for_tests()
+            .find_leaf_by_role(SplitRole::UtilityDock)
+            .expect("opening a dock terminal creates the singleton UtilityDock");
+        let terminal = harness
+            .editor()
+            .split_manager_for_tests()
+            .buffer_for_split(dock)
+            .expect("dock starts with a terminal tab");
+        if harness
+            .editor()
+            .active_window()
+            .get_terminal_id(terminal)
+            .is_none()
+        {
+            eprintln!("Skipping utility-dock workspace restore test: terminal unavailable");
+            return;
+        }
+
+        harness
+            .editor_mut()
+            .handle_plugin_command(PluginCommand::CreateVirtualBufferInSplit {
+                name: "*Runtime Results*".into(),
+                mode: "runtime-results".into(),
+                read_only: true,
+                entries: Vec::new(),
+                ratio: 0.3,
+                direction: Some("horizontal".into()),
+                panel_id: Some("runtime-results".into()),
+                show_line_numbers: false,
+                show_cursors: false,
+                editing_disabled: true,
+                line_wrap: Some(false),
+                before: false,
+                role: Some("utility_dock".into()),
+                scrollable: Some(true),
+                request_id: None,
+            })
+            .unwrap();
+        let runtime_utility = *harness
+            .editor()
+            .panel_ids_for_test()
+            .get("runtime-results")
+            .expect("runtime utility is selected before save");
+        assert_eq!(harness.editor().active_buffer_id(), runtime_utility);
+
+        harness.editor_mut().save_workspace().unwrap();
+        let persisted = read_workspace(&project_dir).expect("workspace was saved");
+        assert_eq!(
+            persisted.terminals.len(),
+            1,
+            "the selected virtual utility must not hide the durable terminal from serialization"
+        );
+    }
+
+    let mut restored =
+        EditorTestHarness::with_config_and_working_dir(100, 30, Config::default(), project_dir)
+            .unwrap();
+    assert!(
+        restored.editor_mut().try_restore_workspace().unwrap(),
+        "the saved workspace must restore into a fresh editor instance"
+    );
+    let dock = restored
+        .editor()
+        .split_manager_for_tests()
+        .find_leaf_by_role(SplitRole::UtilityDock)
+        .expect("restored durable terminal recreates its UtilityDock host");
+    let restored_terminal = restored
+        .editor()
+        .split_manager_for_tests()
+        .buffer_for_split(dock)
+        .expect("restored dock has a selected durable target");
+    assert!(
+        restored
+            .editor()
+            .active_window()
+            .get_terminal_id(restored_terminal)
+            .is_some(),
+        "the dock's surviving selected target must be the restored terminal, not virtual content"
+    );
+    assert!(
+        !restored
+            .editor()
+            .panel_ids_for_test()
+            .contains_key("runtime-results"),
+        "runtime-only plugin utilities must not be reconstructed during restore"
     );
 }
 

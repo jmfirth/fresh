@@ -2674,7 +2674,15 @@ impl Editor {
             TabHit::CloseButton(target) => {
                 match target {
                     crate::view::split::TabTarget::Buffer(buffer_id) => {
-                        self.focus_split(split_id, buffer_id);
+                        // Closing a non-active UtilityDock tab must not first
+                        // select it. `close_utility_dock_buffer_tab` checks
+                        // for unsaved changes before it selects an MRU
+                        // replacement; focusing here would otherwise mutate
+                        // the visible selection before that guard can reject
+                        // the close.
+                        if !self.is_utility_dock_leaf(split_id) {
+                            self.focus_split(split_id, buffer_id);
+                        }
                         self.close_tab_in_split(buffer_id, split_id);
                     }
                     crate::view::split::TabTarget::Group(group_leaf) => {

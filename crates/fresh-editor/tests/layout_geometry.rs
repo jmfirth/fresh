@@ -1158,6 +1158,235 @@ fn create_plugin_utility_with_scrollability(
         .unwrap();
 }
 
+fn create_writable_plugin_utility(harness: &mut EditorTestHarness, name: &str, panel_id: &str) {
+    use fresh_core::api::PluginCommand;
+
+    harness
+        .editor_mut()
+        .handle_plugin_command(PluginCommand::CreateVirtualBufferInSplit {
+            name: name.into(),
+            mode: "utility-writable-test".into(),
+            read_only: false,
+            entries: Vec::new(),
+            ratio: 0.7,
+            direction: Some("horizontal".into()),
+            panel_id: Some(panel_id.into()),
+            show_line_numbers: false,
+            show_cursors: true,
+            editing_disabled: false,
+            line_wrap: Some(false),
+            before: false,
+            role: Some("utility_dock".into()),
+            scrollable: Some(true),
+            request_id: None,
+        })
+        .unwrap();
+}
+
+#[test]
+fn utility_dock_group_buffer_group_selection_clears_stale_target_and_terminal_context() {
+    use fresh::view::split::TabTarget;
+    use fresh_core::api::PluginCommand;
+
+    let mut harness = EditorTestHarness::new(120, 35).unwrap();
+    harness.api_mut().dispatch(Action::OpenTerminalInDock);
+    let Some(dock) = harness
+        .editor()
+        .split_manager_for_tests()
+        .find_leaf_by_role(SplitRole::UtilityDock)
+    else {
+        eprintln!("Skipping utility group focus witness: terminal unavailable");
+        return;
+    };
+    let terminal = harness
+        .editor()
+        .split_manager_for_tests()
+        .buffer_for_split(dock)
+        .expect("dock starts with a terminal tab");
+    if harness
+        .editor()
+        .active_window()
+        .get_terminal_id(terminal)
+        .is_none()
+    {
+        eprintln!("Skipping utility group focus witness: terminal unavailable");
+        return;
+    }
+    assert_eq!(
+        harness.editor().key_context_for_tests(),
+        KeyContext::Terminal
+    );
+
+    // Exercise the production group command while the UtilityDock's terminal
+    // owns focus. The new group is an atomic dock target, not a nested dock.
+    harness
+        .editor_mut()
+        .handle_plugin_command(PluginCommand::CreateBufferGroup {
+            name: "*QPSD group*".into(),
+            mode: "qpsd-group".into(),
+            layout_json: r#"{"type":"scrollable","id":"results"}"#.into(),
+            request_id: None,
+        })
+        .unwrap();
+    let (group_leaf, group_buffer) = harness
+        .editor()
+        .active_window()
+        .buffer_groups
+        .iter()
+        .next()
+        .map(|(_, group)| {
+            (
+                group.representative_split.expect("group has a tab leaf"),
+                *group
+                    .panel_buffers
+                    .get("results")
+                    .expect("group exposes its results panel"),
+            )
+        })
+        .expect("production group command creates a group");
+    assert_eq!(
+        harness
+            .editor()
+            .split_view_state_for_tests(dock)
+            .expect("dock state")
+            .active_target(),
+        TabTarget::Group(group_leaf)
+    );
+    assert_eq!(harness.editor().key_context_for_tests(), KeyContext::Normal);
+
+    // A regular target selected from the active group must clear both group
+    // markers. This is the group → buffer edge that used to leave the group
+    // visible while a terminal/utility buffer owned keyboard context.
+    create_plugin_utility(&mut harness, "*QPSD Problems*", "qpsd-group-problems");
+    let problems = *harness
+        .editor()
+        .panel_ids_for_test()
+        .get("qpsd-group-problems")
+        .expect("stable utility is registered");
+    assert_eq!(
+        harness
+            .editor()
+            .split_view_state_for_tests(dock)
+            .expect("dock state")
+            .active_target(),
+        TabTarget::Buffer(problems)
+    );
+    assert_eq!(harness.editor().active_buffer_id(), problems);
+    assert_eq!(harness.editor().key_context_for_tests(), KeyContext::Normal);
+
+    // ShowBuffer for a grouped panel follows the same public route as a
+    // plugin and reactivates the atomic group rather than copying its child
+    // buffer into the dock as a regular tab.
+    harness
+        .editor_mut()
+        .handle_plugin_command(PluginCommand::ShowBuffer {
+            buffer_id: group_buffer,
+        })
+        .unwrap();
+    harness.render().unwrap();
+    assert_eq!(
+        harness
+            .editor()
+            .split_view_state_for_tests(dock)
+            .expect("dock state")
+            .active_target(),
+        TabTarget::Group(group_leaf)
+    );
+    assert_eq!(harness.editor().active_buffer_id(), group_buffer);
+    assert_eq!(harness.editor().key_context_for_tests(), KeyContext::Normal);
+}
+
+#[test]
+fn modified_utility_target_close_guards_precede_header_or_command_mutation() {
+    // Header close on a non-final target: selected sibling, dock membership,
+    // and the modified target must all survive the confirmation prompt.
+    let mut nonfinal = EditorTestHarness::new(120, 35).unwrap();
+    create_writable_plugin_utility(&mut nonfinal, "*Writable A*", "qpsd-writable-a");
+    let dock = nonfinal
+        .editor()
+        .split_manager_for_tests()
+        .find_leaf_by_role(SplitRole::UtilityDock)
+        .expect("first utility creates dock");
+    let first = *nonfinal
+        .editor()
+        .panel_ids_for_test()
+        .get("qpsd-writable-a")
+        .expect("first panel id");
+    nonfinal.type_text("modified A").unwrap();
+    create_writable_plugin_utility(&mut nonfinal, "*Writable B*", "qpsd-writable-b");
+    let second = *nonfinal
+        .editor()
+        .panel_ids_for_test()
+        .get("qpsd-writable-b")
+        .expect("second panel id");
+    nonfinal.render().unwrap();
+    let first_close = nonfinal
+        .editor()
+        .split_tab_geometry_for_tests()
+        .into_iter()
+        .find(|geometry| geometry.presentation == TabBarPresentation::BottomPanel)
+        .expect("dock header geometry")
+        .tabs
+        .first()
+        .map(|(_, close)| *close)
+        .filter(|close| close.width > 0)
+        .expect("first writable target exposes header close cell");
+    nonfinal.mouse_click(first_close.x, first_close.y).unwrap();
+    nonfinal.wait_for_prompt().unwrap();
+    assert!(
+        nonfinal
+            .editor()
+            .split_view_state_for_tests(dock)
+            .expect("dock survives rejected header close")
+            .has_buffer(first),
+        "header close must not remove a modified non-final target before confirmation"
+    );
+    assert_eq!(
+        nonfinal
+            .editor()
+            .split_manager_for_tests()
+            .buffer_for_split(dock),
+        Some(second),
+        "rejected header close must not select an MRU replacement"
+    );
+    nonfinal.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();
+    nonfinal.wait_for_prompt_closed().unwrap();
+
+    // Command close on the final target must leave its leaf and selected
+    // buffer intact until the user resolves the same modified-buffer prompt.
+    let mut final_target = EditorTestHarness::new(120, 35).unwrap();
+    create_writable_plugin_utility(&mut final_target, "*Final Writable*", "qpsd-final-writable");
+    let final_dock = final_target
+        .editor()
+        .split_manager_for_tests()
+        .find_leaf_by_role(SplitRole::UtilityDock)
+        .expect("final utility creates dock");
+    let final_buffer = *final_target
+        .editor()
+        .panel_ids_for_test()
+        .get("qpsd-final-writable")
+        .expect("final panel id");
+    final_target.type_text("modified final target").unwrap();
+    final_target.api_mut().dispatch(Action::CloseTab);
+    final_target.wait_for_prompt().unwrap();
+    assert_eq!(
+        final_target
+            .editor()
+            .split_manager_for_tests()
+            .find_leaf_by_role(SplitRole::UtilityDock),
+        Some(final_dock),
+        "command close must not remove the final modified target's dock leaf"
+    );
+    assert_eq!(
+        final_target
+            .editor()
+            .split_manager_for_tests()
+            .buffer_for_split(final_dock),
+        Some(final_buffer),
+        "command close must retain the final modified target as the active tab"
+    );
+}
+
 #[test]
 fn explicit_fixed_utility_reshow_selects_and_focuses_the_dock() {
     let mut harness = EditorTestHarness::new(120, 35).unwrap();

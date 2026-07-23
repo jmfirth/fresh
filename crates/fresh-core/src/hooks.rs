@@ -211,6 +211,9 @@ pub enum HookArgs {
         symbol: String,
         /// The locations where the symbol is referenced
         locations: Vec<LspLocation>,
+        /// Request failure, when this is an error outcome rather than a valid
+        /// zero-result response.
+        error: Option<String>,
     },
 
     /// LSP go-to-implementation response received
@@ -219,6 +222,9 @@ pub enum HookArgs {
         symbol: String,
         /// The locations where the symbol is implemented
         locations: Vec<LspLocation>,
+        /// Request failure, when this is an error outcome rather than a valid
+        /// zero-result response.
+        error: Option<String>,
     },
 
     /// An LSP navigation (go-to-definition, …) resolved to a non-`file://`

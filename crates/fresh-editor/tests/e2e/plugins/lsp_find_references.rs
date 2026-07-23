@@ -1,7 +1,231 @@
 //! LSP find references tests that depend on the find_references plugin
 
-use crate::common::harness::{copy_plugin, EditorTestHarness};
+use crate::common::harness::{copy_plugin, copy_plugin_lib, EditorTestHarness};
 use crossterm::event::{KeyCode, KeyModifiers};
+use fresh::test_api::Action;
+
+/// Exercise the production async-dispatch → core LSP response → plugin-hook
+/// route without depending on a shell-script LSP transport. The test sends the
+/// same [`AsyncMessage`] that `LspAsyncHandler` publishes after a real response,
+/// then waits for the find-references plugin to create or refresh its dock tab.
+///
+/// This is deliberately not a direct Finder call: it covers the pending request
+/// gate, the hook payload (including zero/error outcomes), and the plugin's
+/// utility-dock policy in one deterministic E2E witness.
+#[test]
+fn lsp_results_route_to_the_references_utility_without_zero_or_error_reveal() {
+    use fresh::services::async_bridge::AsyncMessage;
+
+    let temp_dir = tempfile::TempDir::new().unwrap();
+    let project_root = temp_dir.path();
+    let plugins_dir = project_root.join("plugins");
+    std::fs::create_dir(&plugins_dir).unwrap();
+    copy_plugin(&plugins_dir, "find_references");
+    copy_plugin_lib(&plugins_dir);
+
+    let source = project_root.join("source.rs");
+    std::fs::write(&source, "fn target() {}\n").unwrap();
+    let mut harness = EditorTestHarness::with_config_and_working_dir(
+        120,
+        35,
+        Default::default(),
+        project_root.to_path_buf(),
+    )
+    .unwrap();
+    harness.open_file(&source).unwrap();
+    harness.process_async_and_render().unwrap();
+
+    let location_uri = format!("file://{}", source.to_string_lossy())
+        .parse::<lsp_types::Uri>()
+        .unwrap();
+    let location = lsp_types::Location {
+        uri: location_uri,
+        range: lsp_types::Range::default(),
+    };
+
+    let first_request = 41;
+    harness
+        .editor_mut()
+        .active_window_mut()
+        .pending_references_request = Some(first_request);
+    harness
+        .editor_mut()
+        .active_window_mut()
+        .pending_references_symbol = "target".into();
+    harness
+        .editor()
+        .async_bridge()
+        .expect("test editor has an async bridge")
+        .sender()
+        .send(AsyncMessage::LspReferences {
+            request_id: first_request,
+            locations: vec![location.clone()],
+            error: None,
+        })
+        .unwrap();
+    harness
+        .wait_until(|h| h.screen_to_string().contains("References to 'target' (1)"))
+        .unwrap();
+
+    assert!(
+        harness.screen_to_string().contains("*References*"),
+        "a nonempty response must create the stable References utility"
+    );
+    let dock = harness
+        .editor()
+        .split_manager_for_tests()
+        .find_leaf_by_role(fresh::view::split::SplitRole::UtilityDock)
+        .expect("References owns the singleton UtilityDock");
+
+    // A zero result reaches the plugin but must only refresh the existing
+    // result; it neither creates a second target nor steals editor focus.
+    harness.api_mut().dispatch(Action::NextSplit);
+    let editor_before_zero = harness.editor().split_manager_for_tests().active_split();
+    assert_ne!(
+        editor_before_zero, dock,
+        "NextSplit leaves the dock for the editor"
+    );
+    let editor_buffer_before_zero = harness.editor().active_buffer_id();
+    let zero_request = 42;
+    harness
+        .editor_mut()
+        .active_window_mut()
+        .pending_references_request = Some(zero_request);
+    harness
+        .editor_mut()
+        .active_window_mut()
+        .pending_references_symbol = "target".into();
+    harness
+        .editor()
+        .async_bridge()
+        .expect("test editor has an async bridge")
+        .sender()
+        .send(AsyncMessage::LspReferences {
+            request_id: zero_request,
+            locations: Vec::new(),
+            error: None,
+        })
+        .unwrap();
+    harness
+        .wait_until(|h| h.screen_to_string().contains("References to 'target' (0)"))
+        .unwrap();
+    assert_eq!(
+        harness.editor().active_buffer_id(),
+        editor_buffer_before_zero
+    );
+    assert_eq!(
+        harness.editor().split_manager_for_tests().active_split(),
+        editor_before_zero,
+        "zero results update the existing utility without revealing or focusing it"
+    );
+
+    let error_request = 43;
+    harness
+        .editor_mut()
+        .active_window_mut()
+        .pending_references_request = Some(error_request);
+    harness
+        .editor_mut()
+        .active_window_mut()
+        .pending_references_symbol = "target".into();
+    harness
+        .editor()
+        .async_bridge()
+        .expect("test editor has an async bridge")
+        .sender()
+        .send(AsyncMessage::LspReferences {
+            request_id: error_request,
+            locations: Vec::new(),
+            error: Some("test LSP failed".into()),
+        })
+        .unwrap();
+    harness
+        .wait_until(|h| {
+            h.screen_to_string()
+                .contains("References unavailable for 'target'")
+        })
+        .unwrap();
+    assert_eq!(
+        harness.editor().split_manager_for_tests().active_split(),
+        editor_before_zero,
+        "error results must also update in place without stealing focus"
+    );
+
+    // Implementations share the same Finder singleton but arrive through a
+    // separate core response and hook. Exercise both its explicit reveal and
+    // its failure-in-place policy.
+    let implementation_request = 44;
+    harness
+        .editor_mut()
+        .active_window_mut()
+        .pending_implementation_request = Some(implementation_request);
+    harness
+        .editor_mut()
+        .active_window_mut()
+        .pending_implementation_symbol = "target".into();
+    harness
+        .editor()
+        .async_bridge()
+        .expect("test editor has an async bridge")
+        .sender()
+        .send(AsyncMessage::LspImplementation {
+            request_id: implementation_request,
+            locations: vec![location.clone()],
+            error: None,
+        })
+        .unwrap();
+    harness
+        .wait_until(|h| {
+            h.screen_to_string()
+                .contains("Implementations of 'target' (1)")
+        })
+        .unwrap();
+    assert_ne!(
+        harness.editor().split_manager_for_tests().active_split(),
+        editor_before_zero,
+        "nonempty implementation results explicitly reveal and focus their utility"
+    );
+    assert_eq!(
+        harness.editor().split_manager_for_tests().active_split(),
+        dock,
+        "nonempty implementation results reactivate their stable dock target"
+    );
+
+    harness.api_mut().dispatch(Action::NextSplit);
+    let editor_before_implementation_error =
+        harness.editor().split_manager_for_tests().active_split();
+    let implementation_error_request = 45;
+    harness
+        .editor_mut()
+        .active_window_mut()
+        .pending_implementation_request = Some(implementation_error_request);
+    harness
+        .editor_mut()
+        .active_window_mut()
+        .pending_implementation_symbol = "target".into();
+    harness
+        .editor()
+        .async_bridge()
+        .expect("test editor has an async bridge")
+        .sender()
+        .send(AsyncMessage::LspImplementation {
+            request_id: implementation_error_request,
+            locations: Vec::new(),
+            error: Some("test implementation LSP failed".into()),
+        })
+        .unwrap();
+    harness
+        .wait_until(|h| {
+            h.screen_to_string()
+                .contains("Implementations unavailable for 'target'")
+        })
+        .unwrap();
+    assert_eq!(
+        harness.editor().split_manager_for_tests().active_split(),
+        editor_before_implementation_error,
+        "implementation errors update an existing utility without revealing it"
+    );
+}
 
 /// Test find references functionality with a fake LSP server
 ///
@@ -13,7 +237,7 @@ use crossterm::event::{KeyCode, KeyModifiers};
 /// TODO: This test needs investigation - the fake LSP server and plugin loading
 /// may not be working correctly in the test environment.
 #[test]
-#[ignore = "Needs investigation: fake LSP and plugin loading issues"]
+#[ignore = "The legacy shell-script fake LSP transport is not deterministic"]
 #[cfg_attr(windows, ignore)] // Uses bash script for fake LSP server
 fn test_lsp_find_references() -> anyhow::Result<()> {
     // Create a temporary project directory
@@ -25,6 +249,7 @@ fn test_lsp_find_references() -> anyhow::Result<()> {
     std::fs::create_dir(&plugins_dir)?;
 
     copy_plugin(&plugins_dir, "find_references");
+    copy_plugin_lib(&plugins_dir);
 
     // Create a fake LSP server script that responds to references requests
     let fake_lsp_script = r#"#!/bin/bash
@@ -157,11 +382,11 @@ done
     harness.send_key(KeyCode::Right, KeyModifiers::NONE)?;
     harness.process_async_and_render()?;
 
-    // Trigger find references via command palette
-    harness.send_key(KeyCode::Char('p'), KeyModifiers::CONTROL)?;
+    // Trigger the same registered action that the command palette invokes.
+    // Dispatching it directly keeps this test focused on the LSP → hook →
+    // Finder route rather than command-palette filtering.
+    harness.api_mut().dispatch(Action::LspReferences);
     harness.process_async_and_render()?;
-    harness.type_text("Find References")?;
-    harness.send_key(KeyCode::Enter, KeyModifiers::NONE)?;
 
     // Wait for the references panel to appear with actual results using semantic waiting
     // The panel should show references content (═══ References header or test.rs: file references)

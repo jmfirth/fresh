@@ -92,7 +92,14 @@ editor.on("lsp_references", async (data) => {
     `Received ${data.locations.length} references for '${data.symbol}'`
   );
 
+  if (data.error) {
+    finder.updatePanel(`References unavailable for '${data.symbol}'`, []);
+    editor.setStatus(`Find references failed: ${data.error}`);
+    return;
+  }
+
   if (data.locations.length === 0) {
+    finder.updatePanel(`References to '${data.symbol}' (0)`, []);
     editor.setStatus(`No references found for '${data.symbol}'`);
     return;
   }
@@ -115,7 +122,14 @@ editor.on("lsp_implementation", async (data) => {
     `Received ${data.locations.length} implementations for '${data.symbol}'`
   );
 
+  if (data.error) {
+    finder.updatePanel(`Implementations unavailable for '${data.symbol}'`, []);
+    editor.setStatus(`Find implementations failed: ${data.error}`);
+    return;
+  }
+
   if (data.locations.length === 0) {
+    finder.updatePanel(`Implementations of '${data.symbol}' (0)`, []);
     editor.setStatus(`No implementation found for '${data.symbol}'`);
     return;
   }

@@ -5644,6 +5644,12 @@ impl Editor {
     ) {
         match self.create_buffer_group(name, mode, layout_json) {
             Ok(result) => {
+                // Group creation selects its atomic host tab immediately. If
+                // the host previously showed a live terminal (especially the
+                // UtilityDock), project the new group focus before callbacks
+                // or subsequent plugin commands observe stale Terminal input.
+                self.sync_terminal_mode_to_active_buffer();
+                self.relayout();
                 if let Some(req_id) = request_id {
                     let json = serde_json::to_string(&result).unwrap_or_default();
                     self.plugin_manager

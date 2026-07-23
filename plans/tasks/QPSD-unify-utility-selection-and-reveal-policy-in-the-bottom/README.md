@@ -9,6 +9,11 @@ tracks:
 blocked_by:
 - 8YZW
 touches:
+- crates/fresh-core/src/hooks.rs
+- crates/fresh-plugin-runtime/src/ts_export.rs
+- crates/fresh-editor/src/services/async_bridge.rs
+- crates/fresh-editor/src/services/lsp/async_handler.rs
+- crates/fresh-editor/src/app/async_dispatch.rs
 - crates/fresh-editor/src/app/utility_dock.rs
 - crates/fresh-editor/src/app/mod.rs
 - crates/fresh-editor/src/app/plugin_dispatch.rs
@@ -19,19 +24,23 @@ touches:
 - crates/fresh-editor/src/app/active_focus.rs
 - crates/fresh-editor/src/app/types/bottom_panel.rs
 - crates/fresh-editor/src/app/workspace.rs
+- crates/fresh-editor/src/app/mouse_input.rs
+- crates/fresh-editor/src/app/lsp_requests.rs
 - crates/fresh-editor/src/workspace.rs
 - crates/fresh-editor/src/view/split.rs
 - crates/fresh-editor/plugins/lib/finder.ts
+- crates/fresh-editor/plugins/lib/fresh.d.ts
 - crates/fresh-editor/plugins/diagnostics_panel.ts
 - crates/fresh-editor/plugins/search_replace.ts
 - crates/fresh-editor/plugins/live_grep.ts
 - crates/fresh-editor/plugins/find_references.ts
 - crates/fresh-editor/tests/e2e
 - crates/fresh-editor/tests/layout_geometry.rs
+- crates/fresh-editor/tests/workspace_virtual_buffer_clobber.rs
+- crates/fresh-editor/tests/fixtures/large.rs
 - crates/fresh-editor/tests/scene_parity.rs
 - crates/fresh-editor/tests/common/snapshots
 - crates/fresh-editor/docs/visual-regression
-- crates/fresh-editor/src/app/mouse_input.rs
 opened: 2026-07-23
 started: 2026-07-23T13:32:01.978310-04:00
 active_form: Unifying bottom-panel utility policy

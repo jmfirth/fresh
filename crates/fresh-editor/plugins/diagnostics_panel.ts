@@ -186,9 +186,6 @@ registerHandler("show_diagnostics_panel", show_diagnostics_panel);
 
 function diagnostics_close() : void {
   finder.close();
-  isOpen = false;
-  sourceBufferId = null;
-  editor.setStatus(editor.t("status.closed"));
 }
 registerHandler("diagnostics_close", diagnostics_close);
 

@@ -153,6 +153,9 @@ pub enum AsyncMessage {
     LspImplementation {
         request_id: u64,
         locations: Vec<Location>,
+        /// Present only when the transport/request failed. An empty response
+        /// without an error is a valid zero-result outcome.
+        error: Option<String>,
     },
 
     /// LSP rename response
@@ -177,6 +180,9 @@ pub enum AsyncMessage {
     LspReferences {
         request_id: u64,
         locations: Vec<Location>,
+        /// Present only when the transport/request failed. An empty response
+        /// without an error is a valid zero-result outcome.
+        error: Option<String>,
     },
 
     /// LSP signature help response

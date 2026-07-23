@@ -75,6 +75,11 @@ impl Editor {
 
         match (target, focus) {
             (TabTarget::Buffer(buffer_id), true) => {
+                // Clear a previously active group before the generic focus
+                // path observes this leaf. Otherwise Window::focus_split
+                // updates the tree buffer while `active_group_tab` still
+                // wins `active_target()` and renders the wrong dock target.
+                self.select_utility_dock_target_without_focus(dock, target);
                 self.focus_split(dock, buffer_id);
 
                 // `Window::focus_split` intentionally swallows focus for a
@@ -90,7 +95,6 @@ impl Editor {
                             && manager.buffer_for_split(dock) == Some(buffer_id)
                     });
                 if !settled {
-                    self.select_utility_dock_target_without_focus(dock, target);
                     self.split_manager_mut().set_active_split(dock);
                     self.sync_terminal_mode_to_active_buffer();
                     self.relayout();
@@ -128,6 +132,20 @@ impl Editor {
         match target {
             TabTarget::Buffer(buffer_id) => {
                 self.active_window_mut().set_pane_buffer(dock, buffer_id);
+                // A dock buffer and a buffer group are mutually exclusive
+                // presentation targets. `set_pane_buffer` keeps the tree and
+                // ordinary buffer state in sync, but deliberately does not
+                // infer that a group tab was dismissed. Do that explicitly
+                // here so ShowBuffer/group → buffer selection cannot render
+                // the old group while input and terminal context point at the
+                // newly selected utility buffer.
+                if let Some(state) = self
+                    .active_window_mut()
+                    .split_view_states_mut()
+                    .and_then(|states| states.get_mut(&dock))
+                {
+                    state.set_active_buffer_tab(buffer_id);
+                }
             }
             TabTarget::Group(group_leaf) => {
                 if let Some(state) = self

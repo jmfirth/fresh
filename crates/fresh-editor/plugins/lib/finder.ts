@@ -541,6 +541,9 @@ export class Finder<T> {
     // Register handlers
     this.registerPromptHandlers();
     this.registerPanelHandlers();
+    this.editor.on("buffer_closed", (data) => {
+      this.onPanelBufferClosed(data.buffer_id);
+    });
   }
 
   // ==========================================================================
@@ -699,6 +702,19 @@ export class Finder<T> {
     if (this.isPanelMode && this.panelState.bufferId !== null) {
       this.refreshPanel(title);
     }
+  }
+
+  /**
+   * Replace an already-open panel's content without revealing or focusing it.
+   * Zero-result and request-error outcomes use this to clear stale utility
+   * results while respecting the user's current dock selection.
+   */
+  updatePanel(title: string, items: T[]): boolean {
+    if (!this.isPanelMode || this.panelState.bufferId === null) return false;
+    this.panelState.items = items;
+    this.panelState.entries = items.map((item, i) => this.config.format(item, i));
+    this.refreshPanel(title);
+    return true;
   }
 
   // ==========================================================================
@@ -1489,27 +1505,13 @@ export class Finder<T> {
   }
 
   private closePanel(): void {
-    // Unsubscribe from provider
-    if (this.panelState.unsubscribe) {
-      this.panelState.unsubscribe();
-      this.panelState.unsubscribe = null;
-    }
-
     // Close split and buffer
     const splitId = this.panelState.splitId;
     const bufferId = this.panelState.bufferId;
-    const sourceSplitId = this.panelState.sourceSplitId;
-
-    // Clear state
-    this.isPanelMode = false;
-    this.panelState.bufferId = null;
-    this.panelState.splitId = null;
-    this.panelState.sourceSplitId = null;
-    this.panelState.items = [];
-    this.panelState.entries = [];
-    this.panelState.cachedContent = "";
-    this.panelState.cursorLine = 1;
-    this.panelState.lineToItemIndex.clear();
+    if (bufferId === null) {
+      this.clearClosedPanelState();
+      return;
+    }
 
     // A dock target is a tab, not a disposable split. The host removes the
     // UtilityDock leaf only when this is its final target; closing its split
@@ -1520,16 +1522,39 @@ export class Finder<T> {
     if (bufferId !== null) {
       this.editor.closeBuffer(bufferId);
     }
+  }
 
-    // Standalone panels retain their old close-to-source gesture. A dock's
-    // close policy preserves editor focus or chooses its own target MRU.
-    if (sourceSplitId !== null && !this.config.useUtilityDock) {
+  /** Reset Finder-owned state only after the host confirms buffer teardown. */
+  private onPanelBufferClosed(bufferId: number): void {
+    if (bufferId !== this.panelState.bufferId) return;
+
+    const sourceSplitId = this.panelState.sourceSplitId;
+    const standalone = !this.config.useUtilityDock;
+    this.clearClosedPanelState();
+
+    // Standalone panels retain their historical close-to-source gesture. A
+    // dock's host policy preserves editor focus or chooses its target MRU.
+    if (standalone && sourceSplitId !== null) {
       this.editor.focusSplit(sourceSplitId);
     }
-
     this.editor.setStatus("Closed");
+  }
 
-    // Notify the caller that the panel was closed
+  private clearClosedPanelState(): void {
+    if (!this.isPanelMode && this.panelState.bufferId === null) return;
+    if (this.panelState.unsubscribe) {
+      this.panelState.unsubscribe();
+      this.panelState.unsubscribe = null;
+    }
+    this.isPanelMode = false;
+    this.panelState.bufferId = null;
+    this.panelState.splitId = null;
+    this.panelState.sourceSplitId = null;
+    this.panelState.items = [];
+    this.panelState.entries = [];
+    this.panelState.cachedContent = "";
+    this.panelState.cursorLine = 1;
+    this.panelState.lineToItemIndex.clear();
     if (this.config.onClose) {
       this.config.onClose();
     }

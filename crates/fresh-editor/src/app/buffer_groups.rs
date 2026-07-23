@@ -763,12 +763,6 @@ impl super::Editor {
         {
             self.active_window_mut()
                 .promote_preview_if_not_in_split(split_id);
-            if self.active_window_mut().key_context
-                == crate::input::keybindings::KeyContext::FileExplorer
-            {
-                self.active_window_mut().key_context =
-                    crate::input::keybindings::KeyContext::Normal;
-            }
             self.windows
                 .get_mut(&self.active_window)
                 .and_then(|w| w.split_manager_mut())
@@ -790,6 +784,16 @@ impl super::Editor {
             vs.active_group_tab = Some(group_leaf);
             vs.focused_group_leaf = Some(inner_leaf);
         }
+
+        // A group tab is an explicit focus commitment even when its host leaf
+        // was already active. In particular, switching from a live terminal
+        // dock target must not leave Terminal key routing attached to the
+        // newly visible group, and a same-leaf File Explorer context must not
+        // survive the tab selection.
+        if self.active_window().key_context == crate::input::keybindings::KeyContext::FileExplorer {
+            self.active_window_mut().key_context = crate::input::keybindings::KeyContext::Normal;
+        }
+        self.sync_terminal_mode_to_active_buffer();
     }
 
     /// Look up the ratio of a split container that lives inside one of the

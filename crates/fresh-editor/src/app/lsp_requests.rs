@@ -2249,6 +2249,7 @@ impl Editor {
         &mut self,
         request_id: u64,
         locations: Vec<lsp_types::Location>,
+        error: Option<String>,
     ) -> AnyhowResult<()> {
         tracing::info!(
             "handle_references_response: received {} locations for request_id={}",
@@ -2263,10 +2264,6 @@ impl Editor {
         }
 
         self.active_window_mut().pending_references_request = None;
-        if locations.is_empty() {
-            self.set_status_message(t!("lsp.no_references").to_string());
-            return Ok(());
-        }
 
         // Convert locations to hook args format. Each `loc.uri` is a
         // wire-side URI from the LSP, so wrap it in [`LspUri`] and run
@@ -2301,9 +2298,15 @@ impl Editor {
 
         let count = lsp_locations.len();
         let symbol = std::mem::take(&mut self.active_window_mut().pending_references_symbol);
-        self.set_status_message(
-            t!("lsp.found_references", count = count, symbol = &symbol).to_string(),
-        );
+        match &error {
+            Some(error) => {
+                self.set_status_message(format!("Find references failed for '{symbol}': {error}"))
+            }
+            None if count == 0 => self.set_status_message(t!("lsp.no_references").to_string()),
+            None => self.set_status_message(
+                t!("lsp.found_references", count = count, symbol = &symbol).to_string(),
+            ),
+        }
 
         // Fire the lsp_references hook so plugins can display the results
         self.plugin_manager.read().unwrap().run_hook(
@@ -2311,6 +2314,7 @@ impl Editor {
             crate::services::plugins::hooks::HookArgs::LspReferences {
                 symbol: symbol.clone(),
                 locations: lsp_locations,
+                error,
             },
         );
 
@@ -2328,6 +2332,7 @@ impl Editor {
         &mut self,
         request_id: u64,
         locations: Vec<lsp_types::Location>,
+        error: Option<String>,
     ) -> AnyhowResult<()> {
         tracing::info!(
             "handle_implementation_response: received {} locations for request_id={}",
@@ -2342,10 +2347,6 @@ impl Editor {
         }
 
         self.active_window_mut().pending_implementation_request = None;
-        if locations.is_empty() {
-            self.set_status_message(t!("lsp.no_implementation").to_string());
-            return Ok(());
-        }
 
         // Convert locations to hook args format. Each `loc.uri` is a
         // wire-side URI from the LSP, so wrap it in [`LspUri`] and run
@@ -2375,9 +2376,15 @@ impl Editor {
 
         let count = lsp_locations.len();
         let symbol = std::mem::take(&mut self.active_window_mut().pending_implementation_symbol);
-        self.set_status_message(
-            t!("lsp.found_implementations", count = count, symbol = &symbol).to_string(),
-        );
+        match &error {
+            Some(error) => self.set_status_message(format!(
+                "Find implementations failed for '{symbol}': {error}"
+            )),
+            None if count == 0 => self.set_status_message(t!("lsp.no_implementation").to_string()),
+            None => self.set_status_message(
+                t!("lsp.found_implementations", count = count, symbol = &symbol).to_string(),
+            ),
+        }
 
         // Fire the lsp_implementation hook so plugins can display the results
         self.plugin_manager.read().unwrap().run_hook(
@@ -2385,6 +2392,7 @@ impl Editor {
             crate::services::plugins::hooks::HookArgs::LspImplementation {
                 symbol: symbol.clone(),
                 locations: lsp_locations,
+                error,
             },
         );
 
