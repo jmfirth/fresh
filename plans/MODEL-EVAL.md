@@ -11,9 +11,10 @@ wave merely to collect cleaner model data.
   cross-layer diagnosis, product judgment, and independent review.
 - **GPT-5.6 Terra:** `xhigh`. Default substantial implementation engine when
   architecture and acceptance are bounded.
-- **GPT-5.6 Luna:** `xhigh`. Faster, less intelligent than Terra, but expected
-  to be capable on bounded lower-risk implementation and deterministic test
-  wiring.
+- **GPT-5.6 Luna:** `xhigh` only as a targeted experiment. The first two Fresh
+  trials showed unacceptable time-to-accepted-change even on deterministic test
+  infrastructure; require a much smaller mechanical task and an early progress
+  budget before another attempt.
 - **Luna Ultra:** targeted experiment, not the default. Use on real bounded
   work where independent Sol review already exists or is mandatory.
 
@@ -124,7 +125,8 @@ is the chart's benchmark cost, not a claim about the cost of one Fresh task.
   and exactly asserting the active integration-crate/module path. This raised
   the task to three rework attempts and reinforces that isolated authored tests
   and independent source review do not replace composition gates.
-- This remains a targeted Ultra experiment. Luna `xhigh` remains the default.
+- This remains a targeted Ultra experiment. Luna `xhigh` is no longer a default
+  after the subsequent #R3YQ trial repeated the same latency pattern.
 
 ## Evaluation rule
 

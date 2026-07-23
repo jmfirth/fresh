@@ -72,11 +72,11 @@ is expected to change:
 - **Terra:** dispatch at `xhigh`. It is the default substantial implementation
   engine once the architecture and acceptance contract are bounded. Give it an
   independent Sol review when a change crosses subsystem boundaries.
-- **Luna:** dispatch at `xhigh`. Luna is faster and less capable than Terra but
-  expected to be more than capable for bounded, lower-risk implementation,
-  mechanical migrations, and deterministic test wiring. Begin with a controlled
-  trial whose expected outcome and validation are unambiguous; expand its role
-  from evidence, not benchmarks.
+- **Luna:** `xhigh` is experimental, not a default implementation route. Two
+  controlled Fresh trials spent 181k-415k tokens with poor time-to-accepted
+  change. Use it only for a much smaller mechanical task with an explicit early
+  progress budget; never place overnight critical-path work on Luna until new
+  evidence reverses that result.
 
 Do not compensate for a vague brief by raising reasoning effort. Improve the
 task boundary and empirical proof first. Record model, effort context in the
