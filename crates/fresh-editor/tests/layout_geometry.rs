@@ -367,6 +367,237 @@ fn open_terminal_in_dock_reuses_the_existing_singleton_leaf() {
 }
 
 #[test]
+fn dock_collapse_returns_to_mru_after_split_creation_and_navigation_actions() {
+    let mut harness = EditorTestHarness::new(120, 35).unwrap();
+    harness.editor_mut().split_pane_vertical();
+    let split_b = harness.editor().split_manager_for_tests().active_split();
+
+    harness.api_mut().dispatch(Action::OpenTerminalInDock);
+    if harness.editor().split_manager_for_tests().active_split() == split_b {
+        eprintln!("Skipping dock MRU test: terminal unavailable");
+        return;
+    }
+    harness.api_mut().dispatch(Action::ToggleUtilityDock);
+    assert_eq!(
+        harness.editor().split_manager_for_tests().active_split(),
+        split_b,
+        "a newly created split must participate in the shared focus history"
+    );
+
+    harness.api_mut().dispatch(Action::PrevSplit);
+    let split_a = harness.editor().split_manager_for_tests().active_split();
+    assert_ne!(split_a, split_b);
+    harness.api_mut().dispatch(Action::ToggleUtilityDock);
+    harness.api_mut().dispatch(Action::ToggleUtilityDock);
+    assert_eq!(
+        harness.editor().split_manager_for_tests().active_split(),
+        split_a,
+        "PrevSplit must update the same MRU used by focused dock collapse"
+    );
+
+    harness.api_mut().dispatch(Action::NextSplit);
+    assert_eq!(
+        harness.editor().split_manager_for_tests().active_split(),
+        split_b
+    );
+    harness.api_mut().dispatch(Action::ToggleUtilityDock);
+    harness.api_mut().dispatch(Action::ToggleUtilityDock);
+    assert_eq!(
+        harness.editor().split_manager_for_tests().active_split(),
+        split_b,
+        "NextSplit must update the same MRU used by focused dock collapse"
+    );
+}
+
+fn create_plugin_utility(harness: &mut EditorTestHarness, name: &str, panel_id: &str) {
+    use fresh_core::api::PluginCommand;
+
+    harness
+        .editor_mut()
+        .handle_plugin_command(PluginCommand::CreateVirtualBufferInSplit {
+            name: name.into(),
+            mode: "utility-test".into(),
+            read_only: true,
+            entries: Vec::new(),
+            ratio: 0.7,
+            direction: Some("horizontal".into()),
+            panel_id: Some(panel_id.into()),
+            show_line_numbers: false,
+            show_cursors: false,
+            editing_disabled: true,
+            line_wrap: Some(false),
+            before: false,
+            role: Some("utility_dock".into()),
+            scrollable: Some(true),
+            request_id: None,
+        })
+        .unwrap();
+}
+
+#[test]
+fn explicit_plugin_utility_role_reveals_existing_collapsed_dock() {
+    use fresh::view::split::SplitRole;
+
+    let mut harness = EditorTestHarness::new(120, 35).unwrap();
+    harness.api_mut().dispatch(Action::OpenTerminalInDock);
+    let Some(dock_leaf) = harness
+        .editor()
+        .split_manager_for_tests()
+        .find_leaf_by_role(SplitRole::UtilityDock)
+    else {
+        eprintln!("Skipping plugin dock reveal test: terminal unavailable");
+        return;
+    };
+    harness.api_mut().dispatch(Action::ToggleUtilityDock);
+    assert!(!harness.editor().active_window().bottom_panel.desired_open());
+
+    create_plugin_utility(&mut harness, "*existing-utility*", "existing-utility");
+    harness.render().unwrap();
+
+    assert!(harness.editor().active_window().bottom_panel.desired_open());
+    assert_eq!(
+        harness.editor().split_manager_for_tests().active_split(),
+        dock_leaf
+    );
+    assert!(harness
+        .editor()
+        .get_split_areas()
+        .iter()
+        .any(|(leaf, _, _, _, _, _)| *leaf == dock_leaf));
+}
+
+#[test]
+fn explicit_plugin_utility_role_reveals_when_creating_the_first_dock_leaf() {
+    use fresh::view::split::{SplitRole, UtilityDockSide};
+
+    let mut harness = EditorTestHarness::new(120, 35).unwrap();
+    harness
+        .editor_mut()
+        .set_bottom_panel_desired_open_for_tests(false);
+    assert!(harness
+        .editor()
+        .split_manager_for_tests()
+        .find_leaf_by_role(SplitRole::UtilityDock)
+        .is_none());
+
+    create_plugin_utility(&mut harness, "*first-utility*", "first-utility");
+    harness.render().unwrap();
+
+    let manager = harness.editor().split_manager_for_tests();
+    let dock_leaf = manager
+        .find_leaf_by_role(SplitRole::UtilityDock)
+        .expect("explicit utility role creates the singleton dock leaf");
+    let parent = manager.parent_container_of(dock_leaf).unwrap();
+    assert_eq!(
+        manager.utility_dock_side(parent),
+        Some(UtilityDockSide::Second)
+    );
+    assert!(harness.editor().active_window().bottom_panel.desired_open());
+    assert_eq!(manager.active_split(), dock_leaf);
+}
+
+#[test]
+fn utility_dock_rejects_maximize_and_remains_coherent_across_collapse_reveal() {
+    use fresh::view::split::SplitRole;
+
+    let mut harness = EditorTestHarness::new(120, 35).unwrap();
+    create_plugin_utility(&mut harness, "*maximize-utility*", "maximize-utility");
+    let dock_leaf = harness
+        .editor()
+        .split_manager_for_tests()
+        .find_leaf_by_role(SplitRole::UtilityDock)
+        .unwrap();
+
+    harness.api_mut().dispatch(Action::ToggleMaximizeSplit);
+    assert!(!harness.editor().split_manager_for_tests().is_maximized());
+    assert_eq!(
+        harness.editor().split_manager_for_tests().active_split(),
+        dock_leaf
+    );
+
+    harness.api_mut().dispatch(Action::ToggleUtilityDock);
+    assert_ne!(
+        harness.editor().split_manager_for_tests().active_split(),
+        dock_leaf
+    );
+    harness.api_mut().dispatch(Action::ToggleUtilityDock);
+    assert_eq!(
+        harness.editor().split_manager_for_tests().active_split(),
+        dock_leaf
+    );
+    assert!(!harness.editor().split_manager_for_tests().is_maximized());
+}
+
+#[test]
+fn dock_mouse_and_keyboard_resize_update_persisted_row_preference() {
+    use fresh::view::split::{SplitRole, UtilityDockSide};
+
+    let mut harness = EditorTestHarness::new(120, 35).unwrap();
+    create_plugin_utility(&mut harness, "*resize-utility*", "resize-utility");
+    harness.render().unwrap();
+    let dock_leaf = harness
+        .editor()
+        .split_manager_for_tests()
+        .find_leaf_by_role(SplitRole::UtilityDock)
+        .unwrap();
+    let dock_container = harness
+        .editor()
+        .split_manager_for_tests()
+        .parent_container_of(dock_leaf)
+        .unwrap();
+    assert_eq!(
+        harness
+            .editor()
+            .split_manager_for_tests()
+            .utility_dock_side(dock_container),
+        Some(UtilityDockSide::Second)
+    );
+    let (_, _, sep_x, sep_y, _) = harness
+        .editor()
+        .get_separator_areas()
+        .iter()
+        .copied()
+        .find(|(container, direction, _, _, _)| {
+            *container == dock_container && *direction == SplitDirection::Horizontal
+        })
+        .expect("visible dock publishes its separator");
+    let before_mouse = harness
+        .editor()
+        .active_window()
+        .bottom_panel
+        .preferred_height_rows();
+    harness
+        .mouse_drag(sep_x, sep_y, sep_x, sep_y.saturating_sub(2))
+        .unwrap();
+    harness.render().unwrap();
+    let after_mouse = harness
+        .editor()
+        .active_window()
+        .bottom_panel
+        .preferred_height_rows();
+    assert_eq!(after_mouse, before_mouse + 2);
+
+    harness.api_mut().dispatch(Action::IncreaseSplitSize);
+    let after_keyboard = harness
+        .editor()
+        .active_window()
+        .bottom_panel
+        .preferred_height_rows();
+    assert!(after_keyboard > after_mouse);
+
+    let workspace = harness.editor().capture_workspace();
+    let json = serde_json::to_string(&workspace).unwrap();
+    let restored: fresh::workspace::Workspace = serde_json::from_str(&json).unwrap();
+    assert_eq!(
+        restored
+            .bottom_panel
+            .expect("workspace persists bottom-panel presentation")
+            .preferred_height_rows,
+        after_keyboard
+    );
+}
+
+#[test]
 fn plugin_topology_commands_relayout_existing_and_new_terminal_splits() {
     use fresh_core::api::PluginCommand;
 

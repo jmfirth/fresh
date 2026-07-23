@@ -2026,6 +2026,18 @@ impl Editor {
             .expect("active window must have a populated split layout")
     }
 
+    /// Test-only setup for persisted bottom-panel intent. This lets
+    /// integration tests cover a closed workspace before any utility leaf has
+    /// been materialized.
+    #[doc(hidden)]
+    pub fn set_bottom_panel_desired_open_for_tests(&mut self, desired_open: bool) {
+        if desired_open {
+            self.active_window_mut().bottom_panel.reveal();
+        } else {
+            self.active_window_mut().bottom_panel.collapse();
+        }
+    }
+
     /// Test-only accessor for a leaf's `SplitViewState`, so tab-list
     /// regression tests can verify which buffers are open in a given
     /// pane (the dock should only contain the buffer the user

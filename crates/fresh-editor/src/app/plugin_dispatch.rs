@@ -2068,8 +2068,11 @@ impl Editor {
             tracing::error!("Failed to set virtual buffer content (dock route): {}", e);
             return;
         }
-        // Swap the dock leaf's active buffer to the new one and add it as a tab.
-        self.split_manager_mut().set_active_split(dock_leaf);
+        // An explicit utility role is also an explicit reveal/focus request.
+        // Keep the leaf alive while collapsed, then route focus through the
+        // Editor authority so terminal mode and plugin-facing activation stay
+        // coherent.
+        self.active_window_mut().bottom_panel.reveal();
         self.active_window_mut()
             .set_pane_buffer(dock_leaf, buffer_id);
         // Drop the phantom tab from the source split.
@@ -2084,6 +2087,11 @@ impl Editor {
                 source_view_state.remove_buffer(buffer_id);
             }
         }
+        // Role-bearing plugin commands select their singleton utility even
+        // when the buffer is a non-scrollable fixed panel (which the generic
+        // pointer-focus policy intentionally declines to focus).
+        self.split_manager_mut().set_active_split(dock_leaf);
+        self.focus_split(dock_leaf, buffer_id);
         if let Some(req_id) = request_id {
             let result = fresh_core::api::VirtualBufferResult {
                 buffer_id: buffer_id.0 as u64,
@@ -3273,27 +3281,33 @@ impl Editor {
 
         // Path 2 — Idempotent panel update: if this panel_id already maps to a
         // live buffer, refresh its content and re-focus it.
-        if let Some(pid) = panel_id.as_deref() {
-            let maybe_existing = self.panel_ids().get(pid).copied();
-            if let Some(existing_id) = maybe_existing {
-                let buffer_alive = self
-                    .windows
-                    .get(&self.active_window)
-                    .map(|w| w.buffers.contains_key(&existing_id))
-                    .unwrap_or(false);
-                if buffer_alive {
-                    return self.update_existing_vbuf_panel(existing_id, entries, request_id, pid);
+        if split_role.is_none() {
+            if let Some(pid) = panel_id.as_deref() {
+                let maybe_existing = self.panel_ids().get(pid).copied();
+                if let Some(existing_id) = maybe_existing {
+                    let buffer_alive = self
+                        .windows
+                        .get(&self.active_window)
+                        .map(|w| w.buffers.contains_key(&existing_id))
+                        .unwrap_or(false);
+                    if buffer_alive {
+                        return self.update_existing_vbuf_panel(
+                            existing_id,
+                            entries,
+                            request_id,
+                            pid,
+                        );
+                    }
+                    // Buffer no longer exists — remove the stale entry and fall through.
+                    tracing::warn!(
+                        "Removing stale panel_id '{}' pointing to non-existent buffer {:?}",
+                        pid,
+                        existing_id
+                    );
+                    self.panel_ids_mut().remove(pid);
                 }
-                // Buffer no longer exists — remove the stale entry and fall through.
-                tracing::warn!(
-                    "Removing stale panel_id '{}' pointing to non-existent buffer {:?}",
-                    pid,
-                    existing_id
-                );
-                self.panel_ids_mut().remove(pid);
             }
         }
-
         // Path 3 — Fresh split creation.
         //
         // Capture the source split before creating the buffer —
@@ -3389,8 +3403,6 @@ impl Editor {
                     .expect("active window must have a populated split layout")
                     .insert(new_split_id, view_state);
 
-                self.split_manager_mut().set_active_split(new_split_id);
-
                 // Tag the new leaf with the requested role so the next
                 // utility-dock open lands here. Clear any stale role first
                 // to maintain the one-leaf-per-role invariant.
@@ -3403,6 +3415,11 @@ impl Editor {
                         new_split_id,
                         target_role
                     );
+                }
+
+                if split_role == Some(crate::view::split::SplitRole::UtilityDock) {
+                    self.active_window_mut().bottom_panel.reveal();
+                    self.focus_split(new_split_id, buffer_id);
                 }
 
                 tracing::info!(

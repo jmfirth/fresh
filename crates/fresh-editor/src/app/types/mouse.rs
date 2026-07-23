@@ -36,6 +36,9 @@ pub struct MouseState {
     pub drag_start_position: Option<(u16, u16)>,
     /// Initial split ratio when starting to drag a separator
     pub drag_start_ratio: Option<f32>,
+    /// Visible utility-dock rows when a dock separator drag began. Dock
+    /// separators resize persisted row intent instead of the backing ratio.
+    pub drag_start_bottom_panel_rows: Option<u16>,
     /// Whether we're currently dragging the file explorer border
     pub dragging_file_explorer: bool,
     /// File explorer width at the moment the drag started. Drag

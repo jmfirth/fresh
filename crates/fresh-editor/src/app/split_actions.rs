@@ -334,6 +334,40 @@ impl Editor {
             .expect("active window must have a populated split layout")
             .parent_container_of(active_split)
         {
+            let dock_side = self
+                .windows
+                .get(&self.active_window)
+                .and_then(|w| w.buffers.splits())
+                .map(|(mgr, _)| mgr)
+                .expect("active window must have a populated split layout")
+                .utility_dock_side(container);
+            if dock_side.is_some() {
+                use crate::view::split::SplitRole;
+
+                let active_is_dock =
+                    self.split_manager().leaf_role(active_split) == Some(SplitRole::UtilityDock);
+                let step = (f32::from(self.terminal_height) * delta.abs())
+                    .round()
+                    .max(1.0) as i32;
+                let signed_step = if delta.is_sign_positive() {
+                    step
+                } else {
+                    -step
+                };
+                let dock_delta = if active_is_dock {
+                    signed_step
+                } else {
+                    -signed_step
+                };
+                self.active_window_mut()
+                    .adjust_bottom_panel_preferred_height_rows(dock_delta);
+
+                let percent = (delta * 100.0) as i32;
+                self.set_status_message(t!("split.size_adjusted", percent = percent).to_string());
+                self.relayout();
+                return;
+            }
+
             self.windows
                 .get_mut(&self.active_window)
                 .and_then(|w| w.split_manager_mut())

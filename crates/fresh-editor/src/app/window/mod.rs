@@ -2735,6 +2735,19 @@ impl Window {
         self.bottom_panel_layout_for_workbench(shell_layout.workbench)
     }
 
+    /// Single write authority for the bottom panel's persisted size intent.
+    /// Effective layout may clamp this value for the current terminal, but
+    /// resizing a larger window restores the user's requested height.
+    pub(crate) fn set_bottom_panel_preferred_height_rows(&mut self, rows: u16) {
+        self.bottom_panel.set_preferred_height_rows(rows);
+    }
+
+    pub(crate) fn adjust_bottom_panel_preferred_height_rows(&mut self, delta: i32) {
+        let current = i32::from(self.bottom_panel.preferred_height_rows());
+        let next = current.saturating_add(delta).clamp(1, i32::from(u16::MAX)) as u16;
+        self.set_bottom_panel_preferred_height_rows(next);
+    }
+
     pub(crate) fn bottom_panel_layout_for_workbench(
         &self,
         workbench: ratatui::layout::Rect,

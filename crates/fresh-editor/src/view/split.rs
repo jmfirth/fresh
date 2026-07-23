@@ -90,6 +90,15 @@ pub enum UtilityDockPresentation {
     Hidden,
 }
 
+/// Which child of a horizontal container is occupied entirely by the utility
+/// dock. Resize policy uses this to translate screen-space movement into the
+/// dock's persisted row preference without coupling callers to tree internals.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UtilityDockSide {
+    First,
+    Second,
+}
+
 /// A node in the split tree
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum SplitNode {
@@ -1413,7 +1422,7 @@ impl SplitManager {
 
         if let Ok(new_split_id) = &result {
             // Set the new split as active
-            self.active_split = *new_split_id;
+            let _ = self.set_active_split(*new_split_id);
         }
         result
     }
@@ -1437,7 +1446,7 @@ impl SplitManager {
         let result =
             self.replace_split_with_split(root_id, direction, new_buffer_id, ratio, before);
         if let Ok(new_split_id) = &result {
-            self.active_split = *new_split_id;
+            let _ = self.set_active_split(*new_split_id);
         }
         result
     }
@@ -1531,7 +1540,7 @@ impl SplitManager {
             if self.active_split == split_id {
                 let leaf_ids = self.root.leaf_split_ids();
                 if let Some(&first_leaf) = leaf_ids.first() {
-                    self.active_split = first_leaf;
+                    let _ = self.set_active_split(first_leaf);
                 }
             }
         }
@@ -1615,6 +1624,24 @@ impl SplitManager {
     /// Find the parent container of a leaf
     pub fn parent_container_of(&self, leaf_id: LeafId) -> Option<ContainerId> {
         self.root.parent_container_of(leaf_id.into())
+    }
+
+    /// Return the utility-dock side for a horizontal container, if exactly
+    /// one of its children consists solely of utility-dock leaves.
+    pub fn utility_dock_side(&self, container_id: ContainerId) -> Option<UtilityDockSide> {
+        match self.root.find(container_id.into()) {
+            Some(SplitNode::Split {
+                direction: SplitDirection::Horizontal,
+                first,
+                second,
+                ..
+            }) => match (first.is_only_utility_dock(), second.is_only_utility_dock()) {
+                (true, false) => Some(UtilityDockSide::First),
+                (false, true) => Some(UtilityDockSide::Second),
+                _ => None,
+            },
+            _ => None,
+        }
     }
 
     /// Get all visible buffer views with their rectangles
@@ -1803,7 +1830,7 @@ impl SplitManager {
         let leaf_ids = self.root.leaf_split_ids();
         if let Some(pos) = leaf_ids.iter().position(|id| *id == self.active_split) {
             let next_pos = (pos + 1) % leaf_ids.len();
-            self.active_split = leaf_ids[next_pos];
+            let _ = self.set_active_split(leaf_ids[next_pos]);
         }
     }
 
@@ -1814,7 +1841,7 @@ impl SplitManager {
         let leaf_ids = self.root.leaf_split_ids();
         if let Some(pos) = leaf_ids.iter().position(|id| *id == self.active_split) {
             let prev_pos = if pos == 0 { leaf_ids.len() } else { pos } - 1;
-            self.active_split = leaf_ids[prev_pos];
+            let _ = self.set_active_split(leaf_ids[prev_pos]);
         }
     }
 
@@ -1858,6 +1885,10 @@ impl SplitManager {
         // Can't maximize if already maximized
         if self.maximized_split.is_some() {
             return Err("A split is already maximized".to_string());
+        }
+
+        if self.leaf_role(self.active_split) == Some(SplitRole::UtilityDock) {
+            return Err("Cannot maximize the utility dock".to_string());
         }
 
         // Maximize the active split
@@ -1916,6 +1947,9 @@ impl SplitManager {
             }
             if self.root.find(target.into()).is_none() {
                 return Err("Cannot maximize: split not found".to_string());
+            }
+            if self.leaf_role(target) == Some(SplitRole::UtilityDock) {
+                return Err("Cannot maximize the utility dock".to_string());
             }
             self.maximized_split = Some(target.into());
             Ok(true)
@@ -2371,6 +2405,20 @@ mod tests {
             }),
             Some(second)
         );
+    }
+
+    #[test]
+    fn utility_dock_cannot_be_maximized_by_keyboard_or_mouse_policy() {
+        let mut manager = SplitManager::new(BufferId(0));
+        let dock = manager
+            .split_root_positioned(SplitDirection::Horizontal, BufferId(1), 0.7, false)
+            .expect("dock leaf");
+        manager.set_leaf_role(dock, Some(SplitRole::UtilityDock));
+
+        assert!(manager.maximize_split().is_err());
+        assert!(manager.toggle_maximize_for(dock).is_err());
+        assert!(!manager.is_maximized());
+        assert_eq!(manager.active_split(), dock);
     }
 
     /// Regression test: opening the Utility Dock when a vertical split

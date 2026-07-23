@@ -2494,9 +2494,16 @@ impl Editor {
                 }
             };
             if is_on_separator {
+                let dock_rows = (*direction == SplitDirection::Horizontal
+                    && self.split_manager().utility_dock_side(*split_id).is_some())
+                .then(|| self.active_window().bottom_panel_layout().panel_rows)
+                .flatten();
                 self.active_window_mut().mouse_state.dragging_separator =
                     Some((*split_id, *direction));
                 self.active_window_mut().mouse_state.drag_start_position = Some((col, row));
+                self.active_window_mut()
+                    .mouse_state
+                    .drag_start_bottom_panel_rows = dock_rows;
                 let ratio = self
                     .split_manager_mut()
                     .get_ratio((*split_id).into())
@@ -3242,6 +3249,29 @@ impl Editor {
         else {
             return Ok(());
         };
+        let dock_resize = self.split_manager().utility_dock_side(split_id).zip(
+            self.active_window()
+                .mouse_state
+                .drag_start_bottom_panel_rows,
+        );
+        if direction == SplitDirection::Horizontal {
+            if let Some((side, start_rows)) = dock_resize {
+                use crate::view::split::UtilityDockSide;
+
+                let screen_delta = i32::from(row) - i32::from(start_row);
+                let dock_delta = match side {
+                    UtilityDockSide::First => screen_delta,
+                    UtilityDockSide::Second => -screen_delta,
+                };
+                let next = i32::from(start_rows)
+                    .saturating_add(dock_delta)
+                    .clamp(1, i32::from(u16::MAX)) as u16;
+                self.active_window_mut()
+                    .set_bottom_panel_preferred_height_rows(next);
+                self.relayout();
+                return Ok(());
+            }
+        }
         let Some(start_ratio) = self.active_window_mut().mouse_state.drag_start_ratio else {
             return Ok(());
         };
@@ -4291,6 +4321,7 @@ impl Editor {
         ms.dragging_separator = None;
         ms.drag_start_position = None;
         ms.drag_start_ratio = None;
+        ms.drag_start_bottom_panel_rows = None;
         ms.dragging_file_explorer = false;
         ms.drag_start_explorer_width = None;
         ms.dragging_text_selection = false;
