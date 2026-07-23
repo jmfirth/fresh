@@ -1008,6 +1008,34 @@ mod tests {
         settings
     }
 
+    fn expected_default_snapshot_path(snapshot_name: &str) -> String {
+        let test_module = module_path!();
+        let producer_module = test_module
+            .strip_suffix("::tests")
+            .expect("unit tests must be nested directly beneath visual_testing");
+        let integration_crate = producer_module
+            .strip_suffix("::common::visual_testing")
+            .expect("visual_testing must retain its shared integration-test module path");
+        assert!(
+            !integration_crate.is_empty() && !integration_crate.contains("::"),
+            "expected one integration-test crate before common::visual_testing"
+        );
+
+        let source_dir = Path::new(file!())
+            .parent()
+            .expect("visual testing source file must have a parent");
+        let workspace_root = insta_workspace_root();
+        let relative_source_dir = source_dir
+            .strip_prefix(workspace_root)
+            .unwrap_or(source_dir);
+        let filename = format!(
+            "{}__{}.snap",
+            producer_module.replace("::", "__"),
+            snapshot_name.replace(&['/', '\\'][..], "__")
+        );
+        path_for_manifest(&relative_source_dir.join("snapshots").join(filename))
+    }
+
     #[test]
     fn review_manifest_serialization_is_exact_and_ordered() {
         let manifest = ReviewManifest::from_flow(
@@ -1020,9 +1048,7 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(
-            manifest.to_json().unwrap(),
-            r##"{
+        let expected = r##"{
   "schema_version": 1,
   "flow_name": "Desktop Shell",
   "category": "Shell",
@@ -1064,7 +1090,7 @@ mod tests {
         },
         "svg": "docs/visual-regression/screenshots/Desktop_Shell_01_editor_focused.svg",
         "snapshot": "Desktop Shell__editor_focused",
-        "snapshot_path": "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Desktop Shell__editor_focused.snap",
+        "snapshot_path": "__EDITOR_SNAPSHOT_PATH__",
         "snapshot_settings": {
           "snapshot_path": "snapshots",
           "prepend_module_to_snapshot": true,
@@ -1080,7 +1106,7 @@ mod tests {
         },
         "svg": "docs/visual-regression/screenshots/Desktop_Shell_02_panel_focused.svg",
         "snapshot": "Desktop Shell__panel_focused",
-        "snapshot_path": "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Desktop Shell__panel_focused.snap",
+        "snapshot_path": "__PANEL_SNAPSHOT_PATH__",
         "snapshot_settings": {
           "snapshot_path": "snapshots",
           "prepend_module_to_snapshot": true,
@@ -1090,7 +1116,15 @@ mod tests {
     ]
   }
 }"##
+        .replace(
+            "__EDITOR_SNAPSHOT_PATH__",
+            &expected_default_snapshot_path("Desktop Shell__editor_focused"),
+        )
+        .replace(
+            "__PANEL_SNAPSHOT_PATH__",
+            &expected_default_snapshot_path("Desktop Shell__panel_focused"),
         );
+        assert_eq!(manifest.to_json().unwrap(), expected);
     }
 
     #[test]
@@ -1134,7 +1168,7 @@ mod tests {
         );
         assert_eq!(
             manifest.artifacts.steps[1].snapshot_path,
-            "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Desktop Shell__panel_focused.snap"
+            expected_default_snapshot_path("Desktop Shell__panel_focused")
         );
         assert_eq!(
             manifest.artifacts.steps[1].snapshot_settings,
