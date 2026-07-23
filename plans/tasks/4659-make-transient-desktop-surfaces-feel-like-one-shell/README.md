@@ -34,6 +34,7 @@ touches:
 - web-ui/js/50-palette.js
 - web-ui/js/65-widgets.js
 - crates/fresh-editor/tests/scene_parity.rs
+- crates/fresh-editor/tests/e2e/terminal.rs
 opened: 2026-07-23
 started: 2026-07-23T15:29:05.056358-04:00
 active_form: Unifying transient desktop surfaces
@@ -149,3 +150,44 @@ Validation:
 The task remains active for independent source review and the requested visual
 rubric/review pack. No final SVG artifact pack was generated or published in
 this wave. No Tier-C boundary was crossed.
+
+## Source rework after review (2026-07-23)
+
+Correction candidate: `0f539345c3fbf5300a91d17192ca6678cfebd357`
+
+The first review correctly found that an overlay-marked structured file picker
+was reaching generic overlay suggestion scrolling before `FileOpenState`, and
+that early terminal mouse forwarding recognized only Quick Open. The correction
+keeps the shared overlay geometry while fixing the owning input boundary:
+
+- FileOpenState receives wheel events over its cached browser rectangle before
+  generic prompt suggestion scrolling. The public wheel test now proves the
+  visible file window advances and returns to its first row.
+- The existing `overlay_prompt_active` predicate now gates outside-card routing
+  and alternate-screen terminal mouse forwarding for all overlay prompts.
+  A public terminal E2E places a mouse-reporting alternate-screen terminal
+  under Open File, proves outside input is swallowed, then selects and opens a
+  visible picker row through the real mouse/action flow.
+- The structured browser no longer registers itself as a generic suggestions
+  popup, so its own file-row click handler remains reachable. Its command-band
+  offset is now applied consistently to navigation, header, list, and scrollbar
+  rectangles; this also restores the visible navigation rows.
+
+Rework validation:
+
+- `cargo fmt -- --check`
+- `cargo check --all-targets`
+- all 24 `e2e::file_browser` tests
+- `e2e::terminal::file_picker_click_beats_mouse_capturing_terminal`
+- `e2e::prompt::desktop_file_picker_is_centered_modal_at_canonical_sizes`
+- `scene_parity --features web` (8 passed)
+- `layout_geometry` (63 passed)
+- `cargo check -p fresh-editor --features web`
+- `web-ui/test/run.sh`: 171 passed; only unrelated #E070 terminal-area
+  assertions remained (two Ctrl+Space, Alt-drag selection, and the known
+  Ctrl-hover/path-link flake in this run). All picker/popup/menu assertions
+  passed.
+- `planner check`
+
+No visual evidence was generated. The task remains active pending source
+re-review before any review-pack work.
