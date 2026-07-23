@@ -81,3 +81,11 @@ source: manual
 model: gpt-5.6-sol high
 retries: 3
 notes: Accepted after independent source and visual review; final visual score 19/20 and combined-tree gates green.
+
+## 8YZW
+recorded: 2026-07-23
+outcome: success
+source: manual
+model: gpt-5.6-terra xhigh
+retries: 1
+notes: Production source accepted first pass; one proof-only correction; source PASS and visual PASS 19/20.

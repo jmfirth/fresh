@@ -208,3 +208,22 @@ samples.
   but frontier authorship did not replace adversarial review or direct visual
   inspection. Budget explicit source + visual critics for future shell slices;
   treat authored-test greenness as the start of acceptance, not its end.
+
+### #8YZW — terminal-first desktop bottom panel
+
+**Terra `xhigh` author — accepted after one proof-only review correction**
+
+- Result: role-aware UtilityDock presentation with a fixed cached action rail,
+  nondestructive collapse, exact PTY/pointer geometry, native-web action parity,
+  and a canonical plus pointer-driven visual pack. Independent visual review
+  passed at 19/20.
+- Independent source review found no production-code defect in the first source
+  commit. It did find five acceptance witnesses that were too weak or absent:
+  new-terminal identity across survival, editor-focused collapse, real PTY drag
+  agreement, boundary mouse forwarding, and browser action execution. Terra
+  added discriminating end-to-end proofs in one correction; final source review
+  passed.
+- Interpretation: the Terra-author/Sol-review route was materially more
+  efficient here than using Sol for both authorship and repeated correction.
+  The bounded architecture contract let Terra deliver coherent production code
+  on its first pass, while Sol added value at the proof perimeter.

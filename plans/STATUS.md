@@ -27,6 +27,14 @@
   permanent 9-dark/3-light review pack passed independent source review and a
   19/20 visual critique. The retained `editor.legacy_shell` escape hatch is
   temporary P4 scaffolding tracked for deletion by #3BDF.
-- Current critical path: #8YZW, the terminal-first desktop bottom panel. It can
-  now build on the accepted frame and existing `BottomPanelPresentation`
-  behavior without reopening shell composition.
+- Wave 5 closed: #8YZW turns the existing UtilityDock into the terminal-first
+  desktop bottom panel. Its one-row semantic tab header has a stable `+` / `▾`
+  action rail, nondestructive collapse, shared native/web geometry, exact PTY
+  resize and mouse translation, pointer-driven evidence, and editor-first
+  survival. Independent source review passed and visual review scored 19/20.
+- Current critical path: #QPSD, unifying utility selection and reveal policy in
+  the accepted panel without changing its terminal runtime or shell silhouette.
+- The full web browser suite exposed two baseline-identical terminal interaction
+  witness failures at both `6eaeadcdd` and the integrated panel tree. #E070 is a
+  P3 interaction-polish task to investigate and stabilize the owning timing/state
+  boundaries; the new bottom-panel DOM actions themselves pass.
