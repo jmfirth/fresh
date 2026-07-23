@@ -15,7 +15,11 @@
   file-explorer paint/pointer routing now consume authoritative rendered
   geometry. The canonical visual-review manifest path is typed, auditable,
   harness-neutral, and covered by combined-tree gates.
-- Current wave: build the canonical 120x35/80x24/60x16 desktop review fixture
-  and introduce behavior-only `BottomPanelPresentation` state around the
-  existing singleton `UtilityDock`. These independent fronts unblock the first
-  coherent desktop frame and terminal-first bottom panel respectively.
+- Wave 3 closed: the canonical 120x35/80x24/60x16 review fixture and
+  behavior-only `BottomPanelPresentation` state are integrated. Desired/effective
+  panel visibility, focus-safe survival collapse, singleton utility routing,
+  persisted row preference, and symmetric terminal focus transitions are
+  composition-tested together.
+- Current critical path: #ETV8, the first coherent visible desktop workbench
+  frame. Desktop is the default destination; any retained legacy shell is a
+  temporary P4-deletion escape hatch, not a permanent preset.
