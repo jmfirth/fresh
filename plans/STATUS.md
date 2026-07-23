@@ -11,5 +11,11 @@
   desktop tabs, a workbench-width bottom panel backed by the existing
   `UtilityDock` leaf, editor-first axis-aware auto-collapse, and explicit
   120x35/80x24/60x16 proof scenes.
-- Current foundation gate: route relayout/PTY sizing and semantic web-scene
-  export through `ShellLayout` before visible desktop-frame composition begins.
+- Wave 2 closed: relayout and PTY sizing, semantic web-scene export, and
+  file-explorer paint/pointer routing now consume authoritative rendered
+  geometry. The canonical visual-review manifest path is typed, auditable,
+  harness-neutral, and covered by combined-tree gates.
+- Current wave: build the canonical 120x35/80x24/60x16 desktop review fixture
+  and introduce behavior-only `BottomPanelPresentation` state around the
+  existing singleton `UtilityDock`. These independent fronts unblock the first
+  coherent desktop frame and terminal-first bottom panel respectively.
