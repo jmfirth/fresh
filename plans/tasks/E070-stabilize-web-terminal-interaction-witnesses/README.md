@@ -1,7 +1,7 @@
 ---
 id: E070
 title: Stabilize web terminal interaction witnesses
-status: active
+status: pending
 priority: P1
 complexity: medium
 tracks:
