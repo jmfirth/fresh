@@ -38,6 +38,10 @@ pub enum HoverTarget {
     TabName(crate::view::split::TabTarget, LeafId),
     /// Hovering over a tab close button (target, split_id)
     TabCloseButton(crate::view::split::TabTarget, LeafId),
+    /// Hovering over the bottom-panel `+` action.
+    BottomPanelNewTerminal,
+    /// Hovering over the bottom-panel presentation-collapse action.
+    BottomPanelCollapse,
     /// Hovering over a close split button (split_id)
     CloseSplitButton(LeafId),
     /// Hovering over a maximize/unmaximize split button (split_id)

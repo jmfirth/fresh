@@ -25,11 +25,14 @@ pub struct ShellLayoutSnapshot {
 /// Test-facing copy of one split's complete one-row tab/control geometry.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SplitTabGeometrySnapshot {
+    pub presentation: crate::view::ui::tabs::TabBarPresentation,
     pub bar: Rect,
     pub tabs: Vec<(Rect, Rect)>,
     pub left_scroll: Option<Rect>,
     pub right_scroll: Option<Rect>,
     pub new_tab: Option<Rect>,
+    pub new_terminal: Option<Rect>,
+    pub collapse_panel: Option<Rect>,
     pub maximize_split: Option<Rect>,
     pub close_split: Option<Rect>,
 }

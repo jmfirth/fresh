@@ -12,6 +12,9 @@ use fresh::input::keybindings::KeyContext;
 use fresh::model::event::SplitDirection;
 use fresh::test_api::Action;
 use fresh::view::prompt::PromptType;
+use fresh::view::split::SplitRole;
+use fresh::view::ui::tabs::TabBarPresentation;
+use ratatui::layout::Rect;
 use std::fs;
 use std::path::PathBuf;
 
@@ -47,6 +50,289 @@ fn open_terminal_or_skip(harness: &mut EditorTestHarness) -> bool {
         return false;
     }
     true
+}
+
+fn rects_intersect(left: Rect, right: Rect) -> bool {
+    left.width > 0
+        && left.height > 0
+        && right.width > 0
+        && right.height > 0
+        && left.x < right.right()
+        && left.right() > right.x
+        && left.y < right.bottom()
+        && left.bottom() > right.y
+}
+
+#[test]
+fn bottom_panel_header_actions_share_cached_geometry_and_collapse_is_nondestructive() {
+    let mut harness = EditorTestHarness::new(120, 35).unwrap();
+    harness.api_mut().dispatch(Action::OpenTerminalInDock);
+    let Some(dock_leaf) = harness
+        .editor()
+        .split_manager_for_tests()
+        .find_leaf_by_role(SplitRole::UtilityDock)
+    else {
+        eprintln!("Skipping bottom-panel header test: terminal unavailable");
+        return;
+    };
+    let first_buffer = harness
+        .editor()
+        .split_manager_for_tests()
+        .buffer_for_split(dock_leaf)
+        .expect("utility leaf has its initial terminal");
+    if harness
+        .editor()
+        .active_window()
+        .get_terminal_id(first_buffer)
+        .is_none()
+    {
+        eprintln!("Skipping bottom-panel header test: terminal unavailable");
+        return;
+    }
+    harness.render().unwrap();
+
+    let panel = harness
+        .editor()
+        .split_tab_geometry_for_tests()
+        .into_iter()
+        .find(|geometry| geometry.presentation == TabBarPresentation::BottomPanel)
+        .expect("the utility leaf must publish bottom-panel tab geometry");
+    let new_terminal = panel.new_terminal.expect("fixed panel + action");
+    let collapse = panel.collapse_panel.expect("fixed panel collapse action");
+    assert_eq!(
+        new_terminal,
+        Rect::new(panel.bar.right() - 4, panel.bar.y, 1, 1)
+    );
+    assert_eq!(
+        collapse,
+        Rect::new(panel.bar.right() - 2, panel.bar.y, 1, 1)
+    );
+    assert_eq!(
+        panel.new_tab, None,
+        "panel + is not the document new-tab menu"
+    );
+    assert_eq!(
+        panel.maximize_split, None,
+        "panel suppresses generic maximize"
+    );
+    assert_eq!(
+        panel.close_split, None,
+        "panel suppresses generic split close"
+    );
+    for (tab, close) in &panel.tabs {
+        assert!(!rects_intersect(*tab, new_terminal));
+        assert!(!rects_intersect(*close, new_terminal));
+        assert!(!rects_intersect(*tab, collapse));
+        assert!(!rects_intersect(*close, collapse));
+    }
+    assert!(!rects_intersect(new_terminal, collapse));
+
+    // The cached `+` rect must route to ordinary OpenTerminalInDock semantics:
+    // one existing singleton leaf gains a terminal tab rather than a new pane.
+    let next_terminal = harness.editor().terminal_manager().next_terminal_id().0;
+    harness.mouse_click(new_terminal.x, new_terminal.y).unwrap();
+    assert!(
+        harness.editor().terminal_manager().next_terminal_id().0 > next_terminal,
+        "panel + must create a real terminal through the existing command"
+    );
+    assert_eq!(
+        harness
+            .editor()
+            .split_manager_for_tests()
+            .find_leaf_by_role(SplitRole::UtilityDock),
+        Some(dock_leaf),
+        "panel + must retain the singleton utility leaf"
+    );
+
+    // Per-tab × is destructive, while the separate rail action is not. Close
+    // the original tab through its cached tab-close rect, then collapse the
+    // presentation and prove the remaining leaf/tab survives hidden.
+    let panel_after_new_terminal = harness
+        .editor()
+        .split_tab_geometry_for_tests()
+        .into_iter()
+        .find(|geometry| geometry.presentation == TabBarPresentation::BottomPanel)
+        .expect("bottom panel remains rendered after adding a terminal");
+    let close_original = panel_after_new_terminal
+        .tabs
+        .iter()
+        .find_map(|(_, close)| (close.width > 0).then_some(*close))
+        .expect("terminal tab exposes its destructive close cell");
+    harness
+        .mouse_click(close_original.x, close_original.y)
+        .unwrap();
+    assert!(
+        !harness
+            .editor()
+            .split_view_state_for_tests(dock_leaf)
+            .expect("utility leaf survives a tab close")
+            .has_buffer(first_buffer),
+        "per-tab × must close the selected terminal tab"
+    );
+
+    let collapse = harness
+        .editor()
+        .split_tab_geometry_for_tests()
+        .into_iter()
+        .find(|geometry| geometry.presentation == TabBarPresentation::BottomPanel)
+        .and_then(|geometry| geometry.collapse_panel)
+        .expect("remaining panel header retains its collapse action");
+    let retained_buffer = harness
+        .editor()
+        .split_manager_for_tests()
+        .buffer_for_split(dock_leaf)
+        .expect("closing one tab leaves the newer terminal selected");
+    harness.mouse_click(collapse.x, collapse.y).unwrap();
+    assert!(
+        harness
+            .editor()
+            .get_split_areas()
+            .iter()
+            .all(|(leaf, _, _, _, _, _)| *leaf != dock_leaf),
+        "collapse must remove only presented geometry"
+    );
+    assert_eq!(
+        harness
+            .editor()
+            .split_manager_for_tests()
+            .buffer_for_split(dock_leaf),
+        Some(retained_buffer),
+        "collapse must retain the selected terminal leaf/tab"
+    );
+}
+
+#[test]
+fn opening_terminal_in_a_user_or_survival_collapsed_dock_settles_visibility_and_focus() {
+    let mut harness = EditorTestHarness::new(120, 35).unwrap();
+    harness.api_mut().dispatch(Action::OpenTerminalInDock);
+    let Some(dock_leaf) = harness
+        .editor()
+        .split_manager_for_tests()
+        .find_leaf_by_role(SplitRole::UtilityDock)
+    else {
+        eprintln!("Skipping collapsed dock open test: terminal unavailable");
+        return;
+    };
+    harness.render().unwrap();
+
+    // User collapse from panel focus returns to an editor. Opening another
+    // terminal must reveal the existing leaf and settle terminal focus only
+    // after visibility is known.
+    harness.api_mut().dispatch(Action::ToggleUtilityDock);
+    let editor_leaf = harness.editor().split_manager_for_tests().active_split();
+    assert_ne!(editor_leaf, dock_leaf);
+    harness.api_mut().dispatch(Action::OpenTerminalInDock);
+    harness.render().unwrap();
+    assert_eq!(
+        harness.editor().split_manager_for_tests().active_split(),
+        dock_leaf
+    );
+    assert_eq!(
+        harness.editor().key_context_for_tests(),
+        KeyContext::Terminal
+    );
+
+    // At 60x16 the desired-open dock has no effective geometry. A command
+    // may attach a terminal to its retained leaf, but it must return to the
+    // editor and stay there when the frame grows back.
+    harness.resize(60, 16).unwrap();
+    harness.render().unwrap();
+    let narrow_editor_leaf = harness.editor().split_manager_for_tests().active_split();
+    assert_ne!(narrow_editor_leaf, dock_leaf);
+    harness.api_mut().dispatch(Action::OpenTerminalInDock);
+    harness.render().unwrap();
+    assert_eq!(
+        harness.editor().split_manager_for_tests().active_split(),
+        narrow_editor_leaf
+    );
+    assert_eq!(harness.editor().key_context_for_tests(), KeyContext::Normal);
+    assert!(
+        harness
+            .editor()
+            .get_split_areas()
+            .iter()
+            .all(|(leaf, _, _, _, _, _)| *leaf != dock_leaf),
+        "survival collapse must keep the new terminal out of painted geometry"
+    );
+
+    harness.resize(120, 35).unwrap();
+    harness.render().unwrap();
+    assert!(
+        harness
+            .editor()
+            .get_split_areas()
+            .iter()
+            .any(|(leaf, _, _, _, _, _)| *leaf == dock_leaf),
+        "space recovery must restore the same dock leaf"
+    );
+    assert_eq!(
+        harness.editor().split_manager_for_tests().active_split(),
+        narrow_editor_leaf,
+        "automatic restoration must not steal editor focus"
+    );
+}
+
+#[test]
+fn bottom_panel_overflow_and_modal_precedence_leave_action_rail_unambiguous() {
+    let mut harness = EditorTestHarness::new(80, 24).unwrap();
+    harness.api_mut().dispatch(Action::OpenTerminalInDock);
+    let Some(dock_leaf) = harness
+        .editor()
+        .split_manager_for_tests()
+        .find_leaf_by_role(SplitRole::UtilityDock)
+    else {
+        eprintln!("Skipping bottom-panel overflow test: terminal unavailable");
+        return;
+    };
+    for _ in 0..5 {
+        harness.api_mut().dispatch(Action::OpenTerminalInDock);
+    }
+    harness.render().unwrap();
+    let panel = harness
+        .editor()
+        .split_tab_geometry_for_tests()
+        .into_iter()
+        .find(|geometry| geometry.presentation == TabBarPresentation::BottomPanel)
+        .expect("panel remains visible at 80x24");
+    let new_terminal = panel.new_terminal.expect("fixed new-terminal rail cell");
+    let collapse = panel.collapse_panel.expect("fixed collapse rail cell");
+    assert!(
+        panel.left_scroll.is_some() || panel.right_scroll.is_some(),
+        "six terminal tabs must pressure the panel strip into overflow"
+    );
+    for rect in panel
+        .tabs
+        .iter()
+        .flat_map(|(tab, close)| [*tab, *close])
+        .chain(panel.left_scroll)
+        .chain(panel.right_scroll)
+    {
+        assert!(!rects_intersect(rect, new_terminal));
+        assert!(!rects_intersect(rect, collapse));
+    }
+
+    // Quick Open is mouse-modal. A click at the cached panel-collapse cell
+    // must be swallowed by the overlay, leaving the panel's rendered geometry
+    // and utility leaf intact.
+    harness.api_mut().dispatch(Action::QuickOpen);
+    harness.render().unwrap();
+    harness.mouse_click(collapse.x, collapse.y).unwrap();
+    assert!(harness.editor().palette_view().is_some());
+    assert!(
+        harness
+            .editor()
+            .split_tab_geometry_for_tests()
+            .iter()
+            .any(|geometry| geometry.presentation == TabBarPresentation::BottomPanel),
+        "modal precedence must keep panel actions from receiving outside clicks"
+    );
+    assert_eq!(
+        harness
+            .editor()
+            .split_manager_for_tests()
+            .find_leaf_by_role(SplitRole::UtilityDock),
+        Some(dock_leaf)
+    );
 }
 
 #[test]
@@ -575,7 +861,7 @@ fn explicit_plugin_utility_role_reveals_when_creating_the_first_dock_leaf() {
 }
 
 #[test]
-fn utility_dock_rejects_maximize_and_remains_coherent_across_collapse_reveal() {
+fn utility_dock_suppresses_generic_split_controls_and_remains_coherent_across_collapse_reveal() {
     use fresh::view::split::SplitRole;
 
     let mut harness = EditorTestHarness::new(120, 35).unwrap();
@@ -587,16 +873,23 @@ fn utility_dock_rejects_maximize_and_remains_coherent_across_collapse_reveal() {
         .unwrap();
 
     harness.render().unwrap();
-    let (_, row, start_col, end_col) = harness
+    assert!(
+        harness
+            .editor()
+            .get_maximize_split_areas()
+            .iter()
+            .all(|(leaf, _, _, _)| *leaf != dock_leaf),
+        "bottom-panel presentation must not publish generic maximize"
+    );
+    let panel = harness
         .editor()
-        .get_maximize_split_areas()
-        .iter()
-        .copied()
-        .find(|(leaf, _, _, _)| *leaf == dock_leaf)
-        .expect("rendered dock chrome publishes a maximize hit area");
-    harness
-        .mouse_click(start_col + (end_col - start_col) / 2, row)
-        .unwrap();
+        .split_tab_geometry_for_tests()
+        .into_iter()
+        .find(|geometry| geometry.presentation == TabBarPresentation::BottomPanel)
+        .expect("rendered dock chrome publishes bottom-panel geometry");
+    assert!(panel.new_terminal.is_some());
+    assert!(panel.collapse_panel.is_some());
+    assert_eq!(panel.close_split, None);
     assert!(!harness.editor().split_manager_for_tests().is_maximized());
     assert_eq!(
         harness.editor().split_manager_for_tests().active_split(),

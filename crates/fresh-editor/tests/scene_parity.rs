@@ -368,6 +368,60 @@ fn web_scene_uses_the_last_rendered_shell_geometry() {
 }
 
 #[test]
+fn web_scene_exports_bottom_panel_presentation_and_cached_action_cells() {
+    let cols = 120;
+    let rows = 35;
+    let mut ed =
+        build_editor(cols, rows, &[manifest_file("src/view/scene.rs")]).expect("build editor");
+    apply_step(&mut ed, &json!({ "action": "open_terminal_in_dock" }));
+    let scene = scene_value(&mut ed, cols, rows);
+    let Some(panel) = scene["regions"]["panes"].as_array().and_then(|panes| {
+        panes
+            .iter()
+            .find(|pane| pane["tabPresentation"] == "bottomPanel")
+    }) else {
+        eprintln!("Skipping web bottom-panel action parity: terminal unavailable");
+        return;
+    };
+
+    assert_eq!(panel["tabFocused"], true);
+    assert_eq!(panel["bottomPanelBoundaryFocused"], true);
+    let tab_bar = &panel["tabBar"];
+    let new_terminal = &panel["bottomPanelActions"]["newTerminal"];
+    let collapse = &panel["bottomPanelActions"]["collapse"];
+    assert_eq!(new_terminal["w"], 1);
+    assert_eq!(collapse["w"], 1);
+    assert_eq!(
+        new_terminal["x"],
+        tab_bar["x"].as_u64().unwrap() + tab_bar["w"].as_u64().unwrap() - 4
+    );
+    assert_eq!(
+        collapse["x"],
+        tab_bar["x"].as_u64().unwrap() + tab_bar["w"].as_u64().unwrap() - 2
+    );
+
+    // Drive the browser's exact collapse cell through the shared web mouse
+    // bridge. The retained leaf no longer has a painted pane, proving the
+    // frontend did not infer a separate web-only collapse policy.
+    apply_step(
+        &mut ed,
+        &json!({
+            "kind": "down", "button": "left",
+            "col": collapse["x"], "row": collapse["y"],
+        }),
+    );
+    let collapsed = scene_value(&mut ed, cols, rows);
+    assert!(
+        collapsed["regions"]["panes"]
+            .as_array()
+            .is_some_and(|panes| panes
+                .iter()
+                .all(|pane| pane["tabPresentation"] != "bottomPanel")),
+        "the cached web collapse action must remove only rendered panel geometry"
+    );
+}
+
+#[test]
 fn docked_web_scene_offsets_each_shell_region_once() {
     let file = manifest_file("src/view/scene.rs");
     let mut ed = build_editor(120, 35, &[file]).expect("build editor");

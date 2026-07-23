@@ -278,9 +278,22 @@ pub struct TabView {
 
 /// A pane's tab bar: the bar rect (when laid out) and its tabs.
 #[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TabBarView {
     pub bar: Option<RectView>,
     pub tabs: Vec<TabView>,
+    /// Whether this is a document bar or the existing utility leaf presented
+    /// as the desktop bottom-panel header.
+    pub presentation: crate::view::ui::tabs::TabBarPresentation,
+    /// The region-level focus cue rendered by the same split/tab pipeline.
+    pub focused: bool,
+    /// The shared boundary receives the strong focus treatment only while the
+    /// bottom panel owns input.
+    pub bottom_panel_boundary_focused: bool,
+    /// Exact painted geometry for the panel's `+` action.
+    pub new_terminal_rect: Option<RectView>,
+    /// Exact painted geometry for the panel's non-destructive collapse action.
+    pub collapse_rect: Option<RectView>,
 }
 
 // ─────────────────────────── status bar ───────────────────────────
@@ -391,11 +404,22 @@ impl Editor {
     /// active / modified shared by the TUI tab renderer and the web bridge.
     pub fn tab_bar_view(&self, leaf: LeafId) -> TabBarView {
         let active = self.active_buffer();
+        let focused = self
+            .active_window()
+            .buffers
+            .splits()
+            .is_some_and(|(manager, _)| manager.active_split() == leaf);
         let layout = self.active_layout();
         match layout.tab_layouts.get(&leaf) {
             None => TabBarView::default(),
             Some(tl) => TabBarView {
                 bar: Some(RectView::from(tl.bar_area)),
+                presentation: tl.presentation,
+                focused,
+                bottom_panel_boundary_focused: focused
+                    && tl.presentation == crate::view::ui::tabs::TabBarPresentation::BottomPanel,
+                new_terminal_rect: tl.new_terminal_area.map(RectView::from),
+                collapse_rect: tl.collapse_area.map(RectView::from),
                 tabs: tl
                     .tabs
                     .iter()

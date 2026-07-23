@@ -13,7 +13,33 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Widget;
 use ratatui::widgets::{Block, Paragraph};
 use rust_i18n::t;
+use serde::Serialize;
 use std::collections::HashMap;
+
+/// The semantic treatment of a split's one existing tab row.
+///
+/// A bottom panel deliberately reuses the normal split tab strip rather than
+/// stacking a shell toolbar above it. The presentation travels with the
+/// painted [`TabLayout`] so all frontends and pointer paths consume the same
+/// decision.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TabBarPresentation {
+    #[default]
+    Document,
+    BottomPanel,
+}
+
+/// Fixed width of the bottom-panel action rail. It paints as `" + ▾ "`:
+/// one-cell actions with breathing room on both sides and between them.
+pub const BOTTOM_PANEL_ACTION_RAIL_WIDTH: u16 = 5;
+
+/// One actionable cell in the bottom-panel's fixed trailing rail.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BottomPanelAction {
+    NewTerminal,
+    Collapse,
+}
 
 /// Returns true iff `t` is the editor's single preview tab. `preview_buffer`
 /// is `window.preview`'s buffer id (the source of truth); groups are never
@@ -61,6 +87,8 @@ impl TabHitArea {
 /// without duplicating position calculations.
 #[derive(Debug, Clone, Default)]
 pub struct TabLayout {
+    /// Semantic presentation used for this one-row bar.
+    pub presentation: TabBarPresentation,
     /// Hit areas for each visible tab
     pub tabs: Vec<TabHitArea>,
     /// The full tab bar area
@@ -71,6 +99,12 @@ pub struct TabLayout {
     pub right_scroll_area: Option<Rect>,
     /// Hit area for the trailing "+" new-tab button (if visible)
     pub new_tab_area: Option<Rect>,
+    /// Hit area for the bottom-panel `+` action. This creates a terminal in
+    /// the existing utility leaf, unlike the document-bar new-tab menu.
+    pub new_terminal_area: Option<Rect>,
+    /// Hit area for the bottom-panel `▾` action. This collapses presentation
+    /// only and never closes a tab, buffer, or PTY.
+    pub collapse_area: Option<Rect>,
 }
 
 /// Hit test result for tab interactions
@@ -88,22 +122,41 @@ pub enum TabHit {
     ScrollRight,
     /// Hit the trailing "+" new-tab button
     NewTabButton,
+    /// Hit the bottom-panel `+` action.
+    NewTerminalButton,
+    /// Hit the bottom-panel presentation-collapse action.
+    CollapsePanelButton,
 }
 
 impl TabLayout {
     /// Create a new empty layout
     pub fn new(bar_area: Rect) -> Self {
         Self {
+            presentation: TabBarPresentation::Document,
             tabs: Vec::new(),
             bar_area,
             left_scroll_area: None,
             right_scroll_area: None,
             new_tab_area: None,
+            new_terminal_area: None,
+            collapse_area: None,
         }
     }
 
     /// Perform a hit test to determine what element is at the given position
     pub fn hit_test(&self, x: u16, y: u16) -> Option<TabHit> {
+        // The panel rail is painted on top of the trailing tab-bar cells, so
+        // it owns hit-testing before overflow controls or tabs.
+        if let Some(area) = self.new_terminal_area {
+            if point_in_rect(area, x, y) {
+                return Some(TabHit::NewTerminalButton);
+            }
+        }
+        if let Some(area) = self.collapse_area {
+            if point_in_rect(area, x, y) {
+                return Some(TabHit::CollapsePanelButton);
+            }
+        }
         // Check scroll buttons first (they're at the edges)
         if let Some(left_area) = self.left_scroll_area {
             tracing::debug!(
@@ -816,6 +869,65 @@ fn map_tab_hit_areas(
 }
 
 impl TabsRenderer {
+    /// Paint and publish the fixed bottom-panel action rail.
+    ///
+    /// This is deliberately adjacent to tab layout rather than a shell
+    /// toolbar: the utility leaf has exactly one header row. The rects are
+    /// retained in `TabLayout`, which is the last-painted geometry used by
+    /// native mouse routing and projected to the web scene.
+    pub fn render_bottom_panel_action_rail(
+        buf: &mut ratatui::buffer::Buffer,
+        rail: Rect,
+        theme: &crate::view::theme::Theme,
+        hovered: Option<BottomPanelAction>,
+        layout: &mut TabLayout,
+        mut rec: Option<&mut CellThemeRecorder>,
+        draw: bool,
+    ) {
+        layout.presentation = TabBarPresentation::BottomPanel;
+        let new_terminal = (rail.width >= 2).then_some(Rect::new(rail.x + 1, rail.y, 1, 1));
+        let collapse = (rail.width >= 4).then_some(Rect::new(rail.x + 3, rail.y, 1, 1));
+        layout.new_terminal_area = new_terminal;
+        layout.collapse_area = collapse;
+
+        let base = Style::default()
+            .fg(theme.tab_inactive_fg)
+            .bg(theme.tab_separator_bg);
+        if draw {
+            Paragraph::new(" + ▾ ").style(base).render(rail, buf);
+            if let Some(area) = new_terminal {
+                let style = if hovered == Some(BottomPanelAction::NewTerminal) {
+                    Style::default()
+                        .fg(theme.tab_close_hover_fg)
+                        .bg(theme.tab_inactive_bg)
+                } else {
+                    base
+                };
+                Paragraph::new("+").style(style).render(area, buf);
+            }
+            if let Some(area) = collapse {
+                let style = if hovered == Some(BottomPanelAction::Collapse) {
+                    Style::default()
+                        .fg(theme.tab_close_hover_fg)
+                        .bg(theme.tab_inactive_bg)
+                } else {
+                    base
+                };
+                Paragraph::new("▾").style(style).render(area, buf);
+            }
+        }
+        if let Some(r) = rec.as_deref_mut() {
+            r.run(
+                rail.x,
+                rail.y,
+                rail.width,
+                Some("ui.tab_inactive_fg"),
+                Some("ui.tab_separator_bg"),
+                "Bottom Panel Actions",
+            );
+        }
+    }
+
     /// Render the tab bar for a specific split showing only its open buffers
     ///
     /// # Arguments
@@ -847,6 +959,9 @@ impl TabsRenderer {
         group_names: &HashMap<LeafId, String>,
         preview_buffer: Option<BufferId>,
         mut rec: Option<&mut CellThemeRecorder>,
+        // Document bars expose the generic new-tab affordance; the bottom
+        // panel replaces it with its fixed terminal action rail.
+        show_new_tab_action: bool,
         // When false, compute + return the TabLayout (tab rects) but paint no
         // cells — the web renders the tab bar natively from `tab_bar_view`. The
         // TUI always passes `true`.
@@ -924,11 +1039,15 @@ impl TabsRenderer {
         // to the right edge of the bar (`tabs_render_width` reserves its
         // column) and drawn on top after the main paragraph render below.
         let tabs_total: usize = final_spans.iter().map(|(_, w)| w).sum();
-        let max_width = tabs_render_width(tabs_total, area.width as usize);
-        let pin_plus = max_width < area.width as usize;
+        let max_width = if show_new_tab_action {
+            tabs_render_width(tabs_total, area.width as usize)
+        } else {
+            area.width as usize
+        };
+        let pin_plus = show_new_tab_action && max_width < area.width as usize;
 
         let mut inline_plus_range: Option<(usize, usize)> = None;
-        if !pin_plus {
+        if show_new_tab_action && !pin_plus {
             let plus_start = if !rendered_targets.is_empty() {
                 // Separator between the last real tab and the "+" button
                 final_spans.push((

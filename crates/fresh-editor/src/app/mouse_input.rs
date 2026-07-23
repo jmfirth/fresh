@@ -1231,6 +1231,12 @@ impl Editor {
                 Some(TabHit::TabName(target)) => {
                     return Some(HoverTarget::TabName(target, *split_id));
                 }
+                Some(TabHit::NewTerminalButton) => {
+                    return Some(HoverTarget::BottomPanelNewTerminal);
+                }
+                Some(TabHit::CollapsePanelButton) => {
+                    return Some(HoverTarget::BottomPanelCollapse);
+                }
                 Some(TabHit::ScrollLeft)
                 | Some(TabHit::ScrollRight)
                 | Some(TabHit::BarBackground)
@@ -2746,6 +2752,11 @@ impl Editor {
                 self.active_window_mut().tab_context_menu = None;
                 self.active_window_mut().new_tab_menu =
                     Some(super::types::NewTabMenu::new(split_id, col, row + 1));
+                Some(Ok(()))
+            }
+            TabHit::NewTerminalButton => Some(self.handle_action(Action::OpenTerminalInDock)),
+            TabHit::CollapsePanelButton => {
+                self.collapse_bottom_panel();
                 Some(Ok(()))
             }
             TabHit::BarBackground => None,

@@ -38,7 +38,9 @@ use crate::model::event::{BufferId, EventLog, LeafId, SplitDirection};
 use crate::state::EditorState;
 use crate::view::folding::FoldManager;
 use crate::view::split::{SplitManager, SplitRole, UtilityDockPresentation};
-use crate::view::ui::tabs::TabsRenderer;
+use crate::view::ui::tabs::{
+    BottomPanelAction, TabBarPresentation, TabsRenderer, BOTTOM_PANEL_ACTION_RAIL_WIDTH,
+};
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 use ratatui::widgets::Paragraph;
@@ -99,6 +101,7 @@ pub(crate) fn render_content(
     grouped_subtrees: &HashMap<LeafId, crate::view::split::SplitNode>,
     hide_cursor: bool,
     hovered_tab: Option<(crate::view::split::TabTarget, LeafId, bool)>, // (target, split_id, is_close_button)
+    hovered_bottom_panel_action: Option<BottomPanelAction>,
     hovered_close_split: Option<LeafId>,
     hovered_maximize_split: Option<LeafId>,
     is_maximized: bool,
@@ -291,6 +294,12 @@ pub(crate) fn render_content(
 
         // Only render tabs and split control buttons when tab bar is visible
         if split_tab_bar_visible {
+            let tab_presentation =
+                if split_manager.leaf_role(split_id) == Some(SplitRole::UtilityDock) {
+                    TabBarPresentation::BottomPanel
+                } else {
+                    TabBarPresentation::Document
+                };
             render_split_tab_bar(
                 buf,
                 &layout,
@@ -306,6 +315,8 @@ pub(crate) fn render_content(
                 is_active && editor_focused,
                 tab_scroll_offset,
                 tab_hover_for_split,
+                tab_presentation,
+                hovered_bottom_panel_action,
                 preview_buffer,
                 draw_tab_bar,
                 has_multiple_splits,
@@ -747,6 +758,8 @@ fn render_split_tab_bar(
     is_active: bool,
     tab_scroll_offset: usize,
     tab_hover_for_split: Option<(crate::view::split::TabTarget, bool)>,
+    presentation: TabBarPresentation,
+    hovered_bottom_panel_action: Option<BottomPanelAction>,
     preview_buffer: Option<BufferId>,
     draw_tab_bar: bool,
     has_multiple_splits: bool,
@@ -779,17 +792,24 @@ fn render_split_tab_bar(
     // Split controls own a stable trailing rail; tabs, overflow, and the new-tab
     // action are laid out only in the remaining row, so no painted control can
     // overlap a tab hit target.
-    let show_maximize_btn = has_multiple_splits || is_maximized;
-    let show_close_btn = has_multiple_splits && !is_maximized;
+    let show_maximize_btn =
+        presentation == TabBarPresentation::Document && (has_multiple_splits || is_maximized);
+    let show_close_btn =
+        presentation == TabBarPresentation::Document && has_multiple_splits && !is_maximized;
     let controls_width = match (show_maximize_btn, show_close_btn) {
         (true, true) => 5,
         (true, false) | (false, true) => 3,
         (false, false) => 0,
     };
+    let trailing_width = if presentation == TabBarPresentation::BottomPanel {
+        BOTTOM_PANEL_ACTION_RAIL_WIDTH
+    } else {
+        controls_width
+    };
     let tabs_rect = Rect::new(
         layout.tabs_rect.x,
         layout.tabs_rect.y,
-        layout.tabs_rect.width.saturating_sub(controls_width),
+        layout.tabs_rect.width.saturating_sub(trailing_width),
         layout.tabs_rect.height,
     );
 
@@ -797,7 +817,7 @@ fn render_split_tab_bar(
     // theme-key runs into a local vec as it paints; apply them to the per-cell
     // map afterward (the map isn't borrowed here).
     let mut tab_runs: Vec<crate::app::types::ThemeRun> = Vec::new();
-    let tab_layout = {
+    let mut tab_layout = {
         let mut rec = crate::app::types::CellThemeRecorder::new(&mut tab_runs);
         TabsRenderer::render_for_split(
             buf,
@@ -814,9 +834,32 @@ fn render_split_tab_bar(
             &group_names,
             preview_buffer,
             Some(&mut rec),
+            presentation == TabBarPresentation::Document,
             draw_tab_bar,
         )
     };
+    if presentation == TabBarPresentation::BottomPanel {
+        let rail_width = layout.tabs_rect.width.min(BOTTOM_PANEL_ACTION_RAIL_WIDTH);
+        let rail = Rect::new(
+            layout.tabs_rect.right().saturating_sub(rail_width),
+            layout.tabs_rect.y,
+            rail_width,
+            layout.tabs_rect.height,
+        );
+        let mut rec = crate::app::types::CellThemeRecorder::new(&mut tab_runs);
+        TabsRenderer::render_bottom_panel_action_rail(
+            buf,
+            rail,
+            theme,
+            hovered_bottom_panel_action,
+            &mut tab_layout,
+            Some(&mut rec),
+            draw_tab_bar,
+        );
+        // `TabsRenderer` laid out only the tab portion; the published bar
+        // owns the full single header row including the fixed action rail.
+        tab_layout.bar_area = layout.tabs_rect;
+    }
     crate::app::types::apply_theme_runs(cell_theme_map, screen_width, &tab_runs);
 
     tab_layouts.insert(split_id, tab_layout);

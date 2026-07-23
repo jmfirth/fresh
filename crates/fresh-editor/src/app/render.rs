@@ -372,6 +372,16 @@ impl Editor {
             _ => None,
         };
 
+        let hovered_bottom_panel_action = match &self.active_window_mut().mouse_state.hover_target {
+            Some(HoverTarget::BottomPanelNewTerminal) => {
+                Some(crate::view::ui::tabs::BottomPanelAction::NewTerminal)
+            }
+            Some(HoverTarget::BottomPanelCollapse) => {
+                Some(crate::view::ui::tabs::BottomPanelAction::Collapse)
+            }
+            _ => None,
+        };
+
         // Get hovered close split button
         let hovered_close_split = match &self.active_window_mut().mouse_state.hover_target {
             Some(HoverTarget::CloseSplitButton(split_id)) => Some(*split_id),
@@ -495,6 +505,7 @@ impl Editor {
                     __grouped_ref,
                     hide_cursor,
                     hovered_tab,
+                    hovered_bottom_panel_action,
                     hovered_close_split,
                     hovered_maximize_split,
                     is_maximized,
@@ -2554,6 +2565,7 @@ impl Editor {
                     __preview_grouped_subtrees,
                     true, // hide_cursor — the active session owns the hardware caret
                     None, // no tab-hover routing in the preview
+                    None, // no bottom-panel action hover routing in the preview
                     None,
                     None,
                     false, // not maximized

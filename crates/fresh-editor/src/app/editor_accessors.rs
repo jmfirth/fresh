@@ -1034,6 +1034,7 @@ impl Editor {
                         })
                 };
                 crate::app::types::SplitTabGeometrySnapshot {
+                    presentation: tabs.presentation,
                     bar: tabs.bar_area,
                     tabs: tabs
                         .tabs
@@ -1043,6 +1044,8 @@ impl Editor {
                     left_scroll: tabs.left_scroll_area,
                     right_scroll: tabs.right_scroll_area,
                     new_tab: tabs.new_tab_area,
+                    new_terminal: tabs.new_terminal_area,
+                    collapse_panel: tabs.collapse_area,
                     maximize_split: control_rect(&layout.maximize_split_areas),
                     close_split: control_rect(&layout.close_split_areas),
                 }

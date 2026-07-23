@@ -374,6 +374,8 @@ fn assert_split_tab_targets_are_pairwise_disjoint(harness: &EditorTestHarness) -
             ("overflow-left", geometry.left_scroll),
             ("overflow-right", geometry.right_scroll),
             ("new-tab", geometry.new_tab),
+            ("new-terminal", geometry.new_terminal),
+            ("collapse-panel", geometry.collapse_panel),
             ("maximize", geometry.maximize_split),
             ("split-close", geometry.close_split),
         ] {

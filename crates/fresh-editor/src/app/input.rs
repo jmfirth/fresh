@@ -3122,14 +3122,22 @@ impl Editor {
             .expect("active window must have a populated split layout")
             .find_leaf_by_role(SplitRole::UtilityDock)
         {
-            // Existing dock — focus it and let the regular open_terminal path attach a new tab.
+            // Settle user intent through the relayout authority *before*
+            // moving split focus. Otherwise a user-collapsed existing dock
+            // briefly becomes the active hidden pane and terminal context can
+            // leak into an editor that is meant to retain focus at 60x16.
+            self.active_window_mut().bottom_panel.reveal();
+            self.relayout();
+
+            // Existing dock — focus it and let the regular open_terminal path
+            // attach a new tab. A survival-collapsed frame returns to the
+            // editor target immediately below after the ordinary attachment.
             self.windows
                 .get_mut(&self.active_window)
                 .and_then(|w| w.split_manager_mut())
                 .expect("active window must have a populated split layout")
                 .set_active_split(dock_leaf);
             self.open_terminal();
-            self.active_window_mut().bottom_panel.reveal();
             if !self
                 .active_window()
                 .bottom_panel_layout()
@@ -3246,6 +3254,38 @@ impl Editor {
     /// focused editor leaf. Revealing records desired-open state and focuses
     /// the dock only when the current shell/split geometry can actually show
     /// it; survival auto-collapse therefore never steals focus.
+    pub(crate) fn collapse_bottom_panel(&mut self) {
+        use crate::view::split::SplitRole;
+
+        let dock = self
+            .active_window()
+            .buffers
+            .splits()
+            .and_then(|(manager, _)| {
+                manager
+                    .find_leaf_by_role(SplitRole::UtilityDock)
+                    .and_then(|leaf| {
+                        manager
+                            .buffer_for_split(leaf)
+                            .map(|buffer| (leaf, buffer, manager.active_split() == leaf))
+                    })
+            });
+        let Some((_dock_leaf, _dock_buffer, dock_is_focused)) = dock else {
+            return;
+        };
+
+        let focus_return_target = dock_is_focused
+            .then(|| self.active_window().bottom_panel_focus_return_target())
+            .flatten();
+        self.active_window_mut().bottom_panel.collapse();
+        if let Some((editor_leaf, editor_buffer)) = focus_return_target {
+            self.focus_split(editor_leaf, editor_buffer);
+        } else {
+            self.relayout();
+        }
+    }
+
+    /// Toggle focus/presentation around the singleton UtilityDock leaf.
     fn toggle_bottom_panel(&mut self) {
         use crate::view::split::SplitRole;
 
@@ -3271,11 +3311,7 @@ impl Editor {
         };
 
         if dock_is_focused {
-            let focus_return_target = self.active_window().bottom_panel_focus_return_target();
-            self.active_window_mut().bottom_panel.collapse();
-            if let Some((editor_leaf, editor_buffer)) = focus_return_target {
-                self.focus_split(editor_leaf, editor_buffer);
-            }
+            self.collapse_bottom_panel();
             return;
         }
 
