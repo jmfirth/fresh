@@ -191,3 +191,40 @@ Rework validation:
 
 No visual evidence was generated. The task remains active pending source
 re-review before any review-pack work.
+
+## Final visual evidence (2026-07-23)
+
+Evidence commit: `eca0dce3a83ae54faf10429e51e2708207f68267`
+
+The final pack is tied to corrected source
+`0f539345c3fbf5300a91d17192ca6678cfebd357` and source-review handoff
+`be8ccdcec8ab2c96afedebe3bdb1bc7d84d55b46`. It adds six SVGs and six
+matching `insta` snapshots across dark 120x35, light 80x24, and dark 60x16,
+plus three manifests, three generated flow documents, and
+`TRANSIENT_SURFACES_4659_REVIEW.md`. The accepted #ETV8 canonical matrix and
+#8YZW artifacts remain unchanged.
+
+The witnesses cover the one-row Go to Line command surface, selected centered
+Open File in dark and light themes, an anchored explorer context menu, the
+explorer loading state at the populated tree origin, and constrained-width
+picker survival. Every SVG was rasterized and inspected directly. The
+transferred visual-constitution rubric scores 19/20, with the sole deduction
+for low-priority navigation-label truncation at 60x16. No criterion is zero,
+including silhouette, sidebar, axes, focus, and modality; there is no hard
+acceptance failure or Quick Open composition regression.
+
+Evidence validation:
+
+- `INSTA_UPDATE=always cargo test -p fresh-editor --test e2e_tests transient_surfaces_publish_review_pack -- --ignored`
+- `INSTA_UPDATE=no cargo test -p fresh-editor --test e2e_tests transient_surfaces_publish_review_pack -- --ignored`
+- `cargo test -p fresh-editor --test e2e_tests visual_regression::canonical_desktop` (8 passed; publication generator ignored)
+- `cargo fmt -- --check`
+- manifest audit: all `after_commit` values equal the corrected source and all
+  review references equal the source-review handoff
+- artifact audit: exactly six SVGs and six snapshots; SHA-256 values are
+  recorded in `TRANSIENT_SURFACES_4659_REVIEW.md`
+
+The evidence commit changes tests and review artifacts only. Production source
+remains frozen, task status remains active, and the final evidence runs had no
+unrelated failures. The earlier broad browser run's unrelated #E070 failures
+were not rerun as part of this evidence-only step.
