@@ -310,6 +310,42 @@ fn canonical_terminal_marker_count(harness: &EditorTestHarness) -> usize {
         .count()
 }
 
+fn canonical_terminal_content_rect(harness: &EditorTestHarness) -> Rect {
+    harness
+        .editor()
+        .get_split_areas()
+        .iter()
+        .find(|(_, buffer, _, _, _, _)| {
+            harness
+                .editor()
+                .active_window()
+                .get_terminal_id(*buffer)
+                .is_some()
+        })
+        .map(|(_, _, content, _, _, _)| *content)
+        .expect("canonical utility dock terminal has rendered content geometry")
+}
+
+fn canonical_utility_boundary(harness: &EditorTestHarness, terminal_content: Rect) -> Rect {
+    let workbench = harness
+        .editor()
+        .shell_layout_for_tests()
+        .expect("canonical shell layout")
+        .workbench;
+    harness
+        .editor()
+        .get_separator_areas()
+        .iter()
+        .find(|(_, direction, x, y, length)| {
+            *direction == fresh::model::event::SplitDirection::Horizontal
+                && *x == workbench.x
+                && *length == workbench.width
+                && y.saturating_add(2) == terminal_content.y
+        })
+        .map(|(_, _, x, y, length)| Rect::new(*x, *y, *length, 1))
+        .expect("UtilityDock must share one workbench-width boundary")
+}
+
 fn assert_split_tab_targets_are_pairwise_disjoint(harness: &EditorTestHarness) -> usize {
     let intersects = |a: Rect, b: Rect| {
         a.width > 0
@@ -500,19 +536,7 @@ fn canonical_desktop_fixture_realizes_existing_utility_dock_terminal() {
         "production OpenTerminalInDock must host the stable live PTY marker"
     );
     assert!(harness.screen_to_string().contains("workbench.rs"));
-    let terminal_content = harness
-        .editor()
-        .get_split_areas()
-        .iter()
-        .find(|(_, buffer, _, _, _, _)| {
-            harness
-                .editor()
-                .active_window()
-                .get_terminal_id(*buffer)
-                .is_some()
-        })
-        .map(|(_, _, content, _, _, _)| *content)
-        .expect("canonical utility dock terminal has rendered content geometry");
+    let terminal_content = canonical_terminal_content_rect(&harness);
     assert_eq!(
         terminal_content.height, 9,
         "ten-row leaf includes one tab row"
@@ -523,6 +547,92 @@ fn canonical_desktop_fixture_realizes_existing_utility_dock_terminal() {
         "side-by-side utility scene must expose split controls"
     );
     find_workbench_vertical_boundary(&harness);
+}
+
+#[test]
+#[cfg_attr(windows, ignore)] // The deterministic /bin/cat fixture is Unix-only.
+fn canonical_desktop_panel_focus_has_non_color_boundary_and_local_cursor() {
+    require_legacy_migration_terminal_support();
+    let scenarios = canonical_dark_desktop_scenarios();
+    let editor_scenario = scenarios
+        .iter()
+        .find(|scene| {
+            scene.scene == DesktopProofScene::UtilityHierarchy
+                && scene.focus_owner == DesktopFocusOwner::Editor
+        })
+        .cloned()
+        .unwrap();
+    let panel_scenario = scenarios
+        .into_iter()
+        .find(|scene| {
+            scene.scene == DesktopProofScene::UtilityHierarchy
+                && scene.focus_owner == DesktopFocusOwner::Panel
+        })
+        .unwrap();
+
+    let editor = realize_canonical_desktop_scenario(&editor_scenario);
+    let mut panel = realize_canonical_desktop_scenario(&panel_scenario);
+    let editor_terminal = canonical_terminal_content_rect(&editor);
+    let panel_terminal = canonical_terminal_content_rect(&panel);
+    assert_eq!(
+        editor_terminal, panel_terminal,
+        "focus must not move panel geometry"
+    );
+    let editor_boundary = canonical_utility_boundary(&editor, editor_terminal);
+    let panel_boundary = canonical_utility_boundary(&panel, panel_terminal);
+    assert_eq!(
+        editor_boundary, panel_boundary,
+        "focus must not move the shared boundary"
+    );
+
+    assert!((editor_boundary.x..editor_boundary.right())
+        .all(|x| editor.buffer()[(x, editor_boundary.y)].symbol() == "─"));
+    assert!(
+        (panel_boundary.x..panel_boundary.right())
+            .all(|x| panel.buffer()[(x, panel_boundary.y)].symbol() == "━"),
+        "panel focus must survive color normalization as one heavy shared boundary\n{}",
+        panel.screen_to_string()
+    );
+
+    let panel_cursor_cells = (panel_terminal.y..panel_terminal.bottom())
+        .flat_map(|y| (panel_terminal.x..panel_terminal.right()).map(move |x| (x, y)))
+        .filter(|&(x, y)| {
+            panel.buffer()[(x, y)]
+                .modifier
+                .contains(ratatui::style::Modifier::REVERSED)
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        panel_cursor_cells.len(),
+        1,
+        "the focused live terminal must expose one local software cursor: {panel_cursor_cells:?}"
+    );
+    assert_eq!(
+        panel.render_observing_cursor().unwrap(),
+        None,
+        "a software terminal cursor must not be paired with a stale hardware cursor"
+    );
+
+    let status_y = panel
+        .editor()
+        .shell_layout_for_tests()
+        .unwrap()
+        .status_bar
+        .unwrap()
+        .y;
+    let body_without_status = |harness: &EditorTestHarness| {
+        harness
+            .screen_to_string()
+            .lines()
+            .take(status_y as usize)
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    assert_ne!(
+        body_without_status(&editor),
+        body_without_status(&panel),
+        "status copy must not be the sole focus witness"
+    );
 }
 
 #[test]

@@ -718,7 +718,7 @@ fn skip_orphaned_close_prefix(spans: &[(Span<'static>, usize)], mut offset: usiz
     let mut skipped_close = false;
     for (span, width) in spans {
         let end = column.saturating_add(*width);
-        if offset == column && span.content.as_ref() == "× " {
+        if span.content.as_ref() == "× " && offset >= column && offset < end {
             offset = end;
             skipped_close = true;
         } else if offset == column && skipped_close && span.content.as_ref() == " " {
@@ -1158,48 +1158,54 @@ mod tests {
             (Span::raw("B".to_string()), 1),
             (Span::raw("× ".to_string()), 2),
         ];
-        let offset = normalize_scroll_offset(&spans, 2);
-        assert_eq!(
-            offset, 6,
-            "offset inside 界 must snap past the glyph and orphaned close"
-        );
+        for requested in [2, 3, 4] {
+            let offset = normalize_scroll_offset(&spans, requested);
+            assert_eq!(
+                offset, 6,
+                "wide-glyph or either close-span cell must snap to the next semantic tab"
+            );
 
-        let (visible, _) = build_visible_line(
-            spans,
-            Rect::new(0, 0, 3, 1),
-            offset,
-            3,
-            false,
-            false,
-            &theme,
-        );
-        let painted = visible
-            .iter()
-            .map(|span| span.content.as_ref())
-            .collect::<String>();
-        assert_eq!(painted, "B× ");
+            let (visible, _) = build_visible_line(
+                spans.clone(),
+                Rect::new(0, 0, 3, 1),
+                offset,
+                3,
+                false,
+                false,
+                &theme,
+            );
+            let painted = visible
+                .iter()
+                .map(|span| span.content.as_ref())
+                .collect::<String>();
+            assert_eq!(painted, "B× ");
 
-        let first = TabTarget::Buffer(BufferId(7));
-        let second = TabTarget::Buffer(BufferId(8));
-        let mut layout = TabLayout::new(Rect::new(0, 0, 3, 1));
-        let names = HashMap::from([(first, "A界".to_string()), (second, "B".to_string())]);
-        map_tab_hit_areas(
-            &mut layout,
-            &[first, second],
-            &names,
-            &[(0, 5, 3), (6, 9, 7)],
-            Rect::new(0, 0, 3, 1),
-            offset,
-            3,
-            0,
-            second,
-            true,
-            None,
-        );
-        assert_eq!(layout.tabs.len(), 1);
-        assert_eq!(layout.tabs[0].tab_area, Rect::new(0, 0, 1, 1));
-        assert_eq!(layout.tabs[0].close_area, Rect::new(1, 0, 2, 1));
-        assert_eq!(layout.hit_test(1, 0), Some(TabHit::CloseButton(second)));
+            let first = TabTarget::Buffer(BufferId(7));
+            let second = TabTarget::Buffer(BufferId(8));
+            let mut layout = TabLayout::new(Rect::new(0, 0, 3, 1));
+            let names = HashMap::from([(first, "A界".to_string()), (second, "B".to_string())]);
+            map_tab_hit_areas(
+                &mut layout,
+                &[first, second],
+                &names,
+                &[(0, 5, 3), (6, 9, 7)],
+                Rect::new(0, 0, 3, 1),
+                offset,
+                3,
+                0,
+                second,
+                true,
+                None,
+            );
+            assert_eq!(layout.tabs.len(), 1);
+            assert_eq!(layout.tabs[0].tab_area, Rect::new(0, 0, 1, 1));
+            assert_eq!(layout.tabs[0].close_area, Rect::new(1, 0, 2, 1));
+            assert_eq!(layout.hit_test(1, 0), Some(TabHit::CloseButton(second)));
+            assert!(
+                layout.tabs.iter().all(|tab| tab.target != first),
+                "no cell of a clipped close action may publish an invisible hit target"
+            );
+        }
     }
 
     #[test]

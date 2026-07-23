@@ -22,7 +22,8 @@ pub(super) mod tail_fill;
 use super::base_tokens::build_base_tokens;
 use super::layout::{
     render_separator, resolve_view_preferences, split_buffers_for_tabs, split_content_layout,
-    split_layout, sync_viewport_to_content, SplitContentLayoutInputs, SplitLayout,
+    split_layout, sync_viewport_to_content, SplitBoundaryTreatment, SplitContentLayoutInputs,
+    SplitLayout,
 };
 use super::scrollbar::{
     compute_max_line_length, render_composite_scrollbar, render_horizontal_scrollbar,
@@ -36,7 +37,7 @@ use crate::model::buffer::Buffer;
 use crate::model::event::{BufferId, EventLog, LeafId, SplitDirection};
 use crate::state::EditorState;
 use crate::view::folding::FoldManager;
-use crate::view::split::{SplitManager, UtilityDockPresentation};
+use crate::view::split::{SplitManager, SplitRole, UtilityDockPresentation};
 use crate::view::ui::tabs::TabsRenderer;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
@@ -611,10 +612,20 @@ pub(crate) fn render_content(
 
     // Render split separators — for both the main tree and any
     // active Grouped subtrees dispatched at render time.
+    let utility_dock_focused =
+        split_manager.leaf_role(active_split_id) == Some(SplitRole::UtilityDock);
     let separators = split_manager
-        .get_separators_with_utility_dock_presentation(area, utility_dock_presentation);
-    for (direction, x, y, length) in separators {
-        render_separator(buf, direction, x, y, length, theme);
+        .get_separators_with_ids_and_utility_dock_presentation(area, utility_dock_presentation);
+    for (container, direction, x, y, length) in separators {
+        let treatment = if utility_dock_focused
+            && direction == SplitDirection::Horizontal
+            && split_manager.utility_dock_side(container).is_some()
+        {
+            SplitBoundaryTreatment::FocusedUtilityDock
+        } else {
+            SplitBoundaryTreatment::Standard
+        };
+        render_separator(buf, direction, x, y, length, theme, treatment);
     }
     // Walk the visible splits again to render internal separators of any
     // active buffer groups (their Split nodes live in the side-map, not the
@@ -1019,7 +1030,15 @@ fn render_grouped_separators(
             for (id, direction, x, y, length) in
                 layout.get_separators_with_ids(main_layout.content_rect)
             {
-                render_separator(buf, direction, x, y, length, theme);
+                render_separator(
+                    buf,
+                    direction,
+                    x,
+                    y,
+                    length,
+                    theme,
+                    SplitBoundaryTreatment::Standard,
+                );
                 grouped_separator_areas.push((id, direction, x, y, length));
             }
         }

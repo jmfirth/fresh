@@ -736,6 +736,11 @@ pub struct FileRow {
 pub struct FileExplorerView {
     pub rect: RectView,
     pub title: String,
+    /// `ready`, `loading`, or `error`. The sidebar exists as soon as its
+    /// shell rect is reserved; web clients must not erase it while the async
+    /// tree is materializing or after initialization fails.
+    pub state: &'static str,
+    pub message: Option<String>,
     pub scroll_offset: usize,
     pub viewport_height: usize,
     pub selected: Option<usize>,
@@ -758,7 +763,23 @@ impl Editor {
             .shell_layout?
             .file_explorer
             .filter(|r| r.width > 0 && r.height > 0)?;
-        let view = self.file_explorer()?;
+        let Some(view) = self.file_explorer() else {
+            let error = self.active_window().file_explorer_init_error.as_deref();
+            return Some(FileExplorerView {
+                rect: RectView::from(rect),
+                title: "File Explorer".to_string(),
+                state: if error.is_some() { "error" } else { "loading" },
+                message: Some(
+                    error
+                        .map(|detail| format!("Explorer unavailable\n{detail}"))
+                        .unwrap_or_else(|| rust_i18n::t!("explorer.loading").to_string()),
+                ),
+                scroll_offset: 0,
+                viewport_height: rect.height.saturating_sub(1) as usize,
+                selected: None,
+                rows: Vec::new(),
+            });
+        };
         let tree = view.tree();
         let rows = view
             .get_display_nodes()
@@ -779,6 +800,8 @@ impl Editor {
         Some(FileExplorerView {
             rect: RectView::from(rect),
             title,
+            state: "ready",
+            message: None,
             scroll_offset: view.get_scroll_offset(),
             viewport_height: view.viewport_height,
             selected: view.get_selected_index(),

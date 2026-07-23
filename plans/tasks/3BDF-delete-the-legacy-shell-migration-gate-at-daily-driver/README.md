@@ -23,6 +23,8 @@ touches:
 - crates/fresh-editor/tests/common/snapshots
 - crates/fresh-editor/docs/visual-regression
 - docs/configuration.md
+- crates/fresh-editor/src/view/ui/layout.rs
+- crates/fresh-editor/tests/e2e/sessions.rs
 opened: 2026-07-23
 ---
 Remove editor.legacy_shell, ShellPresentation::Legacy, the old-shell composition branch, and the explicitly named legacy migration visual/click witnesses after the desktop shell reaches daily-driver cutover. Collapse callers onto the desktop geometry path, delete rollback-only snapshots and documentation, regenerate schemas/config docs, and verify no permanent dual-shell configuration or test matrix remains.

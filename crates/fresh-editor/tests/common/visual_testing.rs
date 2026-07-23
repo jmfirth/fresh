@@ -925,6 +925,20 @@ impl VisualFlow {
         step_name: &str,
         description: &str,
     ) -> io::Result<()> {
+        self.step_with_optional_cursor(buffer, Some(cursor_pos), step_name, description)
+    }
+
+    /// Capture a step while preserving whether the rendered frame actually
+    /// exposed a hardware cursor. Terminal panes paint their PTY cursor into
+    /// the cell buffer, so supplying `None` prevents a stale backend cursor
+    /// from becoming a misleading SVG witness.
+    pub fn step_with_optional_cursor(
+        &mut self,
+        buffer: &Buffer,
+        cursor_pos: Option<(u16, u16)>,
+        step_name: &str,
+        description: &str,
+    ) -> io::Result<()> {
         let captured_grid = CellGrid::from_buffer(buffer);
         self.validate_captured_grid(captured_grid)
             .map_err(review_context_error_to_io)?;
@@ -950,7 +964,7 @@ impl VisualFlow {
 
         // Only update image if needed
         if should_update_image(&image_path)? {
-            render_buffer_to_svg(buffer, cursor_pos, &image_path)?;
+            render_buffer_to_svg_with_optional_cursor(buffer, cursor_pos, &image_path)?;
         }
 
         // Track metadata only after all capture output succeeds.
@@ -1203,6 +1217,14 @@ pub fn render_buffer_to_svg(
     cursor_pos: (u16, u16),
     path: &Path,
 ) -> io::Result<()> {
+    render_buffer_to_svg_with_optional_cursor(buffer, Some(cursor_pos), path)
+}
+
+fn render_buffer_to_svg_with_optional_cursor(
+    buffer: &Buffer,
+    cursor_pos: Option<(u16, u16)>,
+    path: &Path,
+) -> io::Result<()> {
     const CHAR_WIDTH: u16 = 9;
     const CHAR_HEIGHT: u16 = 18;
     const FONT_SIZE: u16 = 14;
@@ -1229,27 +1251,35 @@ pub fn render_buffer_to_svg(
             let style = cell.style();
             let symbol = cell.symbol();
 
+            // Ratatui represents the live terminal cursor by reversing its
+            // cell. Resolve that modifier into concrete SVG colors so a PTY
+            // cursor remains visible even when no hardware cursor is exposed.
+            let mut foreground = style.fg.unwrap_or(Color::White);
+            let mut background = style.bg.unwrap_or(Color::Black);
+            if style
+                .add_modifier
+                .contains(ratatui::style::Modifier::REVERSED)
+            {
+                std::mem::swap(&mut foreground, &mut background);
+            }
+
             // Draw background if not default/black (skip black since SVG base is black)
-            if let Some(bg) = style.bg {
-                // Skip black backgrounds - let the SVG base black show through
-                if !matches!(bg, Color::Black | Color::Reset) {
-                    let bg_hex = color_to_hex(bg);
-                    svg.push_str(&format!(
-                        r#"  <rect x="{}" y="{}" width="{}" height="{}" fill="{}"/>"#,
-                        x * CHAR_WIDTH,
-                        y * CHAR_HEIGHT,
-                        CHAR_WIDTH,
-                        CHAR_HEIGHT,
-                        bg_hex
-                    ));
-                    svg.push('\n');
-                }
+            if !matches!(background, Color::Black | Color::Reset) {
+                let bg_hex = color_to_hex(background);
+                svg.push_str(&format!(
+                    r#"  <rect x="{}" y="{}" width="{}" height="{}" fill="{}"/>"#,
+                    x * CHAR_WIDTH,
+                    y * CHAR_HEIGHT,
+                    CHAR_WIDTH,
+                    CHAR_HEIGHT,
+                    bg_hex
+                ));
+                svg.push('\n');
             }
 
             // Draw text
             if !symbol.trim().is_empty() {
-                let fg = style.fg.unwrap_or(Color::White);
-                let fg_hex = color_to_hex(fg);
+                let fg_hex = color_to_hex(foreground);
                 let escaped = xml_escape(symbol);
 
                 // Add bold/italic/underline classes
@@ -1286,15 +1316,15 @@ pub fn render_buffer_to_svg(
         }
     }
 
-    // Draw cursor
-    let (cursor_x, cursor_y) = cursor_pos;
-    svg.push_str(&format!(
-        "  <!-- Cursor indicator -->\n  <rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"2\" opacity=\"0.8\"/>\n",
-        cursor_x * CHAR_WIDTH,
-        cursor_y * CHAR_HEIGHT,
-        CHAR_WIDTH,
-        CHAR_HEIGHT
-    ));
+    if let Some((cursor_x, cursor_y)) = cursor_pos.filter(|(x, y)| *x < width && *y < height) {
+        svg.push_str(&format!(
+            "  <!-- Cursor indicator -->\n  <rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"2\" opacity=\"0.8\"/>\n",
+            cursor_x * CHAR_WIDTH,
+            cursor_y * CHAR_HEIGHT,
+            CHAR_WIDTH,
+            CHAR_HEIGHT
+        ));
+    }
 
     svg.push_str("</svg>");
 
@@ -1413,6 +1443,33 @@ mod tests {
         buffer.set_string(0, 0, "ABCD", ratatui::style::Style::default());
         buffer.set_string(0, 1, "EFGH", ratatui::style::Style::default());
         buffer
+    }
+
+    #[test]
+    fn svg_uses_reversed_cell_cursor_without_inventing_hardware_cursor() {
+        let output = tempfile::tempdir().unwrap();
+        let svg_path = output.path().join("terminal-cursor.svg");
+        let mut buffer = Buffer::empty(Rect::new(0, 0, 3, 1));
+        buffer.set_string(
+            1,
+            0,
+            " ",
+            ratatui::style::Style::default()
+                .fg(ratatui::style::Color::White)
+                .bg(ratatui::style::Color::Black)
+                .add_modifier(ratatui::style::Modifier::REVERSED),
+        );
+
+        render_buffer_to_svg_with_optional_cursor(&buffer, None, &svg_path).unwrap();
+        let svg = fs::read_to_string(svg_path).unwrap();
+        assert!(
+            svg.contains(r##"<rect x="9" y="0" width="9" height="18" fill="#ffffff"/>"##),
+            "the reversed PTY cursor cell must be materialized in the SVG: {svg}"
+        );
+        assert!(
+            !svg.contains("Cursor indicator"),
+            "hidden hardware cursor must not leave a stale SVG outline"
+        );
     }
 
     fn install_approved_snapshot(settings: &insta::Settings, snapshot_name: &str, value: &str) {

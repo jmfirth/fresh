@@ -366,6 +366,12 @@ pub(super) fn calculate_viewport_end(
 }
 
 /// Draw the separator line between two splits.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum SplitBoundaryTreatment {
+    Standard,
+    FocusedUtilityDock,
+}
+
 pub(super) fn render_separator(
     buf: &mut ratatui::buffer::Buffer,
     direction: SplitDirection,
@@ -373,14 +379,24 @@ pub(super) fn render_separator(
     y: u16,
     length: u16,
     theme: &Theme,
+    treatment: SplitBoundaryTreatment,
 ) {
+    let focused_utility = treatment == SplitBoundaryTreatment::FocusedUtilityDock;
     let style = Style::default()
-        .fg(theme.split_separator_fg)
+        .fg(if focused_utility {
+            theme.cursor
+        } else {
+            theme.split_separator_fg
+        })
         .bg(theme.editor_bg);
     match direction {
         SplitDirection::Horizontal => {
             let line_area = Rect::new(x, y, length, 1);
-            let line_text = "─".repeat(length as usize);
+            // A heavy rule is the dock's durable region-focus cue. It keeps the
+            // same one-row geometry and drag target as the quiet rule while
+            // remaining legible after colors are normalized.
+            let glyph = if focused_utility { "━" } else { "─" };
+            let line_text = glyph.repeat(length as usize);
             let paragraph = Paragraph::new(line_text).style(style);
             paragraph.render(line_area, buf);
         }

@@ -2745,9 +2745,8 @@ impl EditorTestHarness {
         step_name: &str,
         description: &str,
     ) -> anyhow::Result<()> {
-        self.render()?;
-        let cursor_pos = self.screen_cursor_position();
-        flow.step(self.buffer(), cursor_pos, step_name, description)?;
+        let cursor_pos = self.render_observing_cursor()?;
+        flow.step_with_optional_cursor(self.buffer(), cursor_pos, step_name, description)?;
         Ok(())
     }
 }

@@ -40,22 +40,28 @@ function fileExplorerEl(fe){
   const el=div("region fileexplorer"); place(el,fe.rect);
   const title=div("fx-title"); title.textContent=fe.title||"Explorer"; el.appendChild(title);
   const list=div("fx-list");
-  const n=Math.max(0,(fe.viewportHeight||fe.rect.h)), start=fe.scrollOffset||0;
-  for(let j=0;j<n;j++){
-    const idx=start+j, r=fe.rows[idx]; if(!r) break;
-    const row=div("fx-row"+(idx===fe.selected?" sel":""));
-    row.style.paddingLeft=(6 + r.depth*10)+"px";
-    const chev=document.createElement("span"); chev.className="fx-chev";
-    chev.textContent=r.isDir?(r.expanded?"▾":"▸"):"";
-    row.appendChild(chev);
-    const ic=document.createElement("span"); ic.className="fx-icon"+(r.isDir?" dir":"");
-    ic.innerHTML=fileIcon(r.name,{dir:r.isDir,expanded:r.expanded}); row.appendChild(ic);
-    const name=document.createElement("span"); name.className="fx-name"+(r.isDir?" dir":""); name.textContent=r.name;
-    row.appendChild(name);
-    const cell={col:fe.rect.x+1,row:fe.rect.y+1+j};   // +1 for the title row
-    // Forward the real button so a right-click opens the explorer context menu.
-    row.onmousedown=e=>{ e.preventDefault(); e.stopPropagation(); sendMouse({kind:"down",button:btn(e),col:cell.col,row:cell.row}); };
-    list.appendChild(row);
+  if(fe.state && fe.state!=="ready"){
+    const placeholder=div("fx-placeholder "+fe.state);
+    placeholder.textContent=fe.message||(fe.state==="error"?"Explorer unavailable":"Loading…");
+    list.appendChild(placeholder);
+  }else{
+    const n=Math.max(0,(fe.viewportHeight||fe.rect.h)), start=fe.scrollOffset||0;
+    for(let j=0;j<n;j++){
+      const idx=start+j, r=fe.rows[idx]; if(!r) break;
+      const row=div("fx-row"+(idx===fe.selected?" sel":""));
+      row.style.paddingLeft=(6 + r.depth*10)+"px";
+      const chev=document.createElement("span"); chev.className="fx-chev";
+      chev.textContent=r.isDir?(r.expanded?"▾":"▸"):"";
+      row.appendChild(chev);
+      const ic=document.createElement("span"); ic.className="fx-icon"+(r.isDir?" dir":"");
+      ic.innerHTML=fileIcon(r.name,{dir:r.isDir,expanded:r.expanded}); row.appendChild(ic);
+      const name=document.createElement("span"); name.className="fx-name"+(r.isDir?" dir":""); name.textContent=r.name;
+      row.appendChild(name);
+      const cell={col:fe.rect.x+1,row:fe.rect.y+1+j};   // +1 for the title row
+      // Forward the real button so a right-click opens the explorer context menu.
+      row.onmousedown=e=>{ e.preventDefault(); e.stopPropagation(); sendMouse({kind:"down",button:btn(e),col:cell.col,row:cell.row}); };
+      list.appendChild(row);
+    }
   }
   el.appendChild(list);
   el.addEventListener("wheel",e=>{ e.stopPropagation(); sendMouse({kind:e.deltaY>0?"scrolldown":"scrollup",col:fe.rect.x+1,row:fe.rect.y+1,n:Math.min(5,Math.max(1,Math.round(Math.abs(e.deltaY)/40)))}); },{passive:true});
@@ -87,4 +93,3 @@ function borderDragHandle(bx, by, h){
   };
   return grip;
 }
-

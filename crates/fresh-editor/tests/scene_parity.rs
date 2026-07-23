@@ -8,7 +8,7 @@
 //! rendering (`render_tui_cells`). If the two renderers ever diverged on what
 //! the chrome *is*, this fails.
 
-use fresh::config::{ExplorerWidth, FileExplorerSide};
+use fresh::config::{ExplorerWidth, FileExplorerSide, StatusBarElement};
 use fresh::webui::{apply_step, build_editor, render_tui_cells, scene_value};
 use fresh_core::api::{PluginCommand, WidgetSpec};
 use ratatui::layout::Rect;
@@ -220,6 +220,71 @@ fn web_scene_and_tui_cells_agree() {
         );
         apply_step(&mut ed, &json!({"key": "Escape"}));
     }
+}
+
+#[test]
+fn web_status_semantics_and_clicks_stay_inside_bar_with_oversized_right_survivor() {
+    let cols = 30;
+    let rows = 8;
+    let mut ed =
+        build_editor(cols, rows, &[manifest_file("src/view/scene.rs")]).expect("build editor");
+    let mut config = ed.config().clone();
+    config.editor.status_bar.left = vec![StatusBarElement::RemoteIndicator];
+    config.editor.status_bar.right = vec![StatusBarElement::Messages];
+    config.editor.status_bar.separator = " | ".to_string();
+    ed.set_config(config);
+    ed.set_status_message("oversized-right-status-message".repeat(8));
+
+    let scene = scene_value(&mut ed, cols, rows);
+    let bar = &scene["regions"]["statusbar"];
+    let bar_x = bar["rect"]["x"].as_u64().unwrap() as u16;
+    let bar_w = bar["rect"]["w"].as_u64().unwrap() as u16;
+    let bar_right = bar_x + bar_w;
+    let (area, clickables, segments) = ed.status_bar_geometry_for_tests();
+    assert_eq!(area, Some((rows - 1, bar_x, bar_w)));
+    assert!(segments.iter().any(|segment| segment.side == "left"));
+    assert!(segments.iter().any(|segment| segment.side == "right"));
+    assert!(
+        segments
+            .iter()
+            .all(|segment| segment.x.saturating_add(segment.w) <= bar_right),
+        "web status segments must stay within the rendered bar: {segments:?}"
+    );
+    assert!(
+        clickables
+            .iter()
+            .all(|(_, row, start, end)| *row == rows - 1 && *start >= bar_x && *end <= bar_right),
+        "status click targets must stay within the rendered bar: {clickables:?}"
+    );
+}
+
+#[test]
+fn web_scene_keeps_explorer_loading_and_error_sidebar() {
+    let mut ed = build_editor(80, 24, &[manifest_file("src/view/scene.rs")]).expect("build editor");
+    configure_shell(&mut ed, FileExplorerSide::Left, true, true);
+    {
+        let window = ed.active_window_mut();
+        window.file_explorer_visible = true;
+        window.file_explorer = None;
+        window.file_explorer_sync_in_progress = true;
+        window.file_explorer_init_error = None;
+    }
+    let loading = scene_value(&mut ed, 80, 24);
+    assert_eq!(loading["regions"]["fileExplorer"]["state"], "loading");
+    assert_rect(&loading["regions"]["fileExplorer"]["rect"], 0, 1, 24, 22);
+
+    {
+        let window = ed.active_window_mut();
+        window.file_explorer_sync_in_progress = false;
+        window.file_explorer_init_error = Some("remote directory unavailable".to_string());
+    }
+    let failed = scene_value(&mut ed, 80, 24);
+    assert_eq!(failed["regions"]["fileExplorer"]["state"], "error");
+    assert!(failed["regions"]["fileExplorer"]["message"]
+        .as_str()
+        .unwrap()
+        .contains("remote directory unavailable"));
+    assert_rect(&failed["regions"]["fileExplorer"]["rect"], 0, 1, 24, 22);
 }
 
 #[test]

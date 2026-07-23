@@ -219,6 +219,7 @@ fn quick_open_swallows_outside_clicks_before_all_underlying_surfaces() {
     let mut harness = EditorTestHarness::with_temp_project(120, 35).unwrap();
     let project = harness.project_dir().unwrap();
     let file = project.join("modal-proof.rs");
+    let alternate = project.join("modal-alternate.rs");
     std::fs::write(
         &file,
         (0..100)
@@ -227,6 +228,8 @@ fn quick_open_swallows_outside_clicks_before_all_underlying_surfaces() {
             .join("\n"),
     )
     .unwrap();
+    std::fs::write(&alternate, "fn alternate() {}\n").unwrap();
+    harness.open_file(&alternate).unwrap();
     harness.open_file(&file).unwrap();
     harness.editor_mut().focus_file_explorer();
     harness.wait_for_file_explorer().unwrap();
@@ -246,13 +249,14 @@ fn quick_open_swallows_outside_clicks_before_all_underlying_surfaces() {
         .expect("Quick Open publishes its modal card");
     let shell = harness.editor().shell_layout_for_tests().unwrap();
     let explorer = shell.file_explorer.expect("explorer is visible");
+    let active_buffer_before = harness.editor().active_buffer_id();
     let tab = harness
         .editor()
         .get_tab_layouts()
         .values()
         .flat_map(|layout| layout.tabs.iter())
-        .find(|tab| tab.tab_area.width > 0)
-        .expect("visible tab")
+        .find(|tab| tab.tab_area.width > 0 && tab.target.as_buffer() != Some(active_buffer_before))
+        .expect("visible inactive tab")
         .tab_area;
     let (_, _, scrollbar, _, _) = harness
         .editor()
@@ -267,6 +271,16 @@ fn quick_open_swallows_outside_clicks_before_all_underlying_surfaces() {
         .get_separator_areas()
         .first()
         .expect("vertical split separator");
+    let (status_row, status_start, _) = harness
+        .editor()
+        .status_bar_geometry_for_tests()
+        .1
+        .iter()
+        .find_map(|(id, row, start, end)| {
+            (*id == fresh::view::ui::status_bar::StatusBarClickable::WorkspaceTrust)
+                .then_some((*row, *start, *end))
+        })
+        .expect("canonical status exposes workspace-trust target");
 
     let points = [
         ("menu", shell.menu_bar.unwrap().x, shell.menu_bar.unwrap().y),
@@ -275,17 +289,18 @@ fn quick_open_swallows_outside_clicks_before_all_underlying_surfaces() {
             explorer.x.saturating_add(1),
             explorer.y.saturating_add(2),
         ),
-        (
-            "status",
-            shell.status_bar.unwrap().x,
-            shell.status_bar.unwrap().y,
-        ),
+        ("status", status_start, status_row),
         ("tab", tab.x, tab.y),
         ("split", separator_x, separator_y),
         ("scrollbar", scrollbar.x, scrollbar.y),
     ];
     let cursor_before = harness.cursor_position();
     let active_split_before = harness.editor().active_window().effective_active_split();
+    let explorer_selection_before = harness
+        .editor()
+        .file_explorer()
+        .map(|explorer| explorer.get_selected_index());
+    let separators_before = harness.editor().get_separator_areas().to_vec();
     for (surface, col, row) in points {
         assert!(
             col < palette.x || col >= palette.right() || row < palette.y || row >= palette.bottom(),
@@ -306,6 +321,42 @@ fn quick_open_swallows_outside_clicks_before_all_underlying_surfaces() {
             active_split_before,
             "{surface} click changed the active split"
         );
+        match surface {
+            "menu" => assert!(
+                harness.editor().menu_view().menu_open.is_none(),
+                "menu route activated behind Quick Open"
+            ),
+            "explorer" => {
+                assert!(!harness.editor().file_explorer_is_focused());
+                assert_eq!(
+                    harness
+                        .editor()
+                        .file_explorer()
+                        .map(|explorer| explorer.get_selected_index()),
+                    explorer_selection_before,
+                    "explorer route changed selection behind Quick Open"
+                );
+            }
+            "status" => assert!(
+                harness.editor().trust_dialog_view().is_none(),
+                "workspace-trust status route activated behind Quick Open"
+            ),
+            "tab" => assert_eq!(
+                harness.editor().active_buffer_id(),
+                active_buffer_before,
+                "inactive tab activated behind Quick Open"
+            ),
+            "split" => assert_eq!(
+                harness.editor().get_separator_areas(),
+                &separators_before,
+                "split drag route changed geometry behind Quick Open"
+            ),
+            "scrollbar" => assert!(
+                harness.screen_to_string().contains("line_0"),
+                "scrollbar route moved the underlying viewport behind Quick Open"
+            ),
+            _ => unreachable!(),
+        }
     }
 }
 

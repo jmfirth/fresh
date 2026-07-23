@@ -1050,6 +1050,30 @@ impl Editor {
             .collect()
     }
 
+    /// Last-rendered status semantic and click geometry. This exposes the
+    /// shared renderer cache to integration tests so web projection and mouse
+    /// targets can be checked against the same authoritative bar rectangle.
+    #[doc(hidden)]
+    pub fn status_bar_geometry_for_tests(
+        &self,
+    ) -> (
+        Option<(u16, u16, u16)>,
+        Vec<(
+            crate::view::ui::status_bar::StatusBarClickable,
+            u16,
+            u16,
+            u16,
+        )>,
+        Vec<crate::view::ui::status_bar::StatusSegmentInfo>,
+    ) {
+        let status = &self.active_chrome().status_bar;
+        (
+            status.area,
+            status.clickable.clone(),
+            status.segments.clone(),
+        )
+    }
+
     /// The active window's component-specific editor-chrome hit geometry and
     /// full-frame cell-theme map. Mouse hit-testing reads from here.
     pub(crate) fn active_chrome(&self) -> &crate::app::types::ChromeLayout {

@@ -1838,13 +1838,14 @@ impl StatusBarRenderer {
         // the mandatory survivor of pressure dropping, so clip that survivor
         // before placement; paint, semantic projection, and click geometry
         // then share the same in-frame width.
-        if right_items.len() == 1 && right_items[0].1 > available_width {
+        let single_right_budget = right_budget.max(1).min(available_width);
+        if right_items.len() == 1 && right_items[0].1 > single_right_budget {
             let (item_spans, width, _, _) = &mut right_items[0];
             let text = item_spans
                 .iter()
                 .map(|span| span.content.as_ref())
                 .collect::<String>();
-            let clipped = truncate_to_width(&text, available_width);
+            let clipped = truncate_to_width(&text, single_right_budget);
             let style = item_spans
                 .first()
                 .map(|span| span.style)
@@ -2017,8 +2018,13 @@ impl StatusBarRenderer {
         }
 
         let mut current_col = area.x + col_offset as u16;
-        for (idx, (item_spans, width, kind, token_key)) in right_items.into_iter().enumerate() {
+        for (idx, (mut item_spans, mut width, kind, token_key)) in
+            right_items.into_iter().enumerate()
+        {
             if idx > 0 && separator_width > 0 {
+                if separator_width > area.right().saturating_sub(current_col) as usize {
+                    break;
+                }
                 if let Some(r) = rec.as_deref_mut() {
                     r.run(
                         current_col,
@@ -2031,6 +2037,23 @@ impl StatusBarRenderer {
                 }
                 spans.push(Span::styled(separator.to_string(), separator_style));
                 current_col += separator_width as u16;
+            }
+            let placement_width = area.right().saturating_sub(current_col) as usize;
+            if placement_width == 0 {
+                break;
+            }
+            if width > placement_width {
+                let text = item_spans
+                    .iter()
+                    .map(|span| span.content.as_ref())
+                    .collect::<String>();
+                let clipped = truncate_to_width(&text, placement_width);
+                let style = item_spans
+                    .first()
+                    .map(|span| span.style)
+                    .unwrap_or(base_style);
+                width = str_width(&clipped);
+                item_spans = vec![Span::styled(clipped, style)];
             }
             if let Some(r) = rec.as_deref_mut() {
                 let (fg, bg) = Self::element_keys(kind, lsp_state);
