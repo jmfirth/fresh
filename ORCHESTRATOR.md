@@ -66,14 +66,13 @@ The orchestrator may do serial keystone work, integration fixes, and voice-carry
 Route by judgment risk and semantic blast radius, not by how many lines a task
 is expected to change:
 
-- **Sol:** use `medium` for most architecture, investigation, implementation,
-  and review work. Raise to `high` only for genuine keystones, ambiguous
-  cross-layer diagnosis, product/architecture adjudication, or the final review
-  of a high-risk change. Never dispatch Sol above `high`.
-- **Terra:** dispatch at `high`. It is the default substantial implementation
+- **Sol:** dispatch at `high`. Use it for architecture, ambiguous cross-layer
+  diagnosis, product/architecture adjudication, and independent review. Never
+  dispatch Sol above `high`.
+- **Terra:** dispatch at `xhigh`. It is the default substantial implementation
   engine once the architecture and acceptance contract are bounded. Give it an
   independent Sol review when a change crosses subsystem boundaries.
-- **Luna:** dispatch at `high`. Luna is faster and less capable than Terra but
+- **Luna:** dispatch at `xhigh`. Luna is faster and less capable than Terra but
   expected to be more than capable for bounded, lower-risk implementation,
   mechanical migrations, and deterministic test wiring. Begin with a controlled
   trial whose expected outcome and validation are unambiguous; expand its role
