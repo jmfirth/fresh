@@ -7,9 +7,7 @@ complexity: hard
 tracks:
 - daily-driver-cutover
 blocked_by:
-- QPSD
 - E070
-- '4659'
 touches:
 - docs/desktop-shell/daily-driver-qualification.md
 - crates/fresh-editor/tests/e2e/daily_driver.rs
