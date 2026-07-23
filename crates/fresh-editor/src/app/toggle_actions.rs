@@ -306,6 +306,8 @@ impl Editor {
             t!("toggle.menu_bar_hidden")
         };
         self.set_status_message(status.to_string());
+        self.sync_windows_config();
+        self.relayout();
     }
 
     // `toggle_tab_bar` / `toggle_status_bar` / `toggle_prompt_line` and
@@ -337,6 +339,8 @@ impl Editor {
             FileExplorerSide::Right => t!("toggle.file_explorer_side_right"),
         };
         self.set_status_message(status.to_string());
+        self.sync_windows_config();
+        self.relayout();
     }
 
     /// Toggle vertical scrollbar visibility
@@ -355,6 +359,8 @@ impl Editor {
             t!("toggle.vertical_scrollbar_hidden")
         };
         self.set_status_message(status.to_string());
+        self.sync_windows_config();
+        self.relayout();
     }
 
     /// Toggle horizontal scrollbar visibility
@@ -373,6 +379,8 @@ impl Editor {
             t!("toggle.horizontal_scrollbar_hidden")
         };
         self.set_status_message(status.to_string());
+        self.sync_windows_config();
+        self.relayout();
     }
 
     /// Resolve the whitespace-indicator visibility a buffer would get from the

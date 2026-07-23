@@ -525,8 +525,9 @@ pub struct Editor {
 
     /// Last layout signature the plugin `resize` hook fired for, used
     /// by `Editor::relayout` to dedupe notifications. The tuple is
-    /// `(terminal_width, terminal_height, dock_cols, file_explorer_cols)`
-    /// — the content geometry plugins observe. Deduping is what keeps
+    /// `(active_content_x, active_content_y, active_content_width,
+    /// active_content_height)` — the split viewport geometry plugins observe.
+    /// Deduping is what keeps
     /// the orchestrator's resize→`dock_width`→relayout reaction from
     /// looping: once the dock width settles, the signature stops
     /// changing and the hook stops re-firing. `None` until the first

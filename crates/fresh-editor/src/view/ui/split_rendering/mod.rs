@@ -25,6 +25,8 @@ mod style;
 pub(crate) mod transforms;
 mod view_data;
 
+pub(crate) use layout::{split_content_layout, SplitContentLayoutInputs};
+
 use crate::app::types::ViewLineMapping;
 use crate::app::BufferMetadata;
 use crate::config::IndentationGuideMode;

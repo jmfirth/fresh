@@ -163,7 +163,7 @@ impl Window {
         }
 
         // Ensure the newly active tab is visible
-        let tabs_width = self.effective_tabs_width();
+        let tabs_width = self.active_split_tab_width();
         self.ensure_active_tab_visible(active_split, buffer_id, tabs_width);
 
         if self.file_explorer_visible

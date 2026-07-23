@@ -502,8 +502,8 @@ impl crate::app::Editor {
         // `set_active_window`'s post-dive resize so the seeded terminal
         // renders into the right cell rect on its first frame). Route
         // through the funnel rather than `win.resize_visible_terminals()`
-        // directly: a brand-new window's `dock_cols` cache is still 0, and
-        // `relayout` pushes the current editor-global dock width into every
+        // directly: a brand-new window has no effective shell geometry, and
+        // `relayout` pushes the current editor-global dock into every
         // window before sizing, so the seeded terminal accounts for a dock
         // that's already showing.
         self.relayout();
@@ -713,7 +713,7 @@ impl crate::app::Editor {
         // session has a small split, dive back when the window is
         // bigger — the terminal needs the new dimensions. Route through
         // the funnel so the dive-target window also picks up the current
-        // editor-global dock width (its `dock_cols` cache may be stale).
+        // editor-global dock geometry (its effective layout may be stale).
         self.relayout();
     }
 

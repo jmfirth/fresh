@@ -142,13 +142,7 @@ impl Editor {
         // unchanged to SplitRenderer. This preserves the legacy composition
         // while giving rendering and future hit-test consumers one named,
         // coherent geometry value.
-        let shell_layout = self.current_shell_layout(
-            size,
-            show_search_options,
-            prompt_is_overlay,
-            has_suggestions,
-            has_file_browser,
-        );
+        let shell_layout = self.current_shell_layout(size);
         let dock_area = shell_layout.dock;
         let chrome_area = shell_layout.shell;
         let editor_content_area = shell_layout.workbench;
@@ -401,20 +395,13 @@ impl Editor {
                         PromptType::OpenFile | PromptType::SwitchProject | PromptType::SaveFileAs
                     )
                 }) && self.active_window_mut().file_open_state.is_some();
-                let mut bottom_inputs = self.current_shell_layout_inputs(
-                    chrome_area,
-                    show_search_options,
-                    prompt_is_overlay,
-                    has_suggestions,
-                    has_file_browser,
-                );
                 // Preserve the frame-start dock/explorer/workbench choice
                 // exactly as the legacy bounded recomputation did: only shell
                 // rows painted late may change during this frame. A newly
                 // mounted structural panel takes effect on the next render.
-                bottom_inputs.left_dock_width = None;
-                bottom_inputs.file_explorer = None;
-                let recomputed_rows = crate::view::ui::compute_shell_layout(bottom_inputs);
+                let recomputed_rows = self
+                    .active_window()
+                    .compute_effective_shell_layout(chrome_area, None);
                 painted_shell_layout.menu_bar = recomputed_rows.menu_bar;
                 painted_shell_layout.status_bar = recomputed_rows.status_bar;
                 painted_shell_layout.search_options = recomputed_rows.search_options;
@@ -1423,56 +1410,11 @@ impl Editor {
     }
 
     /// Adapt current editor/window state into the pure outer-shell geometry
-    /// model. Popup-derived booleans are supplied by the render caller because
-    /// plugin command dispatch can change them once in the middle of a frame.
-    fn current_shell_layout(
-        &self,
-        frame: ratatui::layout::Rect,
-        show_search_options: bool,
-        prompt_is_overlay: bool,
-        has_suggestions: bool,
-        has_file_browser: bool,
-    ) -> crate::view::ui::ShellLayout {
-        crate::view::ui::compute_shell_layout(self.current_shell_layout_inputs(
-            frame,
-            show_search_options,
-            prompt_is_overlay,
-            has_suggestions,
-            has_file_browser,
-        ))
-    }
-
-    fn current_shell_layout_inputs(
-        &self,
-        frame: ratatui::layout::Rect,
-        show_search_options: bool,
-        prompt_is_overlay: bool,
-        has_suggestions: bool,
-        has_file_browser: bool,
-    ) -> crate::view::ui::ShellLayoutInputs {
-        let window = self.active_window();
-        let file_explorer_should_show = self.file_explorer_visible()
-            && (self.file_explorer().is_some() || window.file_explorer_sync_in_progress);
-        let file_explorer =
-            file_explorer_should_show.then_some(crate::view::ui::FileExplorerLayoutInput {
-                side: window.file_explorer_side,
-                width: window.file_explorer_width,
-            });
-        let left_dock_width = match self.dock.as_ref().map(|dock| dock.placement) {
-            Some(super::PanelPlacement::LeftDock { width_cols }) => Some(width_cols),
-            _ => None,
-        };
-
-        crate::view::ui::ShellLayoutInputs {
-            frame,
-            left_dock_width,
-            menu_bar_visible: window.menu_bar_visible,
-            status_bar_visible: window.status_bar_visible && !has_suggestions && !has_file_browser,
-            search_options_visible: show_search_options,
-            prompt_line_visible: (window.prompt_line_visible || window.prompt.is_some())
-                && !prompt_is_overlay,
-            file_explorer,
-        }
+    /// model. The window-owned adapter is shared with `Editor::relayout`, so a
+    /// prompt or explorer state cannot acquire a second geometry formula here.
+    fn current_shell_layout(&self, frame: ratatui::layout::Rect) -> crate::view::ui::ShellLayout {
+        self.active_window()
+            .compute_effective_shell_layout(frame, self.left_dock_width())
     }
 
     /// Paint the file-explorer sidebar into `area`. Composable: it draws only
@@ -4107,33 +4049,7 @@ impl Editor {
         // macro-only reconstruction's omissions (dock, right explorer,
         // active prompt/search rows) without replacing the last-rendered
         // shell cache: mouse input must continue targeting the painted frame.
-        let show_search_options = self.active_prompt_has_search_options();
-        let prompt_is_overlay = self
-            .active_window()
-            .prompt
-            .as_ref()
-            .is_some_and(|prompt| prompt.overlay);
-        let has_suggestions = self
-            .active_window()
-            .prompt
-            .as_ref()
-            .is_some_and(|prompt| !prompt.suggestions.is_empty())
-            && !prompt_is_overlay;
-        let has_file_browser = self.active_window().prompt.as_ref().is_some_and(|prompt| {
-            matches!(
-                prompt.prompt_type,
-                PromptType::OpenFile | PromptType::SwitchProject | PromptType::SaveFileAs
-            )
-        }) && self.active_window().file_open_state.is_some();
-        let editor_content_area = self
-            .current_shell_layout(
-                size,
-                show_search_options,
-                prompt_is_overlay,
-                has_suggestions,
-                has_file_browser,
-            )
-            .workbench;
+        let editor_content_area = self.current_shell_layout(size).workbench;
 
         // Compute layout for all visible splits and update cached view_line_mappings.
         // Take one &mut borrow on the active window's splits; destructure into

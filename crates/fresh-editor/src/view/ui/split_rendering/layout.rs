@@ -34,11 +34,43 @@ pub(super) struct ComposeLayout {
 
 /// Rectangle partitioning for one split: tabs, content, vertical scrollbar,
 /// horizontal scrollbar.
-pub(super) struct SplitLayout {
-    pub tabs_rect: Rect,
-    pub content_rect: Rect,
-    pub scrollbar_rect: Rect,
-    pub horizontal_scrollbar_rect: Rect,
+pub(crate) struct SplitLayout {
+    pub(crate) tabs_rect: Rect,
+    pub(crate) content_rect: Rect,
+    pub(crate) scrollbar_rect: Rect,
+    pub(crate) horizontal_scrollbar_rect: Rect,
+}
+
+/// Presentation inputs which determine a regular split leaf's cell
+/// partition. Keeping these inputs next to [`split_layout`] lets non-painting
+/// consumers (notably PTY sizing during `Editor::relayout`) use the exact same
+/// tab/scrollbar rules as the renderer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct SplitContentLayoutInputs {
+    pub(crate) split_area: Rect,
+    pub(crate) tab_bar_visible: bool,
+    pub(crate) suppress_chrome: bool,
+    pub(crate) scrollable: bool,
+    pub(crate) terminal_showing_live_grid: bool,
+    pub(crate) show_vertical_scrollbar: bool,
+    pub(crate) show_horizontal_scrollbar: bool,
+}
+
+/// Partition a regular split leaf using the renderer's effective chrome
+/// policy. Inner buffer-group leaves intentionally remain a renderer-owned
+/// special case because their `split_area` is already a content rectangle.
+pub(crate) fn split_content_layout(inputs: SplitContentLayoutInputs) -> SplitLayout {
+    let tab_bar_visible = inputs.tab_bar_visible && !inputs.suppress_chrome;
+    let vertical_scrollbar_visible =
+        inputs.show_vertical_scrollbar && inputs.scrollable && !inputs.terminal_showing_live_grid;
+    let horizontal_scrollbar_visible = inputs.show_horizontal_scrollbar && inputs.scrollable;
+
+    split_layout(
+        inputs.split_area,
+        tab_bar_visible,
+        vertical_scrollbar_visible,
+        horizontal_scrollbar_visible,
+    )
 }
 
 /// View-level preferences resolved from `SplitViewState` (with fallback
@@ -359,5 +391,55 @@ pub(super) fn render_separator(
                 paragraph.render(cell_area, buf);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn terminal_inputs() -> SplitContentLayoutInputs {
+        SplitContentLayoutInputs {
+            split_area: Rect::new(24, 1, 96, 33),
+            tab_bar_visible: true,
+            suppress_chrome: false,
+            scrollable: true,
+            terminal_showing_live_grid: true,
+            show_vertical_scrollbar: true,
+            show_horizontal_scrollbar: false,
+        }
+    }
+
+    #[test]
+    fn live_terminal_content_reclaims_vertical_scrollbar_column() {
+        let layout = split_content_layout(terminal_inputs());
+
+        assert_eq!(layout.tabs_rect, Rect::new(24, 1, 96, 1));
+        assert_eq!(layout.content_rect, Rect::new(24, 2, 96, 32));
+        assert_eq!(layout.scrollbar_rect.width, 0);
+    }
+
+    #[test]
+    fn scrollback_and_horizontal_chrome_reduce_the_same_content_rect_as_painting() {
+        let layout = split_content_layout(SplitContentLayoutInputs {
+            terminal_showing_live_grid: false,
+            show_horizontal_scrollbar: true,
+            ..terminal_inputs()
+        });
+
+        assert_eq!(layout.content_rect, Rect::new(24, 2, 95, 31));
+        assert_eq!(layout.scrollbar_rect, Rect::new(119, 2, 1, 31));
+        assert_eq!(layout.horizontal_scrollbar_rect, Rect::new(24, 33, 95, 1));
+    }
+
+    #[test]
+    fn suppressed_split_chrome_returns_tab_row_to_content() {
+        let layout = split_content_layout(SplitContentLayoutInputs {
+            suppress_chrome: true,
+            ..terminal_inputs()
+        });
+
+        assert_eq!(layout.tabs_rect.height, 0);
+        assert_eq!(layout.content_rect, Rect::new(24, 1, 96, 33));
     }
 }

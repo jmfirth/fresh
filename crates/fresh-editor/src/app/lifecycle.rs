@@ -350,33 +350,29 @@ impl Editor {
     /// plugin hook is signature-deduped, so callers never need to decide
     /// "did this actually change the layout?" — they just call `relayout`.
     pub fn relayout(&mut self) {
-        // Derive the dock width from its placement (the source of truth),
-        // exactly as the renderer's `compute_dock_split` does, so the
-        // geometry we push down matches what gets painted.
-        let dock_cols = self.dock_cols();
-        let (width, height) = (self.terminal_width, self.terminal_height);
+        let frame = ratatui::layout::Rect::new(0, 0, self.terminal_width, self.terminal_height);
+        let left_dock_width = self.left_dock_width();
 
-        // Push the derived geometry down to every window. The dock is
-        // editor-global, so every window — not just the active one —
-        // sizes its terminals for the post-dock chrome, ready for a
-        // dive without a stale first frame.
+        // Push independently-derived geometry down to every window. Prompt,
+        // explorer and chrome state are window-local; the dock is global. The
+        // painted layout cache is intentionally untouched here so mouse input
+        // keeps targeting the last frame the user actually saw.
         for window in self.windows.values_mut() {
-            window.apply_layout(width, height, dock_cols);
+            let shell_layout = window.compute_effective_shell_layout(frame, left_dock_width);
+            window.apply_layout(shell_layout);
         }
 
         self.notify_layout_changed();
     }
 
-    /// Effective width (cols) the left dock currently claims, or `0` when
-    /// no dock is shown / the terminal is too narrow for one. Delegates to
-    /// the renderer's `compute_dock_split` so this and the paint path can
-    /// never disagree about how wide the dock is.
-    pub(crate) fn dock_cols(&self) -> u16 {
-        let size = ratatui::layout::Rect::new(0, 0, self.terminal_width, self.terminal_height);
-        self.compute_dock_split(size)
-            .0
-            .map(|dock| dock.width)
-            .unwrap_or(0)
+    /// Requested editor-global dock width. Constraint handling belongs to
+    /// `compute_shell_layout`, so relayout and painting resolve narrow frames
+    /// identically.
+    pub(crate) fn left_dock_width(&self) -> Option<u16> {
+        match self.dock.as_ref().map(|dock| dock.placement) {
+            Some(super::PanelPlacement::LeftDock { width_cols }) => Some(width_cols),
+            _ => None,
+        }
     }
 
     /// Fire the plugin `resize` hook and rerender mounted panels, but only
@@ -387,23 +383,19 @@ impl Editor {
     /// re-fire every frame. Once the dock width settles the signature stops
     /// changing and the cascade stops.
     fn notify_layout_changed(&mut self) {
-        let dock_cols = self.dock_cols();
-        // File-explorer width of the active window, measured against the
-        // post-dock chrome (matches the renderer and `resize_visible_terminals`).
-        let fe_cols = {
-            let win = self.active_window();
-            if win.file_explorer_visible {
-                win.file_explorer_width
-                    .to_cols(self.terminal_width.saturating_sub(dock_cols))
-            } else {
-                0
-            }
-        };
+        let window = self.active_window();
+        let active_split = window.effective_active_split();
+        let observed_content = window
+            .visible_split_content_rects()
+            .into_iter()
+            .find_map(|(split_id, _, rect)| (split_id == active_split).then_some(rect))
+            .or_else(|| window.effective_shell_layout.map(|layout| layout.workbench))
+            .unwrap_or_default();
         let signature = (
-            self.terminal_width,
-            self.terminal_height,
-            dock_cols,
-            fe_cols,
+            observed_content.x,
+            observed_content.y,
+            observed_content.width,
+            observed_content.height,
         );
         if self.last_layout_signature == Some(signature) {
             return;
@@ -455,22 +447,68 @@ impl Editor {
 }
 
 impl crate::app::window::Window {
-    /// Adopt the geometry handed down by [`Editor::relayout`]: cache the
-    /// screen dimensions and the editor-global dock width, reseed every
-    /// split viewport against the post-dock editor width, and resize the
-    /// visible terminal PTYs. Per-split viewport dimensions are refined
-    /// again at paint time by `sync_viewport_to_content`; terminals have
-    /// no such paint-time sync, which is why their PTY size must be pushed
-    /// here.
-    pub fn apply_layout(&mut self, width: u16, height: u16, dock_cols: u16) {
-        self.terminal_width = width;
-        self.terminal_height = height;
-        self.dock_cols = dock_cols;
+    /// Adapt this window's effective presentation state into the pure shell
+    /// geometry model. Render, macro recomputation and relayout all call this
+    /// adapter; none reconstruct menu/status/prompt/explorer rows themselves.
+    pub(crate) fn compute_effective_shell_layout(
+        &self,
+        frame: ratatui::layout::Rect,
+        left_dock_width: Option<u16>,
+    ) -> crate::view::ui::ShellLayout {
+        let prompt_is_overlay = self.prompt.as_ref().is_some_and(|prompt| prompt.overlay);
+        let has_suggestions = self
+            .prompt
+            .as_ref()
+            .is_some_and(|prompt| !prompt.suggestions.is_empty())
+            && !prompt_is_overlay;
+        let has_file_browser = self.prompt.as_ref().is_some_and(|prompt| {
+            matches!(
+                prompt.prompt_type,
+                crate::view::prompt::PromptType::OpenFile
+                    | crate::view::prompt::PromptType::SwitchProject
+                    | crate::view::prompt::PromptType::SaveFileAs
+            )
+        }) && self.file_open_state.is_some();
+        let file_explorer = (self.file_explorer_visible
+            && (self.file_explorer.is_some() || self.file_explorer_sync_in_progress))
+            .then_some(crate::view::ui::FileExplorerLayoutInput {
+                side: self.file_explorer_side,
+                width: self.file_explorer_width,
+            });
 
-        let editor_width = width.saturating_sub(dock_cols);
+        crate::view::ui::compute_shell_layout(crate::view::ui::ShellLayoutInputs {
+            frame,
+            left_dock_width,
+            menu_bar_visible: self.menu_bar_visible,
+            status_bar_visible: self.status_bar_visible && !has_suggestions && !has_file_browser,
+            search_options_visible: self
+                .prompt
+                .as_ref()
+                .is_some_and(|prompt| prompt.prompt_type.has_search_options()),
+            prompt_line_visible: (self.prompt_line_visible || self.prompt.is_some())
+                && !prompt_is_overlay,
+            file_explorer,
+        })
+    }
+
+    /// Adopt geometry handed down by [`Editor::relayout`]: cache the effective
+    /// (non-painted) shell, seed regular visible viewports from their exact
+    /// split content rectangles, and resize visible terminal PTYs. Paint may
+    /// still refine grouped inner-panel viewports; terminal PTYs have no
+    /// paint-time sync, which is why their grid size is pushed here.
+    pub(crate) fn apply_layout(&mut self, shell_layout: crate::view::ui::ShellLayout) {
+        self.terminal_width = shell_layout.frame.width;
+        self.terminal_height = shell_layout.frame.height;
+        self.effective_shell_layout = Some(shell_layout);
+
+        let content_rects = self.visible_split_content_rects();
         if let Some(view_states) = self.split_view_states_mut() {
-            for view_state in view_states.values_mut() {
-                view_state.viewport.resize(editor_width, height);
+            for (split_id, _, content_rect) in &content_rects {
+                if let Some(view_state) = view_states.get_mut(split_id) {
+                    view_state
+                        .viewport
+                        .resize(content_rect.width, content_rect.height);
+                }
             }
         }
 
@@ -483,18 +521,27 @@ impl crate::app::window::Window {
         // tab-scroll offset is never revisited. Use each split's real area
         // width (dock/explorer/split-aware), not the whole-window width, so
         // a half-width vertical split scrolls correctly too.
-        let visible: Vec<(
-            crate::model::event::LeafId,
-            crate::model::event::BufferId,
-            u16,
-        )> = match self.buffers.splits() {
-            Some((mgr, _)) => mgr
-                .get_visible_buffers(self.editor_content_area())
-                .into_iter()
-                .map(|(split_id, buffer_id, area)| (split_id, buffer_id, area.width))
-                .collect(),
-            None => Vec::new(),
-        };
+        let split_widths: std::collections::HashMap<_, _> = self
+            .buffers
+            .splits()
+            .map(|(manager, _)| {
+                manager
+                    .get_visible_buffers(shell_layout.workbench)
+                    .into_iter()
+                    .map(|(split_id, _, area)| (split_id, area.width))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let visible: Vec<_> = content_rects
+            .into_iter()
+            .map(|(split_id, buffer_id, _)| {
+                (
+                    split_id,
+                    buffer_id,
+                    split_widths.get(&split_id).copied().unwrap_or_default(),
+                )
+            })
+            .collect();
         for (split_id, buffer_id, tab_width) in visible {
             self.ensure_active_tab_visible(split_id, buffer_id, tab_width);
         }

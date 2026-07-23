@@ -1846,9 +1846,18 @@ impl Editor {
             Action::ToggleFileExplorer => self.toggle_file_explorer(),
             Action::ToggleFileExplorerSide => self.toggle_file_explorer_side(),
             Action::ToggleMenuBar => self.toggle_menu_bar(),
-            Action::ToggleTabBar => self.active_window_mut().toggle_tab_bar(),
-            Action::ToggleStatusBar => self.active_window_mut().toggle_status_bar(),
-            Action::TogglePromptLine => self.active_window_mut().toggle_prompt_line(),
+            Action::ToggleTabBar => {
+                self.active_window_mut().toggle_tab_bar();
+                self.relayout();
+            }
+            Action::ToggleStatusBar => {
+                self.active_window_mut().toggle_status_bar();
+                self.relayout();
+            }
+            Action::TogglePromptLine => {
+                self.active_window_mut().toggle_prompt_line();
+                self.relayout();
+            }
             Action::ToggleVerticalScrollbar => self.toggle_vertical_scrollbar(),
             Action::ToggleHorizontalScrollbar => self.toggle_horizontal_scrollbar(),
             Action::ToggleLineNumbers => self.toggle_line_numbers(),
@@ -3214,7 +3223,7 @@ impl Editor {
         // created via `create_terminal_buffer_detached` (empty scrollback set),
         // so it is live in this split; focus the terminal pane.
         self.active_window_mut().key_context = crate::input::keybindings::KeyContext::Terminal;
-        self.active_window_mut().resize_visible_terminals();
+        self.relayout();
 
         let exit_key = self
             .keybindings

@@ -1150,7 +1150,6 @@ impl Editor {
         // is live in this new split; other splits keep their own per-split
         // mode, so closing this split later restores them correctly (#2485).
         self.active_window_mut().key_context = crate::input::keybindings::KeyContext::Terminal;
-        self.active_window_mut().resize_visible_terminals();
 
         // A new split changes every sibling pane's size. Reflow through the
         // single layout funnel so existing terminals fit their new panes.
@@ -1665,64 +1664,69 @@ impl Window {
         }
     }
 
-    /// The rect the editor splits lay out into, mirroring the renderer
-    /// (`render.rs::compute_dock_split` + the file-explorer split): the
-    /// editor-global dock claims the leftmost `dock_cols`, then the file
-    /// explorer claims a slice of the remaining chrome, and the splits get
-    /// what's left. `dock_cols` is pushed down by `Editor::relayout`.
-    /// Computing the file-explorer width against the post-dock chrome
-    /// width (not the full screen) matches the renderer exactly, so split
-    /// geometry derived from this lines up with the cells actually drawn.
-    pub(crate) fn editor_content_area(&self) -> ratatui::layout::Rect {
-        let chrome_width = self.terminal_width.saturating_sub(self.dock_cols);
-        let file_explorer_width = if self.file_explorer_visible {
-            self.file_explorer_width.to_cols(chrome_width)
-        } else {
-            0
+    /// Project every regular visible split to the content rectangle its
+    /// renderer will use. This deliberately excludes grouped inner leaves:
+    /// their outer split is expanded by buffer-group presentation policy at
+    /// paint time and remains owned by `SplitRenderer`.
+    pub(crate) fn visible_split_content_rects(
+        &self,
+    ) -> Vec<(LeafId, BufferId, ratatui::layout::Rect)> {
+        let workbench = self
+            .effective_shell_layout
+            .unwrap_or_else(|| {
+                self.compute_effective_shell_layout(
+                    ratatui::layout::Rect::new(0, 0, self.terminal_width, self.terminal_height),
+                    None,
+                )
+            })
+            .workbench;
+        let show_vertical_scrollbar = self.config().editor.show_vertical_scrollbar;
+        let show_horizontal_scrollbar = self.config().editor.show_horizontal_scrollbar;
+        let tab_bar_visible = self.tab_bar_visible;
+
+        let Some((manager, view_states)) = self.buffers.splits() else {
+            return Vec::new();
         };
-        let editor_x = match self.file_explorer_side {
-            crate::config::FileExplorerSide::Left => {
-                self.dock_cols.saturating_add(file_explorer_width)
-            }
-            crate::config::FileExplorerSide::Right => self.dock_cols,
-        };
-        let editor_width = chrome_width.saturating_sub(file_explorer_width);
-        ratatui::layout::Rect::new(
-            editor_x,
-            1, // menu bar
-            editor_width,
-            self.terminal_height.saturating_sub(2), // menu bar + status bar
-        )
+        manager
+            .get_visible_buffers(workbench)
+            .into_iter()
+            .map(|(split_id, buffer_id, split_area)| {
+                let is_terminal = self.terminal_buffers.contains_key(&buffer_id);
+                let layout = crate::view::ui::split_rendering::split_content_layout(
+                    crate::view::ui::split_rendering::SplitContentLayoutInputs {
+                        split_area,
+                        tab_bar_visible,
+                        suppress_chrome: view_states
+                            .get(&split_id)
+                            .is_some_and(|view| view.suppress_chrome),
+                        scrollable: self
+                            .buffers
+                            .get(&buffer_id)
+                            .is_none_or(|state| state.scrollable),
+                        terminal_showing_live_grid: is_terminal
+                            && !self.split_terminal_scrollback(split_id, buffer_id),
+                        show_vertical_scrollbar,
+                        show_horizontal_scrollbar,
+                    },
+                );
+                (split_id, buffer_id, layout.content_rect)
+            })
+            .collect()
     }
 
     /// Resize all this window's visible terminal PTYs to match their
-    /// current split dimensions. Reads the window's cached
-    /// `terminal_width` / `terminal_height` for the screen size.
+    /// current rendered-content dimensions.
     pub fn resize_visible_terminals(&mut self) {
-        let editor_area = self.editor_content_area();
+        let terminal_rects: Vec<_> = self
+            .visible_split_content_rects()
+            .into_iter()
+            .filter(|(_, buffer_id, _)| self.terminal_buffers.contains_key(buffer_id))
+            .map(|(_, buffer_id, content_rect)| (buffer_id, content_rect))
+            .collect();
 
-        let Some((mgr, _)) = self.buffers.splits() else {
-            return;
-        };
-        let visible_buffers = mgr.get_visible_buffers(editor_area);
-
-        for (split_id, buffer_id, split_area) in visible_buffers {
-            if self.terminal_buffers.contains_key(&buffer_id) {
-                // A split hides its scrollbar (grid reclaims the column)
-                // whenever it shows the live PTY grid: every terminal split
-                // except one that is in read-only scrollback. Mirror the
-                // renderer's `terminal_showing_live_grid` gate so the PTY width
-                // matches the rendered `content_rect`.
-                let showing_live_grid = !self.split_terminal_scrollback(split_id, buffer_id);
-                let scrollbar_cols = if showing_live_grid { 0 } else { 1 };
-                // Tab bar takes 1 row; reserve 1 row for chrome and the
-                // scrollbar column (when shown) on the right.
-                let content_height = split_area.height.saturating_sub(2);
-                let content_width = split_area.width.saturating_sub(1 + scrollbar_cols);
-
-                if content_width > 0 && content_height > 0 {
-                    self.resize_terminal(buffer_id, content_width, content_height);
-                }
+        for (buffer_id, content_rect) in terminal_rects {
+            if content_rect.width > 0 && content_rect.height > 0 {
+                self.resize_terminal(buffer_id, content_rect.width, content_rect.height);
             }
         }
     }

@@ -5099,7 +5099,7 @@ impl Editor {
         // Mounting a panel as the left dock carves a full-height column out
         // of the chrome. Run the single layout funnel so terminals and
         // viewports reflow to the post-dock width right away (a centered
-        // panel leaves `dock_cols` at 0, so this is a cheap no-op there).
+        // panel leaves outer geometry unchanged, so this is a cheap no-op there).
         if as_dock {
             self.relayout();
         }
@@ -5206,7 +5206,7 @@ impl Editor {
         // anything (the new-session form, plugin overlays) this is a
         // cheap no-op because the PTY sizes already match. Unmounting the
         // dock also frees its column, so route through the single layout
-        // funnel: it re-derives `dock_cols` (now 0 for a dock unmount) and
+        // funnel: it re-derives ShellLayout (without the unmounted dock) and
         // reflows every window's terminals + viewports to the reclaimed width.
         self.relayout();
         tracing::debug!("Unmounted floating widget panel {}", panel_key);

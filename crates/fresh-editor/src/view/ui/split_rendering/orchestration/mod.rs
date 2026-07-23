@@ -21,8 +21,8 @@ pub(super) mod tail_fill;
 
 use super::base_tokens::build_base_tokens;
 use super::layout::{
-    render_separator, resolve_view_preferences, split_buffers_for_tabs, split_layout,
-    sync_viewport_to_content, SplitLayout,
+    render_separator, resolve_view_preferences, split_buffers_for_tabs, split_content_layout,
+    split_layout, sync_viewport_to_content, SplitContentLayoutInputs, SplitLayout,
 };
 use super::scrollbar::{
     compute_max_line_length, render_composite_scrollbar, render_horizontal_scrollbar,
@@ -257,12 +257,18 @@ pub(crate) fn render_content(
                 horizontal_scrollbar_rect: Rect::new(0, 0, 0, 0),
             }
         } else {
-            split_layout(
+            split_content_layout(SplitContentLayoutInputs {
                 split_area,
-                split_tab_bar_visible,
-                panel_show_vscroll,
-                show_horizontal_scrollbar && !is_non_scrollable,
-            )
+                tab_bar_visible,
+                suppress_chrome: split_view_states
+                    .as_deref()
+                    .and_then(|svs| svs.get(&split_id))
+                    .is_some_and(|vs| vs.suppress_chrome),
+                scrollable: !is_non_scrollable,
+                terminal_showing_live_grid,
+                show_vertical_scrollbar,
+                show_horizontal_scrollbar,
+            })
         };
         let (split_buffers, tab_scroll_offset) = if is_inner_group_leaf {
             (Vec::new(), 0)

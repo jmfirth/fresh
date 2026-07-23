@@ -116,6 +116,7 @@ impl Editor {
         if needs_suggestions {
             self.update_prompt_suggestions();
         }
+        self.relayout();
     }
 
     /// Start a new prompt with initial text
@@ -133,6 +134,7 @@ impl Editor {
             prompt_type,
             initial_text,
         ));
+        self.relayout();
     }
 
     /// Start Quick Open prompt with command palette as default
@@ -152,6 +154,7 @@ impl Editor {
         self.active_window_mut().prompt = Some(prompt);
 
         self.update_quick_open_suggestions(prefix);
+        self.relayout();
     }
 
     /// Build a QuickOpenContext from current editor state
@@ -925,6 +928,7 @@ impl Editor {
         if let Some(original_theme) = theme_to_restore {
             self.preview_theme(&original_theme);
         }
+        self.relayout();
     }
 
     /// Handle mouse wheel scroll in prompt with suggestions.

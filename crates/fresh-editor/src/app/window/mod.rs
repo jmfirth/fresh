@@ -489,14 +489,12 @@ pub struct Window {
     pub(crate) terminal_width: u16,
     pub(crate) terminal_height: u16,
 
-    /// Effective width (cols) of the editor-global left dock, pushed
-    /// down by `Editor::relayout` (the single layout funnel). Mirrored
-    /// here — like `terminal_width` — so per-window terminal sizing
-    /// (`resize_visible_terminals`) can subtract the dock without
-    /// reaching back to `Editor`. `0` when no dock is shown. This is a
-    /// derived cache, never a source of truth: `Editor::dock` owns the
-    /// real placement and `relayout` recomputes this from it.
-    pub(crate) dock_cols: u16,
+    /// Effective outer geometry most recently pushed down by
+    /// `Editor::relayout`. This is deliberately separate from
+    /// `layout_cache.shell_layout`: the latter is the last *painted* frame and
+    /// remains authoritative for mouse input, while this value lets terminal
+    /// sizing and tab visibility react synchronously to geometry mutations.
+    pub(crate) effective_shell_layout: Option<crate::view::ui::ShellLayout>,
 
     /// Editor-global resources shared by `Arc` clone (config, theme
     /// registry, keybindings, command registry, filesystem authority,
@@ -2032,7 +2030,7 @@ impl Window {
             chrome_layout: ChromeLayout::default(),
             terminal_width: 80,
             terminal_height: 24,
-            dock_cols: 0,
+            effective_shell_layout: None,
             preview: None,
             terminal_link_hover: None,
             seen_byte_ranges: HashMap::new(),
@@ -2270,21 +2268,25 @@ impl Window {
         buf
     }
 
-    /// Width available for tabs in this window. When the file explorer is
-    /// visible the tabs row only spans the editor area; otherwise it spans
-    /// the full terminal width.
-    pub fn effective_tabs_width(&self) -> u16 {
-        // Start from the chrome left after the editor-global dock, then
-        // subtract the file explorer — same carve-out order as the
-        // renderer and `editor_content_area`, so tab-scroll math matches
-        // the width the tabs actually paint into when the dock is shown.
-        let chrome = self.terminal_width.saturating_sub(self.dock_cols);
-        if self.file_explorer_visible && self.file_explorer.is_some() {
-            let explorer = self.file_explorer_width.to_cols(chrome);
-            chrome.saturating_sub(explorer)
-        } else {
-            chrome
-        }
+    /// Width of the focused split's actual tab row under the most recent
+    /// effective shell geometry. Falls back to the screen width only before
+    /// the first relayout (during early window construction).
+    pub fn active_split_tab_width(&self) -> u16 {
+        let workbench = self
+            .effective_shell_layout
+            .map(|layout| layout.workbench)
+            .unwrap_or_else(|| {
+                ratatui::layout::Rect::new(0, 0, self.terminal_width, self.terminal_height)
+            });
+        let Some((manager, _)) = self.buffers.splits() else {
+            return workbench.width;
+        };
+        let active = manager.active_split();
+        manager
+            .get_visible_buffers(workbench)
+            .into_iter()
+            .find_map(|(leaf, _, area)| (leaf == active).then_some(area.width))
+            .unwrap_or(workbench.width)
     }
 
     /// The split id whose `SplitViewState` owns the currently-focused
