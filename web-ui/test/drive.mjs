@@ -99,6 +99,29 @@ check('tabs rendered as native .tab elements', (await page.locator('.tabbar .tab
 check('status bar rendered as native segments', (await page.locator('.statusbar .seg, .statusbar .txt').count()) >= 2);
 check('status model has labeled segments', Array.isArray(s.regions.statusbar.segments) && s.regions.statusbar.segments.length >= 2);
 
+console.log('\n[bottom panel actions use exact scene cells through native DOM controls]');
+await page.request.post(URL + '/action', { data: { action: 'open_terminal_in_dock' } });
+await page.waitForFunction(() => (window.fresh.scene.regions.panes || []).some(p => p.tabPresentation === 'bottomPanel'), { timeout: 6000 }).catch(() => {});
+const panelBefore = (await scene(page)).regions.panes.find(p => p.tabPresentation === 'bottomPanel');
+if (!panelBefore) {
+  // PTYs are deliberately unavailable in a few headless sandboxes. The Rust
+  // scene-parity test covers the same bridge contract there; a host run of
+  // this browser witness requires a real terminal allocation.
+  check('bottom panel DOM witness skipped (PTY unavailable)', true);
+} else {
+  const panelTabsBefore = panelBefore.tabs.length;
+  check('bottom panel exports both exact action cells', !!(panelBefore.bottomPanelActions?.newTerminal && panelBefore.bottomPanelActions?.collapse));
+  check('bottom panel actions render as native DOM controls', (await page.locator('.tabbar.bottom-panel .bottom-panel-action').count()) === 2);
+  await page.locator('.tabbar.bottom-panel .bottom-panel-action.new-terminal').click();
+  await page.waitForFunction(n => { const p = (window.fresh.scene.regions.panes || []).find(x => x.tabPresentation === 'bottomPanel'); return p && p.tabs.length === n + 1; }, panelTabsBefore, { timeout: 6000 }).catch(() => {});
+  const panelAfterNewTerminal = (await scene(page)).regions.panes.find(p => p.tabPresentation === 'bottomPanel');
+  check('native + click adds one terminal tab through the web bridge', !!panelAfterNewTerminal && panelAfterNewTerminal.tabs.length === panelTabsBefore + 1,
+    JSON.stringify(panelAfterNewTerminal && panelAfterNewTerminal.tabs));
+  await page.locator('.tabbar.bottom-panel .bottom-panel-action.collapse').click();
+  await page.waitForFunction(() => !(window.fresh.scene.regions.panes || []).some(p => p.tabPresentation === 'bottomPanel'), { timeout: 6000 }).catch(() => {});
+  check('native collapse click removes only the rendered panel presentation', !(await scene(page)).regions.panes.some(p => p.tabPresentation === 'bottomPanel'));
+}
+
 console.log('\n[menu opens a native dropdown via the real editor]');
 await page.locator('.menubar .menu', { hasText: 'File' }).first().click();
 await page.waitForTimeout(200);

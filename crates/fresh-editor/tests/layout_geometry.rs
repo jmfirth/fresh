@@ -7,7 +7,8 @@
 mod common;
 
 use common::harness::{copy_plugin, copy_plugin_lib, EditorTestHarness};
-use crossterm::event::{KeyCode, KeyModifiers};
+use crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use fresh::config::{Config, TerminalShellConfig};
 use fresh::input::keybindings::KeyContext;
 use fresh::model::event::SplitDirection;
 use fresh::test_api::Action;
@@ -202,6 +203,317 @@ fn bottom_panel_header_actions_share_cached_geometry_and_collapse_is_nondestruct
 }
 
 #[test]
+fn panel_header_collapse_keeps_an_ordinary_editor_split_focused() {
+    let mut harness = EditorTestHarness::new(120, 35).unwrap();
+    // Establish two ordinary editor leaves before the singleton utility leaf
+    // is created. This makes the focus claim distinct from the panel-focused
+    // collapse route covered above.
+    harness.editor_mut().split_pane_vertical();
+    harness.api_mut().dispatch(Action::OpenTerminalInDock);
+    let Some(dock_leaf) = harness
+        .editor()
+        .split_manager_for_tests()
+        .find_leaf_by_role(SplitRole::UtilityDock)
+    else {
+        eprintln!("Skipping editor-focused panel collapse test: terminal unavailable");
+        return;
+    };
+    let dock_buffer = harness
+        .editor()
+        .split_manager_for_tests()
+        .buffer_for_split(dock_leaf)
+        .expect("utility leaf has a terminal buffer");
+    let Some(dock_terminal) = harness
+        .editor()
+        .active_window()
+        .get_terminal_id(dock_buffer)
+    else {
+        eprintln!("Skipping editor-focused panel collapse test: terminal unavailable");
+        return;
+    };
+
+    // `OpenTerminalInDock` focuses the panel. Move to an ordinary document
+    // split while leaving the panel visible, then activate its cached header
+    // control. This must be a presentation-only collapse and never steal the
+    // editor's current focus.
+    harness.api_mut().dispatch(Action::NextSplit);
+    let editor_leaf = harness.editor().split_manager_for_tests().active_split();
+    assert_ne!(editor_leaf, dock_leaf);
+    harness.render().unwrap();
+    let collapse = harness
+        .editor()
+        .split_tab_geometry_for_tests()
+        .into_iter()
+        .find(|geometry| geometry.presentation == TabBarPresentation::BottomPanel)
+        .and_then(|geometry| geometry.collapse_panel)
+        .expect("visible panel publishes its cached collapse cell");
+    harness.mouse_click(collapse.x, collapse.y).unwrap();
+
+    assert_eq!(
+        harness.editor().split_manager_for_tests().active_split(),
+        editor_leaf,
+        "clicking the header collapse control from an ordinary editor split must not move focus"
+    );
+    assert!(
+        harness
+            .editor()
+            .get_split_areas()
+            .iter()
+            .all(|(leaf, _, _, _, _, _)| *leaf != dock_leaf),
+        "editor-focused collapse removes panel geometry only"
+    );
+    assert_eq!(
+        harness
+            .editor()
+            .split_manager_for_tests()
+            .buffer_for_split(dock_leaf),
+        Some(dock_buffer),
+        "editor-focused collapse retains the selected terminal buffer"
+    );
+    assert!(
+        harness
+            .editor()
+            .terminal_manager()
+            .get(dock_terminal)
+            .is_some(),
+        "editor-focused collapse keeps the live PTY alive"
+    );
+}
+
+#[test]
+fn terminal_panel_separator_drag_to_minimum_matches_painted_content_and_pty_grid() {
+    let mut harness = EditorTestHarness::new(120, 35).unwrap();
+    harness.api_mut().dispatch(Action::OpenTerminalInDock);
+    let Some(dock_leaf) = harness
+        .editor()
+        .split_manager_for_tests()
+        .find_leaf_by_role(SplitRole::UtilityDock)
+    else {
+        eprintln!("Skipping terminal panel resize test: terminal unavailable");
+        return;
+    };
+    let dock_buffer = harness
+        .editor()
+        .split_manager_for_tests()
+        .buffer_for_split(dock_leaf)
+        .expect("utility leaf has a terminal buffer");
+    let Some(dock_terminal) = harness
+        .editor()
+        .active_window()
+        .get_terminal_id(dock_buffer)
+    else {
+        eprintln!("Skipping terminal panel resize test: terminal unavailable");
+        return;
+    };
+    let dock_container = harness
+        .editor()
+        .split_manager_for_tests()
+        .parent_container_of(dock_leaf)
+        .expect("utility leaf has a shared horizontal separator");
+    harness.render().unwrap();
+    let (_, _, separator_x, separator_y, _) = harness
+        .editor()
+        .get_separator_areas()
+        .iter()
+        .copied()
+        .find(|(container, direction, _, _, _)| {
+            *container == dock_container && *direction == SplitDirection::Horizontal
+        })
+        .expect("visible panel publishes its shared horizontal separator");
+
+    harness
+        .mouse_drag(
+            separator_x,
+            separator_y,
+            separator_x,
+            separator_y.saturating_add(35),
+        )
+        .unwrap();
+    let preferred_total_rows = harness
+        .editor()
+        .active_window()
+        .bottom_panel
+        .preferred_height_rows();
+    assert_eq!(
+        preferred_total_rows, 5,
+        "the terminal panel separator must clamp persisted intent at the five-row minimum"
+    );
+    let (_, painted_buffer, content_rect, _, _, _) = harness
+        .editor()
+        .get_split_areas()
+        .iter()
+        .find(|(leaf, _, _, _, _, _)| *leaf == dock_leaf)
+        .copied()
+        .expect("minimum-height panel still publishes its terminal content rect");
+    assert_eq!(painted_buffer, dock_buffer);
+    assert_eq!(
+        content_rect.height + 1,
+        preferred_total_rows,
+        "the single header row plus painted terminal content must equal persisted panel rows"
+    );
+    assert_eq!(
+        harness
+            .editor()
+            .terminal_manager()
+            .get(dock_terminal)
+            .expect("terminal remains alive after separator drag")
+            .size(),
+        (content_rect.width, content_rect.height),
+        "PTY rows/cols must follow the final painted content rect, not the separator or header"
+    );
+}
+
+#[test]
+#[cfg_attr(windows, ignore)] // The raw /bin/sh + cat -v witness is Unix-only.
+fn terminal_panel_mouse_forwards_only_first_and_last_content_cells() {
+    let mut config = Config::default();
+    config.terminal.shell = Some(TerminalShellConfig {
+        command: "/bin/sh".to_string(),
+        args: Vec::new(),
+    });
+    let mut harness = EditorTestHarness::with_config(120, 35, config).unwrap();
+    harness.api_mut().dispatch(Action::OpenTerminalInDock);
+    let Some(dock_leaf) = harness
+        .editor()
+        .split_manager_for_tests()
+        .find_leaf_by_role(SplitRole::UtilityDock)
+    else {
+        eprintln!("Skipping terminal panel mouse witness: terminal unavailable");
+        return;
+    };
+    let dock_buffer = harness
+        .editor()
+        .split_manager_for_tests()
+        .buffer_for_split(dock_leaf)
+        .expect("utility leaf has a terminal buffer");
+    if harness
+        .editor()
+        .active_window()
+        .get_terminal_id(dock_buffer)
+        .is_none()
+    {
+        eprintln!("Skipping terminal panel mouse witness: terminal unavailable");
+        return;
+    }
+    harness.render().unwrap();
+    assert!(harness.editor().is_terminal_mode());
+
+    // Make the real terminal subscribe to SGR mouse reports, then run cat -v
+    // on a raw TTY so the bytes forwarded by Fresh are observable as text.
+    harness
+        .editor_mut()
+        .active_window_mut()
+        .send_terminal_input(b"printf '\\033[?1049h\\033[?1006h\\033[?1000h%s%s\\n' PANEL _MOUSE_READY; stty raw -echo; cat -v\n");
+    harness
+        .wait_until(|h| h.screen_to_string().contains("PANEL_MOUSE_READY"))
+        .unwrap();
+
+    let (_, painted_buffer, content_rect, _, _, _) = harness
+        .editor()
+        .get_split_areas()
+        .iter()
+        .find(|(leaf, _, _, _, _, _)| *leaf == dock_leaf)
+        .copied()
+        .expect("visible terminal panel publishes content geometry");
+    assert_eq!(painted_buffer, dock_buffer);
+    let panel = harness
+        .editor()
+        .split_tab_geometry_for_tests()
+        .into_iter()
+        .find(|geometry| geometry.presentation == TabBarPresentation::BottomPanel)
+        .expect("visible panel publishes header geometry");
+    let new_terminal = panel
+        .new_terminal
+        .expect("panel publishes its terminal action cell");
+    let (_, _, separator_x, separator_y, _) = harness
+        .editor()
+        .get_separator_areas()
+        .iter()
+        .copied()
+        .find(|(container, direction, _, _, _)| {
+            *container
+                == harness
+                    .editor()
+                    .split_manager_for_tests()
+                    .parent_container_of(dock_leaf)
+                    .expect("utility leaf has a separator parent")
+                && *direction == SplitDirection::Horizontal
+        })
+        .expect("visible panel publishes its separator");
+
+    let send_down = |harness: &mut EditorTestHarness, button, column, row| {
+        harness
+            .send_mouse(MouseEvent {
+                kind: MouseEventKind::Down(button),
+                column,
+                row,
+                modifiers: KeyModifiers::NONE,
+            })
+            .unwrap();
+    };
+
+    // These are the two content endpoints in screen coordinates. A real SGR
+    // report uses 1-based coordinates, so the witness below proves Fresh
+    // translated them to terminal-relative (0,0) and (w-1,h-1) first.
+    send_down(
+        &mut harness,
+        MouseButton::Left,
+        content_rect.x,
+        content_rect.y,
+    );
+    send_down(
+        &mut harness,
+        MouseButton::Left,
+        content_rect.right() - 1,
+        content_rect.bottom() - 1,
+    );
+
+    // A middle-button press is harmless to Fresh's tab/divider commands yet
+    // is a valid terminal mouse report. If any chrome cell accidentally uses
+    // a broad leaf rect instead of `content_rect`, cat would echo one of the
+    // three distinctive SGR code-1 reports below.
+    let chrome_cells = [
+        ("header", panel.bar.x, panel.bar.y),
+        ("action", new_terminal.x, new_terminal.y),
+        ("separator", separator_x, separator_y),
+    ];
+    for (_, column, row) in chrome_cells {
+        send_down(&mut harness, MouseButton::Middle, column, row);
+    }
+    harness
+        .editor_mut()
+        .active_window_mut()
+        .send_terminal_input(b"PANEL_MOUSE_END");
+    harness
+        .wait_until(|h| h.screen_to_string().contains("PANEL_MOUSE_END"))
+        .unwrap();
+
+    let screen = harness.screen_to_string();
+    assert!(
+        screen.contains("[<0;1;1M"),
+        "the first painted content cell must forward as terminal-relative (0,0)\n{screen}"
+    );
+    assert!(
+        screen.contains(&format!(
+            "[<0;{};{}M",
+            content_rect.width, content_rect.height
+        )),
+        "the last painted content cell must forward as terminal-relative (w-1,h-1)\n{screen}"
+    );
+    for (name, column, row) in chrome_cells {
+        let incorrectly_forwarded = format!(
+            "[<1;{};{}M",
+            column.saturating_sub(content_rect.x) + 1,
+            row.saturating_sub(content_rect.y) + 1,
+        );
+        assert!(
+            !screen.contains(&incorrectly_forwarded),
+            "{name} must not forward a terminal mouse report; found {incorrectly_forwarded:?}\n{screen}"
+        );
+    }
+}
+
+#[test]
 fn opening_terminal_in_a_user_or_survival_collapsed_dock_settles_visibility_and_focus() {
     let mut harness = EditorTestHarness::new(120, 35).unwrap();
     harness.api_mut().dispatch(Action::OpenTerminalInDock);
@@ -214,6 +526,16 @@ fn opening_terminal_in_a_user_or_survival_collapsed_dock_settles_visibility_and_
         return;
     };
     harness.render().unwrap();
+    let first_buffer = harness
+        .editor()
+        .split_manager_for_tests()
+        .buffer_for_split(dock_leaf)
+        .expect("initial utility leaf has a terminal buffer");
+    let first_terminal = harness
+        .editor()
+        .active_window()
+        .get_terminal_id(first_buffer)
+        .expect("initial utility leaf has a live terminal");
 
     // User collapse from panel focus returns to an editor. Opening another
     // terminal must reveal the existing leaf and settle terminal focus only
@@ -231,6 +553,24 @@ fn opening_terminal_in_a_user_or_survival_collapsed_dock_settles_visibility_and_
         harness.editor().key_context_for_tests(),
         KeyContext::Terminal
     );
+    let user_reopened_buffer = harness
+        .editor()
+        .split_manager_for_tests()
+        .buffer_for_split(dock_leaf)
+        .expect("roomy reopen selects the newly attached terminal");
+    let user_reopened_terminal = harness
+        .editor()
+        .active_window()
+        .get_terminal_id(user_reopened_buffer)
+        .expect("roomy reopen keeps a live terminal");
+    assert_ne!(
+        user_reopened_buffer, first_buffer,
+        "OpenTerminalInDock after user collapse must attach a new terminal, not merely reveal the old tab"
+    );
+    assert_ne!(
+        user_reopened_terminal, first_terminal,
+        "the reopened tab must have its own terminal identity"
+    );
 
     // At 60x16 the desired-open dock has no effective geometry. A command
     // may attach a terminal to its retained leaf, but it must return to the
@@ -241,6 +581,24 @@ fn opening_terminal_in_a_user_or_survival_collapsed_dock_settles_visibility_and_
     assert_ne!(narrow_editor_leaf, dock_leaf);
     harness.api_mut().dispatch(Action::OpenTerminalInDock);
     harness.render().unwrap();
+    let survival_buffer = harness
+        .editor()
+        .split_manager_for_tests()
+        .buffer_for_split(dock_leaf)
+        .expect("survival-collapsed dock retains and selects the new terminal tab");
+    let survival_terminal = harness
+        .editor()
+        .active_window()
+        .get_terminal_id(survival_buffer)
+        .expect("survival-collapsed dock retains a live terminal handle");
+    assert_ne!(
+        survival_buffer, user_reopened_buffer,
+        "OpenTerminalInDock at 60x16 must attach a new buffer to the hidden leaf"
+    );
+    assert_ne!(
+        survival_terminal, user_reopened_terminal,
+        "the hidden newly attached terminal must have a distinct terminal identity"
+    );
     assert_eq!(
         harness.editor().split_manager_for_tests().active_split(),
         narrow_editor_leaf
@@ -257,13 +615,34 @@ fn opening_terminal_in_a_user_or_survival_collapsed_dock_settles_visibility_and_
 
     harness.resize(120, 35).unwrap();
     harness.render().unwrap();
-    assert!(
+    let (_, restored_buffer, restored_content, _, _, _) = harness
+        .editor()
+        .get_split_areas()
+        .iter()
+        .find(|(leaf, _, _, _, _, _)| *leaf == dock_leaf)
+        .copied()
+        .expect("space recovery must restore the same dock leaf");
+    assert_eq!(
+        restored_buffer, survival_buffer,
+        "growth must restore the exact terminal buffer attached while survival-collapsed"
+    );
+    assert_eq!(
         harness
             .editor()
-            .get_split_areas()
-            .iter()
-            .any(|(leaf, _, _, _, _, _)| *leaf == dock_leaf),
-        "space recovery must restore the same dock leaf"
+            .active_window()
+            .get_terminal_id(restored_buffer),
+        Some(survival_terminal),
+        "growth must restore the exact live terminal identity"
+    );
+    assert_eq!(
+        harness
+            .editor()
+            .terminal_manager()
+            .get(survival_terminal)
+            .expect("restored terminal handle remains alive")
+            .size(),
+        (restored_content.width, restored_content.height),
+        "the restored terminal's PTY grid must match painted content"
     );
     assert_eq!(
         harness.editor().split_manager_for_tests().active_split(),

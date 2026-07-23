@@ -400,6 +400,40 @@ fn web_scene_exports_bottom_panel_presentation_and_cached_action_cells() {
         tab_bar["x"].as_u64().unwrap() + tab_bar["w"].as_u64().unwrap() - 2
     );
 
+    // Drive the browser's exact new-terminal cell before collapse. The scene
+    // must remain panel-shaped and gain a tab in the existing utility leaf;
+    // web must not synthesize a different split or a document-bar new-tab
+    // action from pixel position.
+    let tab_count_before_new_terminal = panel["tabs"]
+        .as_array()
+        .expect("panel scene exposes its terminal tabs")
+        .len();
+    apply_step(
+        &mut ed,
+        &json!({
+            "kind": "down", "button": "left",
+            "col": new_terminal["x"], "row": new_terminal["y"],
+        }),
+    );
+    let after_new_terminal = scene_value(&mut ed, cols, rows);
+    let panel_after_new_terminal = after_new_terminal["regions"]["panes"]
+        .as_array()
+        .and_then(|panes| {
+            panes
+                .iter()
+                .find(|pane| pane["tabPresentation"] == "bottomPanel")
+        })
+        .expect("the cached web new-terminal cell keeps the panel rendered");
+    assert_eq!(
+        panel_after_new_terminal["tabs"]
+            .as_array()
+            .expect("panel scene exposes tabs after new-terminal click")
+            .len(),
+        tab_count_before_new_terminal + 1,
+        "the cached web new-terminal cell must add one terminal tab to the utility leaf"
+    );
+    let collapse_after_new_terminal = &panel_after_new_terminal["bottomPanelActions"]["collapse"];
+
     // Drive the browser's exact collapse cell through the shared web mouse
     // bridge. The retained leaf no longer has a painted pane, proving the
     // frontend did not infer a separate web-only collapse policy.
@@ -407,7 +441,7 @@ fn web_scene_exports_bottom_panel_presentation_and_cached_action_cells() {
         &mut ed,
         &json!({
             "kind": "down", "button": "left",
-            "col": collapse["x"], "row": collapse["y"],
+            "col": collapse_after_new_terminal["x"], "row": collapse_after_new_terminal["y"],
         }),
     );
     let collapsed = scene_value(&mut ed, cols, rows);

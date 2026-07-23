@@ -34,6 +34,7 @@ touches:
 - web-ui/css/20-chrome.css
 - web-ui/css/60-polish.css
 - web-ui/test/drive.mjs
+- crates/fresh-editor/src/app/editor_accessors.rs,crates/fresh-editor/tests/layout_geometry.rs
 opened: 2026-07-23
 started: 2026-07-23T12:32:08.355226-04:00
 active_form: Delivering the terminal-first bottom panel
