@@ -7,6 +7,8 @@ complexity: hard
 tracks:
 - desktop-frame
 - visual-language
+blocked_by:
+- SF7T
 touches:
 - crates/fresh-editor/tests/common/visual_testing.rs
 - crates/fresh-editor/tests/e2e/visual_regression.rs
