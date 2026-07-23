@@ -1,0 +1,104 @@
+---
+id: '4659'
+title: Make transient desktop surfaces feel like one shell
+status: pending
+priority: P0
+complexity: epic
+tracks:
+- interaction-polish
+touches:
+- crates/fresh-editor/src/app/render.rs
+- crates/fresh-editor/src/app/prompt_lifecycle.rs
+- crates/fresh-editor/src/app/mouse_input.rs
+- crates/fresh-editor/src/view/prompt.rs
+- crates/fresh-editor/src/view/popup.rs
+- crates/fresh-editor/src/view/ui/file_explorer.rs
+- crates/fresh-editor/src/view/scene.rs
+- crates/fresh-editor/tests/e2e/prompt.rs
+- crates/fresh-editor/tests/e2e/search.rs
+- crates/fresh-editor/tests/e2e/live_grep.rs
+- crates/fresh-editor/tests/e2e/explorer_context_menu.rs
+- crates/fresh-editor/tests/e2e/lsp_completion_popup_behavior.rs
+- crates/fresh-editor/tests/e2e/visual_regression.rs
+- crates/fresh-editor/tests/common/visual_testing.rs
+- crates/fresh-editor/tests/common/snapshots
+- crates/fresh-editor/docs/visual-regression
+- web-ui/js/60-popups.js
+- web-ui/js/70-panels.js
+- web-ui/css/50-popups.css
+- web-ui/css/60-polish.css
+- web-ui/test/drive.mjs
+opened: 2026-07-23
+active_form: Unifying transient desktop surfaces
+---
+Bring the existing prompt, picker, popup, context-menu, and core
+empty/loading/error states into the ratified desktop-shell grammar without
+changing their content models. The accepted desktop frame proves Quick Open,
+but the live tree still has several older prompt and popup presentations and no
+permanent desktop review evidence for the common transitional states. A daily
+driver must not visibly fall back into another shell when a command asks a
+question or an async surface has no rows yet.
+
+## Product outcome
+
+- Single-line input, search/replace options, and confirmations use the existing
+  one-row transient command surface above the persistent status row and reserve
+  no cells while closed.
+- Selection-heavy discovery surfaces use the existing centered, bounded overlay
+  grammar established by Quick Open. Live Grep, file/project selection, and the
+  representative prompt families clamp and degrade coherently at 120x35,
+  80x24, and 60x16 without reflowing the workbench beneath them.
+- Cursor popups, code-action/completion lists, status/action popups, tab and
+  explorer context menus, and their hover/selected/disabled states use one
+  restrained spacing, boundary, and focus vocabulary. Anchored surfaces remain
+  anchored; this is not a command-palette-shaped hammer for every popup.
+- The file-explorer empty, loading, and error states and representative empty
+  overlay/result states retain their populated content origin, remain readable
+  in dark and light themes, and expose the same semantic state to the browser.
+- Keyboard and mouse interaction, dismissal, modality, selection, scrolling,
+  and z-order continue to use the existing prompt/popup/content machinery.
+
+Treat the accepted #ETV8 Quick Open and #8YZW frame/panel packs as the before
+baseline. Reuse cached painted rectangles for input and web semantic actions;
+do not introduce a parallel overlay layout authority or shell-specific copies
+of feature content.
+
+## Empirical acceptance
+
+1. Add public-flow E2E journeys for a single-line search/replace command row, a
+   selection overlay, Live Grep with preview, completion or code action, an
+   explorer or tab context menu, and explorer empty/loading/error. Exercise
+   keyboard and pointer entry, hover/selection, outside dismissal, modal
+   precedence, and first/last visible rows without reading editor internals.
+2. At 120x35 and 80x24, prove shared axes, stable content origin, no clipped
+   actionable cells, and exact rendered/hit rectangles. At 60x16, prove safe
+   clamping, editor-first survival, and no off-screen or click-through target.
+3. Prove TUI/web scene and action parity for every changed native surface. Web
+   may render native HTML/CSS, but it may not infer different rectangles,
+   visibility, focus, or action policy.
+4. Publish a compact review pack: the unchanged canonical matrix plus only the
+   new representative dark states and light focus/boundary witnesses. Inspect
+   the SVGs directly; require the visual-constitution rubric (>=17/20, no zero
+   in silhouette/sidebar/axes/focus/modality) and no regression in the accepted
+   Quick Open composition.
+5. Run focused prompt/popup/context-menu/explorer suites, `layout_geometry`,
+   `scene_parity --features web`, the canonical desktop suite, and the relevant
+   browser actions. Production behavior that already has stronger coverage
+   must remain byte/behavior compatible unless this brief explicitly changes
+   its presentation.
+
+## Review shape and boundaries
+
+Use one independent Terra `xhigh` reviewer for the combined cross-layer source,
+interaction evidence, and visual-rubric verdict. Escalate only a marginal
+visual verdict or a genuine Tier-C boundary to root/Justin. This task is Tier B
+while it stays inside the ratified command row, overlay, anchor, focus, and
+survival contracts.
+
+Defer plugin-specific content redesign, Settings/Keybinding Editor redesign,
+new sidebar modes, core Output semantics, `panelId` namespacing, plugin virtual
+content persistence, the Orchestrator widget-dock composition decision, GUI
+backend styling, and browser pixel matching. Bail if the work needs a new
+persistent row, changes the shell axes/canonical grids/focus grammar/collapse
+order, replaces the prompt or popup model, or changes feature semantics merely
+to make a screenshot convenient.

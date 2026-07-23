@@ -38,3 +38,11 @@
   witness failures at both `6eaeadcdd` and the integrated panel tree. #E070 is a
   P3 interaction-polish task to investigate and stabilize the owning timing/state
   boundaries; the new bottom-panel DOM actions themselves pass.
+- The proposed post-panel tail is intentionally small: #4659 authors the common
+  transient desktop surfaces; #E070 closes the disjoint browser stability debt;
+  #HSF1 qualifies one pinned desktop-default candidate through deterministic and
+  Justin-approved real-use proof; only its explicit GO unlocks #3BDF deletion.
+- Tier-C review is still required for the dogfood threshold, web cutover scope,
+  Orchestrator widget-dock coexistence, Explorer-only/right-side sidebar scope,
+  core Output deferral, and retirement of legacy-era status/prompt toggles.
+  #ZQ8N remains active until root/Justin reviews those calls and the backlog.
