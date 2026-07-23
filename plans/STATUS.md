@@ -39,6 +39,12 @@
   visual pack passed independent direct SVG review at 19/20, with every hard
   visual axis at 2/2. The panel’s terminal-first hierarchy and shell silhouette
   remain intact.
+- Wave 7 closed: #4659 unifies the existing command row, centered file/project
+  picker, anchored popup/context-menu semantics, and explorer transitional
+  states under the desktop grammar without a second layout authority. A source
+  review caught and the correction proved FileOpenState wheel ownership and
+  full overlay-before-terminal modality. The final six-scene pack passed
+  independent direct SVG review at 19/20, with all hard visual axes at 2/2.
 - The full web browser suite exposed two baseline-identical terminal interaction
   witness failures at both `6eaeadcdd` and the integrated panel tree. #E070 is a
   P3 interaction-polish task to investigate and stabilize the owning timing/state
@@ -51,3 +57,7 @@
   Orchestrator widget-dock coexistence, Explorer-only/right-side sidebar scope,
   core Output deferral, and retirement of legacy-era status/prompt toggles.
   #ZQ8N remains active until root/Justin reviews those calls and the backlog.
+- Work is paused after Wave 7 at Justin's direction. #E070 remains pending and
+  is reserved as the next bounded Luna Max trial when work resumes; it owns the
+  known terminal browser repeatability failures and must not be folded into
+  desktop-surface acceptance.

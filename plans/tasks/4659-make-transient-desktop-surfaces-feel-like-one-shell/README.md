@@ -1,7 +1,7 @@
 ---
 id: '4659'
 title: Make transient desktop surfaces feel like one shell
-status: active
+status: complete
 priority: P0
 complexity: epic
 tracks:
@@ -37,6 +37,7 @@ touches:
 - crates/fresh-editor/tests/e2e/terminal.rs
 opened: 2026-07-23
 started: 2026-07-23T15:29:05.056358-04:00
+closed: 2026-07-23
 active_form: Unifying transient desktop surfaces
 ---
 Bring the existing prompt, picker, popup, context-menu, and core
