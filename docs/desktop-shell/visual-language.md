@@ -260,6 +260,30 @@ A shell change passes only when all applicable statements are true:
 8. Fixed-size snapshots are inspected as compositions, not accepted merely
    because a test runner can update them.
 
+### Transferred-TTT critic score
+
+The independent critic scores each canonical visible change from `0` (absent
+or contradicted) through `2` (clear and coherent) on these transferable
+qualities. This measures TTT's visual grammar, not copied colors, glyphs, or
+tab contours:
+
+1. One coherent workbench silhouette.
+2. A continuous workspace sidebar.
+3. Shared axes and single-cell boundaries.
+4. Editor dominance with subordinate utility regions.
+5. Compact, stable document tabs and actions.
+6. Quiet, whitespace-grouped status information.
+7. Restrained focus grammar with a non-color cue.
+8. A centered, bounded command/palette surface.
+9. Composition and hierarchy preserved across dark and light themes.
+10. Coherent editor-first behavior under constrained geometry.
+
+Passing requires at least `17/20`, with no zero in items 1, 2, 3, 7, or 8.
+The numeric score is a repeatable critic aid, not a way to average away a hard
+acceptance-rubric failure: any violated applicable statement above remains
+`REWORK`. A score cannot authorize a Tier-C silhouette or product-direction
+change; that remains `HUMAN-DECISION` for Justin and the root orchestrator.
+
 ## Review authority
 
 ### Tier A — contract-preserving
