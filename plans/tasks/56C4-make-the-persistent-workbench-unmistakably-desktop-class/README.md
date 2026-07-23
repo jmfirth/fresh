@@ -101,3 +101,12 @@ Bail and return to the target checkpoint if the overlay-closed frame still
 reads as the old Fresh shell, if the design requires duplicating editor/core
 behavior, or if it requires a new UI framework or content model. Escalate before
 adding permanent rows/columns outside the approved wireframes.
+
+## Target checkpoint outcome
+
+Root approved the Tier-C target in commit `c763397a2` on 2026-07-23. The
+approved cell budget is the shared main perimeter, sidebar and document
+baselines, joined split/panel axes, panel header/body assembly, and lower edge
+specified in `PERSISTENT_WORKBENCH_56C4_TARGET.md`. Production must implement
+that structural silhouette; substituting a lighter decoration-only treatment
+requires returning to this checkpoint.
