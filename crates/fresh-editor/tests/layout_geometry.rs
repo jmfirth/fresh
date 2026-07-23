@@ -1125,6 +1125,15 @@ fn dock_collapse_returns_to_mru_after_split_creation_and_navigation_actions() {
 }
 
 fn create_plugin_utility(harness: &mut EditorTestHarness, name: &str, panel_id: &str) {
+    create_plugin_utility_with_scrollability(harness, name, panel_id, true);
+}
+
+fn create_plugin_utility_with_scrollability(
+    harness: &mut EditorTestHarness,
+    name: &str,
+    panel_id: &str,
+    scrollable: bool,
+) {
     use fresh_core::api::PluginCommand;
 
     harness
@@ -1143,10 +1152,301 @@ fn create_plugin_utility(harness: &mut EditorTestHarness, name: &str, panel_id: 
             line_wrap: Some(false),
             before: false,
             role: Some("utility_dock".into()),
-            scrollable: Some(true),
+            scrollable: Some(scrollable),
             request_id: None,
         })
         .unwrap();
+}
+
+#[test]
+fn explicit_fixed_utility_reshow_selects_and_focuses_the_dock() {
+    let mut harness = EditorTestHarness::new(120, 35).unwrap();
+    create_plugin_utility_with_scrollability(&mut harness, "*Problems*", "fixed-problems", false);
+    let dock = harness
+        .editor()
+        .split_manager_for_tests()
+        .find_leaf_by_role(SplitRole::UtilityDock)
+        .expect("fixed utility creates the singleton dock");
+    let problems = *harness
+        .editor()
+        .panel_ids_for_test()
+        .get("fixed-problems")
+        .expect("stable id is registered");
+
+    harness.api_mut().dispatch(Action::NextSplit);
+    assert_ne!(
+        harness.editor().split_manager_for_tests().active_split(),
+        dock
+    );
+
+    create_plugin_utility_with_scrollability(
+        &mut harness,
+        "*Problems updated*",
+        "fixed-problems",
+        false,
+    );
+    assert_eq!(
+        harness.editor().split_manager_for_tests().active_split(),
+        dock,
+        "explicit re-show must settle a fixed utility as the active dock target"
+    );
+    assert_eq!(
+        harness
+            .editor()
+            .split_manager_for_tests()
+            .buffer_for_split(dock),
+        Some(problems),
+        "fixed utility re-show reuses the exact buffer"
+    );
+}
+
+#[test]
+fn utility_panel_ids_reuse_targets_without_reordering_or_focus_theft() {
+    use fresh_core::api::PluginCommand;
+
+    let mut harness = EditorTestHarness::new(120, 35).unwrap();
+    create_plugin_utility(&mut harness, "*Problems*", "problems");
+    let dock = harness
+        .editor()
+        .split_manager_for_tests()
+        .find_leaf_by_role(SplitRole::UtilityDock)
+        .expect("Problems creates the singleton utility dock");
+    let problems = *harness
+        .editor()
+        .panel_ids_for_test()
+        .get("problems")
+        .expect("stable Problems id is registered");
+
+    create_plugin_utility(&mut harness, "*References*", "references");
+    let references = *harness
+        .editor()
+        .panel_ids_for_test()
+        .get("references")
+        .expect("stable References id is registered");
+    assert_eq!(
+        harness
+            .editor()
+            .split_view_state_for_tests(dock)
+            .expect("dock has tab state")
+            .buffer_tab_ids_vec(),
+        vec![problems, references],
+        "distinct stable utilities retain their first-open order"
+    );
+
+    // Re-show Problems from an editor-owned focus target. It must reuse the
+    // exact buffer and focus the dock, with neither a duplicate nor a reorder.
+    harness.api_mut().dispatch(Action::NextSplit);
+    let editor_leaf = harness.editor().split_manager_for_tests().active_split();
+    assert_ne!(editor_leaf, dock);
+    create_plugin_utility(&mut harness, "*Problems renamed*", "problems");
+    assert_eq!(
+        harness.editor().panel_ids_for_test().get("problems"),
+        Some(&problems),
+        "stable panelId, not label, owns reuse"
+    );
+    assert_eq!(
+        harness
+            .editor()
+            .split_view_state_for_tests(dock)
+            .expect("dock survives repeat show")
+            .buffer_tab_ids_vec(),
+        vec![problems, references],
+        "repeat show must not duplicate or reorder a stable tab"
+    );
+    assert_eq!(
+        harness.editor().split_manager_for_tests().active_split(),
+        dock
+    );
+    assert_eq!(harness.editor().active_buffer_id(), problems);
+
+    // A passive content refresh is UpdateOnly: keep the editor target and the
+    // user's currently selected utility tab intact.
+    harness.api_mut().dispatch(Action::NextSplit);
+    assert_eq!(
+        harness.editor().split_manager_for_tests().active_split(),
+        editor_leaf
+    );
+    harness
+        .editor_mut()
+        .handle_plugin_command(PluginCommand::SetVirtualBufferContent {
+            buffer_id: problems,
+            entries: Vec::new(),
+        })
+        .unwrap();
+    assert_eq!(
+        harness.editor().split_manager_for_tests().active_split(),
+        editor_leaf
+    );
+    assert_eq!(
+        harness
+            .editor()
+            .split_manager_for_tests()
+            .buffer_for_split(dock),
+        Some(problems),
+        "background content refresh must not select another target or steal focus"
+    );
+
+    harness
+        .editor_mut()
+        .handle_plugin_command(PluginCommand::ShowBuffer {
+            buffer_id: references,
+        })
+        .unwrap();
+    assert_eq!(
+        harness.editor().split_manager_for_tests().active_split(),
+        dock,
+        "ShowBuffer routes an owned target to its UtilityDock leaf"
+    );
+    assert_eq!(
+        harness
+            .editor()
+            .split_manager_for_tests()
+            .buffer_for_split(dock),
+        Some(references),
+        "ShowBuffer selects the existing utility tab instead of copying it into the editor"
+    );
+}
+
+#[test]
+fn utility_target_close_uses_dock_mru_and_removes_only_the_final_leaf() {
+    let mut harness = EditorTestHarness::new(120, 35).unwrap();
+    create_plugin_utility(&mut harness, "*Problems*", "problems-close");
+    let dock = harness
+        .editor()
+        .split_manager_for_tests()
+        .find_leaf_by_role(SplitRole::UtilityDock)
+        .unwrap();
+    let problems = *harness
+        .editor()
+        .panel_ids_for_test()
+        .get("problems-close")
+        .unwrap();
+    create_plugin_utility(&mut harness, "*References*", "references-close");
+    let references = *harness
+        .editor()
+        .panel_ids_for_test()
+        .get("references-close")
+        .unwrap();
+
+    assert!(harness.editor_mut().close_tab_in_split(references, dock));
+    assert_eq!(
+        harness
+            .editor()
+            .split_manager_for_tests()
+            .buffer_for_split(dock),
+        Some(problems),
+        "closing the focused target returns to the newest live dock target"
+    );
+    assert!(harness
+        .editor()
+        .split_view_state_for_tests(dock)
+        .expect("first target keeps the dock alive")
+        .has_buffer(problems));
+
+    // Closing the final target removes the dock leaf and returns to the
+    // remaining editor leaf; it never creates an empty bottom panel.
+    assert!(harness.editor_mut().close_tab_in_split(problems, dock));
+    assert!(
+        harness
+            .editor()
+            .split_manager_for_tests()
+            .find_leaf_by_role(SplitRole::UtilityDock)
+            .is_none(),
+        "the final target removes the UtilityDock leaf"
+    );
+}
+
+#[test]
+fn survival_collapsed_utility_activation_selects_without_stealing_editor_focus() {
+    let mut harness = EditorTestHarness::new(60, 16).unwrap();
+    let editor_leaf = harness.editor().split_manager_for_tests().active_split();
+    create_plugin_utility(&mut harness, "*Problems*", "survival-problems");
+    let dock = harness
+        .editor()
+        .split_manager_for_tests()
+        .find_leaf_by_role(SplitRole::UtilityDock)
+        .expect("utility target still creates its backing leaf at 60x16");
+    assert_eq!(
+        harness.editor().split_manager_for_tests().active_split(),
+        editor_leaf,
+        "an effectively hidden dock must preserve editor input focus"
+    );
+    harness.render().unwrap();
+    assert!(
+        harness
+            .editor()
+            .get_split_areas()
+            .iter()
+            .all(|(leaf, _, _, _, _, _)| *leaf != dock),
+        "the ratified 60x16 survival policy hides the panel projection"
+    );
+    assert!(
+        harness
+            .editor()
+            .split_manager_for_tests()
+            .buffer_for_split(dock)
+            .is_some(),
+        "survival collapse is nondestructive"
+    );
+}
+
+#[test]
+fn workspace_keeps_durable_dock_terminal_when_virtual_utility_is_selected() {
+    use fresh::workspace::SerializedTabRef;
+
+    let mut harness = EditorTestHarness::new(120, 35).unwrap();
+    harness.api_mut().dispatch(Action::OpenTerminalInDock);
+    let Some(dock) = harness
+        .editor()
+        .split_manager_for_tests()
+        .find_leaf_by_role(SplitRole::UtilityDock)
+    else {
+        eprintln!("Skipping workspace terminal witness: PTY unavailable");
+        return;
+    };
+    let terminal = harness
+        .editor()
+        .split_manager_for_tests()
+        .buffer_for_split(dock)
+        .expect("dock starts with a terminal target");
+    if harness
+        .editor()
+        .active_window()
+        .get_terminal_id(terminal)
+        .is_none()
+    {
+        eprintln!("Skipping workspace terminal witness: PTY unavailable");
+        return;
+    }
+
+    create_plugin_utility(&mut harness, "*Problems*", "workspace-problems");
+    let virtual_target = *harness
+        .editor()
+        .panel_ids_for_test()
+        .get("workspace-problems")
+        .unwrap();
+    assert_eq!(harness.editor().active_buffer_id(), virtual_target);
+
+    let workspace = harness.editor().capture_workspace();
+    assert!(
+        matches!(
+            workspace
+                .bottom_panel
+                .as_ref()
+                .and_then(|state| state.selected_utility.as_ref()),
+            Some(SerializedTabRef::Terminal(_))
+        ),
+        "a selected runtime-only utility must serialize a durable terminal fallback"
+    );
+    let serialized = serde_json::to_string(&workspace).unwrap();
+    assert!(
+        serialized.contains("\"terminal_index\"") && serialized.contains("UtilityDock"),
+        "the UtilityDock terminal survives pruning behind a virtual selected target: {serialized}"
+    );
+    assert!(
+        !serialized.contains("workspace-problems"),
+        "plugin virtual content and panel identity must not be persisted"
+    );
 }
 
 #[test]

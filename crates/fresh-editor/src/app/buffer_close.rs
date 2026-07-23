@@ -506,7 +506,11 @@ impl Editor {
             .get(&active_split)
             .and_then(|vs| vs.active_group_tab)
         {
+            let utility_dock = self.is_utility_dock_leaf(active_split);
             self.close_buffer_group_by_leaf(group_leaf_id);
+            if utility_dock {
+                self.remove_empty_utility_dock(active_split);
+            }
             self.set_status_message(t!("buffer.tab_closed").to_string());
             return;
         }
@@ -528,6 +532,10 @@ impl Editor {
     /// All three paths should behave identically; keep new logic here.
     /// Returns true if the tab was closed without needing a prompt.
     pub fn close_tab_in_split(&mut self, buffer_id: BufferId, split_id: LeafId) -> bool {
+        if self.is_utility_dock_leaf(split_id) {
+            return self.close_utility_dock_buffer_tab(buffer_id, split_id);
+        }
+
         // If closing the focused terminal buffer, leave the Terminal key context.
         if self.active_window().key_context == crate::input::keybindings::KeyContext::Terminal
             && self.active_window().is_terminal_buffer(buffer_id)
@@ -716,6 +724,117 @@ impl Editor {
             self.set_status_message(t!("buffer.tab_closed").to_string());
         }
         true
+    }
+
+    /// Close one regular utility target without treating the whole dock as a
+    /// disposable split.  The dock's existing target MRU chooses the next
+    /// tab; an editor that already owns focus remains untouched.
+    fn close_utility_dock_buffer_tab(&mut self, buffer_id: BufferId, dock: LeafId) -> bool {
+        use crate::view::split::TabTarget;
+
+        let (targets, focus_history, dock_focused) = self
+            .active_window()
+            .buffers
+            .splits()
+            .and_then(|(manager, states)| {
+                states.get(&dock).map(|state| {
+                    (
+                        state.open_buffers.clone(),
+                        state.focus_history.clone(),
+                        manager.active_split() == dock,
+                    )
+                })
+            })
+            .unwrap_or_default();
+        let closing = TabTarget::Buffer(buffer_id);
+        let Some(closing_index) = targets.iter().position(|target| *target == closing) else {
+            return false;
+        };
+
+        if targets.len() == 1 {
+            // The final target means no dock, never an empty shell-owned
+            // placeholder. Close the leaf before the buffer so normal buffer
+            // teardown cannot choose an unrelated editor as a dock tab.
+            self.handle_close_split(dock.into());
+            if let Err(error) = self.close_buffer(buffer_id) {
+                self.set_status_message(
+                    t!("file.cannot_close", error = error.to_string()).to_string(),
+                );
+                return false;
+            }
+            if dock_focused {
+                self.sync_terminal_mode_to_active_buffer();
+            }
+            self.set_status_message(t!("buffer.tab_closed").to_string());
+            return true;
+        }
+
+        let is_live_target = |target: TabTarget| match target {
+            TabTarget::Buffer(candidate) => {
+                candidate != buffer_id
+                    && self
+                        .windows
+                        .get(&self.active_window)
+                        .map(|window| window.buffers.contains_key(&candidate))
+                        .unwrap_or(false)
+            }
+            TabTarget::Group(group) => self.active_window().grouped_subtrees.contains_key(&group),
+        };
+        let replacement = focus_history
+            .iter()
+            .rev()
+            .copied()
+            .find(|target| targets.contains(target) && is_live_target(*target))
+            .or_else(|| {
+                targets[..closing_index]
+                    .iter()
+                    .rev()
+                    .copied()
+                    .find(|target| is_live_target(*target))
+            })
+            .or_else(|| {
+                targets[closing_index + 1..]
+                    .iter()
+                    .copied()
+                    .find(|target| is_live_target(*target))
+            })
+            .expect("a non-final utility dock has a remaining target");
+
+        if dock_focused {
+            match replacement {
+                TabTarget::Buffer(replacement_buffer) => self.focus_split(dock, replacement_buffer),
+                TabTarget::Group(group_leaf) => self.activate_group_tab(dock, group_leaf),
+            }
+        } else {
+            self.select_utility_dock_target_without_focus(dock, replacement);
+        }
+
+        if let Err(error) = self.close_buffer(buffer_id) {
+            self.set_status_message(t!("file.cannot_close", error = error.to_string()).to_string());
+            return false;
+        }
+        self.relayout();
+        self.set_status_message(t!("buffer.tab_closed").to_string());
+        true
+    }
+
+    /// A group close removes its atomic target before the generic group code
+    /// tears down child buffers. If that was the final target, remove the
+    /// UtilityDock leaf and return through normal split focus policy.
+    pub(crate) fn remove_empty_utility_dock(&mut self, dock: LeafId) {
+        if !self.is_utility_dock_leaf(dock) {
+            return;
+        }
+        let empty = self
+            .active_window()
+            .buffers
+            .splits()
+            .and_then(|(_, states)| states.get(&dock))
+            .is_some_and(|state| state.open_buffers.is_empty());
+        if empty {
+            self.handle_close_split(dock.into());
+            self.sync_terminal_mode_to_active_buffer();
+        }
     }
 
     /// Close all other tabs in a split, keeping only the specified buffer

@@ -100,13 +100,11 @@ editor.on("lsp_references", async (data) => {
   // Load line content for descriptions
   pendingRefs = await loadLineContent(data.locations);
 
-  // Use prompt mode with filter source - same UX as grep plugins
-  finder.prompt({
+  // Nonempty results are an explicit utility activation. The shared Finder
+  // preserves this stable panel's id while replacing its result generation.
+  await finder.panel({
     title: `References to '${data.symbol}' (${data.locations.length})`,
-    source: {
-      mode: "filter",
-      load: async () => pendingRefs,
-    },
+    items: pendingRefs,
   });
 });
 
@@ -125,13 +123,9 @@ editor.on("lsp_implementation", async (data) => {
   // Load line content for descriptions
   pendingRefs = await loadLineContent(data.locations);
 
-  // Use prompt mode with filter source - same UX as references/grep plugins
-  finder.prompt({
+  await finder.panel({
     title: `Implementations of '${data.symbol}' (${data.locations.length})`,
-    source: {
-      mode: "filter",
-      load: async () => pendingRefs,
-    },
+    items: pendingRefs,
   });
 });
 

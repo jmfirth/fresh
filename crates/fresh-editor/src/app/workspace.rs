@@ -2371,6 +2371,7 @@ impl crate::app::window::Window {
 
         let split_layout = serialize_split_node(
             mgr.root(),
+            view_states,
             &self.buffer_metadata,
             &self.root,
             &terminal_id_map,
@@ -2378,18 +2379,29 @@ impl crate::app::window::Window {
             mgr.labels(),
         );
 
-        let selected_utility = mgr
+        let durable_selected_utility = mgr
             .find_leaf_by_role(crate::view::split::SplitRole::UtilityDock)
-            .and_then(|leaf| mgr.buffer_for_split(leaf))
-            .and_then(|buffer_id| {
-                serialize_tab_ref(
-                    buffer_id,
-                    &self.buffer_metadata,
-                    &self.root,
-                    &terminal_id_map,
-                    &terminal_indices,
-                )
+            .and_then(|leaf| {
+                view_states.get(&leaf).and_then(|view_state| {
+                    durable_utility_buffer(
+                        mgr.buffer_for_split(leaf),
+                        view_state,
+                        &self.buffer_metadata,
+                        &self.root,
+                        &terminal_id_map,
+                        &terminal_indices,
+                    )
+                })
             });
+        let selected_utility = durable_selected_utility.and_then(|buffer_id| {
+            serialize_tab_ref(
+                buffer_id,
+                &self.buffer_metadata,
+                &self.root,
+                &terminal_id_map,
+                &terminal_indices,
+            )
+        });
         let bottom_panel = Some(BottomPanelWorkspaceState {
             desired_open: self.bottom_panel.desired_open(),
             preferred_height_rows: self.bottom_panel.preferred_height_rows(),
@@ -2400,7 +2412,27 @@ impl crate::app::window::Window {
             .root()
             .get_leaves_with_rects(ratatui::layout::Rect::default())
             .into_iter()
-            .map(|(leaf_id, buffer_id, _)| (leaf_id, buffer_id))
+            .map(|(leaf_id, buffer_id, _)| {
+                let persisted =
+                    if mgr.leaf_role(leaf_id) == Some(crate::view::split::SplitRole::UtilityDock) {
+                        view_states
+                            .get(&leaf_id)
+                            .and_then(|view_state| {
+                                durable_utility_buffer(
+                                    Some(buffer_id),
+                                    view_state,
+                                    &self.buffer_metadata,
+                                    &self.root,
+                                    &terminal_id_map,
+                                    &terminal_indices,
+                                )
+                            })
+                            .unwrap_or(buffer_id)
+                    } else {
+                        buffer_id
+                    };
+                (leaf_id, persisted)
+            })
             .collect();
 
         let mut split_states = HashMap::new();
@@ -2601,6 +2633,7 @@ fn get_first_leaf_buffer(
 
 fn serialize_split_node(
     node: &SplitNode,
+    view_states: &HashMap<LeafId, crate::view::split::SplitViewState>,
     buffer_metadata: &HashMap<BufferId, super::types::BufferMetadata>,
     working_dir: &Path,
     terminal_buffers: &HashMap<BufferId, TerminalId>,
@@ -2609,6 +2642,7 @@ fn serialize_split_node(
 ) -> SerializedSplitNode {
     serialize_split_node_pruned(
         node,
+        view_states,
         buffer_metadata,
         working_dir,
         terminal_buffers,
@@ -2659,6 +2693,46 @@ fn serialize_tab_ref(
     Some(SerializedTabRef::File(persisted_path))
 }
 
+/// Select the durable tab that represents a utility leaf in a workspace.
+/// Runtime-only virtual utilities and groups are intentionally omitted from a
+/// saved workspace, but they must not prune an underlying terminal or file
+/// tab merely because they were selected when the session was saved.
+fn durable_utility_buffer(
+    active: Option<BufferId>,
+    view_state: &crate::view::split::SplitViewState,
+    buffer_metadata: &HashMap<BufferId, super::types::BufferMetadata>,
+    working_dir: &Path,
+    terminal_buffers: &HashMap<BufferId, TerminalId>,
+    terminal_indices: &HashMap<TerminalId, usize>,
+) -> Option<BufferId> {
+    let is_durable = |buffer_id| {
+        serialize_tab_ref(
+            buffer_id,
+            buffer_metadata,
+            working_dir,
+            terminal_buffers,
+            terminal_indices,
+        )
+        .is_some()
+    };
+
+    active
+        .filter(|buffer_id| is_durable(*buffer_id))
+        .or_else(|| {
+            view_state
+                .focus_history
+                .iter()
+                .rev()
+                .filter_map(|target| target.as_buffer())
+                .find(|buffer_id| is_durable(*buffer_id))
+        })
+        .or_else(|| {
+            view_state
+                .buffer_tab_ids()
+                .find(|buffer_id| is_durable(*buffer_id))
+        })
+}
+
 fn resolve_tab_ref(
     tab: &SerializedTabRef,
     path_to_buffer: &HashMap<PathBuf, BufferId>,
@@ -2698,6 +2772,7 @@ fn bottom_panel_presentation_from_workspace_state(
 /// place of the whole Split node.
 fn serialize_split_node_pruned(
     node: &SplitNode,
+    view_states: &HashMap<LeafId, crate::view::split::SplitViewState>,
     buffer_metadata: &HashMap<BufferId, super::types::BufferMetadata>,
     working_dir: &Path,
     terminal_buffers: &HashMap<BufferId, TerminalId>,
@@ -2711,6 +2786,7 @@ fn serialize_split_node_pruned(
             // without the group wrapper.
             serialize_split_node_pruned(
                 layout,
+                view_states,
                 buffer_metadata,
                 working_dir,
                 terminal_buffers,
@@ -2727,7 +2803,25 @@ fn serialize_split_node_pruned(
             let label = split_labels.get(&raw_split_id).cloned();
             let role = *role;
 
-            if let Some(terminal_id) = terminal_buffers.get(buffer_id) {
+            let persisted_buffer = if role == Some(crate::view::split::SplitRole::UtilityDock) {
+                view_states
+                    .get(split_id)
+                    .and_then(|view_state| {
+                        durable_utility_buffer(
+                            Some(*buffer_id),
+                            view_state,
+                            buffer_metadata,
+                            working_dir,
+                            terminal_buffers,
+                            terminal_indices,
+                        )
+                    })
+                    .unwrap_or(*buffer_id)
+            } else {
+                *buffer_id
+            };
+
+            if let Some(terminal_id) = terminal_buffers.get(&persisted_buffer) {
                 if let Some(index) = terminal_indices.get(terminal_id) {
                     return Some(SerializedSplitNode::Terminal {
                         terminal_index: *index,
@@ -2738,7 +2832,7 @@ fn serialize_split_node_pruned(
                 }
             }
 
-            let meta = buffer_metadata.get(buffer_id);
+            let meta = buffer_metadata.get(&persisted_buffer);
 
             // Virtual buffers (e.g. the *Search/Replace* panel) have no
             // persistent identity — drop them and let the parent Split node
@@ -2785,6 +2879,7 @@ fn serialize_split_node_pruned(
             let raw_split_id: SplitId = (*split_id).into();
             let first = serialize_split_node_pruned(
                 first,
+                view_states,
                 buffer_metadata,
                 working_dir,
                 terminal_buffers,
@@ -2793,6 +2888,7 @@ fn serialize_split_node_pruned(
             );
             let second = serialize_split_node_pruned(
                 second,
+                view_states,
                 buffer_metadata,
                 working_dir,
                 terminal_buffers,

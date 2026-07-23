@@ -1009,6 +1009,11 @@ function highlightMatches(text: string, pattern: string, isRegex: boolean, caseS
 
 function updatePanelContent(): void {
   if (!panel) return;
+  // Revealing the utility dock can synchronously publish a resize before the
+  // asynchronous CreateVirtualBufferInSplit callback assigns its buffer id.
+  // Do not mount a widget against the sentinel `0`; the successful callback
+  // below immediately calls this function again with the live buffer.
+  if (panel.resultsBufferId === 0) return;
   // Refresh viewport width each time
   panel.viewportWidth = getViewportWidth();
 
@@ -1431,6 +1436,30 @@ async function openPanel(opts?: { allFiles?: boolean }): Promise<void> {
     panel.sourceBufferRelPath = sourceBufferRelPath;
     panel.sourceBufferId = sourceBufferId;
     updatePanelContent();
+    // An explicit command invocation is a show gesture even when the widget
+    // instance is already live. Reuse the stable panelId so a collapsed dock
+    // is revealed and focused without recreating the buffer or widget state.
+    try {
+      const result = await editor.createVirtualBufferInSplit({
+        name: "*Search/Replace*",
+        mode: "search-replace-list",
+        readOnly: true,
+        entries: buildPanelEntries(),
+        ratio: 0.6,
+        panelId: "search-replace-panel",
+        role: "utility_dock",
+        showLineNumbers: false,
+        showCursors: false,
+        editingDisabled: true,
+        scrollable: false,
+      });
+      panel.resultsBufferId = result.bufferId;
+      panel.resultsSplitId = result.splitId ?? editor.getActiveSplitId();
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      editor.setStatus(editor.t("status.failed_open_panel"));
+      editor.debug(`ERROR: failed to re-show Search/Replace panel: ${errorMessage}`);
+    }
     if (panel.searchPattern) rerunSearchDebounced();
     return;
   }
@@ -2193,18 +2222,9 @@ function search_replace_close(): void {
   // Drop the anchor markers we registered on the source buffers so they
   // don't linger after the panel is gone.
   clearMatchMarkers();
-  const sourceSplitId = panel.sourceSplitId;
   panel.widgetPanel?.unmount();
   editor.closeBuffer(panel.resultsBufferId);
-  if (panel.resultsSplitId !== panel.sourceSplitId) {
-    editor.closeSplit(panel.resultsSplitId);
-  }
   panel = null;
-  // Restore focus to the split the user came from. Without this,
-  // `getActiveBufferId()` on the next invocation can return the
-  // utility dock's leftover buffer, and the §1 current-file scope
-  // shows "(unsaved buffer)" instead of the real filename.
-  editor.focusSplit(sourceSplitId);
   editor.setStatus(editor.t("status.closed"));
 }
 registerHandler("search_replace_close", search_replace_close);

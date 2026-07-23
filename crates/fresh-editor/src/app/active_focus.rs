@@ -301,8 +301,15 @@ impl Window {
             .expect("active window must have a populated split layout")
             .0
             .active_split();
-        let previous_buffer = self.active_buffer(); // Get BEFORE changing split
         let split_changed = previous_split != split_id;
+        // The target leaf owns its own tab MRU.  Do not record the buffer
+        // from another leaf here: doing so made an editor tab appear in the
+        // UtilityDock whenever a utility gained focus.
+        let target_previous = self
+            .buffers
+            .splits()
+            .and_then(|(_, states)| states.get(&split_id))
+            .map(|state| state.active_target());
 
         // Preview is anchored to the split it was opened in. Moving focus to
         // a different split commits the preview — walking away is commitment.
@@ -391,7 +398,7 @@ impl Window {
             self.sync_terminal_mode_flags();
 
             // Handle buffer change side effects
-            if previous_buffer != buffer_id {
+            if target_previous != Some(crate::view::split::TabTarget::Buffer(buffer_id)) {
                 self.position_history.commit_pending_movement();
                 if let Some(view_state) = self
                     .split_view_states_mut()
@@ -399,7 +406,9 @@ impl Window {
                     .get_mut(&split_id)
                 {
                     view_state.add_buffer(buffer_id);
-                    view_state.push_focus(crate::view::split::TabTarget::Buffer(previous_buffer));
+                    if let Some(previous_target) = target_previous {
+                        view_state.push_focus(previous_target);
+                    }
                 }
                 // Note: We don't sync file explorer here to avoid flicker during split focus changes.
                 // File explorer syncs when explicitly focused via focus_file_explorer().

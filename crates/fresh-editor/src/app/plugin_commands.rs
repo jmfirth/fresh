@@ -1508,6 +1508,17 @@ impl Editor {
             return;
         }
 
+        // A dock-owned target has a real home already. Selecting it through
+        // ShowBuffer must not copy it into whichever editor leaf happens to
+        // hold focus; that destroys utility tab identity and its view state.
+        if self.show_utility_dock_buffer(buffer_id) {
+            tracing::info!(
+                "Routed dock-owned buffer {:?} back to UtilityDock",
+                buffer_id
+            );
+            return;
+        }
+
         // If this buffer belongs to a group, route through the group's tab.
         if let Some(&group_id) = self.active_window_mut().buffer_to_group.get(&buffer_id) {
             // Find the panel name for this buffer in the group, then focus it.
@@ -1537,6 +1548,18 @@ impl Editor {
 
     /// Handle CloseBuffer command
     pub(super) fn handle_close_buffer(&mut self, buffer_id: BufferId) {
+        if let Some((dock, target)) = self.utility_dock_target_for_buffer(buffer_id) {
+            match target {
+                crate::view::split::TabTarget::Buffer(_) => {
+                    self.close_tab_in_split(buffer_id, dock);
+                }
+                crate::view::split::TabTarget::Group(group_leaf) => {
+                    self.close_buffer_group_by_leaf(group_leaf);
+                    self.remove_empty_utility_dock(dock);
+                }
+            }
+            return;
+        }
         match self.close_buffer(buffer_id) {
             Ok(()) => {
                 tracing::info!("Closed buffer {:?}", buffer_id);

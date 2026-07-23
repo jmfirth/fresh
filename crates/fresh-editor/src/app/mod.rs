@@ -88,6 +88,7 @@ mod theme_inspect;
 mod toggle_actions;
 pub mod types;
 mod undo_actions;
+mod utility_dock;
 mod view_actions;
 mod virtual_buffers;
 pub mod warning_domains;

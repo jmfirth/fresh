@@ -2068,13 +2068,6 @@ impl Editor {
             tracing::error!("Failed to set virtual buffer content (dock route): {}", e);
             return;
         }
-        // An explicit utility role is also an explicit reveal/focus request.
-        // Keep the leaf alive while collapsed, then route focus through the
-        // Editor authority so terminal mode and plugin-facing activation stay
-        // coherent.
-        self.active_window_mut().bottom_panel.reveal();
-        self.active_window_mut()
-            .set_pane_buffer(dock_leaf, buffer_id);
         // Drop the phantom tab from the source split.
         if dock_leaf != source_split_before_create {
             if let Some(source_view_state) = self
@@ -2087,11 +2080,14 @@ impl Editor {
                 source_view_state.remove_buffer(buffer_id);
             }
         }
-        // Role-bearing plugin commands select their singleton utility even
-        // when the buffer is a non-scrollable fixed panel (which the generic
-        // pointer-focus policy intentionally declines to focus).
-        self.split_manager_mut().set_active_split(dock_leaf);
-        self.focus_split(dock_leaf, buffer_id);
+        // Every role-bearing creation is an explicit show request. The
+        // host-owned utility authority handles reveal, target selection, and
+        // the survival-collapsed no-focus-steal rule in one place.
+        self.activate_utility_dock_target(
+            dock_leaf,
+            crate::view::split::TabTarget::Buffer(buffer_id),
+            crate::app::utility_dock::UtilityTargetActivation::RevealSelectFocus,
+        );
         if let Some(req_id) = request_id {
             let result = fresh_core::api::VirtualBufferResult {
                 buffer_id: buffer_id.0 as u64,
@@ -2107,6 +2103,101 @@ impl Editor {
             name,
             dock_leaf
         );
+        self.relayout();
+    }
+
+    /// Reuse a stable `panelId` that is still live when an explicit producer
+    /// asks for the utility dock again.  This is intentionally separate from
+    /// content replacement: a live virtual buffer keeps its mode, viewport,
+    /// widget state, tab position, and buffer id.
+    fn route_existing_vbuf_panel_to_utility_dock(
+        &mut self,
+        existing_buffer_id: crate::model::event::BufferId,
+        entries: Vec<fresh_core::text_property::TextPropertyEntry>,
+        ratio: f32,
+        request_id: Option<u64>,
+        panel_name: &str,
+    ) {
+        match self.set_virtual_buffer_content(existing_buffer_id, entries) {
+            Ok(()) => tracing::info!("Updated existing utility panel '{}' content", panel_name),
+            Err(e) => tracing::error!("Failed to update utility panel content: {}", e),
+        }
+
+        let dock = self
+            .split_manager()
+            .find_leaf_by_role(crate::view::split::SplitRole::UtilityDock);
+        let dock = match dock {
+            Some(dock) => dock,
+            None => {
+                // A former dock can have been closed while its virtual buffer
+                // deliberately remains live. Re-home that same buffer rather
+                // than allocating a duplicate panel or a second dock runtime.
+                let split = self.split_manager_mut().split_root_positioned(
+                    crate::model::event::SplitDirection::Horizontal,
+                    existing_buffer_id,
+                    ratio,
+                    false,
+                );
+                let Ok(dock) = split else {
+                    tracing::error!("Failed to recreate utility dock for panel '{}'", panel_name);
+                    return;
+                };
+                let mut view_state = crate::view::split::SplitViewState::with_buffer(
+                    self.terminal_width,
+                    self.terminal_height,
+                    existing_buffer_id,
+                );
+                view_state.apply_config_defaults(crate::view::split::ViewConfigDefaults {
+                    line_numbers: false,
+                    highlight_current_line: false,
+                    line_wrap: self
+                        .active_window()
+                        .resolve_line_wrap_for_buffer(existing_buffer_id),
+                    wrap_indent: self.config.editor.wrap_indent,
+                    wrap_column: self
+                        .active_window()
+                        .resolve_wrap_column_for_buffer(existing_buffer_id),
+                    rulers: self.config.editor.rulers.clone(),
+                    scroll_offset: self.config.editor.scroll_offset,
+                });
+                self.active_window_mut()
+                    .split_view_states_mut()
+                    .expect("active window must have a populated split layout")
+                    .insert(dock, view_state);
+                self.split_manager_mut()
+                    .set_leaf_role(dock, Some(crate::view::split::SplitRole::UtilityDock));
+                dock
+            }
+        };
+
+        // A panel has one owning utility target. It must not remain as a
+        // duplicate regular tab in an editor leaf after being re-homed.
+        for (leaf, state) in self
+            .active_window_mut()
+            .split_view_states_mut()
+            .expect("active window must have a populated split layout")
+            .iter_mut()
+        {
+            if *leaf != dock {
+                state.remove_buffer(existing_buffer_id);
+            }
+        }
+        self.activate_utility_dock_target(
+            dock,
+            crate::view::split::TabTarget::Buffer(existing_buffer_id),
+            crate::app::utility_dock::UtilityTargetActivation::RevealSelectFocus,
+        );
+
+        if let Some(req_id) = request_id {
+            let result = fresh_core::api::VirtualBufferResult {
+                buffer_id: existing_buffer_id.0 as u64,
+                split_id: Some(dock.0 .0 as u64),
+            };
+            self.plugin_manager.read().unwrap().resolve_callback(
+                fresh_core::api::JsCallbackId::from(req_id),
+                serde_json::to_string(&result).unwrap_or_default(),
+            );
+        }
         self.relayout();
     }
 
@@ -3257,6 +3348,37 @@ impl Editor {
             _ => None,
         };
 
+        // Resolve a live stable identity before checking whether a dock leaf
+        // exists. Otherwise repeated `panelId` requests allocate duplicate
+        // virtual buffers whenever a UtilityDock is already present.
+        if let Some(pid) = panel_id.as_deref() {
+            if let Some(existing_id) = self.panel_ids().get(pid).copied() {
+                let buffer_alive = self
+                    .windows
+                    .get(&self.active_window)
+                    .map(|w| w.buffers.contains_key(&existing_id))
+                    .unwrap_or(false);
+                if buffer_alive {
+                    if split_role == Some(crate::view::split::SplitRole::UtilityDock) {
+                        return self.route_existing_vbuf_panel_to_utility_dock(
+                            existing_id,
+                            entries,
+                            ratio,
+                            request_id,
+                            pid,
+                        );
+                    }
+                    return self.update_existing_vbuf_panel(existing_id, entries, request_id, pid);
+                }
+                tracing::warn!(
+                    "Removing stale panel_id '{}' pointing to non-existent buffer {:?}",
+                    pid,
+                    existing_id
+                );
+                self.panel_ids_mut().remove(pid);
+            }
+        }
+
         // Path 1 — Utility-dock fast path (issue #1796 / Section 2 of the design):
         // if a leaf with this role already exists, attach the new buffer there
         // instead of spawning a fresh split.
@@ -3279,36 +3401,7 @@ impl Editor {
             // then tag the new leaf with the requested role at the end.
         }
 
-        // Path 2 — Idempotent panel update: if this panel_id already maps to a
-        // live buffer, refresh its content and re-focus it.
-        if split_role.is_none() {
-            if let Some(pid) = panel_id.as_deref() {
-                let maybe_existing = self.panel_ids().get(pid).copied();
-                if let Some(existing_id) = maybe_existing {
-                    let buffer_alive = self
-                        .windows
-                        .get(&self.active_window)
-                        .map(|w| w.buffers.contains_key(&existing_id))
-                        .unwrap_or(false);
-                    if buffer_alive {
-                        return self.update_existing_vbuf_panel(
-                            existing_id,
-                            entries,
-                            request_id,
-                            pid,
-                        );
-                    }
-                    // Buffer no longer exists — remove the stale entry and fall through.
-                    tracing::warn!(
-                        "Removing stale panel_id '{}' pointing to non-existent buffer {:?}",
-                        pid,
-                        existing_id
-                    );
-                    self.panel_ids_mut().remove(pid);
-                }
-            }
-        }
-        // Path 3 — Fresh split creation.
+        // Path 2 — Fresh split creation.
         //
         // Capture the source split before creating the buffer —
         // `create_virtual_buffer` unconditionally adds the new buffer as a tab
@@ -3418,8 +3511,11 @@ impl Editor {
                 }
 
                 if split_role == Some(crate::view::split::SplitRole::UtilityDock) {
-                    self.active_window_mut().bottom_panel.reveal();
-                    self.focus_split(new_split_id, buffer_id);
+                    self.activate_utility_dock_target(
+                        new_split_id,
+                        crate::view::split::TabTarget::Buffer(buffer_id),
+                        crate::app::utility_dock::UtilityTargetActivation::RevealSelectFocus,
+                    );
                 }
 
                 tracing::info!(

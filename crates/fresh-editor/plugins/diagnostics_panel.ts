@@ -157,7 +157,9 @@ function getTitle(): string {
 // Commands
 async function show_diagnostics_panel() : Promise<void> {
   if (isOpen) {
-    // Already open - just notify to refresh
+    // Explicit show is distinct from a passive diagnostics update: reuse the
+    // stable panel and let the host reveal/select/focus its UtilityDock tab.
+    await finder.revealPanel(getTitle(), 0.3);
     provider.notify();
     return;
   }

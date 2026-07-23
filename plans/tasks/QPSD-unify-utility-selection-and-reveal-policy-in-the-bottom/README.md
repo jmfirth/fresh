@@ -31,6 +31,7 @@ touches:
 - crates/fresh-editor/tests/scene_parity.rs
 - crates/fresh-editor/tests/common/snapshots
 - crates/fresh-editor/docs/visual-regression
+- crates/fresh-editor/src/app/mouse_input.rs
 opened: 2026-07-23
 started: 2026-07-23T13:32:01.978310-04:00
 active_form: Unifying bottom-panel utility policy

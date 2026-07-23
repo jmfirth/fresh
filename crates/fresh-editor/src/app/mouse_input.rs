@@ -2679,6 +2679,7 @@ impl Editor {
                     }
                     crate::view::split::TabTarget::Group(group_leaf) => {
                         self.close_buffer_group_by_leaf(group_leaf);
+                        self.remove_empty_utility_dock(split_id);
                     }
                 }
                 Some(Ok(()))

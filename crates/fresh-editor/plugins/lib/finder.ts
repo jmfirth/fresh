@@ -670,6 +670,17 @@ export class Finder<T> {
   }
 
   /**
+   * Reassert an explicit show request for an already-live panel. Unlike a
+   * provider refresh this routes through the host's stable `panelId` policy,
+   * so a user-collapsed utility dock is revealed and focused without
+   * allocating a second buffer.
+   */
+  async revealPanel(title: string, ratio = 0.3): Promise<void> {
+    if (!this.isPanelMode) return;
+    await this.showPanel(title, ratio);
+  }
+
+  /**
    * Close the finder (prompt or panel)
    */
   close(): void {
@@ -1463,12 +1474,10 @@ export class Finder<T> {
     } else if (entry.location) {
       const loc = entry.location;
 
-      // Close the panel first (unless the consumer opted to keep it
-      // docked via `closeOnSelect: false`). Closing is the default
-      // because navigateOnCursorMove's focusSplit(panelSplitId) can
-      // interfere with the jump — it queues a FocusSplit that runs after
-      // OpenFileInSplit and restores the panel as the active split.
-      if (this.config.closeOnSelect !== false) {
+      // Dock-owned result lists remain visible when a result is opened: the
+      // host routes the file to the MRU nonutility editor leaf. Standalone
+      // panels retain the historical close-on-select behaviour.
+      if (this.config.closeOnSelect !== false && !this.config.useUtilityDock) {
         this.closePanel();
       }
 
@@ -1502,16 +1511,19 @@ export class Finder<T> {
     this.panelState.cursorLine = 1;
     this.panelState.lineToItemIndex.clear();
 
-    // Close UI
-    if (splitId !== null) {
+    // A dock target is a tab, not a disposable split. The host removes the
+    // UtilityDock leaf only when this is its final target; closing its split
+    // here would destroy sibling utilities and bypass target MRU.
+    if (splitId !== null && !this.config.useUtilityDock) {
       this.editor.closeSplit(splitId);
     }
     if (bufferId !== null) {
       this.editor.closeBuffer(bufferId);
     }
 
-    // Focus source
-    if (sourceSplitId !== null) {
+    // Standalone panels retain their old close-to-source gesture. A dock's
+    // close policy preserves editor focus or chooses its own target MRU.
+    if (sourceSplitId !== null && !this.config.useUtilityDock) {
       this.editor.focusSplit(sourceSplitId);
     }
 
