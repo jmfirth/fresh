@@ -1,7 +1,7 @@
 ---
 id: 4E8X
 title: Unify relayout and terminal geometry with ShellLayout
-status: pending
+status: active
 priority: P0
 complexity: hard
 tracks:
@@ -14,6 +14,7 @@ touches:
 - crates/fresh-editor/src/app/window/mod.rs
 - crates/fresh-editor/src/view/ui/split_rendering/layout.rs
 opened: 2026-07-23
+started: 2026-07-23T02:23:29.881363-04:00
 active_form: Unifying relayout and terminal geometry
 ---
 Finish native geometry unification after #45J3. Make Editor::relayout derive the same effective ShellLayout inputs for each window and pass the resulting workbench geometry down without overwriting the last-rendered cache used by mouse input. Remove Window::editor_content_area and effective-tabs-width arithmetic that reconstructs dock, menu/status rows, and explorer placement. Resize visible PTYs from the same split/content geometry the renderer uses, including live-grid scrollbar and tab/chrome rules, rather than fixed menu/status deductions. Preserve current visible behavior and the arbitrary-Rect SplitRenderer boundary.
