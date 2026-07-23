@@ -4,12 +4,18 @@
 
 use crate::common::harness::EditorTestHarness;
 use crate::common::tracing::init_tracing_from_env;
-use crate::common::visual_testing::VisualFlow;
+use crate::common::visual_testing::{
+    canonical_dark_desktop_scenarios, representative_light_desktop_scenarios,
+    write_canonical_desktop_project, CanonicalDesktopScenario, DesktopFocusOwner,
+    DesktopProofScene, VisualFlow,
+};
 use crossterm::event::{KeyCode, KeyModifiers};
-use fresh::config::{Config, TerminalShellConfig};
+use fresh::config::{Config, ExplorerWidth, TerminalShellConfig};
 use fresh::model::event::{Event, OverlayFace};
+use fresh::test_api::Action;
 use fresh::view::overlay::OverlayNamespace;
 use portable_pty::{native_pty_system, PtySize};
+use ratatui::style::Style;
 use std::fs;
 use std::path::Path;
 
@@ -19,6 +25,7 @@ use std::path::Path;
 // permanent classic/desktop regression matrix.
 
 const LEGACY_MIGRATION_TERMINAL_READY: &str = "LEGACY_MIGRATION_TERMINAL_READY";
+const CANONICAL_DESKTOP_TERMINAL_READY: &str = "CANONICAL_DESKTOP_TERMINAL_READY";
 
 /// The migration witness is expected to run on supported Unix CI/dev hosts.
 /// Windows is explicitly ignored at the test declaration; other missing
@@ -36,6 +43,291 @@ fn require_legacy_migration_terminal_support() {
         Path::new("/bin/cat").exists(),
         "legacy migration terminal witness requires /bin/cat on supported Unix hosts"
     );
+}
+
+/// Realize semantic desktop-scene inputs through the public harness/editor
+/// flows available before #732W/#ETV8 land. This deliberately does not assert
+/// legacy effective visibility or capture a permanent desktop baseline.
+fn realize_canonical_desktop_scenario(scenario: &CanonicalDesktopScenario) -> EditorTestHarness {
+    let mut config = Config::default();
+    config.editor.animations = false;
+    config.theme = scenario.theme.as_config_name().into();
+    config.file_explorer.width = ExplorerWidth::Columns(scenario.surfaces.sidebar_width);
+    if scenario.surfaces.panel_desired_open {
+        config.terminal.shell = Some(TerminalShellConfig {
+            command: "/bin/cat".to_string(),
+            args: Vec::new(),
+        });
+    }
+
+    let mut harness = EditorTestHarness::with_temp_project_and_config(
+        scenario.grid.width,
+        scenario.grid.height,
+        config,
+    )
+    .unwrap();
+    let project_dir = harness.project_dir().unwrap();
+    write_canonical_desktop_project(&project_dir).unwrap();
+
+    // Open the selected explorer document last. The one dirty document is
+    // edited through real input and remains dirty when focus moves elsewhere.
+    for document in scenario
+        .documents
+        .documents()
+        .iter()
+        .filter(|document| document.relative_path != "src/workbench.rs")
+    {
+        harness
+            .open_file(&project_dir.join(document.relative_path))
+            .unwrap();
+        if document.dirty {
+            harness.type_text("// unsaved canonical edit\n").unwrap();
+        }
+    }
+    harness
+        .open_file(&project_dir.join("src/workbench.rs"))
+        .unwrap();
+
+    if scenario.surfaces.side_by_side_split {
+        harness.api_mut().dispatch(Action::SplitVertical);
+        harness.render().unwrap();
+    }
+
+    if scenario.surfaces.sidebar_desired_open {
+        harness.editor_mut().focus_file_explorer();
+        harness
+            .wait_until(|h| {
+                h.screen_to_string()
+                    .contains(scenario.selected_explorer_row)
+            })
+            .unwrap();
+    }
+
+    if scenario.surfaces.panel_desired_open {
+        // Production action: create/reuse the real UtilityDock leaf and attach
+        // a real PTY. /bin/cat keeps output deterministic and the session live.
+        harness.api_mut().dispatch(Action::OpenTerminalInDock);
+        let terminal_buffer = harness.editor().active_buffer_id();
+        let terminal_id = harness
+            .editor()
+            .active_window()
+            .get_terminal_id(terminal_buffer)
+            .expect("canonical panel input requires a live terminal in UtilityDock");
+        harness
+            .editor()
+            .terminal_manager()
+            .get(terminal_id)
+            .expect("canonical UtilityDock terminal handle must exist")
+            .write(format!("{CANONICAL_DESKTOP_TERMINAL_READY}\n").as_bytes());
+        harness
+            .wait_until(|h| {
+                h.screen_to_string()
+                    .matches(CANONICAL_DESKTOP_TERMINAL_READY)
+                    .count()
+                    == 2
+            })
+            .unwrap();
+    }
+
+    match scenario.focus_owner {
+        DesktopFocusOwner::Editor => {
+            if scenario.surfaces.panel_desired_open {
+                harness.api_mut().dispatch(Action::ToggleUtilityDock);
+            }
+            harness.api_mut().dispatch(Action::FocusEditor);
+        }
+        DesktopFocusOwner::Sidebar => harness.editor_mut().focus_file_explorer(),
+        DesktopFocusOwner::Panel => {
+            // OpenTerminalInDock already focuses the existing UtilityDock leaf.
+            assert!(scenario.surfaces.panel_desired_open);
+        }
+        DesktopFocusOwner::Palette => {
+            harness.api_mut().dispatch(Action::FocusEditor);
+            harness.api_mut().dispatch(Action::CommandPalette);
+            harness.type_text("split").unwrap();
+        }
+    }
+    harness.render().unwrap();
+    harness
+}
+
+fn find_workbench_vertical_boundary(harness: &EditorTestHarness, sidebar_width: u16) -> (u16, u16) {
+    let buffer = harness.buffer();
+    for y in 0..buffer.area.height {
+        for x in sidebar_width.saturating_add(1)..buffer.area.width {
+            if buffer[(x, y)].symbol() == "│" {
+                return (x, y);
+            }
+        }
+    }
+    panic!(
+        "expected a vertical workbench split boundary beyond sidebar column {sidebar_width}\n{}",
+        harness.screen_to_string()
+    );
+}
+
+fn selected_explorer_row_style(harness: &EditorTestHarness, selected_row: &str) -> Style {
+    let (x, y) = harness
+        .find_text_on_screen(selected_row)
+        .unwrap_or_else(|| {
+            panic!(
+                "expected selected explorer row {selected_row:?}\n{}",
+                harness.screen_to_string()
+            )
+        });
+    harness
+        .get_cell_style(x, y)
+        .expect("selected explorer row cell must have rendered style")
+}
+
+fn explorer_title_style(harness: &EditorTestHarness) -> Style {
+    let (x, y) = harness
+        .find_text_on_screen("File Explorer")
+        .expect("canonical sidebar must render its title");
+    harness
+        .get_cell_style(x, y)
+        .expect("explorer title cell must have rendered style")
+}
+
+#[test]
+fn canonical_desktop_fixture_realizes_the_representative_editor_scene() {
+    let scenario = canonical_dark_desktop_scenarios()
+        .into_iter()
+        .find(|scene| scene.scene == DesktopProofScene::IntendedComposition)
+        .unwrap();
+    let harness = realize_canonical_desktop_scenario(&scenario);
+
+    assert_eq!(harness.buffer().area.width, 120);
+    assert_eq!(harness.buffer().area.height, 35);
+    let screen = harness.screen_to_string();
+    for document in ["README.md", "commands.rs", "workbench.rs"] {
+        assert!(
+            screen.contains(document),
+            "canonical three-document scene must render {document}\n{screen}"
+        );
+    }
+    assert!(
+        screen.contains('*'),
+        "one production-edited document must retain a visible dirty marker\n{screen}"
+    );
+}
+
+#[test]
+fn canonical_desktop_fixture_realizes_palette_overlay_input() {
+    let scenario = canonical_dark_desktop_scenarios()
+        .into_iter()
+        .find(|scene| scene.scene == DesktopProofScene::Modality)
+        .unwrap();
+    assert!(scenario.surfaces.palette_open);
+    let harness = realize_canonical_desktop_scenario(&scenario);
+
+    assert_eq!(harness.buffer().area.width, 120);
+    assert_eq!(harness.buffer().area.height, 35);
+    harness.assert_screen_contains("split");
+    harness.assert_screen_contains("Split Vertical");
+    harness.assert_screen_contains("workbench.rs");
+}
+
+#[test]
+fn canonical_desktop_fixture_realizes_constrained_pressure_inputs() {
+    let scenario = canonical_dark_desktop_scenarios()
+        .into_iter()
+        .find(|scene| scene.scene == DesktopProofScene::ConstrainedDailyUse)
+        .unwrap();
+    assert!(scenario.surfaces.force_tab_overflow);
+    assert!(scenario.surfaces.force_status_collision);
+    let harness = realize_canonical_desktop_scenario(&scenario);
+
+    assert_eq!(harness.buffer().area.width, 80);
+    assert_eq!(harness.buffer().area.height, 24);
+    let screen = harness.screen_to_string();
+    assert!(screen.contains("workbench.rs"));
+    assert!(
+        screen.contains('<'),
+        "the deliberately long seven-document set must pressure the current tab strip enough to expose its overflow affordance\n{screen}"
+    );
+}
+
+#[test]
+#[cfg_attr(windows, ignore)] // The deterministic /bin/cat fixture is Unix-only.
+fn canonical_desktop_fixture_realizes_existing_utility_dock_terminal() {
+    require_legacy_migration_terminal_support();
+    let scenario = canonical_dark_desktop_scenarios()
+        .into_iter()
+        .find(|scene| {
+            scene.scene == DesktopProofScene::UtilityHierarchy
+                && scene.focus_owner == DesktopFocusOwner::Panel
+        })
+        .unwrap();
+    let harness = realize_canonical_desktop_scenario(&scenario);
+
+    assert_eq!(harness.buffer().area.width, 120);
+    assert_eq!(harness.buffer().area.height, 35);
+    assert_eq!(
+        harness
+            .screen_to_string()
+            .matches(CANONICAL_DESKTOP_TERMINAL_READY)
+            .count(),
+        2,
+        "production OpenTerminalInDock must host the stable live PTY marker"
+    );
+    assert!(harness.screen_to_string().contains("workbench.rs"));
+    find_workbench_vertical_boundary(&harness, scenario.surfaces.sidebar_width);
+}
+
+#[test]
+#[cfg_attr(windows, ignore)] // Light/dark panel scenes use deterministic /bin/cat.
+fn canonical_desktop_focus_and_boundaries_are_palette_independent() {
+    require_legacy_migration_terminal_support();
+    let dark = canonical_dark_desktop_scenarios()
+        .into_iter()
+        .find(|scene| {
+            scene.scene == DesktopProofScene::FocusTransfer
+                && scene.focus_owner == DesktopFocusOwner::Sidebar
+        })
+        .unwrap();
+    let light = representative_light_desktop_scenarios()
+        .into_iter()
+        .find(|scene| scene.focus_owner == DesktopFocusOwner::Sidebar)
+        .unwrap();
+
+    for scenario in [dark, light] {
+        let mut harness = realize_canonical_desktop_scenario(&scenario);
+        let focused_style = selected_explorer_row_style(&harness, scenario.selected_explorer_row);
+        let focused_title_style = explorer_title_style(&harness);
+        assert!(
+            focused_style.bg.is_some(),
+            "focused selected explorer row must have an explicit rendered background under {}",
+            scenario.theme.as_config_name()
+        );
+
+        let (boundary_x, boundary_y) =
+            find_workbench_vertical_boundary(&harness, scenario.surfaces.sidebar_width);
+        let boundary_style = harness.get_cell_style(boundary_x, boundary_y).unwrap();
+        let (expected_boundary_fg, expected_boundary_bg) = {
+            let theme = harness.editor().theme();
+            (theme.split_separator_fg, theme.editor_bg)
+        };
+        assert_eq!(boundary_style.fg, Some(expected_boundary_fg));
+        assert_eq!(boundary_style.bg, Some(expected_boundary_bg));
+
+        harness
+            .send_key(KeyCode::Char('e'), KeyModifiers::CONTROL)
+            .unwrap();
+        let blurred_style = selected_explorer_row_style(&harness, scenario.selected_explorer_row);
+        let blurred_title_style = explorer_title_style(&harness);
+        assert_ne!(
+            focused_title_style,
+            blurred_title_style,
+            "sidebar region focus must visibly quiet when editor takes focus under {}",
+            scenario.theme.as_config_name()
+        );
+        assert!(
+            blurred_style.bg.is_some(),
+            "blurred selected row must retain a rendered orientation cue under {}",
+            scenario.theme.as_config_name()
+        );
+    }
 }
 
 /// Comprehensive visual test A:

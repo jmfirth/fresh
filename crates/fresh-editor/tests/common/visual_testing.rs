@@ -142,6 +142,431 @@ impl ReviewContext {
     }
 }
 
+/// Stable project name used by every canonical desktop-shell review scene.
+pub const CANONICAL_DESKTOP_PROJECT: &str = "fresh-desktop-review";
+/// Fixed sidebar preference shared by the canonical scenes.
+pub const CANONICAL_DESKTOP_SIDEBAR_WIDTH: u16 = 24;
+/// Fixed preferred panel height shared by the canonical scenes.
+pub const CANONICAL_DESKTOP_PANEL_HEIGHT: u16 = 10;
+/// Editor-content minimum ratified by the desktop-shell visual constitution.
+pub const CANONICAL_DESKTOP_EDITOR_MINIMUM: CellGrid = CellGrid::new(40, 8);
+/// File that is selected in the explorer once the fixture is populated.
+pub const CANONICAL_DESKTOP_SELECTED_ROW: &str = "workbench.rs";
+
+/// One deterministic file in the canonical desktop-shell project.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DesktopFixtureDocument {
+    pub relative_path: &'static str,
+    pub contents: &'static str,
+    pub dirty: bool,
+}
+
+const CORE_DESKTOP_DOCUMENTS: [DesktopFixtureDocument; 3] = [
+    DesktopFixtureDocument {
+        relative_path: "README.md",
+        contents:
+            "# Fresh desktop review\n\nA deterministic project for shell composition review.\n",
+        dirty: false,
+    },
+    DesktopFixtureDocument {
+        relative_path: "src/commands.rs",
+        contents: "pub fn command_palette() -> &'static str {\n    \"desktop review\"\n}\n",
+        dirty: true,
+    },
+    DesktopFixtureDocument {
+        relative_path: "src/workbench.rs",
+        contents: "pub fn workbench_axes() -> (u16, u16) {\n    (40, 8)\n}\n",
+        dirty: false,
+    },
+];
+
+const OVERFLOW_DESKTOP_DOCUMENTS: [DesktopFixtureDocument; 7] = [
+    CORE_DESKTOP_DOCUMENTS[0],
+    CORE_DESKTOP_DOCUMENTS[1],
+    CORE_DESKTOP_DOCUMENTS[2],
+    DesktopFixtureDocument {
+        relative_path: "notes/architecture-decisions-for-desktop-shell.md",
+        contents: "# Desktop shell decisions\n\nAxes before ornament.\n",
+        dirty: false,
+    },
+    DesktopFixtureDocument {
+        relative_path: "src/desktop_shell_status_collision_fixture.rs",
+        contents:
+            "pub const STATUS_PRESSURE: &str = \"branch + diagnostics + cursor + encoding\";\n",
+        dirty: false,
+    },
+    DesktopFixtureDocument {
+        relative_path: "src/utility_panel_interaction_contract.rs",
+        contents: "pub const PANEL_ROLE: &str = \"utility-dock\";\n",
+        dirty: false,
+    },
+    DesktopFixtureDocument {
+        relative_path: "docs/terminal-native-constraints.md",
+        contents: "# Terminal-native constraints\n\nCell geometry is authoritative.\n",
+        dirty: false,
+    },
+];
+
+/// Document population used by a canonical scene.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DesktopDocumentSet {
+    ThreeDocuments,
+    OverflowDocuments,
+}
+
+impl DesktopDocumentSet {
+    pub fn documents(self) -> &'static [DesktopFixtureDocument] {
+        match self {
+            Self::ThreeDocuments => &CORE_DESKTOP_DOCUMENTS,
+            Self::OverflowDocuments => &OVERFLOW_DESKTOP_DOCUMENTS,
+        }
+    }
+}
+
+/// Write the deterministic canonical project without coupling the scenario
+/// contract to `EditorTestHarness` or any editor-private cache.
+pub fn write_canonical_desktop_project(root: &Path) -> io::Result<()> {
+    for document in &OVERFLOW_DESKTOP_DOCUMENTS {
+        let path = root.join(document.relative_path);
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(path, document.contents)?;
+    }
+    Ok(())
+}
+
+/// Palette variant used for a canonical proof scene.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DesktopReviewTheme {
+    Dark,
+    Light,
+}
+
+impl DesktopReviewTheme {
+    pub const fn as_config_name(self) -> &'static str {
+        match self {
+            Self::Dark => "dark",
+            Self::Light => "light",
+        }
+    }
+
+    const fn as_slug(self) -> &'static str {
+        self.as_config_name()
+    }
+}
+
+/// Region that owns input in a canonical proof scene.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DesktopFocusOwner {
+    Editor,
+    Sidebar,
+    Panel,
+    Palette,
+}
+
+impl DesktopFocusOwner {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Editor => "editor",
+            Self::Sidebar => "sidebar",
+            Self::Panel => "bottom-panel",
+            Self::Palette => "command-palette",
+        }
+    }
+}
+
+/// Semantic scene named by the visual constitution. Variants describe inputs,
+/// not legacy-shell pixels or the still-unlanded desktop composition.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DesktopProofScene {
+    IntendedComposition,
+    UtilityHierarchy,
+    Modality,
+    ConstrainedDailyUse,
+    FocusTransfer,
+    Survival,
+}
+
+impl DesktopProofScene {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::IntendedComposition => "intended-composition",
+            Self::UtilityHierarchy => "utility-hierarchy",
+            Self::Modality => "modality",
+            Self::ConstrainedDailyUse => "constrained-daily-use",
+            Self::FocusTransfer => "focus-transfer",
+            Self::Survival => "survival",
+        }
+    }
+}
+
+/// Desired shell inputs that the future desktop composition must consume.
+/// Keeping them separate from current effective geometry avoids blessing the
+/// legacy frame while #732W and #ETV8 are still in flight.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DesktopSurfaceIntent {
+    pub sidebar_desired_open: bool,
+    pub sidebar_width: u16,
+    pub panel_desired_open: bool,
+    pub panel_preferred_height: u16,
+    pub side_by_side_split: bool,
+    pub palette_open: bool,
+    pub force_tab_overflow: bool,
+    pub force_status_collision: bool,
+}
+
+/// Ratified constrained-survival expectation. This is an input/behavior
+/// contract only; the fixture intentionally does not fabricate presentation
+/// state or freeze the legacy shell's effective rectangles.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DesktopSurvivalIntent {
+    pub protected_editor_content: CellGrid,
+    pub sidebar_effectively_open: bool,
+    pub panel_effectively_open: bool,
+    pub restore_desired_regions_when_space_returns: bool,
+    pub restore_without_stealing_focus: bool,
+}
+
+/// Fully named, deterministic input for one canonical desktop review scene.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CanonicalDesktopScenario {
+    pub id: String,
+    pub project_name: &'static str,
+    pub grid: CellGrid,
+    pub theme: DesktopReviewTheme,
+    pub scene: DesktopProofScene,
+    pub focus_owner: DesktopFocusOwner,
+    pub documents: DesktopDocumentSet,
+    pub selected_explorer_row: &'static str,
+    pub surfaces: DesktopSurfaceIntent,
+    pub survival: Option<DesktopSurvivalIntent>,
+}
+
+impl CanonicalDesktopScenario {
+    fn new(
+        grid: CellGrid,
+        theme: DesktopReviewTheme,
+        scene: DesktopProofScene,
+        focus_owner: DesktopFocusOwner,
+    ) -> Self {
+        let force_pressure = matches!(scene, DesktopProofScene::ConstrainedDailyUse);
+        let survival =
+            matches!(scene, DesktopProofScene::Survival).then_some(DesktopSurvivalIntent {
+                protected_editor_content: CANONICAL_DESKTOP_EDITOR_MINIMUM,
+                sidebar_effectively_open: false,
+                panel_effectively_open: false,
+                restore_desired_regions_when_space_returns: true,
+                restore_without_stealing_focus: true,
+            });
+        let side_by_side_split = matches!(
+            scene,
+            DesktopProofScene::UtilityHierarchy | DesktopProofScene::FocusTransfer
+        );
+        let panel_desired_open = side_by_side_split || survival.is_some();
+        let palette_open = matches!(scene, DesktopProofScene::Modality);
+        let documents = if force_pressure {
+            DesktopDocumentSet::OverflowDocuments
+        } else {
+            DesktopDocumentSet::ThreeDocuments
+        };
+
+        Self {
+            id: format!(
+                "{}-{}-{}x{}-{}",
+                theme.as_slug(),
+                scene.as_str(),
+                grid.width,
+                grid.height,
+                focus_owner.as_str()
+            ),
+            project_name: CANONICAL_DESKTOP_PROJECT,
+            grid,
+            theme,
+            scene,
+            focus_owner,
+            documents,
+            selected_explorer_row: CANONICAL_DESKTOP_SELECTED_ROW,
+            surfaces: DesktopSurfaceIntent {
+                sidebar_desired_open: true,
+                sidebar_width: CANONICAL_DESKTOP_SIDEBAR_WIDTH,
+                panel_desired_open,
+                panel_preferred_height: CANONICAL_DESKTOP_PANEL_HEIGHT,
+                side_by_side_split,
+                palette_open,
+                force_tab_overflow: force_pressure,
+                force_status_collision: force_pressure,
+            },
+            survival,
+        }
+    }
+
+    /// Build the hardened manifest context for this exact semantic scene.
+    pub fn review_context(
+        &self,
+        before_commit: impl Into<CommitRef>,
+        after_commit: impl Into<CommitRef>,
+    ) -> ReviewContext {
+        ReviewContext {
+            before_commit: before_commit.into(),
+            after_commit: after_commit.into(),
+            cell_grid: self.grid,
+            scene: self.id.clone(),
+            focus_owner: self.focus_owner.as_str().to_string(),
+            references: vec![
+                ReviewReference::identifier("#24YA:R1-current-fresh-baseline"),
+                ReviewReference::identifier("#24YA:R2-scripted-state-sequence"),
+                ReviewReference::url(
+                    "https://github.com/eugenioenko/ttt/blob/afe561de0ceb6160ee49958b2b4e527155f2ca4b/docs-web/public/demo/demo.tape",
+                ),
+                ReviewReference::identifier(
+                    "docs/desktop-shell/visual-language.md#canonical-proof-scenes",
+                ),
+            ],
+            constitution_clauses: self.constitution_clauses(),
+        }
+    }
+
+    fn constitution_clauses(&self) -> Vec<String> {
+        let mut clauses = vec![
+            "Product silhouette".to_string(),
+            "Canonical proof scenes".to_string(),
+            "Hierarchy before decoration".to_string(),
+        ];
+        match self.scene {
+            DesktopProofScene::IntendedComposition => {
+                clauses.push("Document tabs and splits".to_string());
+                clauses.push("Sidebar".to_string());
+            }
+            DesktopProofScene::UtilityHierarchy => {
+                clauses.push("Bottom panel".to_string());
+                clauses.push("Focus grammar".to_string());
+                clauses.push("Border budget".to_string());
+            }
+            DesktopProofScene::Modality => {
+                clauses.push("Overlays".to_string());
+                clauses.push("Status and command surfaces".to_string());
+            }
+            DesktopProofScene::ConstrainedDailyUse => {
+                clauses.push("Compact desktop tabs".to_string());
+                clauses.push("Status and command surfaces".to_string());
+            }
+            DesktopProofScene::FocusTransfer => {
+                clauses.push("Focus grammar".to_string());
+                clauses.push("Border budget".to_string());
+            }
+            DesktopProofScene::Survival => {
+                clauses.push("Editor-first survival policy".to_string());
+            }
+        }
+        clauses
+    }
+
+    /// Create a review flow through the validated, fallible manifest API.
+    pub fn review_flow(
+        &self,
+        before_commit: impl Into<CommitRef>,
+        after_commit: impl Into<CommitRef>,
+    ) -> Result<VisualFlow, ReviewContextError> {
+        VisualFlow::new(
+            &format!("Desktop Shell {}", self.id),
+            "Desktop Shell Canonical Review",
+            "Canonical semantic fixture; Ratatui text is authoritative and SVG is review-only.",
+        )
+        .with_review_context(self.review_context(before_commit, after_commit))
+    }
+}
+
+/// Complete dark-theme matrix required by the visual constitution, in stable
+/// review order. Permanent captures are deliberately deferred to #ETV8.
+pub fn canonical_dark_desktop_scenarios() -> Vec<CanonicalDesktopScenario> {
+    scenarios_from_cases(DesktopReviewTheme::Dark, &DARK_DESKTOP_CASES)
+}
+
+/// Representative light-theme focus and boundary scenes. These prove the
+/// same structural contract without multiplying the permanent snapshot matrix.
+pub fn representative_light_desktop_scenarios() -> Vec<CanonicalDesktopScenario> {
+    scenarios_from_cases(DesktopReviewTheme::Light, &LIGHT_DESKTOP_CASES)
+}
+
+type DesktopScenarioCase = (CellGrid, DesktopProofScene, DesktopFocusOwner);
+
+const DARK_DESKTOP_CASES: [DesktopScenarioCase; 9] = [
+    (
+        CellGrid::new(120, 35),
+        DesktopProofScene::IntendedComposition,
+        DesktopFocusOwner::Editor,
+    ),
+    (
+        CellGrid::new(120, 35),
+        DesktopProofScene::UtilityHierarchy,
+        DesktopFocusOwner::Editor,
+    ),
+    (
+        CellGrid::new(120, 35),
+        DesktopProofScene::UtilityHierarchy,
+        DesktopFocusOwner::Panel,
+    ),
+    (
+        CellGrid::new(120, 35),
+        DesktopProofScene::Modality,
+        DesktopFocusOwner::Palette,
+    ),
+    (
+        CellGrid::new(80, 24),
+        DesktopProofScene::ConstrainedDailyUse,
+        DesktopFocusOwner::Editor,
+    ),
+    (
+        CellGrid::new(80, 24),
+        DesktopProofScene::FocusTransfer,
+        DesktopFocusOwner::Editor,
+    ),
+    (
+        CellGrid::new(80, 24),
+        DesktopProofScene::FocusTransfer,
+        DesktopFocusOwner::Sidebar,
+    ),
+    (
+        CellGrid::new(80, 24),
+        DesktopProofScene::FocusTransfer,
+        DesktopFocusOwner::Panel,
+    ),
+    (
+        CellGrid::new(60, 16),
+        DesktopProofScene::Survival,
+        DesktopFocusOwner::Editor,
+    ),
+];
+
+const LIGHT_DESKTOP_CASES: [DesktopScenarioCase; 3] = [
+    (
+        CellGrid::new(120, 35),
+        DesktopProofScene::UtilityHierarchy,
+        DesktopFocusOwner::Editor,
+    ),
+    (
+        CellGrid::new(120, 35),
+        DesktopProofScene::UtilityHierarchy,
+        DesktopFocusOwner::Panel,
+    ),
+    (
+        CellGrid::new(80, 24),
+        DesktopProofScene::FocusTransfer,
+        DesktopFocusOwner::Sidebar,
+    ),
+];
+
+fn scenarios_from_cases(
+    theme: DesktopReviewTheme,
+    cases: &[DesktopScenarioCase],
+) -> Vec<CanonicalDesktopScenario> {
+    cases
+        .iter()
+        .map(|&(grid, scene, focus)| CanonicalDesktopScenario::new(grid, theme, scene, focus))
+        .collect()
+}
+
 /// A required review-context value was empty or otherwise invalid.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReviewContextError {
@@ -1034,6 +1459,178 @@ mod tests {
             snapshot_name.replace(&['/', '\\'][..], "__")
         );
         path_for_manifest(&relative_source_dir.join("snapshots").join(filename))
+    }
+
+    #[test]
+    fn canonical_desktop_contract_covers_the_ratified_matrix() {
+        let dark = canonical_dark_desktop_scenarios();
+        assert_eq!(dark.len(), 9);
+        assert_eq!(
+            dark.iter()
+                .map(|scene| scene.id.as_str())
+                .collect::<Vec<_>>(),
+            vec![
+                "dark-intended-composition-120x35-editor",
+                "dark-utility-hierarchy-120x35-editor",
+                "dark-utility-hierarchy-120x35-bottom-panel",
+                "dark-modality-120x35-command-palette",
+                "dark-constrained-daily-use-80x24-editor",
+                "dark-focus-transfer-80x24-editor",
+                "dark-focus-transfer-80x24-sidebar",
+                "dark-focus-transfer-80x24-bottom-panel",
+                "dark-survival-60x16-editor",
+            ]
+        );
+
+        for scene in &dark {
+            assert_eq!(scene.project_name, "fresh-desktop-review");
+            let documents = scene.documents.documents();
+            assert!(documents.len() >= 3);
+            assert_eq!(
+                documents.iter().filter(|document| document.dirty).count(),
+                1
+            );
+            assert!(scene.surfaces.sidebar_desired_open);
+            assert_eq!(
+                scene.surfaces.sidebar_width,
+                CANONICAL_DESKTOP_SIDEBAR_WIDTH
+            );
+            assert_eq!(
+                scene.surfaces.panel_preferred_height,
+                CANONICAL_DESKTOP_PANEL_HEIGHT
+            );
+            assert_eq!(scene.selected_explorer_row, "workbench.rs");
+        }
+
+        let constrained = dark
+            .iter()
+            .find(|scene| scene.scene == DesktopProofScene::ConstrainedDailyUse)
+            .unwrap();
+        assert_eq!(constrained.documents, DesktopDocumentSet::OverflowDocuments);
+        assert!(constrained.surfaces.force_tab_overflow);
+        assert!(constrained.surfaces.force_status_collision);
+
+        let modality = dark
+            .iter()
+            .find(|scene| scene.scene == DesktopProofScene::Modality)
+            .unwrap();
+        assert!(modality.surfaces.palette_open);
+
+        let utility_scenes = dark
+            .iter()
+            .filter(|scene| scene.scene == DesktopProofScene::UtilityHierarchy)
+            .collect::<Vec<_>>();
+        assert_eq!(utility_scenes.len(), 2);
+        assert!(utility_scenes.iter().all(|scene| {
+            scene.surfaces.side_by_side_split && scene.surfaces.panel_desired_open
+        }));
+
+        let survival = dark
+            .iter()
+            .find(|scene| scene.scene == DesktopProofScene::Survival)
+            .unwrap();
+        assert!(survival.surfaces.sidebar_desired_open);
+        assert!(survival.surfaces.panel_desired_open);
+        assert_eq!(
+            survival.survival,
+            Some(DesktopSurvivalIntent {
+                protected_editor_content: CellGrid::new(40, 8),
+                sidebar_effectively_open: false,
+                panel_effectively_open: false,
+                restore_desired_regions_when_space_returns: true,
+                restore_without_stealing_focus: true,
+            })
+        );
+
+        let light = representative_light_desktop_scenarios();
+        assert_eq!(light.len(), 3);
+        assert_eq!(
+            light
+                .iter()
+                .map(|scene| scene.focus_owner)
+                .collect::<Vec<_>>(),
+            vec![
+                DesktopFocusOwner::Editor,
+                DesktopFocusOwner::Panel,
+                DesktopFocusOwner::Sidebar,
+            ]
+        );
+        assert!(light.iter().all(|scene| {
+            let clauses = scene.constitution_clauses();
+            clauses.iter().any(|clause| clause == "Focus grammar")
+                && clauses.iter().any(|clause| clause == "Border budget")
+        }));
+    }
+
+    #[test]
+    fn canonical_desktop_project_writer_is_stable_and_complete() {
+        let root = tempfile::tempdir().unwrap();
+        write_canonical_desktop_project(root.path()).unwrap();
+        write_canonical_desktop_project(root.path()).unwrap();
+
+        for document in DesktopDocumentSet::OverflowDocuments.documents() {
+            assert_eq!(
+                fs::read_to_string(root.path().join(document.relative_path)).unwrap(),
+                document.contents
+            );
+        }
+    }
+
+    #[test]
+    fn canonical_scene_builds_honest_manifest_context_and_artifact_paths() {
+        let scenario = canonical_dark_desktop_scenarios()
+            .into_iter()
+            .find(|scene| {
+                scene.scene == DesktopProofScene::UtilityHierarchy
+                    && scene.focus_owner == DesktopFocusOwner::Panel
+            })
+            .unwrap();
+        let context = scenario.review_context("6c0877a9a", "after-r3yq");
+        context.validate().unwrap();
+        assert_eq!(context.before_commit.as_str(), "6c0877a9a");
+        assert_eq!(context.after_commit.as_str(), "after-r3yq");
+        assert_eq!(context.cell_grid, CellGrid::new(120, 35));
+        assert_eq!(context.scene, "dark-utility-hierarchy-120x35-bottom-panel");
+        assert_eq!(context.focus_owner, "bottom-panel");
+        assert!(context.references.iter().any(|reference| {
+            matches!(reference, ReviewReference::Identifier(value) if value == "#24YA:R2-scripted-state-sequence")
+        }));
+        assert!(context
+            .constitution_clauses
+            .iter()
+            .any(|clause| clause == "Bottom panel"));
+
+        let step = StepMetadata {
+            step_num: 1,
+            name: "panel_focused".to_string(),
+            description: "Existing UtilityDock terminal owns input".to_string(),
+            image_filename:
+                "Desktop_Shell_dark-utility-hierarchy-120x35-bottom-panel_01_panel_focused.svg"
+                    .to_string(),
+        };
+        let manifest = ReviewManifest::from_flow(
+            "Desktop Shell dark-utility-hierarchy-120x35-bottom-panel",
+            "Desktop_Shell_dark-utility-hierarchy-120x35-bottom-panel",
+            "Desktop Shell Canonical Review",
+            "Semantic fixture",
+            context,
+            &[step],
+        )
+        .unwrap();
+        assert_eq!(
+            manifest.artifacts.markdown,
+            "docs/visual-regression/tests/Desktop_Shell_dark-utility-hierarchy-120x35-bottom-panel.md"
+        );
+        assert_eq!(
+            manifest.artifacts.steps[0].svg,
+            "docs/visual-regression/screenshots/Desktop_Shell_dark-utility-hierarchy-120x35-bottom-panel_01_panel_focused.svg"
+        );
+        assert!(manifest.artifacts.steps[0].snapshot_path.ends_with(
+            "Desktop Shell dark-utility-hierarchy-120x35-bottom-panel__panel_focused.snap"
+        ));
+
+        let flow = scenario.review_flow("6c0877a9a", "after-r3yq").unwrap();
+        assert!(flow.review_context.is_some());
     }
 
     #[test]
