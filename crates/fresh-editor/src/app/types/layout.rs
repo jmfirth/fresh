@@ -262,7 +262,13 @@ pub(crate) struct WindowLayoutCache {
     /// as one value so downstream consumers never observe a half-updated mix
     /// of dock, chrome-row, explorer, and workbench rectangles.
     pub shell_layout: Option<crate::view::ui::ShellLayout>,
-    /// File explorer area (if visible)
+    /// Component geometry actually passed to the file-explorer renderer in
+    /// the last frame. Mouse and hover input must use this rather than
+    /// reconstructing local panel offsets.
+    pub file_explorer: Option<crate::view::ui::FileExplorerLayout>,
+    /// Temporary outer-rect projection for the web scene. #70YY owns moving
+    /// that consumer to its shell-layout export; new TUI input must use
+    /// [`Self::file_explorer`] instead.
     pub file_explorer_area: Option<Rect>,
     /// Editor content area (excluding file explorer)
     pub editor_content_area: Option<Rect>,

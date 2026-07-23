@@ -55,7 +55,7 @@ pub use file_browser::{FileBrowserLayout, FileBrowserRenderer};
 #[cfg(feature = "runtime")]
 pub use file_explorer::{ExplorerDecorations, FileExplorerRenderer};
 pub use focus::FocusManager;
-pub use layout::point_in_rect;
+pub use layout::{point_in_rect, FileExplorerLayout};
 #[cfg(feature = "runtime")]
 pub use menu::{context_keys, MenuContext, MenuHit, MenuLayout, MenuRenderer, MenuState};
 #[cfg(feature = "runtime")]

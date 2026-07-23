@@ -586,17 +586,13 @@ impl Editor {
         &mut self,
         col: u16,
         row: u16,
-        explorer_area: ratatui::layout::Rect,
+        layout: crate::view::ui::FileExplorerLayout,
     ) -> AnyhowResult<()> {
-        // Check if click is on the title bar (first row)
-        if row == explorer_area.y {
-            // Check if click is on close button (× at right side of title bar)
-            // Close button is at position: explorer_area.x + explorer_area.width - 3 to -1
-            let close_button_x = explorer_area.x + explorer_area.width.saturating_sub(3);
-            if col >= close_button_x && col < explorer_area.x + explorer_area.width {
-                self.toggle_file_explorer();
-                return Ok(());
-            }
+        // The action rail is the same one the renderer painted, including its
+        // three-cell historical close affordance.
+        if crate::view::ui::point_in_rect(layout.actions, col, row) {
+            self.toggle_file_explorer();
+            return Ok(());
         }
 
         // Focus file explorer. `open_file_preview` below routes through
@@ -611,14 +607,14 @@ impl Editor {
         // branches (e.g. switching to a regular file buffer).
         self.take_focus_for_file_explorer();
 
-        // Calculate which item was clicked (accounting for border and title)
-        // The file explorer has a 1-line border at top and bottom
-        let relative_row = row.saturating_sub(explorer_area.y + 1); // +1 for top border
+        // A header/border click keeps the established behavior of targeting
+        // the first row; body rows map directly through the rendered layout.
+        let relative_row = layout.display_row_at(row).unwrap_or_default();
 
         if let Some(explorer) = self.file_explorer_mut().as_mut() {
             let display_nodes = explorer.get_display_nodes();
             let scroll_offset = explorer.get_scroll_offset();
-            let clicked_index = (relative_row as usize) + scroll_offset;
+            let clicked_index = relative_row + scroll_offset;
 
             if clicked_index < display_nodes.len() {
                 let (node_id, _indent) = display_nodes[clicked_index];

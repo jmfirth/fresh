@@ -150,6 +150,9 @@ impl Editor {
         let dock_area = shell_layout.dock;
         let chrome_area = shell_layout.shell;
         let editor_content_area = shell_layout.workbench;
+        let file_explorer_layout = shell_layout.file_explorer.map(|outer| {
+            crate::view::ui::FileExplorerLayout::new(outer, self.active_window().file_explorer_side)
+        });
 
         // Plugin commands drained below may change chrome-row visibility after
         // the workbench/dock/explorer choice is fixed for this frame. Start
@@ -161,8 +164,8 @@ impl Editor {
         // Split the main content area into the explorer sidebar (when shown)
         // and the editor content area beside it. Painting the explorer is a
         // separate, composable step that draws only into the returned rect.
-        if let Some(file_explorer_area) = shell_layout.file_explorer {
-            self.render_file_explorer(frame, file_explorer_area);
+        if let Some(file_explorer_layout) = file_explorer_layout {
+            self.render_file_explorer(frame, file_explorer_layout);
         }
 
         // Note: Tabs are now rendered within each split by SplitRenderer
@@ -416,9 +419,10 @@ impl Editor {
         {
             let cache = self.active_layout_mut();
             cache.shell_layout = Some(painted_shell_layout);
-            // Transitional aliases for existing input and scene consumers.
-            // #4E8X migrates those consumers to `shell_layout` directly.
-            cache.file_explorer_area = painted_shell_layout.file_explorer;
+            cache.file_explorer = file_explorer_layout;
+            // Transitional projection for the independently-owned web scene
+            // migration (#70YY). TUI pointer input reads `file_explorer`.
+            cache.file_explorer_area = file_explorer_layout.map(|layout| layout.outer);
             cache.editor_content_area = Some(painted_shell_layout.workbench);
         }
 
@@ -1528,7 +1532,11 @@ impl Editor {
         );
     }
 
-    fn render_file_explorer(&mut self, frame: &mut Frame, area: ratatui::layout::Rect) {
+    fn render_file_explorer(
+        &mut self,
+        frame: &mut Frame,
+        layout: crate::view::ui::FileExplorerLayout,
+    ) {
         // Get connection string before mutable borrow of file_explorer.
         let remote_connection = self.connection_display_string();
 
@@ -1594,7 +1602,7 @@ impl Editor {
             FileExplorerRenderer::render(
                 explorer,
                 frame,
-                area,
+                layout,
                 deco,
                 is_focused,
                 &files_with_unsaved_changes,
@@ -1621,7 +1629,7 @@ impl Editor {
             let keybindings = self.keybindings.read().unwrap();
             FileExplorerRenderer::render_loading(
                 frame,
-                area,
+                layout,
                 is_focused,
                 &keybindings,
                 key_context_clone,
@@ -3802,20 +3810,19 @@ impl Editor {
             }
             Some(HoverTarget::FileExplorerBorder) => {
                 // Highlight the file explorer border for resize
-                if let Some(explorer_area) = self.active_layout().file_explorer_area {
+                if let Some(layout) = self.active_layout().file_explorer {
                     let (hover_fg, editor_bg) = {
                         let theme = self.theme.read().unwrap();
                         (theme.split_separator_hover_fg, theme.editor_bg)
                     };
                     let hover_style = Style::default().fg(hover_fg).bg(editor_bg);
-                    let border_x = explorer_area.x + explorer_area.width.saturating_sub(1);
-                    for row_offset in 0..explorer_area.height {
+                    for row_offset in 0..layout.resize_boundary.height {
                         let paragraph = Paragraph::new(Span::styled("│", hover_style));
                         frame.render_widget(
                             paragraph,
                             ratatui::layout::Rect::new(
-                                border_x,
-                                explorer_area.y + row_offset,
+                                layout.resize_boundary.x,
+                                layout.resize_boundary.y + row_offset,
                                 1,
                                 1,
                             ),

@@ -1,9 +1,130 @@
-//! Layout utilities for hit testing
+//! Layout utilities for hit testing.
 //!
 //! This module provides shared utilities for UI layout and hit testing,
 //! extracted from settings/layout.rs to be reusable across components.
 
+use crate::config::FileExplorerSide;
 use ratatui::layout::Rect;
+
+/// The complete geometry painted by a file-explorer sidebar in one frame.
+///
+/// This is deliberately a component layout rather than a collection of
+/// call-site offsets. The renderer receives this value and the window cache
+/// retains that same value for mouse/hover input, so a pointer can only target
+/// cells the sidebar actually painted. `content` is the bordered list's inner
+/// plane; its rightmost cell is the reserved scrollbar column and its first
+/// cell is where the focused-row cursor is painted over the list text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FileExplorerLayout {
+    /// Placement is part of the snapshot because it determines which painted
+    /// border is the resize handle.
+    pub side: FileExplorerSide,
+    /// Full bordered panel passed to Ratatui's list widget.
+    pub outer: Rect,
+    /// The local title/border row.
+    pub header: Rect,
+    /// Header action rail. It intentionally covers the historical three-cell
+    /// close affordance: the × glyph, its padding, and the border corner.
+    pub actions: Rect,
+    /// The single cell in which the × glyph is painted.
+    pub close_button: Rect,
+    /// List body inside the panel border, including its dedicated scrollbar
+    /// column. Rows in this rect map one-to-one to explorer display rows.
+    pub content: Rect,
+    /// Screen coordinate at which trailing row slots begin their content
+    /// arithmetic. The first inner column is reserved for the focus cursor.
+    pub content_origin: (u16, u16),
+    /// Reserved vertical scrollbar column. The current visual design leaves
+    /// it unpainted, but its geometry is explicit so a future scrollbar cannot
+    /// reintroduce component-local coordinate math.
+    pub scrollbar: Rect,
+    /// Painted border column which may begin a sidebar resize drag.
+    pub resize_boundary: Rect,
+}
+
+impl FileExplorerLayout {
+    /// Derive the panel's local geometry from the outer-shell rectangle that
+    /// will be painted this frame. All arithmetic is saturating so a narrow
+    /// terminal still produces a valid, safely non-hittable snapshot.
+    pub fn new(outer: Rect, side: FileExplorerSide) -> Self {
+        let header = Rect::new(outer.x, outer.y, outer.width, u16::from(outer.height > 0));
+        let content = Rect::new(
+            outer.x.saturating_add(u16::from(outer.width > 0)),
+            outer.y.saturating_add(u16::from(outer.height > 0)),
+            outer.width.saturating_sub(2),
+            outer.height.saturating_sub(2),
+        );
+        let content_origin = (
+            content.x.saturating_add(u16::from(content.width > 0)),
+            content.y,
+        );
+        let scrollbar = Rect::new(
+            content.x.saturating_add(content.width.saturating_sub(1)),
+            content.y,
+            u16::from(content.width > 0),
+            content.height,
+        );
+
+        let close_button = if outer.width >= 3 && outer.height > 0 {
+            Rect::new(
+                outer.x.saturating_add(outer.width.saturating_sub(3)),
+                outer.y,
+                1,
+                1,
+            )
+        } else {
+            Rect::new(outer.x, outer.y, 0, 0)
+        };
+        let actions = if close_button.width > 0 {
+            Rect::new(close_button.x, close_button.y, 3, 1)
+        } else {
+            close_button
+        };
+
+        let resize_boundary = if outer.width == 0 {
+            Rect::new(outer.x, outer.y, 0, 0)
+        } else {
+            let x = match side {
+                FileExplorerSide::Left => outer.x.saturating_add(outer.width.saturating_sub(1)),
+                FileExplorerSide::Right => outer.x,
+            };
+            Rect::new(x, outer.y, 1, outer.height)
+        };
+
+        Self {
+            side,
+            outer,
+            header,
+            actions,
+            close_button,
+            content,
+            content_origin,
+            scrollbar,
+            resize_boundary,
+        }
+    }
+
+    /// Number of list-text cells available after the cursor and scrollbar
+    /// columns. This matches the width used while painting rows.
+    pub fn content_width(self) -> usize {
+        self.content.width.saturating_sub(1) as usize
+    }
+
+    /// Convert an on-screen content row to a display-row offset.
+    pub fn display_row_at(self, row: u16) -> Option<usize> {
+        point_in_rect(self.content, self.content.x, row)
+            .then_some(row.saturating_sub(self.content.y) as usize)
+    }
+
+    /// Signed width delta for a drag from `start_col` to `current_col`.
+    /// Right-side panels grow when their left divider moves left.
+    pub fn resize_delta(self, start_col: u16, current_col: u16) -> i32 {
+        match self.side {
+            FileExplorerSide::Left => current_col as i32 - start_col as i32,
+            FileExplorerSide::Right => start_col as i32 - current_col as i32,
+        }
+    }
+}
 
 /// Check if a point is within a rectangle
 ///
@@ -38,5 +159,59 @@ mod tests {
     fn test_point_in_rect_zero_size() {
         let rect = Rect::new(10, 20, 0, 0);
         assert!(!point_in_rect(rect, 10, 20));
+    }
+
+    #[test]
+    fn file_explorer_layout_names_every_painted_left_sidebar_region() {
+        let layout = FileExplorerLayout::new(Rect::new(10, 4, 30, 12), FileExplorerSide::Left);
+
+        assert_eq!(layout.outer, Rect::new(10, 4, 30, 12));
+        assert_eq!(layout.header, Rect::new(10, 4, 30, 1));
+        assert_eq!(layout.actions, Rect::new(37, 4, 3, 1));
+        assert_eq!(layout.close_button, Rect::new(37, 4, 1, 1));
+        assert_eq!(layout.content, Rect::new(11, 5, 28, 10));
+        assert_eq!(layout.content_origin, (12, 5));
+        assert_eq!(layout.scrollbar, Rect::new(38, 5, 1, 10));
+        assert_eq!(layout.resize_boundary, Rect::new(39, 4, 1, 12));
+        assert_eq!(layout.content_width(), 27);
+        assert_eq!(layout.display_row_at(5), Some(0));
+        assert_eq!(layout.display_row_at(14), Some(9));
+        assert_eq!(layout.display_row_at(4), None);
+        assert_eq!(layout.resize_delta(39, 45), 6);
+    }
+
+    #[test]
+    fn file_explorer_layout_mirrors_only_the_resize_boundary_on_the_right() {
+        let layout = FileExplorerLayout::new(Rect::new(90, 4, 30, 12), FileExplorerSide::Right);
+
+        assert_eq!(layout.header, Rect::new(90, 4, 30, 1));
+        assert_eq!(layout.actions, Rect::new(117, 4, 3, 1));
+        assert_eq!(layout.close_button, Rect::new(117, 4, 1, 1));
+        assert_eq!(layout.content, Rect::new(91, 5, 28, 10));
+        assert_eq!(layout.content_origin, (92, 5));
+        assert_eq!(layout.scrollbar, Rect::new(118, 5, 1, 10));
+        assert_eq!(layout.resize_boundary, Rect::new(90, 4, 1, 12));
+        assert_eq!(layout.resize_delta(90, 84), 6);
+    }
+
+    #[test]
+    fn file_explorer_layout_fails_safe_when_the_shell_is_constrained() {
+        for outer in [
+            Rect::new(0, 0, 0, 0),
+            Rect::new(0, 0, 1, 1),
+            Rect::new(0, 0, 2, 2),
+            Rect::new(u16::MAX, u16::MAX, 0, 0),
+        ] {
+            for side in [FileExplorerSide::Left, FileExplorerSide::Right] {
+                let layout = FileExplorerLayout::new(outer, side);
+                assert!(layout.content.width <= outer.width);
+                assert!(layout.content.height <= outer.height);
+                assert!(layout.scrollbar.width <= 1);
+                assert!(layout.close_button.width <= 1);
+                assert!(layout.actions.width <= 3);
+                assert!(layout.resize_boundary.width <= 1);
+                assert_eq!(layout.display_row_at(outer.y), None);
+            }
+        }
     }
 }

@@ -7,7 +7,6 @@ use crate::view::file_tree::{
 };
 use crate::view::theme::Theme;
 use ratatui::{
-    layout::Rect,
     style::{Color, Modifier, Style},
     text::{Line, Span},
     widgets::{Block, Borders, List, ListItem, ListState},
@@ -42,7 +41,8 @@ pub(crate) struct TrailingSlotBoundsCtx<'a> {
     pub slot_resolution: &'a ExplorerSlotResolution,
     pub tree_indicator_collapsed: &'a str,
     pub tree_indicator_expanded: &'a str,
-    pub explorer_area: Rect,
+    /// The same component geometry that painted this row.
+    pub layout: crate::view::ui::FileExplorerLayout,
 }
 
 impl FileExplorerRenderer {
@@ -107,11 +107,10 @@ impl FileExplorerRenderer {
     /// Shared by the materialised panel and the loading placeholder.
     fn render_close_button(
         frame: &mut Frame,
-        area: Rect,
+        layout: crate::view::ui::FileExplorerLayout,
         theme: &Theme,
         close_button_hovered: bool,
     ) {
-        let close_button_x = area.x + area.width.saturating_sub(3);
         let close_fg = if close_button_hovered {
             theme.tab_close_hover_fg
         } else {
@@ -119,8 +118,7 @@ impl FileExplorerRenderer {
         };
         let close_button =
             ratatui::widgets::Paragraph::new("×").style(Style::default().fg(close_fg));
-        let close_area = Rect::new(close_button_x, area.y, 1, 1);
-        frame.render_widget(close_button, close_area);
+        frame.render_widget(close_button, layout.close_button);
     }
 
     /// Render the loading placeholder shown while the tree is still being
@@ -134,7 +132,7 @@ impl FileExplorerRenderer {
     #[allow(clippy::too_many_arguments)]
     pub fn render_loading(
         frame: &mut Frame,
-        area: Rect,
+        layout: crate::view::ui::FileExplorerLayout,
         is_focused: bool,
         keybinding_resolver: &crate::input::keybindings::KeybindingResolver,
         current_context: crate::input::keybindings::KeyContext,
@@ -145,6 +143,7 @@ impl FileExplorerRenderer {
         use ratatui::layout::Alignment;
         use ratatui::widgets::Paragraph;
 
+        let area = layout.outer;
         let keybinding_suffix = keybinding_resolver
             .get_keybinding_for_action(
                 &crate::input::keybindings::Action::FocusFileExplorer,
@@ -168,7 +167,7 @@ impl FileExplorerRenderer {
             .block(block);
         frame.render_widget(placeholder, area);
 
-        Self::render_close_button(frame, area, theme, close_button_hovered);
+        Self::render_close_button(frame, layout, theme, close_button_hovered);
     }
 
     /// Check if a directory contains any modified files
@@ -189,7 +188,7 @@ impl FileExplorerRenderer {
     pub fn render(
         view: &mut FileTreeView,
         frame: &mut Frame,
-        area: Rect,
+        layout: crate::view::ui::FileExplorerLayout,
         deco: ExplorerDecorations<'_>,
         is_focused: bool,
         files_with_unsaved_changes: &HashSet<PathBuf>,
@@ -210,9 +209,10 @@ impl FileExplorerRenderer {
         // `Editor::file_explorer_view`. The TUI always passes `true`.
         draw: bool,
     ) {
+        let area = layout.outer;
         // Viewport height drives scrolling math AND the web projection's visible
         // window, so it must be set on every render regardless of `draw`.
-        let viewport_height_pre = area.height.saturating_sub(2) as usize;
+        let viewport_height_pre = layout.content.height as usize;
         view.set_viewport_height(viewport_height_pre);
         if !draw {
             return;
@@ -255,7 +255,7 @@ impl FileExplorerRenderer {
         let visible_items = &display_nodes[scroll_offset..visible_end];
 
         // Available width for content (subtract borders and cursor indicator)
-        let content_width = area.width.saturating_sub(3) as usize;
+        let content_width = layout.content_width();
 
         let multi_selection = view.multi_selection();
 
@@ -362,7 +362,7 @@ impl FileExplorerRenderer {
         }
 
         // Render close button "×" at the right side of the title bar
-        Self::render_close_button(frame, area, theme, close_button_hovered);
+        Self::render_close_button(frame, layout, theme, close_button_hovered);
 
         // When focused, show a blinking cursor indicator at the selected row
         // We render a cursor indicator character and position the hardware cursor there
@@ -623,7 +623,7 @@ impl FileExplorerRenderer {
             slot_resolution,
             tree_indicator_collapsed,
             tree_indicator_expanded,
-            explorer_area,
+            layout,
         } = ctx;
         let trailing_slot = slot_resolution.trailing.as_ref()?;
         let node = view.tree().get_node(node_id).expect("Node should exist");
@@ -658,7 +658,7 @@ impl FileExplorerRenderer {
         } else {
             min_gap
         };
-        let content_start_x = explorer_area.x + 2;
+        let content_start_x = layout.content_origin.0;
         let slot_start = content_start_x + (left_side_width + padding) as u16;
         let slot_end = slot_start + trailing_slot_width as u16;
         Some((slot_start, slot_end))
@@ -985,8 +985,10 @@ mod tests {
         let slot_resolution = crate::view::file_tree::default_slot_providers()
             .resolver()
             .resolve(&slot_context);
-        let area = Rect::new(0, 0, 40, 10);
-        let content_width = area.width.saturating_sub(3) as usize;
+        let area = ratatui::layout::Rect::new(0, 0, 40, 10);
+        let layout =
+            crate::view::ui::FileExplorerLayout::new(area, crate::config::FileExplorerSide::Left);
+        let content_width = layout.content_width();
 
         let bounds = FileExplorerRenderer::trailing_slot_screen_bounds(TrailingSlotBoundsCtx {
             view: &view,
@@ -996,7 +998,7 @@ mod tests {
             slot_resolution: &slot_resolution,
             tree_indicator_collapsed: ">",
             tree_indicator_expanded: "▼",
-            explorer_area: area,
+            layout,
         })
         .expect("modified file should render a trailing slot");
 

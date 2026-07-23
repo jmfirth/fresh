@@ -1089,26 +1089,18 @@ impl Editor {
             }
         }
 
-        // Check file explorer close button and border (for resize)
-        if let Some(explorer_area) = self.active_layout().file_explorer_area {
-            // Close button is at position: explorer_area.x + explorer_area.width - 3 to -1
-            let close_button_x = explorer_area.x + explorer_area.width.saturating_sub(3);
-            if row == explorer_area.y
-                && col >= close_button_x
-                && col < explorer_area.x + explorer_area.width
-            {
+        // File-explorer pointer targets come from the component geometry
+        // captured by the renderer, never a second set of panel offsets.
+        if let Some(layout) = self.active_layout().file_explorer {
+            if in_rect(col, row, layout.actions) {
                 return Some(HoverTarget::FileExplorerCloseButton);
             }
 
             // Check if hovering over a status indicator in the file explorer content area
-            let content_start_y = explorer_area.y + 1; // +1 for title bar
-            let content_end_y = explorer_area.y + explorer_area.height.saturating_sub(1); // -1 for bottom border
-            let content_width = explorer_area.width.saturating_sub(3) as usize;
-
-            if row >= content_start_y && row < content_end_y {
+            if let Some(relative_row) = layout.display_row_at(row) {
+                let content_width = layout.content_width();
                 // Determine which item is at this row
                 if let Some(explorer) = self.file_explorer().as_ref() {
-                    let relative_row = row.saturating_sub(content_start_y) as usize;
                     let scroll_offset = explorer.get_scroll_offset();
                     let item_index = relative_row + scroll_offset;
                     let display_nodes = explorer.get_display_nodes();
@@ -1164,7 +1156,7 @@ impl Editor {
                                     slot_resolution: &slot_resolution,
                                     tree_indicator_collapsed: &self.config.file_explorer.tree_indicator_collapsed,
                                     tree_indicator_expanded: &self.config.file_explorer.tree_indicator_expanded,
-                                    explorer_area,
+                                    layout,
                                 },
                             ) {
                                 if col >= slot_start && col < slot_end {
@@ -1178,13 +1170,7 @@ impl Editor {
                 }
             }
 
-            // The border is at the rightmost column of the file explorer area
-            // (the drawn border character), not one past it.
-            let border_x = explorer_area.x + explorer_area.width.saturating_sub(1);
-            if col == border_x
-                && row >= explorer_area.y
-                && row < explorer_area.y + explorer_area.height
-            {
+            if in_rect(col, row, layout.resize_boundary) {
                 return Some(HoverTarget::FileExplorerBorder);
             }
         }
@@ -1313,13 +1299,9 @@ impl Editor {
             return Ok(());
         }
 
-        // Is it in the file explorer? Double-click opens file AND focuses editor
-        if let Some(explorer_area) = self.active_layout().file_explorer_area {
-            if col >= explorer_area.x
-                && col < explorer_area.x + explorer_area.width
-                && row > explorer_area.y // Skip title bar
-                && row < explorer_area.y + explorer_area.height
-            {
+        // Is it in the file explorer? Double-click opens file AND focuses editor.
+        if let Some(layout) = self.active_layout().file_explorer {
+            if in_rect(col, row, layout.content) {
                 // Open file and focus editor (via file_explorer_open_file which calls focus_editor)
                 self.file_explorer_open_file()?;
                 return Ok(());
@@ -2233,10 +2215,8 @@ impl Editor {
     }
 
     fn handle_click_file_explorer_area(&mut self, col: u16, row: u16) -> Option<AnyhowResult<()>> {
-        let explorer_area = self.active_layout().file_explorer_area?;
-        let border_x = explorer_area.x + explorer_area.width.saturating_sub(1);
-        if col == border_x && row >= explorer_area.y && row < explorer_area.y + explorer_area.height
-        {
+        let layout = self.active_layout().file_explorer?;
+        if in_rect(col, row, layout.resize_boundary) {
             self.active_window_mut().mouse_state.dragging_file_explorer = true;
             self.active_window_mut().mouse_state.drag_start_position = Some((col, row));
             self.active_window_mut()
@@ -2244,8 +2224,8 @@ impl Editor {
                 .drag_start_explorer_width = Some(self.active_window().file_explorer_width);
             return Some(Ok(()));
         }
-        if in_rect(col, row, explorer_area) {
-            return Some(self.handle_file_explorer_click(col, row, explorer_area));
+        if in_rect(col, row, layout.outer) {
+            return Some(self.handle_file_explorer_click(col, row, layout));
         }
         None
     }
@@ -3218,7 +3198,12 @@ impl Editor {
             return Ok(());
         };
 
-        let delta = col as i32 - start_col as i32;
+        let Some(layout) = self.active_layout().file_explorer else {
+            // Input before a sidebar frame has been rendered is deliberately
+            // inert: there is no painted geometry to interpret.
+            return Ok(());
+        };
+        let delta = layout.resize_delta(start_col, col);
         let total_width = self.terminal_width as i32;
 
         // Drag preserves the variant the user chose. A user editing
@@ -3353,19 +3338,16 @@ impl Editor {
             }
         }
 
-        if let Some(explorer_area) = self.active_layout().file_explorer_area {
-            if col >= explorer_area.x
-                && col < explorer_area.x + explorer_area.width
-                && row < explorer_area.y + explorer_area.height
-                && row > explorer_area.y
-            // skip title row
-            {
-                let relative_row = row.saturating_sub(explorer_area.y + 1);
+        if let Some(layout) = self.active_layout().file_explorer {
+            if in_rect(col, row, layout.content) {
+                let relative_row = layout
+                    .display_row_at(row)
+                    .expect("content rows always map to explorer display rows");
                 let (is_multi, is_root_selected) =
                     if let Some(explorer) = self.file_explorer_mut().as_mut() {
                         let display_nodes = explorer.get_display_nodes();
                         let scroll_offset = explorer.get_scroll_offset();
-                        let clicked_index = (relative_row as usize) + scroll_offset;
+                        let clicked_index = relative_row + scroll_offset;
                         let mut clicked_is_root = false;
                         if clicked_index < display_nodes.len() {
                             let (node_id, _) = display_nodes[clicked_index];

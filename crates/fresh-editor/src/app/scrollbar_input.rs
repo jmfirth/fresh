@@ -30,13 +30,11 @@ impl crate::app::window::Window {
             },
         );
 
-        // Check if scroll is over the file explorer
-        if let Some(explorer_area) = self.layout_cache.file_explorer_area {
-            if col >= explorer_area.x
-                && col < explorer_area.x + explorer_area.width
-                && row >= explorer_area.y
-                && row < explorer_area.y + explorer_area.height
-            {
+        // The sidebar's last rendered component geometry owns its wheel
+        // target. Before a render there is no snapshot, so this safely falls
+        // through to the ordinary split scroll path.
+        if let Some(layout) = self.layout_cache.file_explorer {
+            if crate::view::ui::point_in_rect(layout.outer, col, row) {
                 // Scroll the file explorer's viewport. The wheel moves the
                 // view, not the selection — moving the selected entry (and
                 // letting it drag the viewport) is jumpy and surprising.

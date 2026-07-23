@@ -3265,6 +3265,134 @@ fn test_file_explorer_border_drag_resizes() {
     );
 }
 
+/// A header action must use its painted glyph coordinate rather than a
+/// separately reconstructed sidebar offset. This is intentionally driven from
+/// the rendered ×, which witnesses paint/input agreement without inspecting
+/// editor state.
+#[test]
+fn test_file_explorer_rendered_close_button_click_closes_panel() {
+    let mut harness = EditorTestHarness::with_temp_project(120, 40).unwrap();
+    fs::write(harness.project_dir().unwrap().join("hello.txt"), "hello").unwrap();
+
+    harness.editor_mut().focus_file_explorer();
+    harness.wait_for_file_explorer().unwrap();
+    harness.render().unwrap();
+
+    let (close_col, close_row) = harness
+        .find_text_on_screen("×")
+        .expect("the rendered explorer header should contain a close glyph");
+    harness.mouse_click(close_col, close_row).unwrap();
+    harness.render().unwrap();
+
+    assert!(
+        !harness.screen_to_string().contains("File Explorer"),
+        "clicking the rendered × must close the explorer. Screen:\n{}",
+        harness.screen_to_string()
+    );
+}
+
+/// The resize boundary follows the workbench-adjacent painted edge. For a
+/// right sidebar that is its *left* border, and dragging it left grows the
+/// sidebar. The title coordinate is screen evidence of the new outer rect.
+#[test]
+fn test_file_explorer_right_side_left_border_drag_resizes() {
+    use fresh::config::{Config, ExplorerWidth, FileExplorerSide};
+
+    let mut config = Config::default();
+    config.file_explorer.side = FileExplorerSide::Right;
+    config.file_explorer.width = ExplorerWidth::Columns(30);
+    let mut harness = EditorTestHarness::with_temp_project_and_config(120, 40, config).unwrap();
+    fs::write(harness.project_dir().unwrap().join("hello.txt"), "hello").unwrap();
+
+    harness.editor_mut().focus_file_explorer();
+    harness.wait_for_file_explorer().unwrap();
+    harness.render().unwrap();
+
+    let (title_col_before, title_row) = harness
+        .find_text_on_screen("File Explorer")
+        .expect("right-side explorer title should be rendered");
+    let left_border_before = harness
+        .get_row_text(title_row)
+        .chars()
+        .enumerate()
+        .take(title_col_before as usize)
+        .filter(|(_, ch)| *ch == '┌')
+        .map(|(col, _)| col as u16)
+        .last()
+        .expect("the explorer title should follow its rendered left border");
+    let drag_row = title_row + 8;
+    let drag_delta = 10;
+    harness
+        .mouse_drag(
+            left_border_before,
+            drag_row,
+            left_border_before - drag_delta,
+            drag_row,
+        )
+        .unwrap();
+    harness.render().unwrap();
+
+    let (title_col_after, title_row_after) = harness
+        .find_text_on_screen("File Explorer")
+        .expect("right-side explorer title should still be rendered after resize");
+    let left_border_after = harness
+        .get_row_text(title_row_after)
+        .chars()
+        .enumerate()
+        .take(title_col_after as usize)
+        .filter(|(_, ch)| *ch == '┌')
+        .map(|(col, _)| col as u16)
+        .last()
+        .expect("the resized explorer title should follow its rendered left border");
+    let actual_delta = left_border_before as i32 - left_border_after as i32;
+    assert!(
+        (actual_delta - drag_delta as i32).abs() <= 2,
+        "dragging the rendered right-sidebar divider left should grow it by about {drag_delta} cells; \
+         border moved from {left_border_before} to {left_border_after}. Screen:\n{}",
+        harness.screen_to_string()
+    );
+}
+
+/// Wheel input targets the rendered sidebar body. A visible first item must
+/// leave the viewport after scrolling, proving the cached paint geometry—not
+/// the editor split below—consumed the event.
+#[test]
+fn test_file_explorer_rendered_body_wheel_scrolls_tree() {
+    let mut harness = EditorTestHarness::with_temp_project(100, 30).unwrap();
+    let project_root = harness.project_dir().unwrap();
+    for i in 0..40 {
+        fs::write(project_root.join(format!("file_{i:02}.txt")), "x").unwrap();
+    }
+
+    harness.editor_mut().focus_file_explorer();
+    harness.wait_for_file_explorer().unwrap();
+    harness.wait_for_file_explorer_item("file_00.txt").unwrap();
+    harness.render().unwrap();
+
+    let (title_col, title_row) = harness
+        .find_text_on_screen("File Explorer")
+        .expect("explorer title should locate the rendered sidebar");
+    assert!(
+        harness.screen_to_string().contains("file_00.txt"),
+        "the first file should begin in the rendered viewport"
+    );
+
+    for _ in 0..5 {
+        harness.mouse_scroll_down(title_col, title_row + 4).unwrap();
+    }
+    harness.render().unwrap();
+
+    let after = harness.screen_to_string();
+    assert!(
+        !after.contains("file_00.txt"),
+        "wheel events over the rendered sidebar body must scroll its tree. Screen:\n{after}"
+    );
+    assert!(
+        after.contains("file_14.txt"),
+        "the later tree rows should enter the viewport after scrolling. Screen:\n{after}"
+    );
+}
+
 /// Test that clicking a markdown file in the file explorer keeps focus on the explorer,
 /// so pressing Enter does NOT modify the buffer.
 /// Reproduces bug: clicking a .md file in the explorer and pressing Enter leaks
