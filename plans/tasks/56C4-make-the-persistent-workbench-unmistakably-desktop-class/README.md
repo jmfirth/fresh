@@ -1,7 +1,7 @@
 ---
 id: 56C4
 title: Make the persistent workbench unmistakably desktop-class
-status: pending
+status: active
 priority: P0
 complexity: hard
 tracks:
@@ -23,6 +23,7 @@ touches:
 - crates/fresh-editor/tests/common/snapshots
 - crates/fresh-editor/docs/visual-regression
 opened: 2026-07-23
+started: 2026-07-23T17:59:53.730559-04:00
 active_form: Recomposing the persistent desktop workbench
 ---
 Justin's live repo-build review is a product NO-GO: the palette reaches the intended visual class, but the always-visible editor still reads as polished Fresh rather than a TTT-class terminal desktop application. Recompose the persistent shell and repair the acceptance rubric so this cannot pass through subtle chrome changes again.
