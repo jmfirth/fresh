@@ -102,6 +102,15 @@ is the chart's benchmark cost, not a claim about the cost of one Fresh task.
 - Efficiency observation: the run spent substantial time investigating
   `insta` internals and consumed 2.7x the initial High pass's tokens. Assess
   correctness separately from throughput in the independent re-review.
+- Independent Sol `high` result: `REWORK`. The typed grid, schema, stronger
+  references, deterministic artifacts, filesystem coverage, and legacy bytes
+  were materially improved, but three perimeter gaps remained: a
+  review-context flow could still silently use legacy `finalize`/Drop and leave
+  an incomplete pack; the claimed snapshot path ignored the Insta settings
+  active during capture; and the atomic-publication failure test never reached
+  the temp-write/rename boundary.
+- Routing consequence: the remaining bounded correction moved to Terra
+  `xhigh`; Luna Ultra does not receive another iteration on this task.
 - This remains a targeted Ultra experiment. Luna `xhigh` remains the default.
 
 ## Evaluation rule
