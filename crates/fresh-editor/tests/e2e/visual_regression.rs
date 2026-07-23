@@ -14,6 +14,7 @@ use fresh::config::{Config, ExplorerWidth, StatusBarElement, TerminalShellConfig
 use fresh::model::event::{Event, OverlayFace, SplitDirection};
 use fresh::test_api::Action;
 use fresh::view::overlay::OverlayNamespace;
+use fresh_core::api::PluginCommand;
 use portable_pty::{native_pty_system, PtySize};
 use ratatui::layout::Rect;
 use ratatui::style::Style;
@@ -32,6 +33,8 @@ const CANONICAL_DESKTOP_SURVIVAL_STAGING_HEIGHT: u16 = 35;
 const ETV8_BEFORE_COMMIT: &str = "52fcf23587df55eecdba1d22f21998255eceae83";
 const BOTTOM_PANEL_REVIEW_BEFORE_COMMIT: &str = "d24cbd733";
 const BOTTOM_PANEL_REVIEW_SOURCE_COMMIT: &str = "6284420c5";
+const UTILITY_POLICY_REVIEW_BEFORE_COMMIT: &str = "0c92614e5";
+const UTILITY_POLICY_REVIEW_SOURCE_COMMIT: &str = "f125e9778";
 
 /// Keep #8YZW's review artifacts distinct from the prior #ETV8 canonical
 /// publication. The scene fixture remains the same ratified matrix, while the
@@ -80,6 +83,51 @@ fn bottom_panel_pointer_review_flow(
     .with_review_context(review_context)?)
 }
 
+/// Keep QPSD's evidence separate from the original panel publication. Its
+/// fixtures exercise the same canonical scenes, but populate the single dock
+/// with the terminal plus stable Problems and References targets.
+fn utility_policy_review_flow(scenario: &CanonicalDesktopScenario) -> anyhow::Result<VisualFlow> {
+    let mut review_context = scenario.review_context(
+        UTILITY_POLICY_REVIEW_BEFORE_COMMIT,
+        UTILITY_POLICY_REVIEW_SOURCE_COMMIT,
+    );
+    review_context.scene = format!("#QPSD {}", review_context.scene);
+    review_context
+        .references
+        .push(ReviewReference::identifier("#QPSD:utility-target-policy"));
+
+    let flow_name = format!("Utility Policy #QPSD {}", scenario.id);
+    Ok(VisualFlow::new(
+        &flow_name,
+        "Utility Policy #QPSD Review",
+        "Task-specific utility-target evidence. Ratatui text is authoritative and SVG is review-only.",
+    )
+    .with_review_context(review_context)?)
+}
+
+/// The arbitration sequence is intentionally distinct from the matrix: it
+/// proves the visible order and MRU fallback for heterogeneous dock targets.
+fn utility_policy_arbitration_review_flow(
+    scenario: &CanonicalDesktopScenario,
+) -> anyhow::Result<VisualFlow> {
+    let mut review_context = scenario.review_context(
+        UTILITY_POLICY_REVIEW_BEFORE_COMMIT,
+        UTILITY_POLICY_REVIEW_SOURCE_COMMIT,
+    );
+    review_context.scene = format!("#QPSD arbitration {}", review_context.scene);
+    review_context.references.push(ReviewReference::identifier(
+        "#QPSD:terminal-problems-references-arbitration",
+    ));
+
+    let flow_name = format!("Utility Policy #QPSD Arbitration {}", scenario.id);
+    Ok(VisualFlow::new(
+        &flow_name,
+        "Utility Policy #QPSD Arbitration Review",
+        "Dark terminal, Problems, and References selection/close sequence.",
+    )
+    .with_review_context(review_context)?)
+}
+
 /// The migration witness is expected to run on supported Unix CI/dev hosts.
 /// Windows is explicitly ignored at the test declaration; other missing
 /// terminal prerequisites are a broken test environment, not a green skip.
@@ -96,6 +144,50 @@ fn require_legacy_migration_terminal_support() {
         Path::new("/bin/cat").exists(),
         "legacy migration terminal witness requires /bin/cat on supported Unix hosts"
     );
+}
+
+fn create_utility_policy_target(harness: &mut EditorTestHarness, name: &str, panel_id: &str) {
+    harness
+        .editor_mut()
+        .handle_plugin_command(PluginCommand::CreateVirtualBufferInSplit {
+            name: name.into(),
+            mode: "utility-policy-review".into(),
+            read_only: true,
+            entries: Vec::new(),
+            ratio: 0.7,
+            direction: Some("horizontal".into()),
+            panel_id: Some(panel_id.into()),
+            show_line_numbers: false,
+            show_cursors: false,
+            editing_disabled: true,
+            line_wrap: Some(false),
+            before: false,
+            role: Some("utility_dock".into()),
+            scrollable: Some(false),
+            request_id: None,
+        })
+        .unwrap();
+}
+
+/// Add stable targets only to scenes where the canonical contract explicitly
+/// asks for an open panel. This makes non-panel cells an exact shell-regression
+/// witness while publishing the heterogeneous dock hierarchy where it belongs.
+fn realize_utility_policy_scenario(scenario: &CanonicalDesktopScenario) -> EditorTestHarness {
+    let mut harness = realize_canonical_desktop_scenario(scenario);
+    if !scenario.surfaces.panel_desired_open {
+        return harness;
+    }
+
+    create_utility_policy_target(&mut harness, "*Problems*", "qpsd-problems");
+    create_utility_policy_target(&mut harness, "*References*", "qpsd-references");
+    match scenario.focus_owner {
+        DesktopFocusOwner::Editor => harness.api_mut().dispatch(Action::FocusEditor),
+        DesktopFocusOwner::Sidebar => harness.api_mut().dispatch(Action::FocusFileExplorer),
+        DesktopFocusOwner::Panel => {}
+        DesktopFocusOwner::Palette => {}
+    }
+    harness.render().unwrap();
+    harness
 }
 
 /// Realize semantic desktop-scene inputs through the public harness/editor
@@ -1060,6 +1152,192 @@ fn bottom_panel_publish_pointer_review_flow() {
             &mut flow,
             "collapsed",
             "The trailing collapse action hides presentation while retaining the dock state.",
+        )
+        .unwrap();
+    flow.try_finalize().unwrap();
+}
+
+/// Republish the canonical 12-scene matrix under QPSD provenance. Utility
+/// scenes must visibly carry a heterogeneous dock; every non-panel scene is
+/// checked byte-for-byte against its ordinary canonical realization.
+#[test]
+#[ignore = "writes the 12-scene #QPSD utility-target review pack"]
+#[cfg_attr(windows, ignore)] // Panel scenes use deterministic /bin/cat.
+fn utility_policy_publish_review_pack() {
+    require_legacy_migration_terminal_support();
+    let scenarios = canonical_dark_desktop_scenarios()
+        .into_iter()
+        .chain(representative_light_desktop_scenarios())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        scenarios.len(),
+        12,
+        "ratified review matrix is 9 dark + 3 light"
+    );
+
+    for scenario in scenarios {
+        let mut harness = realize_utility_policy_scenario(&scenario);
+        if scenario.surfaces.panel_desired_open {
+            if scenario.survival.is_some() {
+                let dock = harness
+                    .editor()
+                    .split_manager_for_tests()
+                    .find_leaf_by_role(fresh::view::split::SplitRole::UtilityDock)
+                    .expect("the hidden survival panel retains its dock leaf");
+                assert_eq!(
+                    harness
+                        .editor()
+                        .split_view_state_for_tests(dock)
+                        .expect("the retained dock has target state")
+                        .buffer_tab_ids_vec()
+                        .len(),
+                    3,
+                    "60x16 hides presentation without discarding utility targets"
+                );
+            } else {
+                for label in ["Terminal 0", "Problems", "References"] {
+                    harness.assert_screen_contains(label);
+                }
+            }
+        } else {
+            let baseline = realize_canonical_desktop_scenario(&scenario);
+            assert_eq!(
+                harness.screen_to_string(),
+                baseline.screen_to_string(),
+                "QPSD must leave non-panel canonical scene {} unchanged",
+                scenario.id
+            );
+        }
+
+        let mut flow = utility_policy_review_flow(&scenario).unwrap();
+        harness
+            .capture_visual_step(
+                &mut flow,
+                &format!("{}_focused", scenario.focus_owner.as_str()),
+                &format!(
+                    "#QPSD desktop {} scene with {} focus at {}x{}",
+                    scenario.scene.as_str(),
+                    scenario.focus_owner.as_str(),
+                    scenario.grid.width,
+                    scenario.grid.height
+                ),
+            )
+            .unwrap();
+        flow.try_finalize().unwrap();
+    }
+}
+
+/// A direct selection/close sequence provides visual evidence that all three
+/// utilities are peers in one dock and that closing References restores the
+/// most-recent remaining utility instead of destroying the dock or PTY.
+#[test]
+#[ignore = "writes the #QPSD utility-target arbitration review flow"]
+#[cfg_attr(windows, ignore)] // The deterministic terminal fixture is Unix-only.
+fn utility_policy_publish_arbitration_review_flow() {
+    require_legacy_migration_terminal_support();
+    let scenario = canonical_dark_desktop_scenarios()
+        .into_iter()
+        .find(|scenario| {
+            scenario.scene == DesktopProofScene::UtilityHierarchy
+                && scenario.focus_owner == DesktopFocusOwner::Panel
+        })
+        .expect("the dark canonical matrix includes a panel-focused utility scene");
+    let mut harness = realize_canonical_desktop_scenario(&scenario);
+    let mut flow = utility_policy_arbitration_review_flow(&scenario).unwrap();
+    let dock = harness
+        .editor()
+        .split_manager_for_tests()
+        .find_leaf_by_role(fresh::view::split::SplitRole::UtilityDock)
+        .expect("the canonical fixture creates the utility dock");
+    let terminal = harness
+        .editor()
+        .split_view_state_for_tests(dock)
+        .expect("terminal has dock target state")
+        .buffer_tab_ids_vec()
+        .into_iter()
+        .next()
+        .expect("terminal fixture creates its first target");
+    harness
+        .capture_visual_step(
+            &mut flow,
+            "terminal_active",
+            "The canonical live terminal is the first dock target.",
+        )
+        .unwrap();
+
+    create_utility_policy_target(&mut harness, "*Problems*", "qpsd-arbitration-problems");
+    let problems = *harness
+        .editor()
+        .panel_ids_for_test()
+        .get("qpsd-arbitration-problems")
+        .expect("Problems stable target is registered");
+    harness.render().unwrap();
+    harness
+        .capture_visual_step(
+            &mut flow,
+            "problems_selected",
+            "Explicit Problems selection reuses its stable dock target.",
+        )
+        .unwrap();
+
+    create_utility_policy_target(&mut harness, "*References*", "qpsd-arbitration-references");
+    let references = *harness
+        .editor()
+        .panel_ids_for_test()
+        .get("qpsd-arbitration-references")
+        .expect("References stable target is registered");
+    harness.render().unwrap();
+    harness
+        .capture_visual_step(
+            &mut flow,
+            "references_selected",
+            "References joins the same terminal and Problems dock hierarchy.",
+        )
+        .unwrap();
+
+    harness
+        .editor_mut()
+        .handle_plugin_command(PluginCommand::CloseBuffer {
+            buffer_id: references,
+        })
+        .unwrap();
+    harness.render().unwrap();
+    assert_eq!(
+        harness
+            .editor()
+            .split_manager_for_tests()
+            .buffer_for_split(dock),
+        Some(problems),
+        "closing the active References target returns to Problems by MRU"
+    );
+    harness
+        .capture_visual_step(
+            &mut flow,
+            "references_closed_mru_problems",
+            "Closing References retains the dock and restores Problems.",
+        )
+        .unwrap();
+
+    harness
+        .editor_mut()
+        .handle_plugin_command(PluginCommand::ShowBuffer {
+            buffer_id: terminal,
+        })
+        .unwrap();
+    harness.render().unwrap();
+    assert_eq!(
+        harness
+            .editor()
+            .split_manager_for_tests()
+            .buffer_for_split(dock),
+        Some(terminal),
+        "ShowBuffer routes the still-live terminal back to its owning dock"
+    );
+    harness
+        .capture_visual_step(
+            &mut flow,
+            "terminal_still_live",
+            "Returning to Terminal 0 preserves the original PTY target.",
         )
         .unwrap();
     flow.try_finalize().unwrap();
