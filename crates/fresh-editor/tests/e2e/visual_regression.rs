@@ -6,9 +6,28 @@ use crate::common::harness::EditorTestHarness;
 use crate::common::tracing::init_tracing_from_env;
 use crate::common::visual_testing::VisualFlow;
 use crossterm::event::{KeyCode, KeyModifiers};
+use fresh::config::{Config, TerminalShellConfig};
 use fresh::model::event::{Event, OverlayFace};
 use fresh::view::overlay::OverlayNamespace;
+use portable_pty::{native_pty_system, PtySize};
 use std::fs;
+use std::path::Path;
+
+// These are migration-only old-shell witnesses. Delete them together with the
+// old shell and its migration gate at the daily-driver cutover; their purpose
+// is rollback confidence while the desktop shell is being introduced, not a
+// permanent classic/desktop regression matrix.
+
+fn legacy_migration_pty_available() -> bool {
+    native_pty_system()
+        .openpty(PtySize {
+            rows: 1,
+            cols: 1,
+            pixel_width: 0,
+            pixel_height: 0,
+        })
+        .is_ok()
+}
 
 /// Comprehensive visual test A:
 /// - File explorer: OPEN
@@ -166,8 +185,6 @@ fn long_function() {
 /// - LSP diagnostics: NO
 #[test]
 fn visual_comprehensive_b() {
-    use fresh::config::Config;
-
     // Configure with line wrapping disabled
     let mut config = Config::default();
     config.editor.line_wrap = false;
@@ -262,6 +279,123 @@ fn helper() {
             "Split view + command palette open + line wrap off + horizontal scroll",
         )
         .unwrap();
+}
+
+/// Temporary legacy-shell visual witness: one editor pane beside a live,
+/// deterministic integrated terminal. Remove at daily-driver cutover with the
+/// old shell and its migration gate.
+#[test]
+#[cfg_attr(windows, ignore)] // The deterministic /bin/cat fixture is Unix-only.
+fn legacy_migration_terminal_split_visual() {
+    if !legacy_migration_pty_available() || !Path::new("/bin/cat").exists() {
+        eprintln!("Skipping legacy migration terminal witness: PTY or /bin/cat unavailable");
+        return;
+    }
+
+    let mut config = Config::default();
+    config.editor.animations = false;
+    config.terminal.shell = Some(TerminalShellConfig {
+        // Cat keeps the PTY live while avoiding a host shell prompt in the
+        // snapshot; the test writes its stable marker directly below.
+        command: "/bin/cat".to_string(),
+        args: Vec::new(),
+    });
+
+    let mut harness = EditorTestHarness::with_temp_project_and_config(120, 35, config).unwrap();
+    let project_dir = harness.project_dir().unwrap();
+    fs::write(
+        project_dir.join("legacy_editor_pane.rs"),
+        "fn legacy_editor_pane() {\n    let shell = \"temporary witness\";\n}\n",
+    )
+    .unwrap();
+    harness
+        .open_file(&project_dir.join("legacy_editor_pane.rs"))
+        .unwrap();
+    harness.editor_mut().split_pane_vertical();
+    harness.render().unwrap();
+
+    // The active split is an implementation detail; move once like the
+    // existing terminal/split E2Es, then open the terminal through production
+    // editor behavior so the capture preserves the real shell composition.
+    harness.editor_mut().next_split();
+    harness.editor_mut().open_terminal();
+    let terminal_buffer = harness.editor().active_buffer_id();
+    let terminal_id = harness
+        .editor()
+        .active_window()
+        .get_terminal_id(terminal_buffer)
+        .expect("open terminal should attach a terminal buffer");
+    harness
+        .editor()
+        .terminal_manager()
+        .get(terminal_id)
+        .expect("terminal handle should exist")
+        .write(b"LEGACY_MIGRATION_TERMINAL_READY\n");
+    harness
+        .wait_until(|h| {
+            h.screen_to_string()
+                .contains("LEGACY_MIGRATION_TERMINAL_READY")
+        })
+        .unwrap();
+    harness.render().unwrap();
+
+    let mut flow = VisualFlow::new(
+        "Legacy Migration Terminal Split",
+        "Desktop Shell Migration (temporary)",
+        "Temporary old-shell rollback witness; delete with the old shell and migration gate at daily-driver cutover.",
+    );
+    harness
+        .capture_visual_step(
+            &mut flow,
+            "terminal_split",
+            "Editor split beside deterministic live integrated terminal",
+        )
+        .unwrap();
+    flow.finalize();
+}
+
+/// Temporary migration interaction witness. It finds both controls in the
+/// rendered buffer rather than preserving the old shell's row/column model.
+/// Remove at daily-driver cutover with the old shell and its migration gate.
+#[test]
+fn legacy_migration_chrome_click_uses_rendered_coordinates() {
+    let mut harness = EditorTestHarness::new(80, 24).unwrap();
+    harness.render().unwrap();
+
+    let (plus_col, plus_row) = harness.find_text_on_screen("+").unwrap_or_else(|| {
+        panic!(
+            "expected drawn new-tab control\n{}",
+            harness.screen_to_string()
+        )
+    });
+    harness.mouse_click(plus_col, plus_row).unwrap();
+    harness.assert_screen_contains("New Terminal");
+    harness.assert_screen_contains("New File");
+
+    let mut flow = VisualFlow::new(
+        "Legacy Migration Chrome Click",
+        "Desktop Shell Migration (temporary)",
+        "Temporary old-shell rollback witness; delete with the old shell and migration gate at daily-driver cutover.",
+    );
+    harness
+        .capture_visual_step(
+            &mut flow,
+            "new_tab_menu",
+            "New-tab menu opened by clicking the control where it was rendered",
+        )
+        .unwrap();
+    flow.finalize();
+
+    let (new_file_col, new_file_row) =
+        harness.find_text_on_screen("New File").unwrap_or_else(|| {
+            panic!(
+                "expected drawn New File menu item after opening the menu\n{}",
+                harness.screen_to_string()
+            )
+        });
+    harness.mouse_click(new_file_col, new_file_row).unwrap();
+    harness.assert_screen_not_contains("New Terminal");
+    harness.assert_screen_contains("[No Name] 2");
 }
 
 // ============================================================================
