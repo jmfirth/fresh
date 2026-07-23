@@ -62,6 +62,7 @@ fn realize_canonical_desktop_scenario(scenario: &CanonicalDesktopScenario) -> Ed
         // critical Local/Trusted state surviving while low-value Palette/Clock
         // hints disappear, rather than merely exercising status code with a
         // layout that happens to fit.
+        config.editor.status_bar.left = vec![StatusBarElement::Filename, StatusBarElement::Cursor];
         config.editor.status_bar.right = vec![
             StatusBarElement::Palette,
             StatusBarElement::Clock,

@@ -116,7 +116,7 @@ impl FileExplorerRenderer {
     /// The explorer panel's title in its non-search state: `" File Explorer (kb) "`
     /// locally, `" [host] (kb) "` on a remote connection. Shared by the
     /// materialised panel and the loading placeholder
-    /// ([`Self::render_loading`]) so the chrome can't drift between the two
+    /// ([`Self::render_placeholder`]) so the chrome can't drift between the two
     /// build phases — the tree landing must change nothing but the list body.
     fn panel_title(remote_connection: Option<&str>, keybinding_suffix: &str) -> String {
         if let Some(host) = remote_connection {
@@ -136,7 +136,7 @@ impl FileExplorerRenderer {
 
     /// Title + border styles for the panel chrome: warning colors when the
     /// remote is disconnected, inverted (dark on light) title when focused.
-    /// Shared with [`Self::render_loading`] for the same no-drift reason as
+    /// Shared with [`Self::render_placeholder`] for the same no-drift reason as
     /// [`Self::panel_title`].
     fn panel_chrome_styles(
         remote_connection: Option<&str>,

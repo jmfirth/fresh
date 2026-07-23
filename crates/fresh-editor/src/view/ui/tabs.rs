@@ -699,15 +699,36 @@ fn normalize_scroll_offset(spans: &[(Span<'static>, usize)], requested: usize) -
         for grapheme in span.content.graphemes(true) {
             let end = column.saturating_add(str_width(grapheme));
             if requested <= column {
-                return requested;
+                return skip_orphaned_close_prefix(spans, requested);
             }
             if requested < end {
-                return end;
+                return skip_orphaned_close_prefix(spans, end);
             }
             column = end;
         }
     }
-    requested.min(column)
+    skip_orphaned_close_prefix(spans, requested.min(column))
+}
+
+/// A close action is meaningful only with some visible portion of its tab
+/// label. If scrolling lands exactly at an orphaned close span, advance past
+/// it and its separator so the bar starts at the next semantic tab.
+fn skip_orphaned_close_prefix(spans: &[(Span<'static>, usize)], mut offset: usize) -> usize {
+    let mut column = 0usize;
+    let mut skipped_close = false;
+    for (span, width) in spans {
+        let end = column.saturating_add(*width);
+        if offset == column && span.content.as_ref() == "× " {
+            offset = end;
+            skipped_close = true;
+        } else if offset == column && skipped_close && span.content.as_ref() == " " {
+            offset = end;
+        } else if offset <= column {
+            break;
+        }
+        column = end;
+    }
+    offset
 }
 
 /// Map each rendered tab's logical column range to its on-screen hit areas
@@ -1130,15 +1151,24 @@ mod tests {
         .unwrap();
         let name = Span::raw("A界".to_string());
         let close = Span::raw("× ".to_string());
-        let spans = vec![(name, 3), (close, 2)];
+        let spans = vec![
+            (name, 3),
+            (close, 2),
+            (Span::raw(" ".to_string()), 1),
+            (Span::raw("B".to_string()), 1),
+            (Span::raw("× ".to_string()), 2),
+        ];
         let offset = normalize_scroll_offset(&spans, 2);
-        assert_eq!(offset, 3, "offset inside 界 must snap past the glyph");
+        assert_eq!(
+            offset, 6,
+            "offset inside 界 must snap past the glyph and orphaned close"
+        );
 
         let (visible, _) = build_visible_line(
             spans,
-            Rect::new(0, 0, 2, 1),
+            Rect::new(0, 0, 3, 1),
             offset,
-            2,
+            3,
             false,
             false,
             &theme,
@@ -1147,27 +1177,29 @@ mod tests {
             .iter()
             .map(|span| span.content.as_ref())
             .collect::<String>();
-        assert_eq!(painted, "× ");
+        assert_eq!(painted, "B× ");
 
-        let target = TabTarget::Buffer(BufferId(7));
-        let mut layout = TabLayout::new(Rect::new(0, 0, 2, 1));
-        let names = HashMap::from([(target, "A界".to_string())]);
+        let first = TabTarget::Buffer(BufferId(7));
+        let second = TabTarget::Buffer(BufferId(8));
+        let mut layout = TabLayout::new(Rect::new(0, 0, 3, 1));
+        let names = HashMap::from([(first, "A界".to_string()), (second, "B".to_string())]);
         map_tab_hit_areas(
             &mut layout,
-            &[target],
+            &[first, second],
             &names,
-            &[(0, 5, 3)],
-            Rect::new(0, 0, 2, 1),
+            &[(0, 5, 3), (6, 9, 7)],
+            Rect::new(0, 0, 3, 1),
             offset,
-            2,
+            3,
             0,
-            target,
+            second,
             true,
             None,
         );
-        assert_eq!(layout.tabs[0].tab_area, Rect::new(0, 0, 0, 1));
-        assert_eq!(layout.tabs[0].close_area, Rect::new(0, 0, 2, 1));
-        assert_eq!(layout.hit_test(0, 0), Some(TabHit::CloseButton(target)));
+        assert_eq!(layout.tabs.len(), 1);
+        assert_eq!(layout.tabs[0].tab_area, Rect::new(0, 0, 1, 1));
+        assert_eq!(layout.tabs[0].close_area, Rect::new(1, 0, 2, 1));
+        assert_eq!(layout.hit_test(1, 0), Some(TabHit::CloseButton(second)));
     }
 
     #[test]
