@@ -17,3 +17,11 @@ source: manual
 model: gpt-5.6-terra/high
 retries: 1
 notes: Integrated after fixing stale CSS clip-left double-clipping; independent re-review passed.
+
+## SF7T
+recorded: 2026-07-23
+outcome: success
+source: manual
+model: luna/high→luna/ultra→terra/xhigh
+retries: 2
+notes: High and Ultra needed independent-review rework; Terra xhigh closed the final auditability perimeter in one bounded correction pass.

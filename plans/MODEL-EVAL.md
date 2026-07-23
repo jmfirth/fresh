@@ -111,6 +111,13 @@ is the chart's benchmark cost, not a claim about the cost of one Fresh task.
   the temp-write/rename boundary.
 - Routing consequence: the remaining bounded correction moved to Terra
   `xhigh`; Luna Ultra does not receive another iteration on this task.
+- Terra `xhigh` correction: commit `42bbc10e9`, independently reviewed `PASS`.
+  It made context-bearing finalize/Drop misuse fail loudly without double-panic,
+  captured the actual active Insta path/settings per step, and exercised a
+  post-temp-write rename failure that preserves the old manifest and cleans up
+  the temporary file. Both focused configurations passed 16/16. Terra token
+  and wall-time figures were not surfaced, so no numerical efficiency claim is
+  made; qualitatively it closed the bounded perimeter in one correction pass.
 - This remains a targeted Ultra experiment. Luna `xhigh` remains the default.
 
 ## Evaluation rule
