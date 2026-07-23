@@ -118,6 +118,12 @@ is the chart's benchmark cost, not a claim about the cost of one Fresh task.
   the temporary file. Both focused configurations passed 16/16. Terra token
   and wall-time figures were not surfaced, so no numerical efficiency claim is
   made; qualitatively it closed the bounded perimeter in one correction pass.
+- Combined-tree validation then found one integration-harness miss: two shared
+  helper tests hardcoded the `e2e_tests` crate name and failed when compiled
+  under `layout_geometry`. Terra corrected the class in `7ae8ec3fd` by deriving
+  and exactly asserting the active integration-crate/module path. This raised
+  the task to three rework attempts and reinforces that isolated authored tests
+  and independent source review do not replace composition gates.
 - This remains a targeted Ultra experiment. Luna `xhigh` remains the default.
 
 ## Evaluation rule

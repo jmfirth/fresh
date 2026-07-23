@@ -41,3 +41,11 @@ source: manual
 model: terra/xhigh
 retries: 3
 notes: Post-integration layout_geometry gate invalidated prior success: shared helper expectations hardcoded the e2e_tests crate name.
+
+## SF7T
+recorded: 2026-07-23
+outcome: success
+source: manual
+model: luna/high→luna/ultra→terra/xhigh
+retries: 3
+notes: Final combined gate passed after harness-neutral snapshot-path expectations; 34 layout-geometry and both 16-test manifest configurations green.
