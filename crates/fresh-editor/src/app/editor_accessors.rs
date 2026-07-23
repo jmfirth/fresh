@@ -1074,6 +1074,18 @@ impl Editor {
         )
     }
 
+    /// Authoritative viewport origin for one rendered leaf. Modal mouse tests
+    /// use this to prove an intercepted scrollbar/wheel route did not mutate
+    /// the underlying editor even when the painted rows happen to look alike.
+    #[doc(hidden)]
+    pub fn split_viewport_top_for_tests(&self, split_id: LeafId) -> Option<usize> {
+        self.active_window()
+            .buffers
+            .splits()
+            .and_then(|(_, states)| states.get(&split_id))
+            .map(|state| state.viewport.top_byte)
+    }
+
     /// The active window's component-specific editor-chrome hit geometry and
     /// full-frame cell-theme map. Mouse hit-testing reads from here.
     pub(crate) fn active_chrome(&self) -> &crate::app::types::ChromeLayout {

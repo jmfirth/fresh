@@ -258,14 +258,16 @@ fn quick_open_swallows_outside_clicks_before_all_underlying_surfaces() {
         .find(|tab| tab.tab_area.width > 0 && tab.target.as_buffer() != Some(active_buffer_before))
         .expect("visible inactive tab")
         .tab_area;
+    let active_split_before = harness.editor().active_window().effective_active_split();
     let (_, _, scrollbar, _, _) = harness
         .editor()
         .get_split_areas()
-        .first()
+        .iter()
+        .find(|(split, _, _, _, _, _)| *split == active_split_before)
         .map(|(_, _, content, scrollbar, thumb_start, thumb_end)| {
             (*content, *scrollbar, *scrollbar, *thumb_start, *thumb_end)
         })
-        .expect("visible split geometry");
+        .expect("active split geometry");
     let (_, _, separator_x, separator_y, _) = *harness
         .editor()
         .get_separator_areas()
@@ -291,11 +293,8 @@ fn quick_open_swallows_outside_clicks_before_all_underlying_surfaces() {
         ),
         ("status", status_start, status_row),
         ("tab", tab.x, tab.y),
-        ("split", separator_x, separator_y),
-        ("scrollbar", scrollbar.x, scrollbar.y),
     ];
     let cursor_before = harness.cursor_position();
-    let active_split_before = harness.editor().active_window().effective_active_split();
     let explorer_selection_before = harness
         .editor()
         .file_explorer()
@@ -346,18 +345,48 @@ fn quick_open_swallows_outside_clicks_before_all_underlying_surfaces() {
                 active_buffer_before,
                 "inactive tab activated behind Quick Open"
             ),
-            "split" => assert_eq!(
-                harness.editor().get_separator_areas(),
-                &separators_before,
-                "split drag route changed geometry behind Quick Open"
-            ),
-            "scrollbar" => assert!(
-                harness.screen_to_string().contains("line_0"),
-                "scrollbar route moved the underlying viewport behind Quick Open"
-            ),
             _ => unreachable!(),
         }
     }
+
+    // A real nonzero drag would move the split ratio if the separator route
+    // received it. Keep the whole gesture above the centered card.
+    let drag_end_x = separator_x.saturating_add(5);
+    assert!(separator_y < palette.y);
+    harness
+        .mouse_drag(separator_x, separator_y, drag_end_x, separator_y)
+        .unwrap();
+    assert!(harness.editor().palette_outer_for_tests().is_some());
+    assert_eq!(
+        harness.editor().get_separator_areas(),
+        &separators_before,
+        "nonzero separator drag changed geometry behind Quick Open"
+    );
+
+    // Wheel input over the active split's scrollbar always advances a
+    // scrollable 100-line buffer when unblocked. Assert the authoritative
+    // viewport origin, rather than relying on a possibly unchanged glyph row.
+    let viewport_before = harness
+        .editor()
+        .split_viewport_top_for_tests(active_split_before)
+        .expect("active split viewport");
+    assert!(
+        scrollbar.height > 1,
+        "active split must expose a usable scrollbar"
+    );
+    let scrollbar_probe_y = scrollbar.y.saturating_add(1).min(scrollbar.bottom() - 1);
+    assert!(scrollbar_probe_y < palette.y);
+    harness
+        .mouse_scroll_down(scrollbar.x, scrollbar_probe_y)
+        .unwrap();
+    assert!(harness.editor().palette_outer_for_tests().is_some());
+    assert_eq!(
+        harness
+            .editor()
+            .split_viewport_top_for_tests(active_split_before),
+        Some(viewport_before),
+        "scroll wheel changed the underlying viewport behind Quick Open"
+    );
 }
 
 /// Test that the prompt is rendered correctly
