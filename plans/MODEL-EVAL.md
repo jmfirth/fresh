@@ -7,23 +7,60 @@ wave merely to collect cleaner model data.
 
 ## Current routing defaults
 
-- **GPT-5.6 Sol:** `high`, never above `high`. Architecture, ambiguous
-  cross-layer diagnosis, product judgment, and independent review.
-- **GPT-5.6 Terra:** `xhigh`. Default substantial implementation engine when
-  architecture and acceptance are bounded.
-- **GPT-5.6 Luna:** `xhigh` only as a targeted experiment. The first two Fresh
-  trials showed unacceptable time-to-accepted-change even on deterministic test
-  infrastructure; require a much smaller mechanical task and an early progress
-  budget before another attempt.
-- **Luna Ultra:** targeted experiment, not the default. Use on real bounded
-  work where independent Sol review already exists or is mandatory.
+- **GPT-5.6 Sol:** `medium` is the default for authorship, review, and the
+  top-level product/architecture seat. Escalate a concrete task to `high` only
+  for a new architecture boundary, Tier-C product judgment, or conflicting
+  evidence; never use Sol above `high`.
+- **GPT-5.6 Terra:** successful trial, not a standing routing lane. Do not use
+  it by default merely because a task is implementation-shaped; reopen it only
+  against a concrete measured constraint that makes Sol `medium` unsuitable.
+- **GPT-5.6 Luna:** `max` is the next targeted experiment. The first trials at
+  other efforts showed unacceptable time-to-accepted-change, so reserve Max for
+  one bounded diagnostic task with an early progress budget and independent Sol
+  review. #E070 is the designated trial when work resumes.
 
 Escalate by judgment risk and semantic blast radius, not line count. Record the
 model, effort, reported tokens/cost when available, elapsed time when useful,
 retries, independent-review findings, and final acceptance in Planner's
 dispatch ledger and this file when the result materially changes routing.
 
-## Artificial Analysis Agentic Index 1.1 reference
+## Current Pareto reference
+
+Justin supplied this per-task chart on 2026-07-23. It is preserved verbatim as
+the current routing evidence and has not been independently verified in this
+repository.
+
+| Model | Effort | CostPerTaskUSD | IntelligenceIndex |
+|---|---|---:|---:|
+| GPT-5.6 Luna | Low | 0.040 | 33 |
+| GPT-5.6 Luna | Medium | 0.055 | 38 |
+| GPT-5.6 Luna | High | 0.090 | 46 |
+| GPT-5.6 Luna | High+ | 0.135 | 49 |
+| GPT-5.6 Luna | Max | 0.210 | 50 |
+| GPT-5.6 Terra | Low | 0.100 | 40 |
+| GPT-5.6 Terra | Medium | 0.145 | 45 |
+| GPT-5.6 Terra | High | 0.235 | 48 |
+| GPT-5.6 Terra | High+ | 0.340 | 51 |
+| GPT-5.6 Terra | Max | 0.550 | 54 |
+| GPT-5.6 Sol | Low | 0.200 | 49 |
+| GPT-5.6 Sol | Medium | 0.320 | 53 |
+| GPT-5.6 Sol | High | 0.450 | 56 |
+| GPT-5.6 Sol | High+ | 0.650 | 58 |
+| GPT-5.6 Sol | Max | 1.000 | 59 |
+| GPT-5.5 | Low | 0.190 | 43 |
+| GPT-5.5 | Medium | 0.350 | 49 |
+| GPT-5.5 | High | 0.700 | 53 |
+| GPT-5.5 | High+ | 0.850 | 55 |
+
+The meaningful result is dominance, not a subjective quality claim: at every
+Terra point, Luna or Sol offers either more intelligence at no greater cost or
+the same intelligence for less. Terra therefore has no default routing role.
+Luna Max is the next targeted Fresh trial because it is the chart's standout
+cost-efficient high-effort point. Fresh's own failed/rework-heavy trials at
+other Luna efforts still keep it out of broad critical-path work until that
+bounded trial earns a different practical conclusion.
+
+## Earlier Agentic Index reference (superseded)
 
 Justin supplied this table on 2026-07-23. It is preserved verbatim as routing
 evidence and has not been independently verified in this repository. `CostUSD`
@@ -144,14 +181,14 @@ Change routing only when real-task evidence is strong enough to outweigh one
 task's variance. Do not hold the Fresh roadmap open waiting for ten perfect
 samples.
 
-## Cost-aware routing adjustment — 2026-07-23
+## Superseded Terra-first routing trial — 2026-07-23
 
 The first session consumed roughly 70% of the weekly subscription allowance in
 about 14 elapsed hours. The quality was high, but the stack overused Sol for
 implementation, duplicate preflights, source review, and visual review after the
 core architecture and product contracts were already ratified.
 
-Effective immediately:
+The session temporarily adopted this rule:
 
 - Spawned Sol is escalation-only; the top-level Sol orchestrator retains product
   and architecture judgment.
@@ -165,11 +202,12 @@ Effective immediately:
   require a concrete independence or workload reason.
 - Scoped correction and provenance reviews do not repeat unchanged audits.
 
-This is a controlled cost/quality experiment, not a claim that model quality is
-identical. Track first-pass acceptance, missed-defect severity, retries, and
-cost per accepted change. Escalate a specific task to Sol only when Terra
-produces conflicting evidence, a marginal product verdict, or a genuine Tier-C
-boundary.
+The experiment worked: #8YZW and #QPSD both reached accepted outcomes through
+Terra-authored work plus independent review. Justin then retired the route in
+favor of Sol `medium` as the default. The result is evidence about Terra's
+capability, not a reason to keep a parallel model-routing policy alive. The
+current defaults above are authoritative; retain this section only as the
+historical trial record.
 
 ### #R3YQ — canonical desktop-shell review fixture
 

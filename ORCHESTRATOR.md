@@ -66,25 +66,18 @@ The orchestrator may do serial keystone work, integration fixes, and voice-carry
 Route by judgment risk and semantic blast radius, not by how many lines a task
 is expected to change:
 
-- **Sol:** keep it in the top-level orchestrator/product-architecture seat.
-  Do not spawn Sol for routine development, preflight, source review, or visual
-  review. Dispatch Sol at `high` only as an escalation for a genuinely new
-  architecture boundary, a Tier-C product decision, or conflicting/marginal
-  Terra verdicts. Never dispatch Sol above `high`.
-- **Terra `high`:** the default bounded independent-review and evidence engine.
-  Use it for focused source review, test/evidence work, visual rubric checks,
-  and review against an explicit acceptance matrix. Its development ability is
-  not yet proven on Fresh: use it as an author only for a small mechanical task
-  with tight proof and an explicit early progress budget.
-- **Terra `xhigh`:** the default substantial implementation engine. Use it for
-  cross-layer work, ambiguous owning-layer diagnosis, state/lifecycle changes,
-  or a review whose semantic blast radius exceeds a bounded checklist. It is
-  the normal ceiling for spawned work.
-- **Luna:** `xhigh` is experimental, not a default implementation route. Two
-  controlled Fresh trials spent 181k-415k tokens with poor time-to-accepted
-  change. Use it only for a much smaller mechanical task with an explicit early
-  progress budget; never place overnight critical-path work on Luna until new
-  evidence reverses that result.
+- **Sol `medium`:** the default for implementation, review, and evidence work.
+  It is also the top-level orchestrator/product-architecture seat. Use Sol
+  `high` only when a genuinely new architecture boundary, Tier-C product call,
+  or conflicting evidence warrants it; never dispatch Sol above `high`.
+- **Terra:** a successful experiment, not a standing routing lane. Do not
+  dispatch it merely to reduce a task to a coding role; reopen that decision
+  only if a concrete measured constraint makes Sol `medium` unsuitable.
+- **Luna `max`:** the next targeted efficiency trial, not a default route. Use
+  it only for a bounded, diagnostic task with a known failure signature,
+  repeatability contract, and explicit early progress budget. #E070 is reserved
+  for that trial when work resumes; never place a broad UX/silhouette task on
+  Luna until Fresh evidence earns that expansion.
 
 Do not compensate for a vague brief by raising reasoning effort. Improve the
 task boundary and empirical proof first. Record model, effort context in the
@@ -96,18 +89,17 @@ secondary instrumentation and must not displace roadmap work.
 ### Cost-aware review shape
 
 Independent review remains required for risky work, but duplicated ceremony is
-not. Default to **one Terra reviewer** covering both source and evidence against
-the task's acceptance matrix. Split source and visual critics only when a change
-introduces a new silhouette/focus grammar, crosses several independent runtime
-subsystems, or one reviewer cannot honestly exercise both surfaces.
+not. Default to **one Sol `medium` reviewer** covering both source and evidence
+against the task's acceptance matrix. Split source and visual critics only when
+a change introduces a new silhouette/focus grammar, crosses several independent
+runtime subsystems, or one reviewer cannot honestly exercise both surfaces.
 
 Use these reductions by default:
 
 - One preflight at most, and only when the live owning layer or product contract
   is genuinely unresolved. The orchestrator handles bounded brief refinement.
-- Terra `high` reviews bounded work; Terra `xhigh` authors substantial work and
-  reviews cross-layer lifecycle or judgment-heavy changes. Sol is escalation-
-  only.
+- Sol `medium` authors and reviews bounded or substantial work. Sol `high` is
+  an explicit escalation, not a routine substitute for an underspecified brief.
 - A correction re-review inspects the prior findings and regression perimeter;
   it does not repeat the full original audit unless source or rendered bytes
   changed outside that perimeter.
