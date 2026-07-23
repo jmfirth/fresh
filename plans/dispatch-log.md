@@ -33,3 +33,11 @@ source: manual
 model: gpt-5.6-terra/xhigh
 retries: 1
 notes: Integrated after independent review removed local paint arithmetic and width-3 right-sidebar input overlap.
+
+## SF7T
+recorded: 2026-07-23
+outcome: rework
+source: manual
+model: terra/xhigh
+retries: 3
+notes: Post-integration layout_geometry gate invalidated prior success: shared helper expectations hardcoded the e2e_tests crate name.
