@@ -11,3 +11,4 @@
 ![terminal_split](../screenshots/Legacy_Migration_Terminal_Split_01_terminal_split.svg)
 
 *Editor split beside deterministic live integrated terminal*
+

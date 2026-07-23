@@ -11,3 +11,4 @@
 ![new_tab_menu](../screenshots/Legacy_Migration_Chrome_Click_01_new_tab_menu.svg)
 
 *New-tab menu opened by clicking the control where it was rendered*
+
