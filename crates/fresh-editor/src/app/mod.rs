@@ -226,10 +226,7 @@ use crate::view::ui::{
     SuggestionsRenderer,
 };
 use crossterm::event::{KeyCode, KeyModifiers};
-use ratatui::{
-    layout::{Constraint, Direction, Layout},
-    Frame,
-};
+use ratatui::Frame;
 use std::collections::HashMap;
 use std::ops::Range;
 use std::path::{Path, PathBuf};

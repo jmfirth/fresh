@@ -469,21 +469,16 @@ pub struct Window {
     /// another window's indicator.
     pub remote_reconnect_error: Option<String>,
 
-    /// Window-scoped layout hit-test cache: split-leaf rects, tab
-    /// rects, the file-explorer rect, separators, scrollbars, and
-    /// per-leaf `view_line_mappings` that mouse positioning and
-    /// visual-line motion read. Repopulated by the renderer on every
-    /// frame; stale until the next render after a window switch (the
-    /// post-switch render fills it in before any input handling).
-    /// Editor-chrome rects (status bar, menu, popups, prompt overlay)
-    /// live on `Window::chrome_layout` (also per-window).
+    /// Window-scoped layout cache: the complete outer shell, split-leaf and
+    /// tab rects, separators, scrollbars, and per-leaf mappings used by mouse
+    /// positioning and visual-line motion. Repopulated by the renderer on
+    /// every frame; stale until the next render after a window switch.
+    /// Component-specific chrome hit geometry lives on `chrome_layout`.
     pub(crate) layout_cache: WindowLayoutCache,
 
-    /// Per-window editor-chrome layout cache: status bar, menu,
-    /// popups, prompt overlay, full-frame cell-theme map. Each
-    /// window has its own status bar / prompt / popup state, so the
-    /// cache is per-window. Repopulated by the renderer for the
-    /// active window every frame.
+    /// Per-window component-specific editor-chrome hit geometry: status
+    /// segments, menu items, popups, prompt overlay, and full-frame cell-theme
+    /// map. Repopulated by the renderer for the active window every frame.
     pub(crate) chrome_layout: ChromeLayout,
 
     /// Last-known terminal screen dimensions, mirrored from

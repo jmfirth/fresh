@@ -1,6 +1,5 @@
 use super::lsp_status::compose_lsp_status;
 use super::*;
-use crate::config::FileExplorerSide;
 
 impl Editor {
     /// Render the topmost global popup at its computed area and register its
@@ -66,14 +65,6 @@ impl Editor {
             window.sync_terminal_titles();
             window.enforce_terminal_no_wrap();
         }
-
-        // Carve a full-height left column for a docked floating panel
-        // (e.g. the orchestrator dock) out of the screen *before* the
-        // chrome lays itself out, so the menu bar, splits, and status
-        // bar all sit to the dock's right. `chrome_area` is the region
-        // the rest of `render` lays into; `dock_area` (if any) is
-        // painted last alongside the centered-overlay path.
-        let (dock_area, chrome_area) = self.compute_dock_split(size);
 
         // Let active animations snapshot the previous frame's buffer
         // from the runner's own cache. We can't read the live
@@ -147,59 +138,41 @@ impl Editor {
             )
         }) && self.active_window_mut().file_open_state.is_some();
 
-        // Build main vertical layout: [menu_bar, main_content, status_bar, search_options, prompt_line]
-        // Status bar is hidden when suggestions popup is shown
-        // Search options bar is shown when in search prompt
-        let mut main_chunks = Layout::default()
-            .direction(Direction::Vertical)
-            .constraints(vec![
-                Constraint::Length(if self.active_window_mut().menu_bar_visible {
-                    1
-                } else {
-                    0
-                }), // Menu bar
-                Constraint::Min(0), // Main content area
-                Constraint::Length(
-                    if !self.active_window_mut().status_bar_visible
-                        || has_suggestions
-                        || has_file_browser
-                    {
-                        0
-                    } else {
-                        1
-                    },
-                ), // Status bar (hidden when toggled off or with popups)
-                Constraint::Length(if show_search_options { 1 } else { 0 }), // Search options bar
-                Constraint::Length(
-                    // Prompt line is auto-hidden when no prompt active.
-                    // Overlay prompts (Live Grep, issue #1796) host the
-                    // input row inside the centred frame, so the
-                    // bottom row stays available for editor content
-                    // rather than being reserved as dead space.
-                    if (self.active_window_mut().prompt_line_visible
-                        || self.active_window().prompt.is_some())
-                        && !prompt_is_overlay
-                    {
-                        1
-                    } else {
-                        0
-                    },
-                ), // Prompt line
-            ])
-            .split(chrome_area);
+        // Compute the complete outer shell once, then hand its workbench rect
+        // unchanged to SplitRenderer. This preserves the legacy composition
+        // while giving rendering and future hit-test consumers one named,
+        // coherent geometry value.
+        let shell_layout = self.current_shell_layout(
+            size,
+            show_search_options,
+            prompt_is_overlay,
+            has_suggestions,
+            has_file_browser,
+        );
+        let dock_area = shell_layout.dock;
+        let chrome_area = shell_layout.shell;
+        let menu_bar_area = shell_layout.menu_bar.unwrap_or_default();
+        let editor_content_area = shell_layout.workbench;
 
-        let menu_bar_area = main_chunks[0];
-        let main_content_area = main_chunks[1];
-        let status_bar_idx = 2;
-        let search_options_idx = 3;
-        let prompt_line_idx = 4;
+        {
+            let cache = self.active_layout_mut();
+            cache.shell_layout = Some(shell_layout);
+            // Transitional aliases for existing input and scene consumers.
+            // #4E8X migrates those consumers to `shell_layout` directly.
+            cache.file_explorer_area = shell_layout.file_explorer;
+            cache.editor_content_area = Some(shell_layout.workbench);
+        }
+
+        // Bottom chrome can change after plugin commands are drained below.
+        // Keep that transient recomputation separate from the complete shell
+        // published above: current behavior intentionally keeps the already-
+        // chosen workbench for this frame and settles fully on the next frame.
+        let mut bottom_shell_layout = shell_layout;
 
         // Split the main content area into the explorer sidebar (when shown)
         // and the editor content area beside it. Painting the explorer is a
         // separate, composable step that draws only into the returned rect.
-        let (editor_content_area, file_explorer_area) =
-            self.split_file_explorer_area(main_content_area);
-        if let Some(file_explorer_area) = file_explorer_area {
+        if let Some(file_explorer_area) = shell_layout.file_explorer {
             self.render_file_explorer(frame, file_explorer_area);
         }
 
@@ -437,38 +410,20 @@ impl Editor {
                         PromptType::OpenFile | PromptType::SwitchProject | PromptType::SaveFileAs
                     )
                 }) && self.active_window_mut().file_open_state.is_some();
-                main_chunks = Layout::default()
-                    .direction(Direction::Vertical)
-                    .constraints(vec![
-                        Constraint::Length(if self.active_window_mut().menu_bar_visible {
-                            1
-                        } else {
-                            0
-                        }),
-                        Constraint::Min(0),
-                        Constraint::Length(
-                            if !self.active_window_mut().status_bar_visible
-                                || has_suggestions
-                                || has_file_browser
-                            {
-                                0
-                            } else {
-                                1
-                            },
-                        ),
-                        Constraint::Length(if show_search_options { 1 } else { 0 }),
-                        Constraint::Length(
-                            if (self.active_window_mut().prompt_line_visible
-                                || self.active_window().prompt.is_some())
-                                && !prompt_is_overlay
-                            {
-                                1
-                            } else {
-                                0
-                            },
-                        ),
-                    ])
-                    .split(chrome_area);
+                let mut bottom_inputs = self.current_shell_layout_inputs(
+                    chrome_area,
+                    show_search_options,
+                    prompt_is_overlay,
+                    has_suggestions,
+                    has_file_browser,
+                );
+                // Preserve the frame-start dock/explorer choice exactly as the
+                // legacy bounded recomputation did: only bottom rows may
+                // change during this frame. A newly mounted dock or explorer
+                // takes effect coherently on the next complete render.
+                bottom_inputs.left_dock_width = None;
+                bottom_inputs.file_explorer = None;
+                bottom_shell_layout = crate::view::ui::compute_shell_layout(bottom_inputs);
             }
         }
 
@@ -797,8 +752,6 @@ impl Editor {
         // drew them at) — merge so clicks on those rendered columns register.
         separator_areas.extend(grouped_separator_areas);
         self.active_layout_mut().separator_areas = separator_areas;
-        self.active_layout_mut().editor_content_area = Some(editor_content_area);
-
         // Render hover highlights for separators and scrollbars
         self.render_hover_highlights(frame);
 
@@ -830,7 +783,7 @@ impl Editor {
         // browser popup covers the bottom row).
         self.render_status_bar_row(
             frame,
-            main_chunks[status_bar_idx],
+            bottom_shell_layout.status_bar.unwrap_or_default(),
             &display_name,
             &theme,
             &keybindings_cloned,
@@ -842,14 +795,19 @@ impl Editor {
         // shown only while a search-style prompt is active.
         self.render_search_options_bar(
             frame,
-            main_chunks[search_options_idx],
+            bottom_shell_layout.search_options.unwrap_or_default(),
             show_search_options,
             &theme,
             &keybindings_cloned,
         );
 
         // Prompt input line (non-overlay prompts only).
-        self.render_prompt_line(frame, main_chunks[prompt_line_idx], &prompt, &theme);
+        self.render_prompt_line(
+            frame,
+            bottom_shell_layout.prompt_line.unwrap_or_default(),
+            &prompt,
+            &theme,
+        );
 
         // Float-overlay preview: load the selected match's file (if
         // the file changed) and seed the phantom leaf's cursor before
@@ -866,7 +824,11 @@ impl Editor {
 
         // Render file browser popup or suggestions popup AFTER status bar + prompt,
         // so they overlay on top of both (fixes bottom border being overwritten by status bar)
-        self.render_prompt_popups(frame, main_chunks[prompt_line_idx], chrome_area);
+        self.render_prompt_popups(
+            frame,
+            bottom_shell_layout.prompt_line.unwrap_or_default(),
+            chrome_area,
+        );
 
         // Render popups from the active buffer state
         // Clone theme to avoid borrow checker issues with active_state_mut()
@@ -1456,58 +1418,57 @@ impl Editor {
         self.active_chrome_mut().workspace_trust_dialog = trust_layout;
     }
 
-    /// Split `main_content_area` into the editor content area and the
-    /// file-explorer sidebar rect, updating the cached explorer rect for hit
-    /// testing. Returns `(editor_content_area, explorer_rect)`, where
-    /// `explorer_rect` is `None` when the explorer is hidden (the whole region
-    /// is the editor's). The split is kept while a sync is in progress, to
-    /// avoid a one-frame flicker. This decides layout only — painting the
-    /// sidebar is [`render_file_explorer`], which draws into the returned rect.
-    fn split_file_explorer_area(
-        &mut self,
-        main_content_area: ratatui::layout::Rect,
-    ) -> (ratatui::layout::Rect, Option<ratatui::layout::Rect>) {
+    /// Adapt current editor/window state into the pure outer-shell geometry
+    /// model. Popup-derived booleans are supplied by the render caller because
+    /// plugin command dispatch can change them once in the middle of a frame.
+    fn current_shell_layout(
+        &self,
+        frame: ratatui::layout::Rect,
+        show_search_options: bool,
+        prompt_is_overlay: bool,
+        has_suggestions: bool,
+        has_file_browser: bool,
+    ) -> crate::view::ui::ShellLayout {
+        crate::view::ui::compute_shell_layout(self.current_shell_layout_inputs(
+            frame,
+            show_search_options,
+            prompt_is_overlay,
+            has_suggestions,
+            has_file_browser,
+        ))
+    }
+
+    fn current_shell_layout_inputs(
+        &self,
+        frame: ratatui::layout::Rect,
+        show_search_options: bool,
+        prompt_is_overlay: bool,
+        has_suggestions: bool,
+        has_file_browser: bool,
+    ) -> crate::view::ui::ShellLayoutInputs {
+        let window = self.active_window();
         let file_explorer_should_show = self.file_explorer_visible()
-            && (self.file_explorer().is_some()
-                || self.active_window().file_explorer_sync_in_progress);
-
-        if !file_explorer_should_show {
-            // No file explorer: use entire main content area for editor
-            self.active_layout_mut().file_explorer_area = None;
-            return (main_content_area, None);
-        }
-
-        // Split horizontally based on side placement
-        tracing::trace!(
-            "render: file explorer layout active (present={}, sync_in_progress={}, side={:?})",
-            self.file_explorer().is_some(),
-            self.active_window().file_explorer_sync_in_progress,
-            self.active_window().file_explorer_side
-        );
-        let explorer_cols = self
-            .active_window()
-            .file_explorer_width
-            .to_cols(main_content_area.width);
-
-        let (explorer_area, editor_area) = match self.active_window().file_explorer_side {
-            FileExplorerSide::Left => {
-                let chunks = Layout::default()
-                    .direction(Direction::Horizontal)
-                    .constraints([Constraint::Length(explorer_cols), Constraint::Min(0)])
-                    .split(main_content_area);
-                (chunks[0], chunks[1])
-            }
-            FileExplorerSide::Right => {
-                let chunks = Layout::default()
-                    .direction(Direction::Horizontal)
-                    .constraints([Constraint::Min(0), Constraint::Length(explorer_cols)])
-                    .split(main_content_area);
-                (chunks[1], chunks[0])
-            }
+            && (self.file_explorer().is_some() || window.file_explorer_sync_in_progress);
+        let file_explorer =
+            file_explorer_should_show.then_some(crate::view::ui::FileExplorerLayoutInput {
+                side: window.file_explorer_side,
+                width: window.file_explorer_width,
+            });
+        let left_dock_width = match self.dock.as_ref().map(|dock| dock.placement) {
+            Some(super::PanelPlacement::LeftDock { width_cols }) => Some(width_cols),
+            _ => None,
         };
 
-        self.active_layout_mut().file_explorer_area = Some(explorer_area);
-        (editor_area, Some(explorer_area))
+        crate::view::ui::ShellLayoutInputs {
+            frame,
+            left_dock_width,
+            menu_bar_visible: window.menu_bar_visible,
+            status_bar_visible: window.status_bar_visible && !has_suggestions && !has_file_browser,
+            search_options_visible: show_search_options,
+            prompt_line_visible: (window.prompt_line_visible || window.prompt.is_some())
+                && !prompt_is_overlay,
+            file_explorer,
+        }
     }
 
     /// Paint the file-explorer sidebar into `area`. Composable: it draws only
@@ -4138,50 +4099,37 @@ impl Editor {
             .pre_sync_ensure_visible(active_split);
         self.active_window_mut().sync_scroll_groups();
 
-        // Replicate the layout computation that produces editor_content_area.
-        // Same constraints as render(): [menu_bar, main_content, status_bar, search_options, prompt_line]
-        let constraints = vec![
-            Constraint::Length(if self.active_window_mut().menu_bar_visible {
-                1
-            } else {
-                0
-            }),
-            Constraint::Min(0),
-            Constraint::Length(if self.active_window_mut().status_bar_visible {
-                1
-            } else {
-                0
-            }), // status bar
-            Constraint::Length(0), // search options (doesn't matter for layout)
-            Constraint::Length(if self.active_window_mut().prompt_line_visible {
-                1
-            } else {
-                0
-            }), // prompt line
-        ];
-        let main_chunks = Layout::default()
-            .direction(Direction::Vertical)
-            .constraints(constraints)
-            .split(size);
-        let main_content_area = main_chunks[1];
-
-        // Compute editor_content_area (with file explorer split if visible)
-        let file_explorer_should_show = self.file_explorer_visible()
-            && (self.file_explorer().is_some()
-                || self.active_window().file_explorer_sync_in_progress);
-        let editor_content_area = if file_explorer_should_show {
-            let explorer_cols = self
-                .active_window()
-                .file_explorer_width
-                .to_cols(main_content_area.width);
-            let horizontal_chunks = Layout::default()
-                .direction(Direction::Horizontal)
-                .constraints([Constraint::Length(explorer_cols), Constraint::Min(0)])
-                .split(main_content_area);
-            horizontal_chunks[1]
-        } else {
-            main_content_area
-        };
+        // Use the same effective shell state as render(). This fixes the old
+        // macro-only reconstruction's omissions (dock, right explorer,
+        // active prompt/search rows) without replacing the last-rendered
+        // shell cache: mouse input must continue targeting the painted frame.
+        let show_search_options = self.active_prompt_has_search_options();
+        let prompt_is_overlay = self
+            .active_window()
+            .prompt
+            .as_ref()
+            .is_some_and(|prompt| prompt.overlay);
+        let has_suggestions = self
+            .active_window()
+            .prompt
+            .as_ref()
+            .is_some_and(|prompt| !prompt.suggestions.is_empty())
+            && !prompt_is_overlay;
+        let has_file_browser = self.active_window().prompt.as_ref().is_some_and(|prompt| {
+            matches!(
+                prompt.prompt_type,
+                PromptType::OpenFile | PromptType::SwitchProject | PromptType::SaveFileAs
+            )
+        }) && self.active_window().file_open_state.is_some();
+        let editor_content_area = self
+            .current_shell_layout(
+                size,
+                show_search_options,
+                prompt_is_overlay,
+                has_suggestions,
+                has_file_browser,
+            )
+            .workbench;
 
         // Compute layout for all visible splits and update cached view_line_mappings.
         // Take one &mut borrow on the active window's splits; destructure into
@@ -4319,42 +4267,11 @@ impl Editor {
         &self,
         size: ratatui::layout::Rect,
     ) -> (Option<ratatui::layout::Rect>, ratatui::layout::Rect) {
-        // The editor is the priority. Reserve at least EDITOR_MIN columns
-        // for the buffer, and once the terminal is too narrow to fit a
-        // worthwhile dock alongside that editor, hide the dock entirely
-        // (it reappears when the terminal grows). Previously the dock kept
-        // ALL but 4 columns, squishing the editor to a useless sliver on a
-        // narrow terminal.
-        const EDITOR_MIN: u16 = 20;
-        const DOCK_MIN: u16 = 24;
         let requested = match self.dock.as_ref().map(|f| f.placement) {
-            Some(super::PanelPlacement::LeftDock { width_cols }) => width_cols,
-            _ => return (None, size),
+            Some(super::PanelPlacement::LeftDock { width_cols }) => Some(width_cols),
+            _ => None,
         };
-        // Widest the dock may be while leaving the editor its minimum.
-        let max_dock = size.width.saturating_sub(EDITOR_MIN);
-        if max_dock < DOCK_MIN {
-            // Not enough room for a usable dock + editor — give the editor
-            // the whole frame this render.
-            return (None, size);
-        }
-        // Honor the requested (drag-set) width, but never crowd the editor
-        // below EDITOR_MIN. In the shrink band the dock narrows from its
-        // requested width down to DOCK_MIN before it hides.
-        let width = requested.min(max_dock).max(1);
-        let dock = ratatui::layout::Rect {
-            x: size.x,
-            y: size.y,
-            width,
-            height: size.height,
-        };
-        let chrome = ratatui::layout::Rect {
-            x: size.x.saturating_add(width),
-            y: size.y,
-            width: size.width.saturating_sub(width),
-            height: size.height,
-        };
-        (Some(dock), chrome)
+        crate::view::ui::shell_layout::split_left_dock(size, requested)
     }
 
     pub(super) fn render_floating_widget_panel(

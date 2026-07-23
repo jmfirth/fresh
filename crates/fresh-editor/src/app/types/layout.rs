@@ -78,11 +78,9 @@ impl ViewLineMapping {
 /// Fields: (popup_index, rect, inner_rect, scroll_offset, num_items, scrollbar_rect, total_lines)
 pub(crate) type PopupAreaLayout = (usize, Rect, Rect, usize, usize, Option<Rect>, usize);
 
-/// Editor-chrome layout cache: full-frame and chrome-region rects
-/// (status bar, menu bar, prompt overlay, popups) plus the screen-
-/// indexed cell-theme map. Per-window layout (split-leaf rects, tab
-/// rects, file-explorer rects, view-line mappings) lives on
-/// [`WindowLayoutCache`] instead.
+/// Component-specific editor-chrome hit geometry (status segments, menu items,
+/// prompt overlays, popups) plus the screen-indexed cell-theme map. Complete
+/// outer-shell composition and content geometry live on [`WindowLayoutCache`].
 #[derive(Debug, Clone, Default)]
 pub(crate) struct ChromeLayout {
     /// Popup areas for mouse hit testing
@@ -218,13 +216,16 @@ impl ChromeLayout {
     }
 }
 
-/// Per-window layout cache: hit-test rects for content scoped to a
-/// single window (split panes, tabs, the file explorer, separators,
-/// scrollbars) plus the per-leaf visual-row→source-byte mappings used
-/// by mouse positioning and visual-line motion. Lives on `Window`;
-/// editor-chrome rects live on [`ChromeLayout`].
+/// Per-window layout cache: the complete outer shell, hit-test rects for
+/// content scoped to a single window (split panes, tabs, the file explorer,
+/// separators, scrollbars), and per-leaf visual-row→source-byte mappings.
+/// Component-specific chrome hit geometry lives on [`ChromeLayout`].
 #[derive(Debug, Clone, Default)]
 pub(crate) struct WindowLayoutCache {
+    /// Complete outer-shell geometry from the last rendered frame. Published
+    /// as one value so downstream consumers never observe a half-updated mix
+    /// of dock, chrome-row, explorer, and workbench rectangles.
+    pub shell_layout: Option<crate::view::ui::ShellLayout>,
     /// File explorer area (if visible)
     pub file_explorer_area: Option<Rect>,
     /// Editor content area (excluding file explorer)

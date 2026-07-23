@@ -17,6 +17,7 @@ pub mod focus;
 pub mod layout;
 pub mod scroll_panel;
 pub mod scrollbar;
+pub(crate) mod shell_layout;
 pub mod view_pipeline;
 
 /// `TextEdit` lives in `crate::primitives::text_edit` now (shared
@@ -63,6 +64,9 @@ pub use scroll_panel::{
     FocusRegion, RenderInfo, ScrollItem, ScrollState, ScrollablePanel, ScrollablePanelLayout,
 };
 pub use scrollbar::{render_scrollbar, ScrollbarColors, ScrollbarState};
+pub(crate) use shell_layout::{
+    compute_shell_layout, FileExplorerLayoutInput, ShellLayout, ShellLayoutInputs,
+};
 #[cfg(feature = "runtime")]
 pub use split_rendering::{EditorRenderConfig, RenderStyle, SplitRenderer};
 #[cfg(feature = "runtime")]

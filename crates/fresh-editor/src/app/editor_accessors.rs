@@ -993,23 +993,19 @@ impl Editor {
         }
     }
 
-    /// The active window's layout-cache (split-leaf rects, tab rects,
-    /// file-explorer rect, view-line mappings). Mouse hit-testing and
-    /// visual-line motion read from here.
+    /// The active window's outer-shell and content layout cache. Mouse
+    /// hit-testing and visual-line motion read from here.
     pub(crate) fn active_layout(&self) -> &crate::app::types::WindowLayoutCache {
         &self.active_window().layout_cache
     }
 
-    /// Mutable handle to the active window's layout cache. Renderer
-    /// writes split / tab / file-explorer hit-test rects here at the
-    /// end of each frame.
+    /// Mutable handle to the active window's shell/content layout cache.
     pub(crate) fn active_layout_mut(&mut self) -> &mut crate::app::types::WindowLayoutCache {
         &mut self.active_window_mut().layout_cache
     }
 
-    /// The active window's editor-chrome layout cache (status bar,
-    /// menu, popups, prompt overlay, full-frame cell-theme map).
-    /// Mouse hit-testing reads from here.
+    /// The active window's component-specific editor-chrome hit geometry and
+    /// full-frame cell-theme map. Mouse hit-testing reads from here.
     pub(crate) fn active_chrome(&self) -> &crate::app::types::ChromeLayout {
         &self.active_window().chrome_layout
     }
