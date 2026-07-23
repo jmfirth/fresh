@@ -18,7 +18,12 @@ use std::path::Path;
 // is rollback confidence while the desktop shell is being introduced, not a
 // permanent classic/desktop regression matrix.
 
-fn legacy_migration_pty_available() -> bool {
+const LEGACY_MIGRATION_TERMINAL_READY: &str = "LEGACY_MIGRATION_TERMINAL_READY";
+
+/// The migration witness is expected to run on supported Unix CI/dev hosts.
+/// Windows is explicitly ignored at the test declaration; other missing
+/// terminal prerequisites are a broken test environment, not a green skip.
+fn require_legacy_migration_terminal_support() {
     native_pty_system()
         .openpty(PtySize {
             rows: 1,
@@ -26,7 +31,11 @@ fn legacy_migration_pty_available() -> bool {
             pixel_width: 0,
             pixel_height: 0,
         })
-        .is_ok()
+        .expect("legacy migration terminal witness requires a usable PTY on supported Unix hosts");
+    assert!(
+        Path::new("/bin/cat").exists(),
+        "legacy migration terminal witness requires /bin/cat on supported Unix hosts"
+    );
 }
 
 /// Comprehensive visual test A:
@@ -287,10 +296,7 @@ fn helper() {
 #[test]
 #[cfg_attr(windows, ignore)] // The deterministic /bin/cat fixture is Unix-only.
 fn legacy_migration_terminal_split_visual() {
-    if !legacy_migration_pty_available() || !Path::new("/bin/cat").exists() {
-        eprintln!("Skipping legacy migration terminal witness: PTY or /bin/cat unavailable");
-        return;
-    }
+    require_legacy_migration_terminal_support();
 
     let mut config = Config::default();
     config.editor.animations = false;
@@ -331,10 +337,17 @@ fn legacy_migration_terminal_split_visual() {
         .get(terminal_id)
         .expect("terminal handle should exist")
         .write(b"LEGACY_MIGRATION_TERMINAL_READY\n");
+
+    // In canonical TTY mode, the kernel echoes this input once and cat emits
+    // it once more. The first visible marker is therefore an intermediate
+    // frame; freeze only the final two-marker state represented by the
+    // deterministic snapshot below.
     harness
         .wait_until(|h| {
             h.screen_to_string()
-                .contains("LEGACY_MIGRATION_TERMINAL_READY")
+                .matches(LEGACY_MIGRATION_TERMINAL_READY)
+                .count()
+                == 2
         })
         .unwrap();
     harness.render().unwrap();
