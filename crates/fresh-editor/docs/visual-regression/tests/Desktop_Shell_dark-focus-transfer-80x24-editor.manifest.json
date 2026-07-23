@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "flow_name": "Desktop Shell dark-focus-transfer-80x24-editor",
+  "category": "Desktop Shell Canonical Review",
+  "description": "Canonical semantic fixture; Ratatui text is authoritative and SVG is review-only.",
+  "review_context": {
+    "before_commit": "52fcf23587df55eecdba1d22f21998255eceae83",
+    "after_commit": "19cade5218756f2e08690d8774c326faab134b45",
+    "cell_grid": {
+      "width": 80,
+      "height": 24
+    },
+    "scene": "dark-focus-transfer-80x24-editor",
+    "focus_owner": "editor",
+    "references": [
+      {
+        "kind": "identifier",
+        "value": "#24YA:R1-current-fresh-baseline"
+      },
+      {
+        "kind": "identifier",
+        "value": "#24YA:R2-scripted-state-sequence"
+      },
+      {
+        "kind": "url",
+        "value": "https://github.com/eugenioenko/ttt/blob/afe561de0ceb6160ee49958b2b4e527155f2ca4b/docs-web/public/demo/demo.tape"
+      },
+      {
+        "kind": "identifier",
+        "value": "docs/desktop-shell/visual-language.md#canonical-proof-scenes"
+      }
+    ],
+    "constitution_clauses": [
+      "Product silhouette",
+      "Canonical proof scenes",
+      "Hierarchy before decoration",
+      "Focus grammar",
+      "Border budget"
+    ]
+  },
+  "artifacts": {
+    "output_root": ".",
+    "markdown": "docs/visual-regression/tests/Desktop_Shell_dark-focus-transfer-80x24-editor.md",
+    "steps": [
+      {
+        "step_num": 1,
+        "name": "editor_focused",
+        "cell_grid": {
+          "width": 80,
+          "height": 24
+        },
+        "svg": "docs/visual-regression/screenshots/Desktop_Shell_dark-focus-transfer-80x24-editor_01_editor_focused.svg",
+        "snapshot": "Desktop Shell dark-focus-transfer-80x24-editor__editor_focused",
+        "snapshot_path": "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Desktop Shell dark-focus-transfer-80x24-editor__editor_focused.snap",
+        "snapshot_settings": {
+          "snapshot_path": "snapshots",
+          "prepend_module_to_snapshot": true,
+          "snapshot_suffix": null
+        }
+      }
+    ]
+  }
+}
