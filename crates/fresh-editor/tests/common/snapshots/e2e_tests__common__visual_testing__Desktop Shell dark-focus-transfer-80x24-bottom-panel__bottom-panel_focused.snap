@@ -14,7 +14,7 @@ expression: "&screen_text"
       workbench.rs     │~                           │~                          
     README.md          │~                           │~                          
                        │~                           │~                          
-                       │────────────────────────────────────────────────────────
+                       │━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
                        │ *Terminal 0* ×   +                                 □ × 
                        │CANONICAL_DESKTOP_TERMINAL_READY                        
                        │CANONICAL_DESKTOP_TERMINAL_READY                        
