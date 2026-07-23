@@ -73,3 +73,11 @@ source: manual
 model: gpt-5.6-terra/xhigh
 retries: 3
 notes: Accepted after MRU/plugin reveal/maximize/resize and symmetric terminal focus corrections; 47 geometry + 3017 lib + canonical 8/8 integrated green.
+
+## ETV8
+recorded: 2026-07-23
+outcome: success
+source: manual
+model: gpt-5.6-sol high
+retries: 3
+notes: Accepted after independent source and visual review; final visual score 19/20 and combined-tree gates green.

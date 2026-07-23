@@ -20,6 +20,13 @@
   panel visibility, focus-safe survival collapse, singleton utility routing,
   persisted row preference, and symmetric terminal focus transitions are
   composition-tested together.
-- Current critical path: #ETV8, the first coherent visible desktop workbench
-  frame. Desktop is the default destination; any retained legacy shell is a
-  temporary P4-deletion escape hatch, not a permanent preset.
+- Wave 4 closed: #ETV8 delivers the first coherent visible desktop workbench
+  frame as the default shell. Its continuous sidebar, semantic compact tabs,
+  prioritized status, centered modal Quick Open, editor-first survival, and
+  non-color focus grammar share authoritative TUI/mouse/PTY/web geometry. The
+  permanent 9-dark/3-light review pack passed independent source review and a
+  19/20 visual critique. The retained `editor.legacy_shell` escape hatch is
+  temporary P4 scaffolding tracked for deletion by #3BDF.
+- Current critical path: #8YZW, the terminal-first desktop bottom panel. It can
+  now build on the accepted frame and existing `BottomPanelPresentation`
+  behavior without reopening shell composition.

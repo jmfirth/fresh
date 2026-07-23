@@ -189,3 +189,22 @@ samples.
   but accepted quality still depended on repeated Sol perimeter review. Route
   similarly stateful interaction work as Terra-author/Sol-review, budgeting
   review iterations rather than assuming first-pass closure.
+
+### #ETV8 — first coherent desktop workbench frame
+
+**Sol `high` author — accepted after three independent-review corrections**
+
+- Result: the desktop-default shell now composes the continuous sidebar,
+  semantic compact tabs, priority status, centered modal Quick Open, responsive
+  survival, and structural focus grammar through shared TUI/mouse/PTY/web
+  geometry. The permanent 12-scene pack passed visual review at 19/20.
+- Review value: the initial authored gates were green, but independent source
+  and visual review found same-frame geometry hybridity, incomplete palette
+  modality, invisible/color-only focus cues, clipped-action hit mismatches,
+  web semantic overrun, and several non-discriminating witnesses. Three bounded
+  correction rounds closed the classes; final source review found no correctness
+  blocker and combined-tree gates passed.
+- Interpretation: Sol was effective on the architecture-heavy vertical slice,
+  but frontier authorship did not replace adversarial review or direct visual
+  inspection. Budget explicit source + visual critics for future shell slices;
+  treat authored-test greenness as the start of acceptance, not its end.
