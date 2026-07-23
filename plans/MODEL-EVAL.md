@@ -88,12 +88,21 @@ is the chart's benchmark cost, not a claim about the cost of one Fresh task.
 - Interpretation: strong bounded implementation, incomplete auditability and
   semantic-perimeter reasoning. Independent review was necessary.
 
-**Luna `ultra` review rework — in progress**
+**Luna `ultra` review rework — completed, independent re-review pending**
 
 - Session: `019f8ddc-7051-7d62-b3bc-b1a4ec6812f9`
-- Objective: correct the five reviewed classes without scope expansion, then
-  receive another independent Sol `high` review.
-- This is a targeted Ultra experiment. Luna `xhigh` remains the default.
+- Commit: `ee9bbfb2c`
+- Reported tokens: 415,638
+- Result: added typed geometry, per-capture grid validation, fallible
+  finalization, atomic manifest-file publication, explicit snapshot paths,
+  schema versioning, typed references, and isolated filesystem tests.
+- Limitation reported by the author: publication of the manifest itself is
+  atomic, but the Markdown/SVG/snapshot artifact set is not one cross-file
+  transaction.
+- Efficiency observation: the run spent substantial time investigating
+  `insta` internals and consumed 2.7x the initial High pass's tokens. Assess
+  correctness separately from throughput in the independent re-review.
+- This remains a targeted Ultra experiment. Luna `xhigh` remains the default.
 
 ## Evaluation rule
 
@@ -110,4 +119,3 @@ is obvious—compare:
 Change routing only when real-task evidence is strong enough to outweigh one
 task's variance. Do not hold the Fresh roadmap open waiting for ten perfect
 samples.
-
