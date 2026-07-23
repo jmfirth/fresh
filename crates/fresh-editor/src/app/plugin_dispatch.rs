@@ -1515,7 +1515,30 @@ impl Editor {
                 self.set_panel_content(group_id, panel_name, entries);
             }
             PluginCommand::CloseBufferGroup { group_id } => {
-                self.close_buffer_group(group_id);
+                let group_leaf = self
+                    .active_window()
+                    .buffer_groups
+                    .get(&crate::app::types::BufferGroupId(group_id))
+                    .and_then(|group| group.representative_split);
+                let dock = group_leaf.and_then(|group_leaf| {
+                    self.active_window()
+                        .buffers
+                        .splits()
+                        .and_then(|(manager, states)| {
+                            manager
+                                .find_leaf_by_role(crate::view::split::SplitRole::UtilityDock)
+                                .filter(|dock| {
+                                    states
+                                        .get(dock)
+                                        .is_some_and(|state| state.has_group(group_leaf))
+                                })
+                        })
+                });
+                if let (Some(group_leaf), Some(dock)) = (group_leaf, dock) {
+                    self.close_utility_dock_group_tab(group_leaf, dock);
+                } else {
+                    self.close_buffer_group(group_id);
+                }
             }
             PluginCommand::FocusPanel {
                 group_id,

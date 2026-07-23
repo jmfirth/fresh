@@ -1297,6 +1297,183 @@ fn utility_dock_group_buffer_group_selection_clears_stale_target_and_terminal_co
 }
 
 #[test]
+fn utility_dock_group_close_uses_target_arbitration_for_command_and_header() {
+    use fresh::view::split::TabTarget;
+    use fresh_core::api::PluginCommand;
+
+    // CloseTab on the active group must choose the dock MRU, not expose the
+    // group's removed inner buffer as a no-op target.
+    let mut command = EditorTestHarness::new(120, 35).unwrap();
+    create_plugin_utility(&mut command, "*Problems*", "qpsd-group-command-problems");
+    let dock = command
+        .editor()
+        .split_manager_for_tests()
+        .find_leaf_by_role(SplitRole::UtilityDock)
+        .expect("utility creates dock");
+    let problems = *command
+        .editor()
+        .panel_ids_for_test()
+        .get("qpsd-group-command-problems")
+        .expect("stable Problems target");
+    command
+        .editor_mut()
+        .handle_plugin_command(PluginCommand::CreateBufferGroup {
+            name: "*Command group*".into(),
+            mode: "qpsd-command-group".into(),
+            layout_json: r#"{"type":"scrollable","id":"results"}"#.into(),
+            request_id: None,
+        })
+        .unwrap();
+    let command_group = command
+        .editor()
+        .active_window()
+        .buffer_groups
+        .values()
+        .next()
+        .and_then(|group| group.representative_split)
+        .expect("group has an atomic dock target");
+    command.api_mut().dispatch(Action::CloseTab);
+    assert_eq!(
+        command
+            .editor()
+            .split_view_state_for_tests(dock)
+            .expect("dock remains after group close")
+            .active_target(),
+        TabTarget::Buffer(problems),
+        "active group close returns to the newest live dock target"
+    );
+    assert!(
+        !command
+            .editor()
+            .active_window()
+            .grouped_subtrees
+            .contains_key(&command_group),
+        "the closed group is removed only after its replacement is selected"
+    );
+
+    // Header close of an inactive group preserves the visible selected target
+    // while still removing only that atomic group tab.
+    let mut header = EditorTestHarness::new(120, 35).unwrap();
+    create_plugin_utility(&mut header, "*References*", "qpsd-group-header-references");
+    let header_dock = header
+        .editor()
+        .split_manager_for_tests()
+        .find_leaf_by_role(SplitRole::UtilityDock)
+        .expect("utility creates dock");
+    let references = *header
+        .editor()
+        .panel_ids_for_test()
+        .get("qpsd-group-header-references")
+        .expect("stable References target");
+    header
+        .editor_mut()
+        .handle_plugin_command(PluginCommand::CreateBufferGroup {
+            name: "*Header group*".into(),
+            mode: "qpsd-header-group".into(),
+            layout_json: r#"{"type":"scrollable","id":"results"}"#.into(),
+            request_id: None,
+        })
+        .unwrap();
+    let header_group = header
+        .editor()
+        .active_window()
+        .buffer_groups
+        .values()
+        .next()
+        .and_then(|group| group.representative_split)
+        .expect("group has an atomic dock target");
+    header
+        .editor_mut()
+        .handle_plugin_command(PluginCommand::ShowBuffer {
+            buffer_id: references,
+        })
+        .unwrap();
+    header.render().unwrap();
+    let group_close = header
+        .editor()
+        .split_tab_geometry_for_tests()
+        .into_iter()
+        .find(|geometry| geometry.presentation == TabBarPresentation::BottomPanel)
+        .expect("dock header geometry")
+        .tabs
+        .get(1)
+        .map(|(_, close)| *close)
+        .filter(|close| close.width > 0)
+        .expect("inactive group exposes a close cell");
+    header.mouse_click(group_close.x, group_close.y).unwrap();
+    assert_eq!(
+        header
+            .editor()
+            .split_view_state_for_tests(header_dock)
+            .expect("dock remains after inactive group close")
+            .active_target(),
+        TabTarget::Buffer(references),
+        "inactive group close must not replace the user's selected dock target"
+    );
+    assert!(
+        !header
+            .editor()
+            .active_window()
+            .grouped_subtrees
+            .contains_key(&header_group),
+        "header close removes the intended group target"
+    );
+}
+
+#[test]
+fn anonymous_utility_dock_producers_create_distinct_ephemeral_targets() {
+    use fresh_core::api::PluginCommand;
+
+    let mut harness = EditorTestHarness::new(120, 35).unwrap();
+    for name in ["*Anonymous one*", "*Anonymous two*"] {
+        harness
+            .editor_mut()
+            .handle_plugin_command(PluginCommand::CreateVirtualBufferInSplit {
+                name: name.into(),
+                mode: "qpsd-anonymous-utility".into(),
+                read_only: true,
+                entries: Vec::new(),
+                ratio: 0.3,
+                direction: Some("horizontal".into()),
+                panel_id: None,
+                show_line_numbers: false,
+                show_cursors: false,
+                editing_disabled: true,
+                line_wrap: Some(false),
+                before: false,
+                role: Some("utility_dock".into()),
+                scrollable: Some(true),
+                request_id: None,
+            })
+            .unwrap();
+    }
+    let dock = harness
+        .editor()
+        .split_manager_for_tests()
+        .find_leaf_by_role(SplitRole::UtilityDock)
+        .expect("anonymous role producer creates the dock");
+    let tabs = harness
+        .editor()
+        .split_view_state_for_tests(dock)
+        .expect("dock tab state")
+        .buffer_tab_ids_vec();
+    assert_eq!(
+        tabs.len(),
+        2,
+        "anonymous utilities must not be deduplicated"
+    );
+    assert_ne!(
+        tabs[0], tabs[1],
+        "each anonymous request owns a fresh buffer"
+    );
+    assert_eq!(
+        harness.editor().active_buffer_id(),
+        tabs[1],
+        "the explicit second producer selects its own ephemeral target"
+    );
+}
+
+#[test]
 fn modified_utility_target_close_guards_precede_header_or_command_mutation() {
     // Header close on a non-final target: selected sibling, dock membership,
     // and the modified target must all survive the confirmation prompt.

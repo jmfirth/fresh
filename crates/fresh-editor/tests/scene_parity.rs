@@ -456,6 +456,107 @@ fn web_scene_exports_bottom_panel_presentation_and_cached_action_cells() {
 }
 
 #[test]
+fn web_scene_utility_target_selection_and_close_use_exported_tab_geometry() {
+    let cols = 120;
+    let rows = 35;
+    let mut ed =
+        build_editor(cols, rows, &[manifest_file("src/view/scene.rs")]).expect("build editor");
+
+    for (name, panel_id) in [
+        ("*Problems*", "scene-parity-problems"),
+        ("*References*", "scene-parity-references"),
+    ] {
+        ed.handle_plugin_command(PluginCommand::CreateVirtualBufferInSplit {
+            name: name.into(),
+            mode: "scene-parity-utility".into(),
+            read_only: true,
+            entries: Vec::new(),
+            ratio: 0.3,
+            direction: Some("horizontal".into()),
+            panel_id: Some(panel_id.into()),
+            show_line_numbers: false,
+            show_cursors: false,
+            editing_disabled: true,
+            line_wrap: Some(false),
+            before: false,
+            role: Some("utility_dock".into()),
+            scrollable: Some(true),
+            request_id: None,
+        })
+        .expect("create utility target");
+    }
+
+    let panel = scene_value(&mut ed, cols, rows)["regions"]["panes"]
+        .as_array()
+        .and_then(|panes| {
+            panes
+                .iter()
+                .find(|pane| pane["tabPresentation"] == "bottomPanel")
+        })
+        .cloned()
+        .expect("web scene exports the UtilityDock tab geometry");
+    let tabs = panel["tabs"]
+        .as_array()
+        .expect("panel exposes utility tabs");
+    assert_eq!(tabs.len(), 2);
+    assert_eq!(tabs[0]["label"], "*Problems*");
+    assert_eq!(tabs[1]["label"], "*References*");
+
+    // The browser selects Problems by using the exact semantic rectangle the
+    // TUI laid out. No web-only tab model is allowed to change the target.
+    apply_step(
+        &mut ed,
+        &json!({
+            "kind": "down", "button": "left",
+            "col": tabs[0]["rect"]["x"], "row": tabs[0]["rect"]["y"],
+        }),
+    );
+    let selected = scene_value(&mut ed, cols, rows);
+    let selected_panel = selected["regions"]["panes"]
+        .as_array()
+        .and_then(|panes| {
+            panes
+                .iter()
+                .find(|pane| pane["tabPresentation"] == "bottomPanel")
+        })
+        .expect("utility dock remains rendered after web tab selection");
+    let selected_tabs = selected_panel["tabs"]
+        .as_array()
+        .expect("utility tabs after select");
+    assert_eq!(selected_tabs[0]["active"], true);
+    assert_eq!(selected_tabs[1]["active"], false);
+    assert!(
+        render_tui_cells(&mut ed, cols, rows).contains("*Problems*"),
+        "the TUI must reflect the utility target selected through web geometry"
+    );
+
+    // Close inactive References through its exported × rectangle. The active
+    // Problems target must survive, exercising the shared mouse close route.
+    apply_step(
+        &mut ed,
+        &json!({
+            "kind": "down", "button": "left",
+            "col": selected_tabs[1]["closeRect"]["x"], "row": selected_tabs[1]["closeRect"]["y"],
+        }),
+    );
+    let closed = scene_value(&mut ed, cols, rows);
+    let closed_panel = closed["regions"]["panes"]
+        .as_array()
+        .and_then(|panes| {
+            panes
+                .iter()
+                .find(|pane| pane["tabPresentation"] == "bottomPanel")
+        })
+        .expect("closing one utility leaves the dock rendered");
+    let closed_tabs = closed_panel["tabs"]
+        .as_array()
+        .expect("utility tabs after close");
+    assert_eq!(closed_tabs.len(), 1);
+    assert_eq!(closed_tabs[0]["label"], "*Problems*");
+    assert_eq!(closed_tabs[0]["active"], true);
+}
+
+#[test]
 fn docked_web_scene_offsets_each_shell_region_once() {
     let file = manifest_file("src/view/scene.rs");
     let mut ed = build_editor(120, 35, &[file]).expect("build editor");

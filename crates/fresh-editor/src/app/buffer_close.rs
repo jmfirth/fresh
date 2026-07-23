@@ -541,9 +541,10 @@ impl Editor {
             .and_then(|vs| vs.active_group_tab)
         {
             let utility_dock = self.is_utility_dock_leaf(active_split);
-            self.close_buffer_group_by_leaf(group_leaf_id);
             if utility_dock {
-                self.remove_empty_utility_dock(active_split);
+                self.close_utility_dock_group_tab(group_leaf_id, active_split);
+            } else {
+                self.close_buffer_group_by_leaf(group_leaf_id);
             }
             self.set_status_message(t!("buffer.tab_closed").to_string());
             return;
@@ -831,6 +832,95 @@ impl Editor {
             self.set_status_message(t!("file.cannot_close", error = error.to_string()).to_string());
             return false;
         }
+        self.relayout();
+        self.set_status_message(t!("buffer.tab_closed").to_string());
+        true
+    }
+
+    /// Close an atomic buffer-group target in the UtilityDock using the same
+    /// focus-history/adjacent arbitration as an ordinary dock tab.  Groups
+    /// cannot use the generic group teardown directly: it removes the active
+    /// marker before choosing a replacement, which leaves the host on a
+    /// stale/no-op target instead of the dock's MRU utility.
+    pub(crate) fn close_utility_dock_group_tab(
+        &mut self,
+        group_leaf: LeafId,
+        dock: LeafId,
+    ) -> bool {
+        use crate::view::split::TabTarget;
+
+        let (targets, focus_history, dock_focused) = self
+            .active_window()
+            .buffers
+            .splits()
+            .and_then(|(manager, states)| {
+                states.get(&dock).map(|state| {
+                    (
+                        state.open_buffers.clone(),
+                        state.focus_history.clone(),
+                        manager.active_split() == dock,
+                    )
+                })
+            })
+            .unwrap_or_default();
+        let closing = TabTarget::Group(group_leaf);
+        let Some(closing_index) = targets.iter().position(|target| *target == closing) else {
+            return false;
+        };
+
+        if targets.len() == 1 {
+            self.close_buffer_group_by_leaf(group_leaf);
+            self.remove_empty_utility_dock(dock);
+            self.set_status_message(t!("buffer.tab_closed").to_string());
+            return true;
+        }
+
+        let is_live_target = |target: TabTarget| match target {
+            TabTarget::Buffer(candidate) => self
+                .windows
+                .get(&self.active_window)
+                .map(|window| window.buffers.contains_key(&candidate))
+                .unwrap_or(false),
+            TabTarget::Group(candidate) => {
+                candidate != group_leaf
+                    && self
+                        .active_window()
+                        .grouped_subtrees
+                        .contains_key(&candidate)
+            }
+        };
+        let replacement = focus_history
+            .iter()
+            .rev()
+            .copied()
+            .find(|target| targets.contains(target) && is_live_target(*target))
+            .or_else(|| {
+                targets[..closing_index]
+                    .iter()
+                    .rev()
+                    .copied()
+                    .find(|target| is_live_target(*target))
+            })
+            .or_else(|| {
+                targets[closing_index + 1..]
+                    .iter()
+                    .copied()
+                    .find(|target| is_live_target(*target))
+            })
+            .expect("a non-final utility dock has a remaining target");
+
+        if dock_focused {
+            match replacement {
+                TabTarget::Buffer(buffer_id) => self.focus_split(dock, buffer_id),
+                TabTarget::Group(replacement_group) => {
+                    self.activate_group_tab(dock, replacement_group)
+                }
+            }
+        } else {
+            self.select_utility_dock_target_without_focus(dock, replacement);
+        }
+
+        self.close_buffer_group_by_leaf(group_leaf);
         self.relayout();
         self.set_status_message(t!("buffer.tab_closed").to_string());
         true

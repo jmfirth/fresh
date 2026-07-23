@@ -1554,8 +1554,7 @@ impl Editor {
                     self.close_tab_in_split(buffer_id, dock);
                 }
                 crate::view::split::TabTarget::Group(group_leaf) => {
-                    self.close_buffer_group_by_leaf(group_leaf);
-                    self.remove_empty_utility_dock(dock);
+                    self.close_utility_dock_group_tab(group_leaf, dock);
                 }
             }
             return;

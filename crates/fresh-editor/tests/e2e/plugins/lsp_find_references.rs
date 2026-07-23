@@ -227,6 +227,215 @@ fn lsp_results_route_to_the_references_utility_without_zero_or_error_reveal() {
     );
 }
 
+/// Drive the actual References and Implementation keybindings through a fake
+/// LSP transport. Each request kind returns nonempty, zero, and JSON-RPC
+/// error outcomes in sequence, proving that the command → async handler →
+/// core hook → Finder path has the same no-reveal policy as the deterministic
+/// async-dispatch witness above.
+#[test]
+#[cfg_attr(windows, ignore)] // Uses a Unix shell script as the fake LSP.
+fn lsp_actions_deliver_references_and_implementations_to_the_utility_dock() -> anyhow::Result<()> {
+    let temp_dir = tempfile::TempDir::new()?;
+    let project_root = temp_dir.path().canonicalize()?;
+    let plugins_dir = project_root.join("plugins");
+    std::fs::create_dir(&plugins_dir)?;
+    copy_plugin(&plugins_dir, "find_references");
+    copy_plugin_lib(&plugins_dir);
+
+    let source = project_root.join("target.rs");
+    std::fs::write(&source, "fn target() {}\n")?;
+    let source_uri = format!("file://{}", source.to_string_lossy());
+    let log_file = project_root.join("lsp.log");
+    let log_path = log_file.to_string_lossy();
+    let script = format!(
+        r##"#!/bin/bash
+LOG_FILE="{log_path}"
+SOURCE_URI="{source_uri}"
+> "$LOG_FILE"
+
+read_message() {{
+    local content_length=0
+    while IFS=: read -r key value; do
+        key=$(echo "$key" | tr -d '\r\n')
+        value=$(echo "$value" | tr -d '\r\n ')
+        if [ "$key" = "Content-Length" ]; then content_length=$value; fi
+        if [ -z "$key" ]; then break; fi
+    done
+    if [ $content_length -gt 0 ]; then dd bs=1 count=$content_length 2>/dev/null; fi
+}}
+
+send_message() {{
+    local message="$1"
+    local length=${{#message}}
+    printf "Content-Length: $length\r\n\r\n%s" "$message"
+}}
+
+references=0
+implementations=0
+while true; do
+    msg=$(read_message)
+    if [ -z "$msg" ]; then break; fi
+    method=$(echo "$msg" | grep -o '"method":"[^"]*"' | cut -d'"' -f4)
+    msg_id=$(echo "$msg" | grep -o '"id":[0-9]*' | cut -d':' -f2)
+    case "$method" in
+        "initialize")
+            send_message '{{"jsonrpc":"2.0","id":'$msg_id',"result":{{"capabilities":{{"textDocumentSync":1,"referencesProvider":true,"implementationProvider":true}}}}}}'
+            ;;
+        "initialized") echo "INITIALIZED" >> "$LOG_FILE" ;;
+        "textDocument/didOpen"|"textDocument/didChange"|"textDocument/didClose") ;;
+        "textDocument/diagnostic")
+            send_message '{{"jsonrpc":"2.0","id":'$msg_id',"result":{{"kind":"full","items":[]}}}}'
+            ;;
+        "textDocument/inlayHint") send_message '{{"jsonrpc":"2.0","id":'$msg_id',"result":[]}}' ;;
+        "textDocument/semanticTokens/full"|"textDocument/semanticTokens/full/delta"|"textDocument/semanticTokens/range")
+            send_message '{{"jsonrpc":"2.0","id":'$msg_id',"result":{{"data":[]}}}}'
+            ;;
+        "textDocument/references")
+            references=$((references + 1))
+            case "$references" in
+                1)
+                    send_message '{{"jsonrpc":"2.0","id":'$msg_id',"result":[{{"uri":"'$SOURCE_URI'","range":{{"start":{{"line":0,"character":3}},"end":{{"line":0,"character":9}}}}}},{{"uri":"'$SOURCE_URI'","range":{{"start":{{"line":0,"character":3}},"end":{{"line":0,"character":9}}}}}}]}}'
+                    echo "REFERENCES nonempty" >> "$LOG_FILE" ;;
+                2)
+                    send_message '{{"jsonrpc":"2.0","id":'$msg_id',"result":[]}}'
+                    echo "REFERENCES zero" >> "$LOG_FILE" ;;
+                *)
+                    send_message '{{"jsonrpc":"2.0","id":'$msg_id',"error":{{"code":-32001,"message":"fake references failure"}}}}'
+                    echo "REFERENCES error" >> "$LOG_FILE" ;;
+            esac
+            ;;
+        "textDocument/implementation")
+            implementations=$((implementations + 1))
+            case "$implementations" in
+                1)
+                    send_message '{{"jsonrpc":"2.0","id":'$msg_id',"result":[{{"uri":"'$SOURCE_URI'","range":{{"start":{{"line":0,"character":3}},"end":{{"line":0,"character":9}}}}}}]}}'
+                    echo "IMPLEMENTATIONS nonempty" >> "$LOG_FILE" ;;
+                2)
+                    send_message '{{"jsonrpc":"2.0","id":'$msg_id',"result":[]}}'
+                    echo "IMPLEMENTATIONS zero" >> "$LOG_FILE" ;;
+                *)
+                    send_message '{{"jsonrpc":"2.0","id":'$msg_id',"error":{{"code":-32002,"message":"fake implementation failure"}}}}'
+                    echo "IMPLEMENTATIONS error" >> "$LOG_FILE" ;;
+            esac
+            ;;
+        "shutdown") send_message '{{"jsonrpc":"2.0","id":'$msg_id',"result":null}}'; break ;;
+    esac
+done
+"##
+    );
+    let script_path = project_root.join("fake_references_lsp.sh");
+    std::fs::write(&script_path, script)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mut permissions = std::fs::metadata(&script_path)?.permissions();
+        permissions.set_mode(0o755);
+        std::fs::set_permissions(&script_path, permissions)?;
+    }
+
+    let mut config = fresh::config::Config::default();
+    config.lsp.insert(
+        "rust".into(),
+        fresh::types::LspLanguageConfig::Multi(vec![fresh::services::lsp::LspServerConfig {
+            command: script_path.to_string_lossy().into_owned(),
+            args: Some(Vec::new()),
+            enabled: true,
+            auto_start: true,
+            process_limits: fresh::services::process_limits::ProcessLimits::default(),
+            initialization_options: None,
+            env: Default::default(),
+            language_id_overrides: Default::default(),
+            root_markers: Default::default(),
+            name: None,
+            only_features: None,
+            except_features: None,
+        }]),
+    );
+    let mut harness =
+        EditorTestHarness::with_config_and_working_dir(120, 35, config, project_root)?;
+    harness.open_file(&source)?;
+    harness.wait_until(|_| {
+        std::fs::read_to_string(&log_file)
+            .unwrap_or_default()
+            .contains("INITIALIZED")
+    })?;
+    harness.wait_until(|h| h.editor().active_window().is_lsp_server_ready("rust"))?;
+    for _ in 0..3 {
+        harness.send_key(KeyCode::Right, KeyModifiers::NONE)?;
+    }
+
+    let request = |h: &mut EditorTestHarness, modifiers: KeyModifiers, log_marker: &str| {
+        h.send_key(KeyCode::F(12), modifiers).unwrap();
+        h.wait_until(|_| {
+            std::fs::read_to_string(&log_file)
+                .unwrap_or_default()
+                .contains(log_marker)
+        })
+        .unwrap();
+    };
+    let return_to_editor = |h: &mut EditorTestHarness| {
+        h.api_mut().dispatch(Action::NextSplit);
+        h.editor().split_manager_for_tests().active_split()
+    };
+
+    request(&mut harness, KeyModifiers::SHIFT, "REFERENCES nonempty");
+    harness.wait_until(|h| h.screen_to_string().contains("References to 'target' (2)"))?;
+    let references_dock = harness.editor().split_manager_for_tests().active_split();
+    let editor_leaf = return_to_editor(&mut harness);
+    assert_ne!(editor_leaf, references_dock);
+
+    request(&mut harness, KeyModifiers::SHIFT, "REFERENCES zero");
+    harness.wait_until(|h| h.screen_to_string().contains("References to 'target' (0)"))?;
+    assert_eq!(
+        harness.editor().split_manager_for_tests().active_split(),
+        editor_leaf
+    );
+    request(&mut harness, KeyModifiers::SHIFT, "REFERENCES error");
+    harness.wait_until(|h| {
+        h.screen_to_string()
+            .contains("References unavailable for 'target'")
+    })?;
+    assert_eq!(
+        harness.editor().split_manager_for_tests().active_split(),
+        editor_leaf
+    );
+
+    request(
+        &mut harness,
+        KeyModifiers::CONTROL,
+        "IMPLEMENTATIONS nonempty",
+    );
+    harness.wait_until(|h| {
+        h.screen_to_string()
+            .contains("Implementations of 'target' (1)")
+    })?;
+    assert_eq!(
+        harness.editor().split_manager_for_tests().active_split(),
+        references_dock
+    );
+    let editor_leaf = return_to_editor(&mut harness);
+    request(&mut harness, KeyModifiers::CONTROL, "IMPLEMENTATIONS zero");
+    harness.wait_until(|h| {
+        h.screen_to_string()
+            .contains("Implementations of 'target' (0)")
+    })?;
+    assert_eq!(
+        harness.editor().split_manager_for_tests().active_split(),
+        editor_leaf
+    );
+    request(&mut harness, KeyModifiers::CONTROL, "IMPLEMENTATIONS error");
+    harness.wait_until(|h| {
+        h.screen_to_string()
+            .contains("Implementations unavailable for 'target'")
+    })?;
+    assert_eq!(
+        harness.editor().split_manager_for_tests().active_split(),
+        editor_leaf
+    );
+
+    Ok(())
+}
+
 /// Test find references functionality with a fake LSP server
 ///
 /// This test verifies that the find references feature works correctly:
