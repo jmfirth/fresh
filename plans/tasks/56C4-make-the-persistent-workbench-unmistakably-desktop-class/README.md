@@ -471,8 +471,9 @@ review. Keep this task active until that product judgment lands.
 ### Commits and implementation
 
 - Integrated before: `acce29b50cc504cb36eb337fe87d14586ab91960`
-- Refinement source: `90fd738363f3733c294394c5b51fb62c106bfb47`
+- Refinement source: `90fd738367d4c7ae32e25b5ae2b671c28acd1e57`
 - Refinement proof: `cc828eb87c6750073970a19164a97a763f288496`
+- Proof-provenance correction: `816db542a9a2c710fd1f5eb24fd8d6a470144972`
 - Explorer chrome now composes its existing one-row identity as a quiet titled
   rule joined squarely to the authoritative workbench-facing divider. Its
   unchanged three-cell action group paints balanced ` × ` spacing, with the
@@ -559,9 +560,19 @@ palette, terminal, light theme, and constrained survival witnesses.
 - `cargo test -p fresh-editor --test e2e_tests visual_regression -- --nocapture`
   — 15 passed, 7 publisher tests intentionally ignored. This includes the
   rendered-coordinate Legacy Migration chrome click.
-- `INSTA_UPDATE=always FRESH_56C4_REVIEW_AFTER_COMMIT=90fd738363f3733c294394c5b51fb62c106bfb47 cargo test -p fresh-editor --test e2e_tests persistent_workbench_publish_review_pack -- --ignored --nocapture`
+- `INSTA_UPDATE=always FRESH_56C4_REVIEW_AFTER_COMMIT=90fd738367d4c7ae32e25b5ae2b671c28acd1e57 cargo test -p fresh-editor --test e2e_tests persistent_workbench_publish_review_pack -- --ignored --nocapture`
   — 1 passed and published the exact source-pinned 21-scene pack.
 - `cargo fmt --all -- --check` — pass.
 - `cargo check -p fresh-editor --all-targets` — pass with existing warnings.
 - `cargo clippy -p fresh-editor --all-features --all-targets` — pass with
   existing repository warnings (126 warnings in the broad E2E target).
+
+### Provenance correction
+
+The initially recorded refinement source SHA contained a transcription error
+and did not resolve as a Git object. The normal publisher was rerun with the
+actual source commit `90fd738367d4c7ae32e25b5ae2b671c28acd1e57`.
+All 14 #56C4 manifests now publish that exact `after_commit`; their reports,
+SVGs, and snapshots remained byte-stable. `git cat-file -e` resolves the actual
+source as a commit object, the invalid value is absent from the manifests and
+this task, and `planner check` passes.
