@@ -100,6 +100,23 @@ fn persistent_workbench_review_scenarios() -> Vec<CanonicalDesktopScenario> {
     light_modality.id = "light-modality-120x35-command-palette".into();
     light_modality.theme = DesktopReviewTheme::Light;
     scenarios.push(light_modality);
+
+    // The default theme is the real out-of-box experience. Keep a constrained
+    // two-pane + utility-panel witness matching the remote/mobile live-build
+    // state that exposed the saturated focused-tab slab and clipped fragments.
+    let mut default_constrained = scenarios
+        .iter()
+        .find(|scenario| {
+            scenario.scene == DesktopProofScene::FocusTransfer
+                && scenario.focus_owner == DesktopFocusOwner::Panel
+                && scenario.grid == crate::common::visual_testing::CellGrid::new(80, 24)
+                && scenario.theme == DesktopReviewTheme::Dark
+        })
+        .expect("dark constrained panel scene supplies identical fixture")
+        .clone();
+    default_constrained.id = "high-contrast-focus-transfer-80x24-bottom-panel".into();
+    default_constrained.theme = DesktopReviewTheme::HighContrast;
+    scenarios.push(default_constrained);
     scenarios
 }
 
@@ -701,8 +718,11 @@ fn canonical_desktop_fixture_realizes_the_representative_editor_scene() {
             "canonical three-document scene must render {document}\n{screen}"
         );
     }
-    assert!(
-        find_text_in_workbench(&harness, "commands.rs*").is_some(),
+    let (dirty_tab_x, dirty_tab_y) =
+        find_text_in_workbench(&harness, "commands.rs").expect("commands.rs tab in workbench");
+    assert_eq!(
+        harness.buffer()[(dirty_tab_x + "commands.rs".len() as u16, dirty_tab_y)].symbol(),
+        "●",
         "the production-edited commands.rs tab must retain its own visible dirty marker in the workbench\n{screen}"
     );
     assert!(
@@ -1210,7 +1230,7 @@ fn persistent_workbench_publish_review_pack() {
     let after_commit = std::env::var("FRESH_56C4_REVIEW_AFTER_COMMIT")
         .expect("set FRESH_56C4_REVIEW_AFTER_COMMIT to the source commit");
     let scenarios = persistent_workbench_review_scenarios();
-    assert_eq!(scenarios.len(), 13);
+    assert_eq!(scenarios.len(), 14);
 
     for scenario in &scenarios {
         let mut harness = realize_canonical_desktop_scenario(scenario);

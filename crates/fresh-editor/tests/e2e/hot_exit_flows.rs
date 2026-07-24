@@ -1034,7 +1034,7 @@ fn test_undo_after_hot_exit_recovery_keeps_modified_flag() {
         // Tab bar should show modified indicator
         let tab_bar = harness.screen_row_text(layout::TAB_BAR_ROW as u16);
         assert!(
-            tab_bar.contains('*'),
+            tab_bar.contains('●'),
             "Tab should show modified indicator after editing.\nTab bar: {tab_bar}"
         );
 
@@ -1065,7 +1065,7 @@ fn test_undo_after_hot_exit_recovery_keeps_modified_flag() {
         // Tab bar should show modified indicator after recovery
         let tab_bar = harness.screen_row_text(layout::TAB_BAR_ROW as u16);
         assert!(
-            tab_bar.contains('*'),
+            tab_bar.contains('●'),
             "Tab should show modified indicator after hot exit recovery.\nTab bar: {tab_bar}"
         );
 
@@ -1082,7 +1082,7 @@ fn test_undo_after_hot_exit_recovery_keeps_modified_flag() {
         // The tab bar should STILL show the modified indicator
         let tab_bar = harness.screen_row_text(layout::TAB_BAR_ROW as u16);
         assert!(
-            tab_bar.contains('*'),
+            tab_bar.contains('●'),
             "Tab should still show modified indicator after undo following hot exit recovery.\nTab bar: {tab_bar}"
         );
 

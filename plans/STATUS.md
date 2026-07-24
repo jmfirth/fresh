@@ -98,6 +98,13 @@
   pass: fmt, focused tab/overflow/Explorer tests, 63 geometry/PTY tests, 15
   non-ignored visual tests, Planner validation, and a fresh debug binary build.
   #56C4 remains active for Justin's live-build judgment; #HSF1 remains blocked.
+- Justin's constrained Mosh live build accepts the Explorer-frame improvement
+  but returns the tab system to targeted **REWORK**. It exposes the real default
+  `high-contrast` theme's yellow focused-tab slab, pipe-separated labels,
+  crowded action rails, fragmentary left overflow, and inconsistent document/
+  utility grammar. The next #56C4 pass treats that screenshot state as primary
+  evidence and adds default-theme constrained proof; the accepted sidebar and
+  one-surface palette remain fixed.
 - Session-only harness caveat: this orchestrator still receives a stale
   higher-priority 60-second blocking-wait cap even though Justin removed its
   project source. This is not Fresh policy and must not be copied into

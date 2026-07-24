@@ -2595,7 +2595,7 @@ mod tests {
 
     #[test]
     fn bundled_workbench_themes_keep_document_surfaces_continuous() {
-        for name in [THEME_DARK, THEME_LIGHT] {
+        for name in [THEME_DARK, THEME_LIGHT, THEME_HIGH_CONTRAST] {
             let theme = Theme::load_builtin(name).expect("bundled workbench theme");
             assert_eq!(theme.tab_active_bg, theme.editor_bg, "{name} active tab");
             assert_eq!(theme.after_eof_bg, theme.editor_bg, "{name} post-EOF");

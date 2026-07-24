@@ -787,16 +787,9 @@ fn test_tab_click_works_with_menu_bar_hidden() {
         .to_string();
     println!("Tab row (now at row 0): '{}'", tab_row);
 
-    // Find positions of close buttons
-    let x_positions: Vec<usize> = tab_row.match_indices('×').map(|(i, _)| i).collect();
-    println!("Close button positions: {:?}", x_positions);
-
-    assert_eq!(
-        x_positions.len(),
-        2,
-        "Should have 2 close buttons in tab bar. Tab row: {}",
-        tab_row
-    );
+    let (second_label_x, _) = harness
+        .find_text_on_screen("[No Name] 2")
+        .expect("second tab label");
 
     // Get double click delay to avoid issues
     let double_click_delay =
@@ -805,7 +798,7 @@ fn test_tab_click_works_with_menu_bar_hidden() {
 
     // Click on the second tab's close button (the active tab)
     // This should close the tab, leaving only 1 tab
-    let second_close_x = x_positions[1] as u16;
+    let second_close_x = second_label_x + "[No Name] 2".len() as u16 + 1;
     println!("Clicking close button at column {}, row 0", second_close_x);
 
     harness.mouse_click(second_close_x, 0).unwrap();

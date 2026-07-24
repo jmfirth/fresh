@@ -225,6 +225,11 @@ const SCROLL_INDICATOR_RIGHT: &str = "›";
 /// Column width of either scroll indicator.
 const SCROLL_INDICATOR_WIDTH: usize = 1;
 
+/// One-cell breathing room between sibling tabs. Semantic ranges, rather than
+/// a hidden Unicode sentinel, distinguish this boundary from internal padding
+/// so screen text, pointer columns, and terminal cells remain byte-aligned.
+const TAB_SEPARATOR: &str = " ";
+
 /// Width available for laying out / scrolling the real tabs, given the total
 /// width of all tabs (including inter-tab separators) and the full tab-bar
 /// width.
@@ -294,7 +299,13 @@ pub fn scroll_to_show_tab(
     let offset = current_offset.min(max_offset);
     let (vis_start, vis_end) = visible(offset);
 
-    let result = if tab_start >= vis_start && tab_end <= vis_end {
+    let result = if tab_width > max_width.saturating_sub(2) {
+        // A tab wider than the constrained viewport cannot be made whole. Keep
+        // its semantic beginning visible and let the right overflow affordance
+        // explain the truncation; aligning its tail produced debris such as
+        // `‹…e] 1 ×` in real phone-width split panes.
+        tab_start.min(max_offset)
+    } else if tab_start >= vis_start && tab_end <= vis_end {
         // Already fully on screen — don't move at all.
         offset
     } else if tab_start < vis_start {
@@ -317,7 +328,8 @@ pub fn scroll_to_show_tab(
 }
 
 /// Resolve display names for tab targets, disambiguating duplicates by appending a number.
-/// For example, if there are three unnamed buffers, they become "[No Name]", "[No Name] 2", "[No Name] 3".
+/// For example, if there are three unnamed buffers, they become "[No Name] 1",
+/// "[No Name] 2", and "[No Name] 3".
 /// Similarly, duplicate filenames get numbered: "main.rs", "main.rs 2".
 ///
 /// `group_names` provides the display name for each group tab (`TabTarget::Group`).
@@ -364,7 +376,15 @@ fn resolve_tab_names(
                 }
                 .unwrap_or("[No Name]");
 
-                names.push((*t, name.to_string()));
+                let presented = if is_terminal || is_composite_buffer {
+                    name.strip_prefix('*')
+                        .and_then(|name| name.strip_suffix('*'))
+                        .unwrap_or(name)
+                } else {
+                    name
+                };
+
+                names.push((*t, presented.to_string()));
             }
             TabTarget::Group(leaf_id) => {
                 if let Some(name) = group_names.get(leaf_id) {
@@ -430,7 +450,7 @@ pub fn calculate_tab_widths(
                     ""
                 } else if let Some(state) = buffers.get(id) {
                     if state.buffer.is_modified() {
-                        "*"
+                        "●"
                     } else {
                         ""
                     }
@@ -454,7 +474,8 @@ pub fn calculate_tab_widths(
 
         let preview_indicator = preview_suffix(t, preview_buffer);
 
-        // Same format as render_for_split: " {name}{modified}{preview_indicator}{binary_indicator} " + "× "
+        // Same total width as render_for_split: one leading edge/padding cell,
+        // the label plus one inner space, close glyph, and trailing edge cell.
         let tab_name_text = format!(" {name}{modified}{preview_indicator}{binary_indicator} ");
         let close_text = "× ";
         let tab_width = str_width(&tab_name_text) + str_width(close_text);
@@ -536,7 +557,8 @@ type TabSpanLayout = (
     Vec<TabTarget>,
 );
 
-/// Build the styled `(name, close-button)` spans for every resolvable tab.
+/// Build the styled `(leading edge, name, close, trailing edge)` spans for
+/// every resolvable tab.
 ///
 /// Returns `(spans, ranges, rendered_targets)` where `spans` holds two entries
 /// per tab (name then close button) as `(span, display_width)`, `ranges[i]` is
@@ -574,7 +596,7 @@ fn build_tab_spans(
             TabTarget::Buffer(id) if !composite_buffers.contains_key(id) => buffers
                 .get(id)
                 .filter(|state| state.buffer.is_modified())
-                .map(|_| "*")
+                .map(|_| "●")
                 .unwrap_or(""),
             _ => "",
         };
@@ -605,22 +627,35 @@ fn build_tab_spans(
             theme,
         );
 
-        // Tab content: " {name}{modified}{preview_indicator}{binary_indicator} ".
-        let tab_name_text = format!(" {name}{modified}{preview_indicator}{binary_indicator} ");
+        // Every tab reserves the same two edge cells, so switching tabs never
+        // shifts its neighbors. Only the selected document paints them: a
+        // restrained open-tab silhouette inspired by TTT's vertical ownership
+        // edges, while inactive peers keep those cells as breathing room.
+        let edge_bg = if is_active && is_active_split {
+            theme.tab_active_bg
+        } else {
+            theme.tab_inactive_bg
+        };
+        let edge_style = Style::default().fg(theme.split_separator_fg).bg(edge_bg);
+        let leading_edge = if is_active { "▏" } else { " " };
+        let trailing_edge = if is_active { "▕" } else { " " };
+        let tab_name_text = format!("{name}{modified}{preview_indicator}{binary_indicator} ");
         let tab_name_width = str_width(&tab_name_text);
-        let close_text = "× ";
+        let close_text = "×";
         let close_width = str_width(close_text);
 
         let start_pos: usize = all_tab_spans.iter().map(|(_, w)| w).sum();
-        let close_start_pos = start_pos + tab_name_width;
-        let end_pos = start_pos + tab_name_width + close_width;
+        let close_start_pos = start_pos + 1 + tab_name_width;
+        let end_pos = start_pos + 1 + tab_name_width + close_width + 1;
         tab_ranges.push((start_pos, end_pos, close_start_pos));
 
+        all_tab_spans.push((Span::styled(leading_edge, edge_style), 1));
         all_tab_spans.push((Span::styled(tab_name_text, base_style), tab_name_width));
         all_tab_spans.push((
             Span::styled(close_text.to_string(), close_style),
             close_width,
         ));
+        all_tab_spans.push((Span::styled(trailing_edge, edge_style), 1));
     }
 
     (all_tab_spans, tab_ranges, rendered_targets)
@@ -704,7 +739,7 @@ fn build_visible_line(
             let remaining_width = max_width
                 .saturating_sub(rendered_width)
                 .saturating_sub(right_reserve);
-            let elide_head = skip_chars_count > 0 && span.content.as_ref() != "× ";
+            let elide_head = skip_chars_count > 0 && span.content.as_ref() != "×";
             let (truncated_content, truncated_width) =
                 visible_slice(&span.content, skip_chars_count, remaining_width, elide_head);
             span.content = std::borrow::Cow::Owned(truncated_content);
@@ -713,7 +748,7 @@ fn build_visible_line(
             break;
         }
 
-        let elide_head = skip_chars_count > 0 && span.content.as_ref() != "× ";
+        let elide_head = skip_chars_count > 0 && span.content.as_ref() != "×";
         let (visible_content, visible_width) = visible_slice(
             &span.content,
             skip_chars_count,
@@ -752,53 +787,30 @@ fn build_visible_line(
     (current_spans, right_indicator_x)
 }
 
-/// Snap a logical scroll column to the first complete grapheme boundary at or
-/// after it. Painting already omits a wide grapheme when the requested offset
-/// lands inside that grapheme; normalizing once makes hit targets and overflow
-/// indicators consume that identical effective offset.
-fn normalize_scroll_offset(spans: &[(Span<'static>, usize)], requested: usize) -> usize {
-    use unicode_segmentation::UnicodeSegmentation;
-
-    let mut column = 0usize;
-    for (span, _) in spans {
-        for grapheme in span.content.graphemes(true) {
-            let end = column.saturating_add(str_width(grapheme));
-            if requested <= column {
-                return skip_orphaned_close_prefix(spans, requested);
+/// Snap a logical scroll column to a semantic tab boundary.
+///
+/// Desktop tab strips scroll documents, not arbitrary character columns. A
+/// left edge that lands inside a label exposes fragments and orphaned actions;
+/// advance to the next peer instead. For the final (possibly over-wide) tab,
+/// return its start so the label head remains legible. Paint and hit geometry
+/// consume this one normalized offset.
+fn normalize_scroll_offset(tab_ranges: &[(usize, usize, usize)], requested: usize) -> usize {
+    for (index, (start, _end, _close_start)) in tab_ranges.iter().copied().enumerate() {
+        if requested == start {
+            return start;
+        }
+        let next_start = tab_ranges.get(index + 1).map(|range| range.0);
+        if let Some(next_start) = next_start {
+            if requested > start && requested < next_start {
+                return next_start;
             }
-            if requested < end {
-                return skip_orphaned_close_prefix(spans, end);
-            }
-            column = end;
+        } else if requested > start {
+            // The final tab has no peer to advance to. Align its semantic head
+            // rather than exposing a clipped tail or orphaned close action.
+            return start;
         }
     }
-    skip_orphaned_close_prefix(spans, requested.min(column))
-}
-
-/// A close action is meaningful only with some visible portion of its tab
-/// label. If scrolling lands exactly at an orphaned close span, advance past
-/// it and its separator so the bar starts at the next semantic tab.
-fn skip_orphaned_close_prefix(spans: &[(Span<'static>, usize)], mut offset: usize) -> usize {
-    let mut column = 0usize;
-    let mut skipped_close = false;
-    for (span, width) in spans {
-        let end = column.saturating_add(*width);
-        if span.content.as_ref() == "× " && offset >= column && offset < end {
-            offset = end;
-            skipped_close = true;
-        } else if offset == column
-            && (span.content.as_ref() == "│" || (skipped_close && span.content.as_ref() == " "))
-        {
-            // A boundary belongs between documents, never immediately after
-            // the left overflow affordance. Advance both paint and hit
-            // geometry to the next semantic tab.
-            offset = end;
-        } else if offset <= column {
-            break;
-        }
-        column = end;
-    }
-    offset
+    requested
 }
 
 /// Map each rendered tab's logical column range to its on-screen hit areas
@@ -1038,7 +1050,7 @@ impl TabsRenderer {
         // to account for the separator widths
         let mut final_spans: Vec<(Span<'static>, usize)> = Vec::new();
         let mut separator_offset = 0usize;
-        let spans_per_tab = 2; // name + close button
+        let spans_per_tab = 4; // leading edge + name + close + trailing edge
         for (tab_idx, chunk) in all_tab_spans.chunks(spans_per_tab).enumerate() {
             // Adjust tab_ranges for this tab to account for separators before it
             if separator_offset > 0 {
@@ -1057,9 +1069,9 @@ impl TabsRenderer {
             if tab_idx < rendered_targets.len().saturating_sub(1) {
                 final_spans.push((
                     Span::styled(
-                        "│",
+                        TAB_SEPARATOR,
                         Style::default()
-                            .fg(theme.split_separator_fg)
+                            .fg(theme.tab_separator_bg)
                             .bg(theme.tab_separator_bg),
                     ),
                     1,
@@ -1108,7 +1120,7 @@ impl TabsRenderer {
         // (ensure_active_tab_visible drives it); only clamp to avoid extremes.
         let total_width: usize = final_spans.iter().map(|(_, w)| w).sum();
         let max_offset = total_width.saturating_sub(max_width);
-        let offset = normalize_scroll_offset(&final_spans, tab_scroll_offset.min(total_width));
+        let offset = normalize_scroll_offset(&tab_ranges, tab_scroll_offset.min(total_width));
         tracing::trace!(
             "render_for_split: tab_scroll_offset={}, max_offset={}, offset={}, total={}, max_width={}",
             tab_scroll_offset, max_offset, offset, total_width, max_width
@@ -1321,27 +1333,30 @@ mod tests {
             r#"{"name":"t","editor":{},"ui":{},"search":{},"diagnostic":{},"syntax":{}}"#,
         )
         .unwrap();
-        let name = Span::raw("A界".to_string());
-        let close = Span::raw("× ".to_string());
         let spans = vec![
-            (name, 3),
-            (close, 2),
-            (Span::raw("│".to_string()), 1),
-            (Span::raw("B".to_string()), 1),
-            (Span::raw("× ".to_string()), 2),
+            (Span::raw(" ".to_string()), 1),
+            (Span::raw("A界 ".to_string()), 4),
+            (Span::raw("×".to_string()), 1),
+            (Span::raw(" ".to_string()), 1),
+            (Span::raw(TAB_SEPARATOR.to_string()), 1),
+            (Span::raw(" ".to_string()), 1),
+            (Span::raw("B ".to_string()), 2),
+            (Span::raw("×".to_string()), 1),
+            (Span::raw(" ".to_string()), 1),
         ];
-        for requested in [2, 3, 4, 5] {
-            let offset = normalize_scroll_offset(&spans, requested);
+        for requested in [2, 3, 4, 5, 6, 7] {
+            let ranges = [(0, 7, 5), (8, 13, 11)];
+            let offset = normalize_scroll_offset(&ranges, requested);
             assert_eq!(
-                offset, 6,
-                "wide-glyph, close-span, or boundary cells must snap to the next semantic tab"
+                offset, 8,
+                "any clipped label, close, edge, or boundary must snap to the next semantic tab"
             );
 
             let (visible, _) = build_visible_line(
                 spans.clone(),
-                Rect::new(0, 0, 3, 1),
+                Rect::new(0, 0, 5, 1),
                 offset,
-                3,
+                5,
                 false,
                 false,
                 &theme,
@@ -1350,29 +1365,29 @@ mod tests {
                 .iter()
                 .map(|span| span.content.as_ref())
                 .collect::<String>();
-            assert_eq!(painted, "B× ");
+            assert_eq!(painted, " B × ");
 
             let first = TabTarget::Buffer(BufferId(7));
             let second = TabTarget::Buffer(BufferId(8));
-            let mut layout = TabLayout::new(Rect::new(0, 0, 3, 1));
+            let mut layout = TabLayout::new(Rect::new(0, 0, 5, 1));
             let names = HashMap::from([(first, "A界".to_string()), (second, "B".to_string())]);
             map_tab_hit_areas(
                 &mut layout,
                 &[first, second],
                 &names,
-                &[(0, 5, 3), (6, 9, 7)],
-                Rect::new(0, 0, 3, 1),
+                &[(0, 7, 5), (8, 13, 11)],
+                Rect::new(0, 0, 5, 1),
                 offset,
-                3,
+                5,
                 0,
                 second,
                 true,
                 None,
             );
             assert_eq!(layout.tabs.len(), 1);
-            assert_eq!(layout.tabs[0].tab_area, Rect::new(0, 0, 1, 1));
-            assert_eq!(layout.tabs[0].close_area, Rect::new(1, 0, 2, 1));
-            assert_eq!(layout.hit_test(1, 0), Some(TabHit::CloseButton(second)));
+            assert_eq!(layout.tabs[0].tab_area, Rect::new(0, 0, 3, 1));
+            assert_eq!(layout.tabs[0].close_area, Rect::new(3, 0, 2, 1));
+            assert_eq!(layout.hit_test(3, 0), Some(TabHit::CloseButton(second)));
             assert!(
                 layout.tabs.iter().all(|tab| tab.target != first),
                 "no cell of a clipped close action may publish an invisible hit target"
@@ -1405,6 +1420,14 @@ mod tests {
         let offset = scroll_to_show_tab(&widths, 2, 0, 15);
         // Tab 2 starts at 20, ends at 30; need to scroll to show it
         assert!(offset > 0);
+    }
+
+    #[test]
+    fn overwide_active_tab_aligns_its_semantic_head() {
+        // The active tab cannot fit in six content cells after both overflow
+        // indicators. Align it to its start instead of showing a tail fragment.
+        let widths = vec![10, 1, 20];
+        assert_eq!(scroll_to_show_tab(&widths, 2, 0, 8), 11);
     }
 
     /// Helper: given a scroll offset, compute the visible content range

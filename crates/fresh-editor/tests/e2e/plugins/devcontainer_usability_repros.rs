@@ -608,7 +608,7 @@ fn auto_forward_notify_fires_for_configured_port() {
 
 /// **Bug #5 (L181, Medium, was Untested).** The usability report
 /// observed that triggering `Dev Container: Rebuild` killed any
-/// open `*Terminal N*` tab — destructive because users often
+/// open `Terminal N` tab — destructive because users often
 /// keep long-running shells in those tabs.
 ///
 /// This test pins the *expected* behavior (terminal buffer

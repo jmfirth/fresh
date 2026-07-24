@@ -331,7 +331,7 @@ fn extract_terminal_tab_moves_live_terminal_to_co_tenant() {
     harness.open_file(&project_root.join("keep.txt")).unwrap();
     harness.editor_mut().open_terminal();
     harness.render().unwrap();
-    harness.assert_screen_contains("*Terminal 0*");
+    harness.assert_screen_contains("Terminal 0");
 
     // A live marker so we can prove the *same* shell keeps running after the
     // move (the echoed input line never resolves the arithmetic).
@@ -363,7 +363,7 @@ fn extract_terminal_tab_moves_live_terminal_to_co_tenant() {
     harness.assert_screen_contains("keep.txt");
     let screen = harness.screen_to_string();
     assert!(
-        !screen.contains("*Terminal"),
+        !screen.contains("Terminal"),
         "extracted terminal tab should no longer render in the source window, got screen:\n{screen}"
     );
 }

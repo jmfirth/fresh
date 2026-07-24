@@ -240,6 +240,7 @@ pub fn write_canonical_desktop_project(root: &Path) -> io::Result<()> {
 pub enum DesktopReviewTheme {
     Dark,
     Light,
+    HighContrast,
 }
 
 impl DesktopReviewTheme {
@@ -247,6 +248,7 @@ impl DesktopReviewTheme {
         match self {
             Self::Dark => "dark",
             Self::Light => "light",
+            Self::HighContrast => "high-contrast",
         }
     }
 

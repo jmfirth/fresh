@@ -16,8 +16,8 @@ fn test_save_unnamed_buffer_shows_save_as_prompt() {
     harness.type_text("Hello world").unwrap();
     harness.render().unwrap();
 
-    // Verify buffer shows modified indicator (*) in tab
-    harness.assert_screen_contains("*");
+    // Verify buffer shows modified indicator (●) in tab
+    harness.assert_screen_contains("●");
 
     // Try to save with Ctrl+S
     harness
@@ -420,7 +420,7 @@ fn test_undo_restores_non_dirty_status() {
     // New buffer shouldn't have * in tab (check tab area, row 1)
     let tab_row: String = screen_before.lines().nth(1).unwrap_or("").to_string();
     assert!(
-        !tab_row.contains('*'),
+        !tab_row.contains('●'),
         "New buffer should not show modified indicator"
     );
 
@@ -429,7 +429,7 @@ fn test_undo_restores_non_dirty_status() {
     harness.render().unwrap();
 
     // Buffer should show modified indicator
-    harness.assert_screen_contains("*");
+    harness.assert_screen_contains("●");
 
     // Undo three times to remove all characters
     harness
@@ -443,11 +443,11 @@ fn test_undo_restores_non_dirty_status() {
         .unwrap();
     harness.render().unwrap();
 
-    // Buffer should be back to non-modified state (no * in tab)
+    // Buffer should be back to non-modified state (no ● in tab)
     let screen_after = harness.screen_to_string();
     let tab_row_after: String = screen_after.lines().nth(1).unwrap_or("").to_string();
     assert!(
-        !tab_row_after.contains('*'),
+        !tab_row_after.contains('●'),
         "Buffer should not show modified indicator after undoing all changes"
     );
 }
@@ -468,7 +468,7 @@ fn test_undo_after_save_modified_status() {
     let screen = harness.screen_to_string();
     let tab_row: String = screen.lines().nth(1).unwrap_or("").to_string();
     assert!(
-        !tab_row.contains('*'),
+        !tab_row.contains('●'),
         "Buffer should not be modified after opening"
     );
 
@@ -477,7 +477,7 @@ fn test_undo_after_save_modified_status() {
     harness.render().unwrap();
 
     // Buffer should be modified
-    harness.assert_screen_contains("*");
+    harness.assert_screen_contains("●");
 
     // Save the file
     harness
@@ -490,7 +490,7 @@ fn test_undo_after_save_modified_status() {
     let screen_after_save = harness.screen_to_string();
     let tab_row_after_save: String = screen_after_save.lines().nth(1).unwrap_or("").to_string();
     assert!(
-        !tab_row_after_save.contains('*'),
+        !tab_row_after_save.contains('●'),
         "Buffer should not be modified after save"
     );
 
@@ -499,7 +499,7 @@ fn test_undo_after_save_modified_status() {
     harness.render().unwrap();
 
     // Buffer should be modified again
-    harness.assert_screen_contains("*");
+    harness.assert_screen_contains("●");
 
     // Undo the 'Y'
     harness
@@ -511,7 +511,7 @@ fn test_undo_after_save_modified_status() {
     let screen_after_undo = harness.screen_to_string();
     let tab_row_after_undo: String = screen_after_undo.lines().nth(1).unwrap_or("").to_string();
     assert!(
-        !tab_row_after_undo.contains('*'),
+        !tab_row_after_undo.contains('●'),
         "Buffer should not be modified after undoing to saved state"
     );
 }
@@ -557,9 +557,8 @@ fn test_click_tab_close_button() {
     // Verify the content is visible before closing
     harness.assert_screen_contains("UNIQUE_CONTENT_TO_CLOSE");
 
-    // Find the × character position in the tab bar (row 1)
-    let screen = harness.screen_to_string();
-    let tab_row: String = screen
+    let tab_row = harness
+        .screen_to_string()
         .lines()
         .nth(layout::TAB_BAR_ROW)
         .unwrap_or("")
@@ -569,14 +568,16 @@ fn test_click_tab_close_button() {
     let tabs_before = tab_row.matches('×').count();
     assert_eq!(tabs_before, 2, "Should have 2 tabs before close");
 
-    // Find the position of the second × in the tab bar (active tab's close button)
-    // The active tab is the one we just opened with content
-    let x_positions: Vec<usize> = tab_row.match_indices('×').map(|(i, _)| i).collect();
-    let x_pos = x_positions[1]; // Second tab (the one with content)
+    // Resolve the close cell from the rendered label in terminal columns. Byte
+    // offsets are invalid once the active-tab silhouette contains Unicode.
+    let (label_x, _) = harness
+        .find_text_on_screen("to_close.txt")
+        .expect("active tab label");
+    let x_pos = label_x + "to_close.txt".len() as u16 + 1;
 
     // Click on the × button
     harness
-        .mouse_click(x_pos as u16, layout::TAB_BAR_ROW as u16)
+        .mouse_click(x_pos, layout::TAB_BAR_ROW as u16)
         .unwrap();
     harness.render().unwrap();
 
@@ -611,8 +612,8 @@ fn test_click_tab_close_button_modified_buffer() {
     harness.type_text("Modified content").unwrap();
     harness.render().unwrap();
 
-    // Verify buffer is modified (shows *)
-    harness.assert_screen_contains("*");
+    // Verify buffer is modified (shows ●)
+    harness.assert_screen_contains("●");
 
     // Find the × character position in the tab bar for the active (modified) tab
     let screen = harness.screen_to_string();
@@ -622,25 +623,24 @@ fn test_click_tab_close_button_modified_buffer() {
         .unwrap_or("")
         .to_string();
 
-    // The active tab should have * before × - find the × that has * before it
-    // Tab format: " [No Name]* × "
-    if let Some(star_pos) = tab_row.find('*') {
-        // The × should be after the * (with a space in between)
-        if let Some(x_pos) = tab_row[star_pos..].find('×') {
-            let actual_x_pos = star_pos + x_pos;
+    // The active tab should have ● before ×. Locate it in cell columns rather
+    // than byte offsets because its ownership edges are Unicode glyphs.
+    if let Some((modified_x, _)) = harness.find_text_on_screen("●") {
+        let actual_x_pos = modified_x + 2;
+        if tab_row.contains('×') {
             // Click on the × button
             harness
-                .mouse_click(actual_x_pos as u16, layout::TAB_BAR_ROW as u16)
+                .mouse_click(actual_x_pos, layout::TAB_BAR_ROW as u16)
                 .unwrap();
             harness.render().unwrap();
 
             // Should show confirmation prompt for modified buffer
             harness.assert_screen_contains("modified. (s)ave, (d)iscard, (C)ancel");
         } else {
-            panic!("Could not find × close button after * in tab bar");
+            panic!("Could not find × close button after ● in tab bar");
         }
     } else {
-        panic!("Could not find * modified indicator in tab bar");
+        panic!("Could not find ● modified indicator in tab bar");
     }
 }
 
@@ -666,11 +666,11 @@ fn test_click_tab_close_modified_discard() {
         .unwrap_or("")
         .to_string();
 
-    if let Some(star_pos) = tab_row.find('*') {
-        if let Some(x_pos) = tab_row[star_pos..].find('×') {
-            let actual_x_pos = star_pos + x_pos;
+    if let Some((modified_x, _)) = harness.find_text_on_screen("●") {
+        let actual_x_pos = modified_x + 2;
+        if tab_row.contains('×') {
             harness
-                .mouse_click(actual_x_pos as u16, layout::TAB_BAR_ROW as u16)
+                .mouse_click(actual_x_pos, layout::TAB_BAR_ROW as u16)
                 .unwrap();
             harness.render().unwrap();
 
@@ -689,10 +689,10 @@ fn test_click_tab_close_modified_discard() {
             // Should show discarded message (use shorter match due to status bar truncation)
             harness.assert_screen_contains("Buffer closed");
         } else {
-            panic!("Could not find × close button after * in tab bar");
+            panic!("Could not find × close button after ● in tab bar");
         }
     } else {
-        panic!("Could not find * modified indicator in tab bar");
+        panic!("Could not find ● modified indicator in tab bar");
     }
 }
 
@@ -718,11 +718,11 @@ fn test_click_tab_close_modified_cancel() {
         .unwrap_or("")
         .to_string();
 
-    if let Some(star_pos) = tab_row.find('*') {
-        if let Some(x_pos) = tab_row[star_pos..].find('×') {
-            let actual_x_pos = star_pos + x_pos;
+    if let Some((modified_x, _)) = harness.find_text_on_screen("●") {
+        let actual_x_pos = modified_x + 2;
+        if tab_row.contains('×') {
             harness
-                .mouse_click(actual_x_pos as u16, layout::TAB_BAR_ROW as u16)
+                .mouse_click(actual_x_pos, layout::TAB_BAR_ROW as u16)
                 .unwrap();
             harness.render().unwrap();
 
@@ -743,10 +743,10 @@ fn test_click_tab_close_modified_cancel() {
             // Buffer content should still be there
             harness.assert_screen_contains("Keep this");
         } else {
-            panic!("Could not find × close button after * in tab bar");
+            panic!("Could not find × close button after ● in tab bar");
         }
     } else {
-        panic!("Could not find * modified indicator in tab bar");
+        panic!("Could not find ● modified indicator in tab bar");
     }
 }
 

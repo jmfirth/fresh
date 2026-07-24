@@ -1076,7 +1076,7 @@ fn archive_last_in_place_session_opens_replacement() {
 
     // The launch workspace is archived; because it was the only window, a
     // replacement terminal session was opened in its project — so the
-    // editor still hosts a live session, now a *Terminal*.
+    // editor still hosts a live session, now a Terminal.
     harness
         .wait_until(|h| h.screen_to_string().contains("Terminal"))
         .unwrap_or_else(|_| {

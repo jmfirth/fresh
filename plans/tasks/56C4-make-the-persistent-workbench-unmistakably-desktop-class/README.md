@@ -602,3 +602,35 @@ tests; all 63 `layout_geometry` tests; visual regression with 15 passed and 7
 intentional publisher ignores; `cargo build -p fresh-editor --bin fresh`; and
 `planner check`. The debug candidate is `target/debug/fresh`. Keep #56C4 active
 until Justin gives the live-build product judgment.
+
+## 2026-07-24 constrained live-build tab-system rework
+
+Justin's phone-width Mosh screenshot accepts the Explorer frame improvement but
+returns the persistent tab system to **REWORK**. The screenshot is primary
+acceptance evidence because it shows the real default `high-contrast` theme,
+terminal focus, three sibling editor panes, overflow, split controls, and an
+open utility dock together. Earlier dark/light fixture proof missed the actual
+out-of-box failure.
+
+The visible defects are concrete:
+
+- the focused utility tab becomes a saturated yellow slab under the default
+  theme and dominates both code and terminal content;
+- document tabs still read as labels separated by pipes rather than documents
+  connected to their panes;
+- dirty, close, new-tab, overflow, maximize, and close-split affordances crowd
+  together without a stable grouping rhythm;
+- left clipping can expose debris such as `‹…e] 1 ×` instead of a legible
+  semantic tab/overflow state; and
+- document and utility strips do not yet feel like one tab grammar at the
+  constrained widths used in real remote/mobile sessions.
+
+The next pass must preserve the accepted sidebar, palette restraint, one-row
+budget, and authoritative hit rectangles while rebuilding tabs as one semantic
+component. Add the default high-contrast theme to the visual gate alongside
+dark/light. Active tabs must connect through structure, surface depth, and
+typography rather than saturated fill; inactive peers and action rails must
+recede; utility tabs must use the same grammar at lower visual priority; and
+overflow must prefer whole semantic tabs or a clear affordance over clipped
+fragments. The phone screenshot is not copied into repository assets, but its
+state must be represented by a deterministic constrained fixture.

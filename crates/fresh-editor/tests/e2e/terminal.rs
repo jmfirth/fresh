@@ -122,7 +122,7 @@ fn tab_context_menu_grabs_keyboard_from_active_terminal() {
     // buffer (and terminal mode keeps the keyboard).
     let screen = harness.screen_to_string();
     let term_col = tab_row_col_of_str(&screen, "Terminal").unwrap_or_else(|| {
-        panic!("expected the '*Terminal 0*' tab on the tab row. Screen:\n{screen}")
+        panic!("expected the 'Terminal 0' tab on the tab row. Screen:\n{screen}")
     });
     harness.mouse_right_click(term_col, 1).unwrap();
     harness.assert_screen_contains("Close Others");
@@ -157,7 +157,7 @@ fn tab_context_menu_click_beats_mouse_capturing_terminal() {
     harness.editor_mut().open_terminal();
     assert!(harness.editor().is_terminal_mode());
     harness.render().unwrap();
-    harness.assert_screen_contains("*Terminal 0*");
+    harness.assert_screen_contains("Terminal 0");
 
     // Make the terminal capture the mouse: enter the alternate screen and
     // enable X10/normal mouse reporting (DECSET 1049 + 1000), exactly what a
@@ -182,7 +182,7 @@ fn tab_context_menu_click_beats_mouse_capturing_terminal() {
     // menu opens just below, overlapping the terminal's content rows.
     let screen = harness.screen_to_string();
     let term_col = tab_row_col_of_str(&screen, "Terminal").unwrap_or_else(|| {
-        panic!("expected the '*Terminal 0*' tab on the tab row. Screen:\n{screen}")
+        panic!("expected the 'Terminal 0' tab on the tab row. Screen:\n{screen}")
     });
     harness.mouse_right_click(term_col, 1).unwrap();
     harness.assert_screen_contains("Close Others");
@@ -206,7 +206,7 @@ fn tab_context_menu_click_beats_mouse_capturing_terminal() {
         "clicking a menu item should close the menu, not forward to the terminal. Screen:\n{screen}"
     );
     assert!(
-        !screen.contains("*Terminal 0*"),
+        !screen.contains("Terminal 0"),
         "clicking 'Close' should have closed the terminal tab. Screen:\n{screen}"
     );
 }
@@ -274,7 +274,7 @@ fn test_open_terminal() {
     harness.render().unwrap();
 
     // Should now show terminal tab
-    harness.assert_screen_contains("*Terminal 0*");
+    harness.assert_screen_contains("Terminal 0");
 
     // Status bar should show terminal opened message
     harness.assert_screen_contains("Terminal");
@@ -306,7 +306,7 @@ fn test_open_terminal_to_the_right_via_palette() {
 
     // A terminal pane appeared alongside the still-visible editor content.
     let (term_col, _term_row) = harness
-        .find_text_on_screen("*Terminal 0*")
+        .find_text_on_screen("Terminal 0")
         .expect("terminal tab should be visible after running the command");
     let (editor_col, _editor_row) = harness
         .find_text_on_screen("EDITORPANE")
@@ -342,7 +342,7 @@ fn test_open_terminal_below_via_palette() {
     harness.render().unwrap();
 
     let (_term_col, term_row) = harness
-        .find_text_on_screen("*Terminal 0*")
+        .find_text_on_screen("Terminal 0")
         .expect("terminal tab should be visible after running the command");
     let (_editor_col, editor_row) = harness
         .find_text_on_screen("EDITORPANE")
@@ -366,14 +366,14 @@ fn test_close_terminal() {
     // Open a terminal
     harness.editor_mut().open_terminal();
     harness.render().unwrap();
-    harness.assert_screen_contains("*Terminal 0*");
+    harness.assert_screen_contains("Terminal 0");
 
     // Close the terminal
     harness.editor_mut().close_terminal();
     harness.render().unwrap();
 
     // Terminal tab should be gone
-    harness.assert_screen_not_contains("*Terminal 0*");
+    harness.assert_screen_not_contains("Terminal 0");
 
     // Status should indicate terminal closed
     harness.assert_screen_contains("closed");
@@ -410,16 +410,16 @@ fn test_multiple_terminals() {
     // Open first terminal
     harness.editor_mut().open_terminal();
     harness.render().unwrap();
-    harness.assert_screen_contains("*Terminal 0*");
+    harness.assert_screen_contains("Terminal 0");
 
     // Open second terminal
     harness.editor_mut().open_terminal();
     harness.render().unwrap();
-    harness.assert_screen_contains("*Terminal 1*");
+    harness.assert_screen_contains("Terminal 1");
 
     // Both tabs should be visible
-    harness.assert_screen_contains("*Terminal 0*");
-    harness.assert_screen_contains("*Terminal 1*");
+    harness.assert_screen_contains("Terminal 0");
+    harness.assert_screen_contains("Terminal 1");
 }
 
 /// Test terminal buffer is properly identified
@@ -563,7 +563,7 @@ fn test_terminal_content_rendering() {
 
 /// A terminal tab auto-names from its foreground process, tmux-style: the
 /// command running in the pty (here the shell itself, right after open)
-/// replaces the default `*Terminal 0*` label. Asserted on the rendered tab
+/// replaces the default `Terminal 0` label. Asserted on the rendered tab
 /// bar row, so it observes real output rather than inspecting model state.
 ///
 /// Linux-only: the foreground process group is read via `tcgetpgrp` +
@@ -575,7 +575,7 @@ fn test_terminal_tab_title_follows_foreground_process() {
     let mut harness = harness_or_return!(80, 24);
 
     // Opt into tmux-style auto-naming (the harness disables it by default for
-    // deterministic `*Terminal N*` tabs elsewhere).
+    // deterministic `Terminal N` tabs elsewhere).
     let mut cfg = harness.editor().config().clone();
     cfg.editor.terminal_auto_title = true;
     harness.editor_mut().set_config(cfg);
@@ -616,7 +616,7 @@ fn test_terminal_tab_title_follows_foreground_process() {
         "tab bar {tab_bar:?} should contain foreground command {expected:?}"
     );
     assert!(
-        !tab_bar.contains("*Terminal 0*"),
+        !tab_bar.contains("Terminal 0"),
         "tab bar {tab_bar:?} should no longer show the default label"
     );
 }
@@ -1397,7 +1397,7 @@ fn test_session_restore_terminal_active_buffer() {
         // Now open a terminal - this should make terminal the active buffer
         harness.editor_mut().open_terminal();
         harness.render().unwrap();
-        harness.assert_screen_contains("*Terminal 0*");
+        harness.assert_screen_contains("Terminal 0");
 
         // Verify terminal is active
         let active_buffer_before = harness.editor().active_buffer_id();
@@ -1463,7 +1463,7 @@ fn test_session_restore_terminal_active_buffer() {
 
         // Screen should show terminal as the visually active tab (rendering uses split tree)
         // The asterisks around "Terminal 0" indicate it's the selected tab
-        harness.assert_screen_contains("*Terminal 0*");
+        harness.assert_screen_contains("Terminal 0");
 
         // BUG: The terminal tab is shown as selected (rendering is correct),
         // but active_buffer points to a file buffer (input target is wrong)!
@@ -2206,7 +2206,7 @@ fn test_close_terminal_tab_transfers_focus_to_remaining_tab() {
     // Open a terminal - this should become the active tab
     harness.editor_mut().open_terminal();
     harness.render().unwrap();
-    harness.assert_screen_contains("*Terminal 0*");
+    harness.assert_screen_contains("Terminal 0");
 
     // Verify we're in terminal mode
     assert!(
@@ -2285,7 +2285,7 @@ fn test_terminal_mode_preserved_when_switching_tabs() {
     // Open a terminal - should enter terminal mode automatically
     harness.editor_mut().open_terminal();
     harness.render().unwrap();
-    harness.assert_screen_contains("*Terminal 0*");
+    harness.assert_screen_contains("Terminal 0");
 
     assert!(
         harness.editor().is_terminal_mode(),
@@ -2312,7 +2312,7 @@ fn test_terminal_mode_preserved_when_switching_tabs() {
     harness.render().unwrap();
 
     // Should see terminal tab is active
-    harness.assert_screen_contains("*Terminal 0*");
+    harness.assert_screen_contains("Terminal 0");
 
     // Terminal mode should be automatically restored since we were in terminal mode before
     assert!(
@@ -2389,7 +2389,7 @@ fn test_terminal_mode_preserved_when_switching_tabs() {
         .to_string();
 
     // Find the position of "file1.txt" in the tab bar (clicking on it should switch to it)
-    // Tab format is something like: " file1.txt × | *Terminal 0* × "
+    // Tab format is something like: " file1.txt × | Terminal 0 × "
     let file_tab_pos = tab_row
         .find("file1")
         .expect("Should find file1.txt tab in tab bar");
@@ -2427,7 +2427,7 @@ fn test_terminal_mode_preserved_when_switching_tabs() {
     harness.render().unwrap();
 
     // Should see terminal tab is active again
-    harness.assert_screen_contains("*Terminal 0*");
+    harness.assert_screen_contains("Terminal 0");
 
     // Terminal mode should be restored when clicking back to terminal
     assert!(
@@ -2479,7 +2479,7 @@ fn test_close_terminal_tab_in_terminal_mode_via_mouse() {
     // Open a terminal - this should become the active tab and enter terminal mode
     harness.editor_mut().open_terminal();
     harness.render().unwrap();
-    harness.assert_screen_contains("*Terminal 0*");
+    harness.assert_screen_contains("Terminal 0");
 
     // Verify we're in terminal mode
     assert!(
@@ -2488,25 +2488,16 @@ fn test_close_terminal_tab_in_terminal_mode_via_mouse() {
     );
 
     // Find the × button for the terminal tab in the tab bar
-    let screen = harness.screen_to_string();
-    let tab_row: String = screen
-        .lines()
-        .nth(layout::TAB_BAR_ROW)
-        .unwrap_or("")
-        .to_string();
-
-    // Find the position of the × for Terminal 0 tab (should be after "Terminal 0")
-    // The tab bar shows tabs like: "file1.txt × | *Terminal 0* ×"
-    // We want the second × (the one for the terminal tab)
-    let terminal_x_pos = tab_row
-        .rmatch_indices('×')
-        .next()
-        .map(|(pos, _)| pos)
-        .expect("Could not find × close button for terminal tab");
+    // Resolve the close cell from the rendered label in terminal columns;
+    // byte offsets are invalid once the active tab has Unicode edge glyphs.
+    let (terminal_label_x, _) = harness
+        .find_text_on_screen("Terminal 0")
+        .expect("terminal tab label");
+    let terminal_x_pos = terminal_label_x + "Terminal 0".len() as u16 + 1;
 
     // Click on the × button while still in terminal mode
     harness
-        .mouse_click(terminal_x_pos as u16, layout::TAB_BAR_ROW as u16)
+        .mouse_click(terminal_x_pos, layout::TAB_BAR_ROW as u16)
         .unwrap();
     harness.render().unwrap();
 
@@ -3228,7 +3219,7 @@ fn test_open_file_from_terminal_uses_correct_directory() {
     // Open a terminal - it should start in the project root
     harness.editor_mut().open_terminal();
     harness.render().unwrap();
-    harness.assert_screen_contains("*Terminal 0*");
+    harness.assert_screen_contains("Terminal 0");
 
     // Exit terminal mode (Ctrl+])
     harness

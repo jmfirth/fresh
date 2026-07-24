@@ -310,7 +310,7 @@ fn restored_remote_terminal_reconnects_over_ssh_after_restart() -> anyhow::Resul
             .create_window_at(remote_a.clone(), "ssh-remote-A".to_string());
         h.editor_mut().set_active_window(a);
         h.editor_mut().open_terminal();
-        h.wait_until(|h| h.screen_to_string().contains("*Terminal"))?;
+        h.wait_until(|h| h.screen_to_string().contains("Terminal"))?;
         h.editor_mut()
             .set_session_authority_spec(a, server.spec(&remote_a, "ssh-remote-A"));
 
@@ -358,7 +358,7 @@ fn restored_remote_terminal_reconnects_over_ssh_after_restart() -> anyhow::Resul
         .handle_plugin_command(PluginCommand::SetActiveWindow { id: a_id })?;
 
     // Wait for the connect + promote to land and the terminal to restore.
-    h.wait_until(|h| h.screen_to_string().contains("*Terminal"))?;
+    h.wait_until(|h| h.screen_to_string().contains("Terminal"))?;
 
     // Make sure keystrokes go to the PTY (terminal input mode).
     if !h.editor().is_terminal_mode() {

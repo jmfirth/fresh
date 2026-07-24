@@ -76,7 +76,7 @@ fn toggle_file_explorer_clears_terminal_mode() {
     // Pre-condition: a live terminal is focused, so the window is in
     // terminal mode (keys route to the PTY).
     harness.editor_mut().open_terminal();
-    harness.wait_for_screen_contains("*Terminal 0*").unwrap();
+    harness.wait_for_screen_contains("Terminal 0").unwrap();
     assert!(
         harness.editor().is_terminal_mode(),
         "precondition: window in terminal mode"
@@ -127,7 +127,7 @@ fn click_in_explorer_while_terminal_active_keeps_focus_on_explorer() {
     // without this gate, on heavily-loaded CI the Ctrl+B can race
     // ahead of the terminal's async setup.
     harness.editor_mut().open_terminal();
-    harness.wait_for_screen_contains("*Terminal 0*").unwrap();
+    harness.wait_for_screen_contains("Terminal 0").unwrap();
 
     // Open the file explorer and wait for both target files to
     // render so the click lands against a settled tree.

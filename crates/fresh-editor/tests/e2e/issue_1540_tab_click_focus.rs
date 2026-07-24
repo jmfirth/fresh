@@ -79,17 +79,11 @@ fn clicking_tab_after_explorer_click_moves_focus_to_editor() {
         "precondition: single-click in explorer should leave focus in FileExplorer"
     );
 
-    // Find alpha.txt's tab column and click it. The tab bar row contains
-    // box-drawing glyphs for the explorer border, so byte offsets in the
-    // row string don't equal visual columns — count chars instead.
-    let tab_row_text = harness.screen_row_text(TAB_BAR_ROW);
-    let needle: Vec<char> = "alpha.txt".chars().collect();
-    let tab_chars: Vec<char> = tab_row_text.chars().collect();
-    let tab_col = tab_chars
-        .windows(needle.len())
-        .position(|w| w == needle.as_slice())
-        .unwrap_or_else(|| panic!("alpha.txt missing from tab row: {tab_row_text:?}"))
-        as u16;
+    // Resolve directly from rendered cells; tab and Explorer ownership edges
+    // are Unicode and must never be treated as byte offsets.
+    let (tab_col, _) = harness
+        .find_text_on_screen("alpha.txt")
+        .expect("alpha.txt preview tab");
 
     advance_past_double_click(&mut harness);
     harness.mouse_click(tab_col, TAB_BAR_ROW).unwrap();
