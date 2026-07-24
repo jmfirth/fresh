@@ -89,9 +89,15 @@
   toolbar/header/action spacing still need a focused presentation pass. Preserve
   the accepted palette, restraint, carets, EOF quieting, semantic contrast, and
   authoritative behavior; do not revive the rejected rounded border assembly.
-- Immediate next action: Sol refines those four chrome details with identical
-  before/after and constrained proof, followed by bounded independent review
-  and Justin's next live-build judgment. #56C4 remains active and #HSF1 blocked.
+- Sol's focused chrome refinement is integrated as source `90fd73836`, proof
+  `cc828eb87`, and corrected handoff `11e52024b`. It composes the Explorer as a
+  sparse square titled rule, gives document and utility tabs surface depth with
+  quiet closes and peer separators, and preserves every accepted row/column
+  budget. Independent Sol-medium review passed after directly inspecting all
+  25 changed SVGs and exercising left/right/narrow pointer geometry. Root gates
+  pass: fmt, focused tab/overflow/Explorer tests, 63 geometry/PTY tests, 15
+  non-ignored visual tests, Planner validation, and a fresh debug binary build.
+  #56C4 remains active for Justin's live-build judgment; #HSF1 remains blocked.
 - Session-only harness caveat: this orchestrator still receives a stale
   higher-priority 60-second blocking-wait cap even though Justin removed its
   project source. This is not Fresh policy and must not be copied into

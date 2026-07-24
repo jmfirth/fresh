@@ -35,6 +35,9 @@ source_commit: 2ba6b04fa92e571c1b09e842dfa6247322475492
 proof_commit: 7ea29537c390cfd748705e633a11932513aa606d
 correction_source_commit: ed09688fa7b3844172aeb0068addcf02c230b75c
 review_handoff: 658e232df44f20a9b8285fc61dd77326192d46ee
+chrome_refinement_source_commit: 90fd738367d4c7ae32e25b5ae2b671c28acd1e57
+chrome_refinement_proof_commit: cc828eb87c6750073970a19164a97a763f288496
+chrome_refinement_review_handoff: 11e52024bb9d77297805002cbf9c64a3228c2782
 ---
 Justin's direct comparison of TTT's real desktop behavior with Fresh rejects
 the geometry-first #56C4 implementation. The palette and transient surfaces
@@ -576,3 +579,26 @@ All 14 #56C4 manifests now publish that exact `after_commit`; their reports,
 SVGs, and snapshots remained byte-stable. `git cat-file -e` resolves the actual
 source as a commit object, the invalid value is absent from the manifests and
 this task, and `planner check` passes.
+
+## 2026-07-23 independent refinement review and integration
+
+Independent Sol-medium review returned **PASS** on the UI/source refinement.
+The reviewer directly inspected all 25 changed SVGs plus the supplied TTT and
+Fresh references, and verified that the Explorer title/action/divider rule is
+sparse and square; tab depth, quiet closes, peer boundaries, and overflow remain
+one-row and width-safe; and cached Explorer layout remains the shared authority
+for render and pointer behavior across left, right, narrow, and loading states.
+
+Root review caught the proof-only source-SHA transcription defect before
+integration. Correction `816db542a9a2c710fd1f5eb24fd8d6a470144972`
+regenerated the review pack against exact source
+`90fd738367d4c7ae32e25b5ae2b671c28acd1e57`; all manifest SHAs resolve, and no
+source code, SVG pixels, or snapshots changed in that correction. The corrected
+branch fast-forwarded at `11e52024bb9d77297805002cbf9c64a3228c2782`.
+
+Combined-tree validation passed: `cargo fmt --all -- --check`; focused active
+tab, wide-grapheme overflow, rendered Explorer close, and right-side resize
+tests; all 63 `layout_geometry` tests; visual regression with 15 passed and 7
+intentional publisher ignores; `cargo build -p fresh-editor --bin fresh`; and
+`planner check`. The debug candidate is `target/debug/fresh`. Keep #56C4 active
+until Justin gives the live-build product judgment.
