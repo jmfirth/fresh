@@ -2594,6 +2594,27 @@ mod tests {
     }
 
     #[test]
+    fn bundled_workbench_themes_keep_document_surfaces_continuous() {
+        for name in [THEME_DARK, THEME_LIGHT] {
+            let theme = Theme::load_builtin(name).expect("bundled workbench theme");
+            assert_eq!(theme.tab_active_bg, theme.editor_bg, "{name} active tab");
+            assert_eq!(theme.after_eof_bg, theme.editor_bg, "{name} post-EOF");
+            assert_eq!(
+                theme.terminal_bg, theme.editor_bg,
+                "{name} blank terminal surface"
+            );
+            assert_eq!(
+                theme.tab_inactive_bg, theme.tab_separator_bg,
+                "{name} inactive document depth"
+            );
+            assert_ne!(
+                theme.selection_bg, theme.current_line_bg,
+                "{name} state depth"
+            );
+        }
+    }
+
+    #[test]
     fn test_suggestion_fg_falls_back_and_contrasts() {
         // Regression: the overlay prompt (Live Grep) drew its title/input
         // on `suggestion_bg`/`editor_bg` but borrowed `prompt_fg` for the

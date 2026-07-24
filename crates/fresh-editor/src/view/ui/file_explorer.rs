@@ -134,6 +134,24 @@ impl FileExplorerRenderer {
         }
     }
 
+    /// Desktop chrome uses the region identity, not a popup-style title plus
+    /// shortcut hint. The close action already occupies the trailing rail and
+    /// the menu/keymap remain the discovery surface for its binding.
+    fn desktop_header_title(remote_connection: Option<&str>) -> String {
+        if let Some(host) = remote_connection {
+            let hostname = host
+                .split('@')
+                .next_back()
+                .unwrap_or(host)
+                .split(':')
+                .next()
+                .unwrap_or(host);
+            format!("[{hostname}]")
+        } else {
+            "File Explorer".to_string()
+        }
+    }
+
     /// Title + border styles for the panel chrome: warning colors when the
     /// remote is disconnected, inverted (dark on light) title when focused.
     /// Shared with [`Self::render_placeholder`] for the same no-drift reason as
@@ -160,7 +178,9 @@ impl FileExplorerRenderer {
                     .fg(theme.editor_fg)
                     .bg(theme.editor_bg)
                     .add_modifier(Modifier::BOLD | Modifier::UNDERLINED),
-                Style::default().fg(theme.cursor),
+                // Focus is carried by the underlined identity and selected-row
+                // cursor. The shared ownership edge stays quiet.
+                Style::default().fg(theme.split_separator_fg),
             )
         } else {
             (
@@ -219,7 +239,11 @@ impl FileExplorerRenderer {
             )
             .map(|kb| format!(" ({})", kb))
             .unwrap_or_default();
-        let title = Self::panel_title(remote_connection, &keybinding_suffix);
+        let title = if Self::is_desktop(layout) {
+            Self::desktop_header_title(remote_connection)
+        } else {
+            Self::panel_title(remote_connection, &keybinding_suffix)
+        };
         let (title_style, border_style) =
             Self::panel_chrome_styles(remote_connection, is_focused, theme);
 
@@ -399,6 +423,8 @@ impl FileExplorerRenderer {
         // Show search query in title when search is active
         let title = if search_active {
             format!(" /{} ", view.search_query())
+        } else if Self::is_desktop(layout) {
+            Self::desktop_header_title(remote_connection)
         } else {
             Self::panel_title(remote_connection, &keybinding_suffix)
         };

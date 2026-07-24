@@ -497,7 +497,14 @@ fn tab_styles(
         } else {
             theme.tab_inactive_bg
         };
-        Style::default().fg(fg).bg(bg).add_modifier(Modifier::BOLD)
+        let mut modifier = Modifier::BOLD;
+        if is_active_split {
+            // Join the active document to the focused editor through
+            // typography, not a bright filled block. This one-row cue also
+            // survives palettes and grayscale without spending more cells.
+            modifier |= Modifier::UNDERLINED;
+        }
+        Style::default().fg(fg).bg(bg).add_modifier(modifier)
     } else if is_hovered_name {
         // Non-active tab with name hovered - use hover background
         Style::default()
@@ -1214,6 +1221,20 @@ impl TabsRenderer {
 mod tests {
     use super::*;
     use crate::model::event::BufferId;
+
+    #[test]
+    fn active_tab_uses_typography_to_connect_only_the_focused_document() {
+        let theme = crate::view::theme::Theme::load_builtin(crate::view::theme::THEME_DARK)
+            .expect("dark theme");
+        let (focused, _) = tab_styles(true, true, false, false, false, &theme);
+        let (inactive_split, _) = tab_styles(true, false, false, false, false, &theme);
+
+        assert!(focused.add_modifier.contains(Modifier::BOLD));
+        assert!(focused.add_modifier.contains(Modifier::UNDERLINED));
+        assert!(inactive_split.add_modifier.contains(Modifier::BOLD));
+        assert!(!inactive_split.add_modifier.contains(Modifier::UNDERLINED));
+        assert_eq!(focused.bg, Some(theme.editor_bg));
+    }
 
     #[test]
     fn tabs_render_width_inline_when_fits() {

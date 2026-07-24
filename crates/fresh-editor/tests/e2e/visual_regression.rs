@@ -38,6 +38,47 @@ const UTILITY_POLICY_REVIEW_SOURCE_COMMIT: &str = "f125e9778";
 const TRANSIENT_SURFACES_REVIEW_BEFORE_COMMIT: &str = "c5925d5f992b39a0e89fbc5d84a63c1a7018cbbf";
 const TRANSIENT_SURFACES_REVIEW_SOURCE_COMMIT: &str = "0f539345c3fbf5300a91d17192ca6678cfebd357";
 const TRANSIENT_SURFACES_REVIEW_HANDOFF_COMMIT: &str = "be8ccdcec8ab2c96afedebe3bdb1bc7d84d55b46";
+const PERSISTENT_WORKBENCH_REVIEW_BEFORE_COMMIT: &str = "04af40f49de9ecacada29c839c7f6d59e6d96ed2";
+
+fn persistent_workbench_review_flow(
+    scenario: &CanonicalDesktopScenario,
+    after_commit: &str,
+    flow_suffix: Option<&str>,
+) -> anyhow::Result<VisualFlow> {
+    let mut review_context =
+        scenario.review_context(PERSISTENT_WORKBENCH_REVIEW_BEFORE_COMMIT, after_commit);
+    review_context.scene = format!("#56C4 {}", review_context.scene);
+    review_context.focus_owner = "step-specific workbench region".into();
+    review_context.references.extend([
+        ReviewReference::identifier("ttt.png sha256:16b21721ef5ec8fef3d82b5220e44aa3b2058378214332cf7a93a79f27414e5e"),
+        ReviewReference::identifier("ttt.mp4 sha256:fe09fd0f2315bad5e16cb79034647b2e11337a984b911a9b0d8ef383f1b4ec72 timestamps:03.500,04.500,05.500,07.500,09.500,11.500,14.500,16.500,22.500"),
+        ReviewReference::identifier("fresh-demo2.gif sha256:31ef71464e9748ce446fe8506129dde7d69c025b9a26b159e59a13721dcd402b timestamps:00.500,07.500,08.500,12.500,15.500,21.500,24.500"),
+        ReviewReference::identifier("#56C4:one-quiet-desktop-editor"),
+        ReviewReference::identifier("Desktop Shell:identical canonical before fixture"),
+    ]);
+    review_context.constitution_clauses = vec![
+        "Hierarchy before decoration".into(),
+        "Border budget".into(),
+        "Focus grammar".into(),
+        "Sidebar".into(),
+        "Document tabs and splits".into(),
+        "Bottom panel".into(),
+        "Status and command surfaces".into(),
+        "Canonical proof scenes".into(),
+        "Editor-first survival policy".into(),
+    ];
+
+    let flow_name = flow_suffix.map_or_else(
+        || format!("Persistent Workbench #56C4 {}", scenario.id),
+        |suffix| format!("Persistent Workbench #56C4 {suffix}"),
+    );
+    Ok(VisualFlow::new(
+        &flow_name,
+        "Persistent Workbench #56C4 Review",
+        "Identical canonical fixture and interaction evidence for one quiet desktop editor.",
+    )
+    .with_review_context(review_context)?)
+}
 
 fn transient_surfaces_review_flow(
     scenario: &CanonicalDesktopScenario,
@@ -641,6 +682,16 @@ fn canonical_desktop_fixture_realizes_the_representative_editor_scene() {
         find_text_in_workbench(&harness, "commands.rs*").is_some(),
         "the production-edited commands.rs tab must retain its own visible dirty marker in the workbench\n{screen}"
     );
+    assert!(
+        screen.contains('▸') && screen.contains('▾'),
+        "canonical Explorer must show the matched caret pair\n{screen}"
+    );
+    assert!(
+        !screen
+            .lines()
+            .any(|line| line.trim_start().starts_with('~')),
+        "the default document surface must stay quiet below EOF\n{screen}"
+    );
 }
 
 #[test]
@@ -766,7 +817,7 @@ fn canonical_desktop_fixture_realizes_existing_utility_dock_terminal() {
 
 #[test]
 #[cfg_attr(windows, ignore)] // The deterministic /bin/cat fixture is Unix-only.
-fn canonical_desktop_panel_focus_has_non_color_boundary_and_local_cursor() {
+fn canonical_desktop_panel_focus_has_non_color_header_and_local_cursor() {
     require_legacy_migration_terminal_support();
     let scenarios = canonical_dark_desktop_scenarios();
     let editor_scenario = scenarios
@@ -802,11 +853,48 @@ fn canonical_desktop_panel_focus_has_non_color_boundary_and_local_cursor() {
 
     assert!((editor_boundary.x..editor_boundary.right())
         .all(|x| editor.buffer()[(x, editor_boundary.y)].symbol() == "─"));
+    assert!((panel_boundary.x..panel_boundary.right())
+        .all(|x| panel.buffer()[(x, panel_boundary.y)].symbol() == "─"));
+    assert!((editor_boundary.x..editor_boundary.right()).all(|x| {
+        editor.buffer()[(x, editor_boundary.y)].fg == editor.editor().theme().split_separator_fg
+    }));
+    assert!((panel_boundary.x..panel_boundary.right()).all(|x| {
+        panel.buffer()[(x, panel_boundary.y)].fg == panel.editor().theme().split_separator_fg
+    }));
+
+    let panel_header = panel
+        .editor()
+        .split_tab_geometry_for_tests()
+        .into_iter()
+        .find(|geometry| {
+            geometry.presentation == fresh::view::ui::tabs::TabBarPresentation::BottomPanel
+        })
+        .expect("focused panel publishes its document-style header");
+    let (active_tab, _) = panel_header.tabs.first().expect("panel has a terminal tab");
+    let editor_header = editor
+        .editor()
+        .split_tab_geometry_for_tests()
+        .into_iter()
+        .find(|geometry| {
+            geometry.presentation == fresh::view::ui::tabs::TabBarPresentation::BottomPanel
+        })
+        .expect("editor-focused scene retains the panel header");
+    let (inactive_tab, _) = editor_header
+        .tabs
+        .first()
+        .expect("panel has a terminal tab");
     assert!(
-        (panel_boundary.x..panel_boundary.right())
-            .all(|x| panel.buffer()[(x, panel_boundary.y)].symbol() == "━"),
-        "panel focus must survive color normalization as one heavy shared boundary\n{}",
+        panel.buffer()[(active_tab.x, active_tab.y)]
+            .modifier
+            .contains(ratatui::style::Modifier::UNDERLINED),
+        "panel focus must survive color normalization in its local header\n{}",
         panel.screen_to_string()
+    );
+    assert!(
+        !editor.buffer()[(inactive_tab.x, inactive_tab.y)]
+            .modifier
+            .contains(ratatui::style::Modifier::UNDERLINED),
+        "the inactive panel header must recede while preserving its target"
     );
 
     let panel_cursor_cells = (panel_terminal.y..panel_terminal.bottom())
@@ -826,27 +914,6 @@ fn canonical_desktop_panel_focus_has_non_color_boundary_and_local_cursor() {
         panel.render_observing_cursor().unwrap(),
         None,
         "a software terminal cursor must not be paired with a stale hardware cursor"
-    );
-
-    let status_y = panel
-        .editor()
-        .shell_layout_for_tests()
-        .unwrap()
-        .status_bar
-        .unwrap()
-        .y;
-    let body_without_status = |harness: &EditorTestHarness| {
-        harness
-            .screen_to_string()
-            .lines()
-            .take(status_y as usize)
-            .collect::<Vec<_>>()
-            .join("\n")
-    };
-    assert_ne!(
-        body_without_status(&editor),
-        body_without_status(&panel),
-        "status copy must not be the sole focus witness"
     );
 }
 
@@ -1059,6 +1126,179 @@ fn canonical_desktop_publish_review_pack() {
             .unwrap();
         flow.try_finalize().unwrap();
     }
+}
+
+/// Publish #56C4's identical-fixture canonical matrix plus a direct
+/// keyboard/mouse interaction sequence. Existing `Desktop Shell` artifacts
+/// at the pinned before commit remain the before side of the comparison.
+#[test]
+#[ignore = "writes the #56C4 persistent-workbench review pack"]
+#[cfg_attr(windows, ignore)]
+fn persistent_workbench_publish_review_pack() {
+    require_legacy_migration_terminal_support();
+    let after_commit = std::env::var("FRESH_56C4_REVIEW_AFTER_COMMIT")
+        .expect("set FRESH_56C4_REVIEW_AFTER_COMMIT to the source commit");
+    let scenarios = canonical_dark_desktop_scenarios()
+        .into_iter()
+        .chain(representative_light_desktop_scenarios())
+        .collect::<Vec<_>>();
+    assert_eq!(scenarios.len(), 12);
+
+    for scenario in &scenarios {
+        let mut harness = realize_canonical_desktop_scenario(scenario);
+        let mut flow = persistent_workbench_review_flow(scenario, &after_commit, None).unwrap();
+        harness
+            .capture_visual_step(
+                &mut flow,
+                &format!("{}_focused", scenario.focus_owner.as_str()),
+                &format!(
+                    "#56C4 {} with {} focus at {}x{}",
+                    scenario.scene.as_str(),
+                    scenario.focus_owner.as_str(),
+                    scenario.grid.width,
+                    scenario.grid.height
+                ),
+            )
+            .unwrap();
+        flow.try_finalize().unwrap();
+    }
+
+    let interaction_scenario = scenarios
+        .iter()
+        .find(|scenario| {
+            scenario.scene == DesktopProofScene::IntendedComposition
+                && scenario.theme.as_config_name() == "dark"
+        })
+        .expect("dark intended composition")
+        .clone();
+    let mut flow = persistent_workbench_review_flow(
+        &interaction_scenario,
+        &after_commit,
+        Some("dark-120x35-interactions"),
+    )
+    .unwrap();
+    let mut harness = realize_canonical_desktop_scenario(&interaction_scenario);
+
+    harness.api_mut().dispatch(Action::FocusFileExplorer);
+    harness.render().unwrap();
+    harness
+        .capture_visual_step(
+            &mut flow,
+            "explorer_focused_carets",
+            "Explorer owns input through its underlined identity, row cursor, restrained selection, and matched carets.",
+        )
+        .unwrap();
+
+    harness.api_mut().dispatch(Action::FocusEditor);
+    harness.api_mut().dispatch(Action::SplitVertical);
+    harness.render().unwrap();
+    harness
+        .capture_visual_step(
+            &mut flow,
+            "two_pane_first_focus",
+            "Two sibling document surfaces with the first pane carrying the typographic focus cue.",
+        )
+        .unwrap();
+    harness.api_mut().dispatch(Action::NextSplit);
+    harness.render().unwrap();
+    harness
+        .capture_visual_step(
+            &mut flow,
+            "two_pane_transferred_focus",
+            "Production focus transfer moves the underlined document ownership cue without changing geometry.",
+        )
+        .unwrap();
+
+    harness.api_mut().dispatch(Action::AddCursorBelow);
+    harness.api_mut().dispatch(Action::AddCursorBelow);
+    harness.send_key(KeyCode::End, KeyModifiers::SHIFT).unwrap();
+    harness
+        .capture_visual_step(
+            &mut flow,
+            "multicursor_multiline_selection",
+            "Three cursors and line selections retain code contrast without an accent wall.",
+        )
+        .unwrap();
+
+    harness
+        .apply_event(Event::AddOverlay {
+            namespace: Some(OverlayNamespace::from_string("56c4-diagnostic".into())),
+            range: 0..3,
+            face: OverlayFace::Background {
+                color: (70, 30, 30),
+            },
+            priority: 100,
+            message: Some("semantic diagnostic contrast".into()),
+            extend_to_line_end: true,
+            url: None,
+        })
+        .unwrap();
+    harness.render().unwrap();
+    harness
+        .capture_visual_step(
+            &mut flow,
+            "semantic_diagnostic_contrast",
+            "Semantic diagnostic contrast remains stronger than ordinary focus and chrome.",
+        )
+        .unwrap();
+
+    harness
+        .send_key(KeyCode::Char('f'), KeyModifiers::ALT)
+        .unwrap();
+    harness.assert_screen_contains("New File");
+    harness
+        .capture_visual_step(
+            &mut flow,
+            "menu_over_workbench",
+            "The File menu uses the same restrained surface family over the stable workbench.",
+        )
+        .unwrap();
+
+    let panel_scenario = scenarios
+        .iter()
+        .find(|scenario| {
+            scenario.scene == DesktopProofScene::UtilityHierarchy
+                && scenario.focus_owner == DesktopFocusOwner::Panel
+                && scenario.theme.as_config_name() == "dark"
+        })
+        .expect("dark panel-focused scene");
+    let mut panel = realize_canonical_desktop_scenario(panel_scenario);
+    let terminal = canonical_terminal_content_rect(&panel);
+    let boundary = canonical_utility_boundary(&panel, terminal);
+    panel
+        .mouse_drag(
+            boundary.x,
+            boundary.y,
+            boundary.x,
+            boundary.y.saturating_add(panel_scenario.grid.height),
+        )
+        .unwrap();
+    panel
+        .capture_visual_step(
+            &mut flow,
+            "real_terminal_panel_resized",
+            "Pointer drag resizes the real PTY panel to its minimum while preserving the quiet shared edge.",
+        )
+        .unwrap();
+
+    let collapse = panel
+        .editor()
+        .split_tab_geometry_for_tests()
+        .into_iter()
+        .find(|geometry| {
+            geometry.presentation == fresh::view::ui::tabs::TabBarPresentation::BottomPanel
+        })
+        .and_then(|geometry| geometry.collapse_panel)
+        .expect("resized panel retains its cached collapse action");
+    panel.mouse_click(collapse.x, collapse.y).unwrap();
+    panel
+        .capture_visual_step(
+            &mut flow,
+            "panel_collapsed_by_pointer",
+            "Cached trailing action collapses panel presentation without stranded chrome.",
+        )
+        .unwrap();
+    flow.try_finalize().unwrap();
 }
 
 /// Publish the compact #4659 delta pack. The permanent #ETV8 canonical matrix

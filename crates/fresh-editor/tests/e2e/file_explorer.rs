@@ -820,7 +820,7 @@ fn test_enter_toggles_directory() {
 
     // Should be on testdir now - verify it's collapsed
     assert!(
-        testdir_line_before.contains('>') && testdir_line_before.contains("testdir"),
+        testdir_line_before.contains('▸') && testdir_line_before.contains("testdir"),
         "testdir should initially be collapsed.\nLine: {testdir_line_before:?}\nScreen:\n{screen_before_expand}"
     );
 
@@ -845,8 +845,8 @@ fn test_enter_toggles_directory() {
 
     // Verify testdir is now expanded
     assert!(
-        testdir_line_after.contains('▼') && testdir_line_after.contains("testdir"),
-        "testdir should show expanded indicator (▼).\nLine: {testdir_line_after:?}\nScreen:\n{screen_after_expand}"
+        testdir_line_after.contains('▾') && testdir_line_after.contains("testdir"),
+        "testdir should show expanded indicator (▾).\nLine: {testdir_line_after:?}\nScreen:\n{screen_after_expand}"
     );
 
     // Press Enter again to collapse testdir
@@ -867,9 +867,9 @@ fn test_enter_toggles_directory() {
         .unwrap_or("");
 
     // After collapsing, directory tree structure should return to original state
-    // We check that testdir shows collapsed indicator (>)
+    // We check that testdir shows the default collapsed caret.
     assert!(
-        testdir_line_after_collapse.contains('>') && testdir_line_after_collapse.contains("testdir"),
+        testdir_line_after_collapse.contains('▸') && testdir_line_after_collapse.contains("testdir"),
         "testdir should be collapsed after pressing Enter again.\nLine: {testdir_line_after_collapse:?}\nScreen:\n{screen_after_collapse}"
     );
 
@@ -972,9 +972,9 @@ fn test_project_directory_expanded_on_open() {
 
     let screen = harness.screen_to_string();
 
-    // Root directory should be expanded (show ▼ not >)
+    // Root directory should be expanded with the matched down-caret.
     assert!(
-        screen.contains("▼"),
+        screen.contains("▾"),
         "Root directory should be expanded on initial open"
     );
 
@@ -993,7 +993,7 @@ fn test_project_directory_expanded_on_open() {
                 || l.contains("file2.txt")
                 || l.contains("subdir")
                 || l.contains("project_root"))
-                && (l.contains("▼") || l.contains(">") || l.contains("  "))
+                && (l.contains("▾") || l.contains("▸") || l.contains("  "))
         })
         .count();
 
@@ -1332,15 +1332,15 @@ fn test_auto_select_file_on_focus_switch() {
     println!("Screen after opening nested file:\n{}", screen);
 
     // The file explorer should have auto-expanded to show App.js
-    // Check that src is expanded (▼ not >)
+    // Check that src is expanded with the matched down-caret.
     let lines: Vec<&str> = screen.lines().collect();
     let src_line = lines.iter().find(|l| l.contains("src")).unwrap_or(&"");
 
     println!("src line: '{}'", src_line);
 
     assert!(
-        src_line.contains("▼") || src_line.contains("▼  src"),
-        "src directory should be expanded (▼). Line: {}",
+        src_line.contains("▾") || src_line.contains("▾  src"),
+        "src directory should be expanded (▾). Line: {}",
         src_line
     );
 
@@ -1800,10 +1800,10 @@ fn test_folder_shows_modified_indicator_for_unsaved_file() {
     println!("Initial screen:\n{}", screen_initial);
 
     // The src folder should NOT have a modified indicator initially
-    // Look for the folder line - it should have "> src" or "▼ src" but NOT "●"
+    // Look for the folder line - it should have a caret but NOT "●".
     let src_line_initial = screen_initial
         .lines()
-        .find(|l| l.contains("src") && (l.contains(">") || l.contains("▼")))
+        .find(|l| l.contains("src") && (l.contains("▸") || l.contains("▾")))
         .unwrap_or("");
     println!("Initial src line: '{}'", src_line_initial);
 
@@ -1839,7 +1839,7 @@ fn test_folder_shows_modified_indicator_for_unsaved_file() {
     // The line with "src" should contain "●"
     let src_line_after = screen_after_modify
         .lines()
-        .find(|l| l.contains("src") && (l.contains(">") || l.contains("▼")))
+        .find(|l| l.contains("src") && (l.contains("▸") || l.contains("▾")))
         .unwrap_or("");
     println!("After modify src line: '{}'", src_line_after);
 
@@ -4032,7 +4032,7 @@ fn explorer_tree_contains(harness: &EditorTestHarness, name: &str) -> bool {
 /// Custom tree indicators (issue #1940) — the collapsed/expanded glyphs
 /// rendered next to directories must come from
 /// `file_explorer.tree_indicator_collapsed/expanded` config, falling back
-/// to the historical `>` / `▼` when unset. We verify by rendering the
+/// to the matched `▸` / `▾` defaults when unset. We verify by rendering the
 /// explorer with a directory at the root, then asserting on screen text.
 #[test]
 fn test_file_explorer_custom_tree_indicators() {
@@ -4083,9 +4083,9 @@ fn test_file_explorer_custom_tree_indicators() {
         "expected '+' on the row for the collapsed directory.\n\
          Got line: {subdir_line:?}\nFull screen:\n{screen}"
     );
-    // Default expanded glyph "▼" must not appear when overridden.
+    // Default expanded glyph must not appear when overridden.
     assert!(
-        !subdir_line.contains('▼'),
+        !subdir_line.contains('▾'),
         "default expanded glyph leaked through when collapsed.\nLine: {subdir_line:?}"
     );
 }

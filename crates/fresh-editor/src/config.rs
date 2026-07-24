@@ -1211,8 +1211,8 @@ pub struct EditorConfig {
 
     /// Show tilde (~) markers on lines after the end of the file.
     /// These vim-style markers indicate lines that are not part of the file content.
-    /// Default: true
-    #[serde(default = "default_true")]
+    /// Default: false
+    #[serde(default = "default_false")]
     #[schemars(extend("x-section" = "Display"))]
     pub show_tilde: bool,
 
@@ -1895,7 +1895,9 @@ impl Default for EditorConfig {
             show_prompt_line: false,
             show_vertical_scrollbar: true,
             show_horizontal_scrollbar: false,
-            show_tilde: true,
+            // Keep the default desktop document surface quiet below EOF.
+            // Vim-style markers remain available through `show_tilde`.
+            show_tilde: false,
             nerd_font_icons: false,
             use_terminal_bg: false,
             set_window_title: true,
@@ -2166,11 +2168,11 @@ fn default_explorer_side() -> FileExplorerSide {
 }
 
 fn default_tree_indicator_collapsed() -> String {
-    ">".to_string()
+    "▸".to_string()
 }
 
 fn default_tree_indicator_expanded() -> String {
-    "▼".to_string()
+    "▾".to_string()
 }
 
 /// Public default used by the workspace state deserializer.
@@ -8186,13 +8188,14 @@ mod tests {
     }
 
     #[test]
-    fn test_tree_indicators_defaults_preserve_current_glyphs() {
-        // Defaults must match the historically rendered symbols so the
-        // baseline file-explorer appearance is unchanged when no config
-        // override is set.
+    fn test_tree_indicators_defaults_use_a_matched_width_safe_pair() {
         let cfg = FileExplorerConfig::default();
-        assert_eq!(cfg.tree_indicator_collapsed, ">");
-        assert_eq!(cfg.tree_indicator_expanded, "▼");
+        assert_eq!(cfg.tree_indicator_collapsed, "▸");
+        assert_eq!(cfg.tree_indicator_expanded, "▾");
+        assert_eq!(
+            crate::primitives::display_width::str_width(&cfg.tree_indicator_collapsed),
+            crate::primitives::display_width::str_width(&cfg.tree_indicator_expanded)
+        );
     }
 
     #[test]
@@ -8211,7 +8214,7 @@ mod tests {
             serde_json::from_str(r#"{"tree_indicator_collapsed": "+"}"#).unwrap();
         assert_eq!(cfg.tree_indicator_collapsed, "+");
         // Expanded was not set; should fall back to default.
-        assert_eq!(cfg.tree_indicator_expanded, "▼");
+        assert_eq!(cfg.tree_indicator_expanded, "▾");
     }
 
     // --- Wire format acceptance ---------------------------------------

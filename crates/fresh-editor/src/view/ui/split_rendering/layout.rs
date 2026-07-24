@@ -379,24 +379,18 @@ pub(super) fn render_separator(
     y: u16,
     length: u16,
     theme: &Theme,
-    treatment: SplitBoundaryTreatment,
+    _treatment: SplitBoundaryTreatment,
 ) {
-    let focused_utility = treatment == SplitBoundaryTreatment::FocusedUtilityDock;
     let style = Style::default()
-        .fg(if focused_utility {
-            theme.cursor
-        } else {
-            theme.split_separator_fg
-        })
+        .fg(theme.split_separator_fg)
         .bg(theme.editor_bg);
     match direction {
         SplitDirection::Horizontal => {
             let line_area = Rect::new(x, y, length, 1);
-            // A heavy rule is the dock's durable region-focus cue. It keeps the
-            // same one-row geometry and drag target as the quiet rule while
-            // remaining legible after colors are normalized.
-            let glyph = if focused_utility { "━" } else { "─" };
-            let line_text = glyph.repeat(length as usize);
+            // Panel focus is expressed by its focused document-style header
+            // and local terminal cursor. Keep the shared ownership edge thin
+            // so ordinary focus never turns the workbench border-first.
+            let line_text = "─".repeat(length as usize);
             let paragraph = Paragraph::new(line_text).style(style);
             paragraph.render(line_area, buf);
         }
