@@ -102,20 +102,24 @@ impl FileExplorerLayout {
             content.height,
         );
 
-        let close_button = if outer.width >= 3 && outer.height > 0 {
+        // The header action is a three-cell group (" × ") at the trailing
+        // edge. Keep the actionable rail authoritative, and derive the painted
+        // glyph from its middle cell so the control has balanced breathing
+        // room instead of floating two cells away from the edge.
+        let actions = if outer.width >= 3 && outer.height > 0 {
             Rect::new(
                 outer.x.saturating_add(outer.width.saturating_sub(3)),
                 outer.y,
-                1,
+                3,
                 1,
             )
         } else {
             Rect::new(outer.x, outer.y, 0, 0)
         };
-        let actions = if close_button.width > 0 {
-            Rect::new(close_button.x, close_button.y, 3, 1)
+        let close_button = if actions.width == 3 {
+            Rect::new(actions.x.saturating_add(1), actions.y, 1, 1)
         } else {
-            close_button
+            actions
         };
 
         // Header actions exclusively own the top row. Starting the resize
@@ -240,7 +244,7 @@ mod tests {
         assert_eq!(layout.outer, Rect::new(10, 4, 30, 12));
         assert_eq!(layout.header, Rect::new(10, 4, 30, 1));
         assert_eq!(layout.actions, Rect::new(37, 4, 3, 1));
-        assert_eq!(layout.close_button, Rect::new(37, 4, 1, 1));
+        assert_eq!(layout.close_button, Rect::new(38, 4, 1, 1));
         assert_eq!(layout.content, Rect::new(11, 5, 28, 10));
         assert_eq!(layout.cursor_column, Rect::new(11, 5, 1, 10));
         assert_eq!(layout.content_origin, (12, 5));
@@ -263,7 +267,7 @@ mod tests {
 
         assert_eq!(layout.header, Rect::new(90, 4, 30, 1));
         assert_eq!(layout.actions, Rect::new(117, 4, 3, 1));
-        assert_eq!(layout.close_button, Rect::new(117, 4, 1, 1));
+        assert_eq!(layout.close_button, Rect::new(118, 4, 1, 1));
         assert_eq!(layout.content, Rect::new(91, 5, 28, 10));
         assert_eq!(layout.cursor_column, Rect::new(91, 5, 1, 10));
         assert_eq!(layout.content_origin, (92, 5));
@@ -292,7 +296,7 @@ mod tests {
         let layout = FileExplorerLayout::new(Rect::new(90, 4, 3, 4), FileExplorerSide::Right);
 
         assert_eq!(layout.actions, Rect::new(90, 4, 3, 1));
-        assert_eq!(layout.close_button, Rect::new(90, 4, 1, 1));
+        assert_eq!(layout.close_button, Rect::new(91, 4, 1, 1));
         assert_eq!(layout.resize_boundary, Rect::new(90, 5, 1, 3));
         assert!(point_in_rect(layout.actions, 90, 4));
         assert!(!point_in_rect(layout.resize_boundary, 90, 4));

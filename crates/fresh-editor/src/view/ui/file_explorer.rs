@@ -51,8 +51,9 @@ impl FileExplorerRenderer {
     }
 
     /// Paint the desktop sidebar's single local header and its one shared
-    /// workbench-facing divider. The same `resize_boundary` cached for pointer
-    /// input supplies every divider cell below the header.
+    /// workbench-facing divider. The header is a quiet titled ownership rule,
+    /// not an independently filled toolbar; the same `resize_boundary` cached
+    /// for pointer input supplies every divider cell below it.
     fn render_desktop_chrome(
         frame: &mut Frame,
         layout: crate::view::ui::FileExplorerLayout,
@@ -68,6 +69,14 @@ impl FileExplorerRenderer {
             Block::default().style(Style::default().bg(theme.editor_bg)),
             layout.outer,
         );
+        let header_style = Style::default()
+            .fg(theme.split_separator_fg)
+            .bg(theme.tab_separator_bg);
+        frame.render_widget(
+            Paragraph::new("─".repeat(layout.header.width as usize)).style(header_style),
+            layout.header,
+        );
+
         // The trailing action rail owns its cells exclusively. Prefer the
         // full title, drop the keybinding suffix when it does not fit, then
         // clip on grapheme boundaries as the final narrow-panel fallback.
@@ -75,10 +84,10 @@ impl FileExplorerRenderer {
             layout.side == crate::config::FileExplorerSide::Right,
         ));
         let label_width = layout.actions.x.saturating_sub(label_x);
-        let full = format!(" {title}");
+        let full = format!(" {title} ");
         let title_without_key = title
             .rfind(" (")
-            .map(|cut| format!(" {}", &title[..cut]))
+            .map(|cut| format!(" {} ", &title[..cut]))
             .unwrap_or_else(|| full.clone());
         let chosen = if str_width(&full) <= label_width as usize {
             full
@@ -96,18 +105,39 @@ impl FileExplorerRenderer {
                 fits
             })
             .collect::<String>();
+        let clipped_width = str_width(&clipped).min(label_width as usize) as u16;
         frame.render_widget(
-            Paragraph::new(clipped).style(title_style.bg(theme.editor_bg)),
-            ratatui::layout::Rect::new(label_x, layout.header.y, label_width, 1),
+            Paragraph::new(clipped).style(title_style.bg(theme.tab_separator_bg)),
+            ratatui::layout::Rect::new(label_x, layout.header.y, clipped_width, 1),
         );
 
-        let divider_x = layout.resize_boundary.x;
-        let divider = ratatui::layout::Rect::new(
-            divider_x,
-            layout.outer.y,
-            u16::from(layout.outer.width > 0),
-            layout.outer.height,
-        );
+        // Paint the complete three-cell action group before the glyph-specific
+        // hover pass. Its middle cell is the close target; the outer cells are
+        // deliberate one-cell padding rather than accidental empty toolbar.
+        if layout.actions.width > 0 {
+            frame.render_widget(
+                Paragraph::new(" ".repeat(layout.actions.width as usize))
+                    .style(Style::default().bg(theme.tab_separator_bg)),
+                layout.actions,
+            );
+        }
+
+        // Join the titled rule to the shared workbench-facing divider. This
+        // is the only corner the sidebar needs: no independent outer box.
+        let junction = match layout.side {
+            crate::config::FileExplorerSide::Left => {
+                Some((layout.header.right().saturating_sub(1), "┐"))
+            }
+            crate::config::FileExplorerSide::Right => Some((layout.header.x, "┌")),
+        };
+        if let Some((x, glyph)) = junction.filter(|_| layout.header.width > 0) {
+            frame.render_widget(
+                Paragraph::new(glyph).style(header_style),
+                ratatui::layout::Rect::new(x, layout.header.y, 1, 1),
+            );
+        }
+
+        let divider = layout.resize_boundary;
         let divider_lines = (0..divider.height)
             .map(|_| Line::from(Span::styled("│", border_style)))
             .collect::<Vec<_>>();
@@ -153,7 +183,7 @@ impl FileExplorerRenderer {
     }
 
     /// Title + border styles for the panel chrome: warning colors when the
-    /// remote is disconnected, inverted (dark on light) title when focused.
+    /// remote is disconnected and a typographic identity cue when focused.
     /// Shared with [`Self::render_placeholder`] for the same no-drift reason as
     /// [`Self::panel_title`].
     fn panel_chrome_styles(
@@ -176,9 +206,9 @@ impl FileExplorerRenderer {
             (
                 Style::default()
                     .fg(theme.editor_fg)
-                    .bg(theme.editor_bg)
-                    .add_modifier(Modifier::BOLD | Modifier::UNDERLINED),
-                // Focus is carried by the underlined identity and selected-row
+                    .bg(theme.tab_separator_bg)
+                    .add_modifier(Modifier::BOLD),
+                // Focus is carried by the composed identity and selected-row
                 // cursor. The shared ownership edge stays quiet.
                 Style::default().fg(theme.split_separator_fg),
             )
@@ -203,8 +233,13 @@ impl FileExplorerRenderer {
         } else {
             theme.line_number_fg
         };
+        let close_bg = if close_button_hovered {
+            theme.tab_hover_bg
+        } else {
+            theme.tab_separator_bg
+        };
         let close_button =
-            ratatui::widgets::Paragraph::new("×").style(Style::default().fg(close_fg));
+            ratatui::widgets::Paragraph::new("×").style(Style::default().fg(close_fg).bg(close_bg));
         frame.render_widget(close_button, layout.close_button);
     }
 

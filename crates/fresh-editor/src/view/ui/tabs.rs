@@ -219,9 +219,9 @@ const NEW_TAB_BUTTON_TEXT: &str = " + ";
 pub const NEW_TAB_BUTTON_WIDTH: usize = 3;
 
 /// Glyph drawn at the left edge when earlier tabs are scrolled off.
-const SCROLL_INDICATOR_LEFT: &str = "<";
+const SCROLL_INDICATOR_LEFT: &str = "‹";
 /// Glyph drawn at the right edge when later tabs are scrolled off.
-const SCROLL_INDICATOR_RIGHT: &str = ">";
+const SCROLL_INDICATOR_RIGHT: &str = "›";
 /// Column width of either scroll indicator.
 const SCROLL_INDICATOR_WIDTH: usize = 1;
 
@@ -497,14 +497,10 @@ fn tab_styles(
         } else {
             theme.tab_inactive_bg
         };
-        let mut modifier = Modifier::BOLD;
-        if is_active_split {
-            // Join the active document to the focused editor through
-            // typography, not a bright filled block. This one-row cue also
-            // survives palettes and grayscale without spending more cells.
-            modifier |= Modifier::UNDERLINED;
-        }
-        Style::default().fg(fg).bg(bg).add_modifier(modifier)
+        // The active tab uses the document surface itself, so it reads as the
+        // open front edge of that document rather than underlined text on a
+        // toolbar. Bold remains the non-color focused-document cue.
+        Style::default().fg(fg).bg(bg).add_modifier(Modifier::BOLD)
     } else if is_hovered_name {
         // Non-active tab with name hovered - use hover background
         Style::default()
@@ -519,10 +515,15 @@ fn tab_styles(
         base_style = base_style.add_modifier(Modifier::ITALIC);
     }
 
+    let quiet_close = base_style
+        .remove_modifier(Modifier::BOLD | Modifier::ITALIC | Modifier::UNDERLINED)
+        .fg(theme.line_number_fg);
     let close_style = if is_hovered_close {
-        base_style.fg(theme.tab_close_hover_fg)
+        quiet_close
+            .fg(theme.tab_close_hover_fg)
+            .bg(theme.tab_hover_bg)
     } else {
-        base_style
+        quiet_close
     };
     (base_style, close_style)
 }
@@ -680,7 +681,9 @@ fn build_visible_line(
     if show_left {
         current_spans.push(Span::styled(
             SCROLL_INDICATOR_LEFT,
-            Style::default().bg(theme.tab_separator_bg),
+            Style::default()
+                .fg(theme.tab_inactive_fg)
+                .bg(theme.tab_separator_bg),
         ));
         rendered_width += SCROLL_INDICATOR_WIDTH;
     }
@@ -733,7 +736,9 @@ fn build_visible_line(
     if show_right && rendered_width < max_width {
         current_spans.push(Span::styled(
             SCROLL_INDICATOR_RIGHT,
-            Style::default().bg(theme.tab_separator_bg),
+            Style::default()
+                .fg(theme.tab_inactive_fg)
+                .bg(theme.tab_separator_bg),
         ));
         rendered_width += SCROLL_INDICATOR_WIDTH;
     }
@@ -781,7 +786,12 @@ fn skip_orphaned_close_prefix(spans: &[(Span<'static>, usize)], mut offset: usiz
         if span.content.as_ref() == "× " && offset >= column && offset < end {
             offset = end;
             skipped_close = true;
-        } else if offset == column && skipped_close && span.content.as_ref() == " " {
+        } else if offset == column
+            && (span.content.as_ref() == "│" || (skipped_close && span.content.as_ref() == " "))
+        {
+            // A boundary belongs between documents, never immediately after
+            // the left overflow affordance. Advance both paint and hit
+            // geometry to the next semantic tab.
             offset = end;
         } else if offset <= column {
             break;
@@ -841,27 +851,39 @@ fn map_tab_hit_areas(
                 screen_end
             };
 
-        let tab_width = screen_end.saturating_sub(screen_start);
         let name_width = screen_close_start.saturating_sub(screen_start);
         let close_width = screen_end.saturating_sub(screen_close_start);
 
         // Record this tab's visible cells with its actual keys: the active tab
         // of the active split wears the active palette, every other tab the
-        // inactive one (hover bg / close-hover fg are transient, not recorded).
+        // inactive one. The close action is deliberately quieter than either
+        // label (hover remains transient and is not recorded).
         if let Some(r) = rec.as_deref_mut() {
             let (fg, bg) = if *target == active_target && is_active_split {
                 ("ui.tab_active_fg", "ui.tab_active_bg")
             } else {
                 ("ui.tab_inactive_fg", "ui.tab_inactive_bg")
             };
-            r.run(
-                screen_start,
-                area.y,
-                tab_width,
-                Some(fg),
-                Some(bg),
-                "Tab Bar",
-            );
+            if name_width > 0 {
+                r.run(
+                    screen_start,
+                    area.y,
+                    name_width,
+                    Some(fg),
+                    Some(bg),
+                    "Tab Bar",
+                );
+            }
+            if close_width > 0 {
+                r.run(
+                    screen_close_start,
+                    area.y,
+                    close_width,
+                    Some("editor.line_number_fg"),
+                    Some(bg),
+                    "Tab Bar",
+                );
+            }
         }
 
         layout.tabs.push(TabHitArea {
@@ -1034,7 +1056,12 @@ impl TabsRenderer {
             // Add separator if not the last tab
             if tab_idx < rendered_targets.len().saturating_sub(1) {
                 final_spans.push((
-                    Span::styled(" ", Style::default().bg(theme.tab_separator_bg)),
+                    Span::styled(
+                        "│",
+                        Style::default()
+                            .fg(theme.split_separator_fg)
+                            .bg(theme.tab_separator_bg),
+                    ),
                     1,
                 ));
                 separator_offset += 1;
@@ -1223,17 +1250,22 @@ mod tests {
     use crate::model::event::BufferId;
 
     #[test]
-    fn active_tab_uses_typography_to_connect_only_the_focused_document() {
+    fn active_tab_uses_document_depth_and_subordinates_its_close_action() {
         let theme = crate::view::theme::Theme::load_builtin(crate::view::theme::THEME_DARK)
             .expect("dark theme");
-        let (focused, _) = tab_styles(true, true, false, false, false, &theme);
+        let (focused, focused_close) = tab_styles(true, true, false, false, false, &theme);
         let (inactive_split, _) = tab_styles(true, false, false, false, false, &theme);
+        let (preview, preview_close) = tab_styles(true, true, false, false, true, &theme);
 
         assert!(focused.add_modifier.contains(Modifier::BOLD));
-        assert!(focused.add_modifier.contains(Modifier::UNDERLINED));
+        assert!(!focused.add_modifier.contains(Modifier::UNDERLINED));
         assert!(inactive_split.add_modifier.contains(Modifier::BOLD));
         assert!(!inactive_split.add_modifier.contains(Modifier::UNDERLINED));
         assert_eq!(focused.bg, Some(theme.editor_bg));
+        assert_eq!(focused_close.fg, Some(theme.line_number_fg));
+        assert!(!focused_close.add_modifier.contains(Modifier::BOLD));
+        assert!(preview.add_modifier.contains(Modifier::ITALIC));
+        assert!(!preview_close.add_modifier.contains(Modifier::ITALIC));
     }
 
     #[test]
@@ -1294,15 +1326,15 @@ mod tests {
         let spans = vec![
             (name, 3),
             (close, 2),
-            (Span::raw(" ".to_string()), 1),
+            (Span::raw("│".to_string()), 1),
             (Span::raw("B".to_string()), 1),
             (Span::raw("× ".to_string()), 2),
         ];
-        for requested in [2, 3, 4] {
+        for requested in [2, 3, 4, 5] {
             let offset = normalize_scroll_offset(&spans, requested);
             assert_eq!(
                 offset, 6,
-                "wide-glyph or either close-span cell must snap to the next semantic tab"
+                "wide-glyph, close-span, or boundary cells must snap to the next semantic tab"
             );
 
             let (visible, _) = build_visible_line(

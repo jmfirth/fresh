@@ -3269,10 +3269,9 @@ fn test_file_explorer_border_drag_resizes() {
     );
 }
 
-/// A header action must use its painted glyph coordinate rather than a
-/// separately reconstructed sidebar offset. This is intentionally driven from
-/// the rendered ×, which witnesses paint/input agreement without inspecting
-/// editor state.
+/// The composed desktop header and its action must use the same cached
+/// ownership geometry. This is intentionally driven from the rendered ×,
+/// which witnesses paint/input agreement without inspecting editor state.
 #[test]
 fn test_file_explorer_rendered_close_button_click_closes_panel() {
     let mut harness = EditorTestHarness::with_temp_project(120, 40).unwrap();
@@ -3281,6 +3280,16 @@ fn test_file_explorer_rendered_close_button_click_closes_panel() {
     harness.editor_mut().focus_file_explorer();
     harness.wait_for_file_explorer().unwrap();
     harness.render().unwrap();
+
+    let screen = harness.screen_to_string();
+    let header = screen
+        .lines()
+        .find(|line| line.contains("File Explorer"))
+        .expect("the desktop explorer has a rendered title row");
+    assert!(
+        header.contains("File Explorer ") && header.contains('─') && header.contains("×┐"),
+        "the title, quiet ownership rule, centered action, and square junction share one row: {header}"
+    );
 
     let (close_col, close_row) = harness
         .find_text_on_screen("×")
@@ -3316,6 +3325,17 @@ fn test_file_explorer_right_side_left_border_drag_resizes() {
         .find_text_on_screen("File Explorer")
         .expect("right-side explorer title should be rendered");
     let left_border_before = find_explorer_border_col(&harness);
+    let header = harness
+        .screen_to_string()
+        .lines()
+        .nth(title_row as usize)
+        .expect("right-side explorer header row")
+        .to_string();
+    assert_eq!(
+        header.chars().nth(left_border_before as usize),
+        Some('┌'),
+        "the right sidebar's titled rule must join its workbench-facing divider: {header}"
+    );
     let drag_row = title_row + 8;
     let drag_delta = 10;
     harness

@@ -38,7 +38,7 @@ const UTILITY_POLICY_REVIEW_SOURCE_COMMIT: &str = "f125e9778";
 const TRANSIENT_SURFACES_REVIEW_BEFORE_COMMIT: &str = "c5925d5f992b39a0e89fbc5d84a63c1a7018cbbf";
 const TRANSIENT_SURFACES_REVIEW_SOURCE_COMMIT: &str = "0f539345c3fbf5300a91d17192ca6678cfebd357";
 const TRANSIENT_SURFACES_REVIEW_HANDOFF_COMMIT: &str = "be8ccdcec8ab2c96afedebe3bdb1bc7d84d55b46";
-const PERSISTENT_WORKBENCH_REVIEW_BEFORE_COMMIT: &str = "04af40f49de9ecacada29c839c7f6d59e6d96ed2";
+const PERSISTENT_WORKBENCH_REVIEW_BEFORE_COMMIT: &str = "acce29b50cc504cb36eb337fe87d14586ab91960";
 
 fn persistent_workbench_review_flow(
     scenario: &CanonicalDesktopScenario,
@@ -54,11 +54,15 @@ fn persistent_workbench_review_flow(
         ReviewReference::identifier("ttt.mp4 sha256:fe09fd0f2315bad5e16cb79034647b2e11337a984b911a9b0d8ef383f1b4ec72 timestamps:03.500,04.500,05.500,07.500,09.500,11.500,14.500,16.500,22.500"),
         ReviewReference::identifier("fresh-demo2.gif sha256:31ef71464e9748ce446fe8506129dde7d69c025b9a26b159e59a13721dcd402b timestamps:00.500,07.500,08.500,12.500,15.500,21.500,24.500"),
         ReviewReference::identifier("#56C4:one-quiet-desktop-editor"),
-        ReviewReference::identifier("Desktop Shell:identical canonical before fixture"),
+        ReviewReference::identifier("#56C4:2026-07-23-live-build-refinement"),
+        ReviewReference::identifier(
+            "Persistent Workbench #56C4:identical integrated before fixture",
+        ),
     ]);
     review_context.constitution_clauses = vec![
         "Hierarchy before decoration".into(),
         "Border budget".into(),
+        "Spacing and alignment".into(),
         "Focus grammar".into(),
         "Sidebar".into(),
         "Document tabs and splits".into(),
@@ -75,7 +79,7 @@ fn persistent_workbench_review_flow(
     Ok(VisualFlow::new(
         &flow_name,
         "Persistent Workbench #56C4 Review",
-        "Identical canonical fixture and interaction evidence for one quiet desktop editor.",
+        "Identical integrated-fixture evidence for the targeted persistent-chrome refinement.",
     )
     .with_review_context(review_context)?)
 }
@@ -791,7 +795,7 @@ fn canonical_desktop_fixture_realizes_constrained_pressure_inputs() {
         "low-value palette/clock hints should be dropped before critical state: {status:?}"
     );
     assert!(
-        screen.contains('<'),
+        screen.contains('‹'),
         "the deliberately long seven-document set must pressure the current tab strip enough to expose its overflow affordance\n{screen}"
     );
     assert_split_tab_targets_are_pairwise_disjoint(&harness);
@@ -879,7 +883,7 @@ fn light_desktop_split_control_rail_owns_its_complete_surface() {
 
 #[test]
 #[cfg_attr(windows, ignore)] // The deterministic /bin/cat fixture is Unix-only.
-fn canonical_desktop_panel_focus_has_non_color_header_and_local_cursor() {
+fn canonical_desktop_panel_focus_uses_surface_depth_and_local_cursor() {
     require_legacy_migration_terminal_support();
     let scenarios = canonical_dark_desktop_scenarios();
     let editor_scenario = scenarios
@@ -946,16 +950,20 @@ fn canonical_desktop_panel_focus_has_non_color_header_and_local_cursor() {
         .first()
         .expect("panel has a terminal tab");
     assert!(
-        panel.buffer()[(active_tab.x, active_tab.y)]
+        !panel.buffer()[(active_tab.x, active_tab.y)]
             .modifier
             .contains(ratatui::style::Modifier::UNDERLINED),
-        "panel focus must survive color normalization in its local header\n{}",
+        "panel focus must not reintroduce a decorative underline in its local header\n{}",
         panel.screen_to_string()
     );
-    assert!(
-        !editor.buffer()[(inactive_tab.x, inactive_tab.y)]
-            .modifier
-            .contains(ratatui::style::Modifier::UNDERLINED),
+    assert_eq!(
+        panel.buffer()[(active_tab.x, active_tab.y)].bg,
+        panel.editor().theme().editor_bg,
+        "the focused panel tab must connect to its content through surface depth"
+    );
+    assert_eq!(
+        editor.buffer()[(inactive_tab.x, inactive_tab.y)].bg,
+        editor.editor().theme().tab_inactive_bg,
         "the inactive panel header must recede while preserving its target"
     );
 
@@ -1190,10 +1198,10 @@ fn canonical_desktop_publish_review_pack() {
     }
 }
 
-/// Publish #56C4's identical-fixture canonical matrix, its required light
-/// modality witness, and a direct keyboard/mouse interaction sequence.
-/// Existing `Desktop Shell` artifacts at the pinned before commit remain the
-/// before side of the comparison.
+/// Publish #56C4's identical integrated-fixture canonical matrix, its required
+/// light modality witness, and a direct keyboard/mouse interaction sequence.
+/// The prior #56C4 artifacts at the pinned integrated commit remain the before
+/// side of this targeted live-build refinement.
 #[test]
 #[ignore = "writes the #56C4 persistent-workbench review pack"]
 #[cfg_attr(windows, ignore)]
@@ -1245,7 +1253,7 @@ fn persistent_workbench_publish_review_pack() {
         .capture_visual_step(
             &mut flow,
             "explorer_focused_carets",
-            "Explorer owns input through its underlined identity, row cursor, restrained selection, and matched carets.",
+            "Explorer owns input through its composed title rule, row cursor, restrained selection, and matched carets.",
         )
         .unwrap();
 
@@ -1256,7 +1264,7 @@ fn persistent_workbench_publish_review_pack() {
         .capture_visual_step(
             &mut flow,
             "two_pane_first_focus",
-            "Two sibling document surfaces with the first pane carrying the typographic focus cue.",
+            "Two sibling document surfaces with quiet one-cell tab boundaries and the first pane carrying the raised active tab.",
         )
         .unwrap();
     harness.api_mut().dispatch(Action::NextSplit);
@@ -1265,7 +1273,7 @@ fn persistent_workbench_publish_review_pack() {
         .capture_visual_step(
             &mut flow,
             "two_pane_transferred_focus",
-            "Production focus transfer moves the underlined document ownership cue without changing geometry.",
+            "Production focus transfer moves the raised document ownership cue without changing geometry.",
         )
         .unwrap();
 
