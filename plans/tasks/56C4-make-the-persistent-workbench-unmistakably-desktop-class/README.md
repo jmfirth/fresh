@@ -32,7 +32,8 @@ opened: 2026-07-23
 started: 2026-07-23T17:59:53.730559-04:00
 active_form: Unifying Fresh into one quiet desktop editor
 source_commit: 2ba6b04fa92e571c1b09e842dfa6247322475492
-proof_commit: 4f00b96700972fdcdceab1c17d4563b8aafad1b6
+proof_commit: 7ea29537c390cfd748705e633a11932513aa606d
+correction_source_commit: ed09688fa7b3844172aeb0068addcf02c230b75c
 ---
 Justin's direct comparison of TTT's real desktop behavior with Fresh rejects
 the geometry-first #56C4 implementation. The palette and transient surfaces
@@ -300,14 +301,15 @@ Fresh anti-patterns removed from the supplied GIF comparison:
 
 - Canonical/task SVGs:
   `crates/fresh-editor/docs/visual-regression/screenshots/Persistent_Workbench_#56C4_*.svg`
-  (20 files: 12 canonical scenes and 8 interaction steps).
+  (21 files: 12 canonical scenes, the required extra light modality scene,
+  and 8 interaction steps).
 - Review reports/manifests:
   `crates/fresh-editor/docs/visual-regression/tests/Persistent_Workbench_#56C4_*`.
 - Text snapshots:
   `crates/fresh-editor/tests/common/snapshots/*Persistent Workbench #56C4*`.
 - The four refreshed non-ignored SVGs (`Comprehensive UI A/B` and both
   `Legacy Migration` witnesses) were also rasterized and inspected directly.
-- All 20 task SVGs were rasterized and inspected in a full-resolution contact
+- All 21 task SVGs were rasterized and inspected in a full-resolution contact
   sheet. The intended dark composition, multicursor selection, diagnostic,
   menu, real terminal panel, and representative light scene were additionally
   enlarged. Direct review caught a still-bright focused panel edge; source was
@@ -342,3 +344,67 @@ Fresh anti-patterns removed from the supplied GIF comparison:
   warnings.
 - `cargo clippy -p fresh-editor --all-features --all-targets` — pass with
   existing repository warnings (126 warnings in the broad E2E target).
+
+## 2026-07-23 independent-review correction
+
+The independent Sol-medium review accepted the core dark hierarchy and all
+required TTT/Fresh relationship classifications, then returned REWORK on three
+bounded omissions. They are corrected without changing the accepted palette,
+focus grammar, sparse edges, Explorer carets, EOF policy, semantic contrast,
+or any hit geometry.
+
+### Correction commits
+
+- Correction source: `ed09688fa7b3844172aeb0068addcf02c230b75c`
+- Corrected proof: `7ea29537c390cfd748705e633a11932513aa606d`
+
+### Corrections
+
+1. Updated the stale Explorer default doc comments and regenerated all schemas
+   with the repository-authoritative `./scripts/gen_schema.sh`. Only
+   `crates/fresh-editor/plugins/config-schema.json` changed: both root defaults
+   and property defaults now publish `show_tilde: false`, collapsed `▸`, and
+   expanded `▾`.
+2. Painted the authoritative five-cell document split-control rail with
+   `tab_separator_bg` before overlaying the unchanged maximize/close icon
+   cells. A light rendered-style test proves all five cells own the surface,
+   the maximize target remains `rail.x + 1`, the close target remains
+   `rail.x + 3`, both document rails are exercised, and every target remains
+   pairwise disjoint.
+3. Added and published
+   `Persistent_Workbench_#56C4_light-modality-120x35-command-palette_01_command-palette_focused.svg`.
+   The task-specific witness reuses the identical canonical fixture without
+   broadening the permanent 9-dark/3-light matrix.
+
+### Corrected visual inspection
+
+All 21 #56C4 SVGs were rasterized and directly inspected again in
+`/tmp/fresh-56c4-evidence/correction-contact.png`. The corrected light
+editor-focused panel, light panel-focused panel, and new light command palette
+were enlarged individually. The light document headers now show one continuous
+neutral control rail with no Reset/black holes, while the centered palette uses
+the same restrained light surface hierarchy. The two non-ignored SVGs changed
+by rail painting (`Comprehensive UI B` and `Legacy Migration Terminal Split`)
+were also rasterized and inspected individually.
+
+### Correction validation
+
+- `./scripts/gen_schema.sh` — pass; a second run was byte-for-byte idempotent.
+- Generated config schema SHA-256:
+  `29616eae4e4b7cbc90c801ee969ec3c01b2139d8b69f1e3efa09baf8755c60e2`.
+- `jq -e` assertions over the generated root defaults and property defaults for
+  `show_tilde`, `tree_indicator_collapsed`, and `tree_indicator_expanded` —
+  pass.
+- `cargo test -p fresh-editor --test e2e_tests light_desktop_split_control_rail_owns_its_complete_surface -- --nocapture`
+  — 1 passed.
+- `cargo test -p fresh-editor --test layout_geometry -- --nocapture` — 63
+  passed.
+- `cargo test -p fresh-editor --test e2e_tests visual_regression -- --nocapture`
+  — 15 passed, 7 publisher tests intentionally ignored.
+- `INSTA_UPDATE=always FRESH_56C4_REVIEW_AFTER_COMMIT=ed09688fa7b3844172aeb0068addcf02c230b75c cargo test -p fresh-editor --test e2e_tests persistent_workbench_publish_review_pack -- --ignored --nocapture`
+  — 1 passed and published 13 canonical/task scenes plus the 8-step
+  interaction flow.
+- `cargo fmt --all -- --check` — pass.
+- `cargo check -p fresh-editor --all-targets` — pass with existing warnings.
+- `cargo clippy -p fresh-editor --all-features --all-targets` — pass with the
+  existing 126 broad E2E warnings.
