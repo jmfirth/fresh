@@ -462,3 +462,106 @@ pointer assertions for every width or action-rail change. The hard one-surface,
 border-removal, grayscale, restraint, and behavioral-stability gates still
 apply: this refinement must improve finish without turning the UI border-first
 or fragmenting the accepted surface family.
+
+## 2026-07-23 live-build refinement handoff
+
+The targeted persistent-chrome refinement is ready for root/Justin live-build
+review. Keep this task active until that product judgment lands.
+
+### Commits and implementation
+
+- Integrated before: `acce29b50cc504cb36eb337fe87d14586ab91960`
+- Refinement source: `90fd738363f3733c294394c5b51fb62c106bfb47`
+- Refinement proof: `cc828eb87c6750073970a19164a97a763f288496`
+- Explorer chrome now composes its existing one-row identity as a quiet titled
+  rule joined squarely to the authoritative workbench-facing divider. Its
+  unchanged three-cell action group paints balanced ` × ` spacing, with the
+  glyph rect derived from the group's middle cell and tested through the
+  rendered glyph. Left and right sidebar orientations share the same computed
+  ownership geometry; loading and settled tree states retain identical chrome.
+- Active document and utility tabs connect to their content through surface
+  depth and bold typography instead of an underline. One-cell `│` boundaries
+  separate peer tabs; close actions recede to line-number contrast and gain a
+  local hover surface; overflow uses width-safe `‹`/`›` affordances without an
+  orphaned boundary after the left affordance.
+- The existing menu, document, utility, and action rows retain their accepted
+  heights and rectangle budgets. No permanent row/column, theme role, schema,
+  buffer/tree/split/terminal model, or `web-ui/` change was introduced.
+
+### Reference evidence and visual judgment
+
+The supplied evidence was re-read directly before editing and retained its
+previously recorded hashes:
+
+- `ttt.png` SHA-256
+  `16b21721ef5ec8fef3d82b5220e44aa3b2058378214332cf7a93a79f27414e5e`.
+- `ttt.mp4` SHA-256
+  `fe09fd0f2315bad5e16cb79034647b2e11337a984b911a9b0d8ef383f1b4ec72`;
+  inspected `03.500`, `04.500`, `05.500`, `07.500`, `09.500`, `11.500`,
+  `14.500`, `16.500`, and `22.500` seconds.
+- `fresh-demo2.gif` SHA-256
+  `31ef71464e9748ce446fe8506129dde7d69c025b9a26b159e59a13721dcd402b`;
+  inspected `00.500`, `07.500`, `08.500`, `12.500`, `15.500`, `21.500`, and
+  `24.500` seconds.
+
+All 25 affected SVGs were rasterized and inspected directly under
+`/tmp/fresh-56c4-final.yc4urf/`: the 21 #56C4 scenes plus Comprehensive UI A/B
+and both Legacy Migration witnesses. The 120x35 dark composition keeps code
+dominant while the Explorer rule and raised active document supply finish; the
+two-pane and utility states use the same quiet boundary/tab grammar; menu and
+palette scenes preserve the accepted restrained overlay hierarchy. At 80x24,
+the left overflow affordance no longer strands a separator. At 60x16, the
+sidebar and panel still yield to a single-row document strip. The representative
+light scenes retain the same depth order without black holes or accent slabs.
+
+The one-surface and border-removal gates remain intact: deleting the sparse
+title/divider/between-tab rules still leaves surface depth, typography, local
+cursors, selected rows, and active lines to explain ownership. Grayscale and
+ordinary-state restraint remain intact because no new hue-dependent cue or
+high-contrast inactive slab was added. Behavioral stability remains intact
+across sidebar focus, split focus transfer, panel focus/resize/collapse, menu,
+palette, terminal, light theme, and constrained survival witnesses.
+
+### Published artifacts
+
+- Task SVGs:
+  `crates/fresh-editor/docs/visual-regression/screenshots/Persistent_Workbench_#56C4_*.svg`
+  (21 files).
+- SHA-pinned review reports/manifests:
+  `crates/fresh-editor/docs/visual-regression/tests/Persistent_Workbench_#56C4_*`.
+- Text snapshots:
+  `crates/fresh-editor/tests/common/snapshots/*Persistent Workbench #56C4*`.
+- Shared-chrome witnesses: Comprehensive UI A/B and both Legacy Migration SVGs;
+  the corresponding changed snapshots are included where the flow snapshots
+  text output.
+
+### Exact validation results
+
+- `cargo test -p fresh-editor --lib active_tab_uses_document_depth_and_subordinates_its_close_action -- --nocapture`
+  — 1 passed.
+- `cargo test -p fresh-editor --lib wide_grapheme_scroll_uses_one_normalized_offset_for_paint_and_hits -- --nocapture`
+  — 1 passed.
+- `cargo test -p fresh-editor --lib file_explorer_layout_names_every_painted_left_sidebar_region -- --nocapture`
+  — 1 passed.
+- `cargo test -p fresh-editor --test e2e_tests test_file_explorer_rendered_close_button_click_closes_panel -- --nocapture`
+  — 1 passed.
+- `cargo test -p fresh-editor --test e2e_tests test_file_explorer_right_side_left_border_drag_resizes -- --nocapture`
+  — 1 passed.
+- `cargo test -p fresh-editor --test e2e_tests test_file_explorer_shows_placeholder_during_slow_build -- --nocapture`
+  — 1 passed.
+- `cargo test -p fresh-editor --test e2e_tests canonical_desktop_fixture_realizes_constrained_pressure_inputs -- --nocapture`
+  — 1 passed.
+- `cargo test -p fresh-editor --test e2e_tests canonical_desktop_panel_focus_uses_surface_depth_and_local_cursor -- --nocapture`
+  — 1 passed.
+- `cargo test -p fresh-editor --test layout_geometry -- --nocapture` — 63
+  passed, including bottom-panel action, overflow, modal precedence, resize,
+  collapse, PTY, focus-return, plugin, and survival geometry witnesses.
+- `cargo test -p fresh-editor --test e2e_tests visual_regression -- --nocapture`
+  — 15 passed, 7 publisher tests intentionally ignored. This includes the
+  rendered-coordinate Legacy Migration chrome click.
+- `INSTA_UPDATE=always FRESH_56C4_REVIEW_AFTER_COMMIT=90fd738363f3733c294394c5b51fb62c106bfb47 cargo test -p fresh-editor --test e2e_tests persistent_workbench_publish_review_pack -- --ignored --nocapture`
+  — 1 passed and published the exact source-pinned 21-scene pack.
+- `cargo fmt --all -- --check` — pass.
+- `cargo check -p fresh-editor --all-targets` — pass with existing warnings.
+- `cargo clippy -p fresh-editor --all-features --all-targets` — pass with
+  existing repository warnings (126 warnings in the broad E2E target).
