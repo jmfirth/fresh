@@ -74,7 +74,7 @@
         "show_prompt_line": false,
         "show_vertical_scrollbar": true,
         "show_horizontal_scrollbar": false,
-        "show_tilde": true,
+        "show_tilde": false,
         "nerd_font_icons": false,
         "use_terminal_bg": false,
         "set_window_title": true,
@@ -151,8 +151,8 @@
         "auto_open_on_last_buffer_close": true,
         "follow_active_buffer": false,
         "compact_directories": true,
-        "tree_indicator_collapsed": ">",
-        "tree_indicator_expanded": "▼"
+        "tree_indicator_collapsed": "▸",
+        "tree_indicator_expanded": "▾"
       }
     },
     "file_browser": {
@@ -553,9 +553,9 @@
           "x-section": "Display"
         },
         "show_tilde": {
-          "description": "Show tilde (~) markers on lines after the end of the file.\nThese vim-style markers indicate lines that are not part of the file content.\nDefault: true",
+          "description": "Show tilde (~) markers on lines after the end of the file.\nThese vim-style markers indicate lines that are not part of the file content.\nDefault: false",
           "type": "boolean",
-          "default": true,
+          "default": false,
           "x-section": "Display"
         },
         "nerd_font_icons": {
@@ -1183,14 +1183,14 @@
           "default": true
         },
         "tree_indicator_collapsed": {
-          "description": "Symbol shown next to a collapsed (closed) directory in the file\nexplorer tree. A short string (single character recommended).\nA trailing space is added automatically during rendering; the\nrenderer pads narrower indicators so collapsed/expanded rows align.\nDefault: \">\"",
+          "description": "Symbol shown next to a collapsed (closed) directory in the file\nexplorer tree. A short string (single character recommended).\nA trailing space is added automatically during rendering; the\nrenderer pads narrower indicators so collapsed/expanded rows align.\nDefault: \"▸\"",
           "type": "string",
-          "default": ">"
+          "default": "▸"
         },
         "tree_indicator_expanded": {
-          "description": "Symbol shown next to an expanded (open) directory in the file\nexplorer tree. A short string (single character recommended).\nA trailing space is added automatically during rendering; the\nrenderer pads narrower indicators so collapsed/expanded rows align.\nDefault: \"▼\"",
+          "description": "Symbol shown next to an expanded (open) directory in the file\nexplorer tree. A short string (single character recommended).\nA trailing space is added automatically during rendering; the\nrenderer pads narrower indicators so collapsed/expanded rows align.\nDefault: \"▾\"",
           "type": "string",
-          "default": "▼"
+          "default": "▾"
         }
       }
     },

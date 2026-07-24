@@ -859,6 +859,33 @@ fn render_split_tab_bar(
         // `TabsRenderer` laid out only the tab portion; the published bar
         // owns the full single header row including the fixed action rail.
         tab_layout.bar_area = layout.tabs_rect;
+    } else if trailing_width > 0 {
+        // Tabs deliberately exclude the complete split-control rail so their
+        // hit areas cannot overlap maximize/close. Paint that same reserved
+        // rectangle as one surface before overlaying the icon cells; otherwise
+        // the interstitial cells retain Color::Reset and become black holes in
+        // light themes. This changes paint only—the authoritative icon hit
+        // rectangles below remain exactly where they were.
+        let rail = Rect::new(
+            tabs_rect.right(),
+            layout.tabs_rect.y,
+            trailing_width,
+            layout.tabs_rect.height,
+        );
+        if draw_tab_bar {
+            Paragraph::new(" ".repeat(rail.width as usize))
+                .style(Style::default().bg(theme.tab_separator_bg))
+                .render(rail, buf);
+        }
+        let mut rec = crate::app::types::CellThemeRecorder::new(&mut tab_runs);
+        rec.run(
+            rail.x,
+            rail.y,
+            rail.width,
+            None,
+            Some("ui.tab_separator_bg"),
+            "Split Controls",
+        );
     }
     crate::app::types::apply_theme_runs(cell_theme_map, screen_width, &tab_runs);
 

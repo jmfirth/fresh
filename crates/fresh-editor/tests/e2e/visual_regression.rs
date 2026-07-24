@@ -7,7 +7,7 @@ use crate::common::tracing::init_tracing_from_env;
 use crate::common::visual_testing::{
     canonical_dark_desktop_scenarios, representative_light_desktop_scenarios,
     write_canonical_desktop_project, CanonicalDesktopScenario, DesktopFocusOwner,
-    DesktopProofScene, ReviewReference, VisualFlow,
+    DesktopProofScene, DesktopReviewTheme, ReviewReference, VisualFlow,
 };
 use crossterm::event::{KeyCode, KeyModifiers};
 use fresh::config::{Config, ExplorerWidth, StatusBarElement, TerminalShellConfig};
@@ -78,6 +78,25 @@ fn persistent_workbench_review_flow(
         "Identical canonical fixture and interaction evidence for one quiet desktop editor.",
     )
     .with_review_context(review_context)?)
+}
+
+fn persistent_workbench_review_scenarios() -> Vec<CanonicalDesktopScenario> {
+    let mut scenarios = canonical_dark_desktop_scenarios()
+        .into_iter()
+        .chain(representative_light_desktop_scenarios())
+        .collect::<Vec<_>>();
+    let mut light_modality = scenarios
+        .iter()
+        .find(|scenario| {
+            scenario.scene == DesktopProofScene::Modality
+                && scenario.theme == DesktopReviewTheme::Dark
+        })
+        .expect("dark modality supplies the identical canonical fixture")
+        .clone();
+    light_modality.id = "light-modality-120x35-command-palette".into();
+    light_modality.theme = DesktopReviewTheme::Light;
+    scenarios.push(light_modality);
+    scenarios
 }
 
 fn transient_surfaces_review_flow(
@@ -817,6 +836,49 @@ fn canonical_desktop_fixture_realizes_existing_utility_dock_terminal() {
 
 #[test]
 #[cfg_attr(windows, ignore)] // The deterministic /bin/cat fixture is Unix-only.
+fn light_desktop_split_control_rail_owns_its_complete_surface() {
+    require_legacy_migration_terminal_support();
+    let scenario = representative_light_desktop_scenarios()
+        .into_iter()
+        .find(|scene| {
+            scene.scene == DesktopProofScene::UtilityHierarchy
+                && scene.focus_owner == DesktopFocusOwner::Editor
+        })
+        .expect("representative light side-by-side scene");
+    let harness = realize_canonical_desktop_scenario(&scenario);
+    let expected_bg = harness.editor().theme().tab_separator_bg;
+    let mut document_rails = 0;
+
+    for geometry in harness.editor().split_tab_geometry_for_tests() {
+        if geometry.presentation != fresh::view::ui::tabs::TabBarPresentation::Document {
+            continue;
+        }
+        let (Some(maximize), Some(close)) = (geometry.maximize_split, geometry.close_split) else {
+            continue;
+        };
+        document_rails += 1;
+        let rail = Rect::new(geometry.bar.right(), geometry.bar.y, 5, 1);
+        assert_eq!(maximize, Rect::new(rail.x + 1, rail.y, 1, 1));
+        assert_eq!(close, Rect::new(rail.x + 3, rail.y, 1, 1));
+        for x in rail.x..rail.right() {
+            assert_eq!(
+                harness.get_cell_style(x, rail.y).and_then(|style| style.bg),
+                Some(expected_bg),
+                "every reserved control-rail cell must own the light tab surface at ({x}, {})",
+                rail.y
+            );
+        }
+    }
+
+    assert_eq!(
+        document_rails, 2,
+        "the side-by-side fixture must exercise both document control rails"
+    );
+    assert_split_tab_targets_are_pairwise_disjoint(&harness);
+}
+
+#[test]
+#[cfg_attr(windows, ignore)] // The deterministic /bin/cat fixture is Unix-only.
 fn canonical_desktop_panel_focus_has_non_color_header_and_local_cursor() {
     require_legacy_migration_terminal_support();
     let scenarios = canonical_dark_desktop_scenarios();
@@ -1128,9 +1190,10 @@ fn canonical_desktop_publish_review_pack() {
     }
 }
 
-/// Publish #56C4's identical-fixture canonical matrix plus a direct
-/// keyboard/mouse interaction sequence. Existing `Desktop Shell` artifacts
-/// at the pinned before commit remain the before side of the comparison.
+/// Publish #56C4's identical-fixture canonical matrix, its required light
+/// modality witness, and a direct keyboard/mouse interaction sequence.
+/// Existing `Desktop Shell` artifacts at the pinned before commit remain the
+/// before side of the comparison.
 #[test]
 #[ignore = "writes the #56C4 persistent-workbench review pack"]
 #[cfg_attr(windows, ignore)]
@@ -1138,11 +1201,8 @@ fn persistent_workbench_publish_review_pack() {
     require_legacy_migration_terminal_support();
     let after_commit = std::env::var("FRESH_56C4_REVIEW_AFTER_COMMIT")
         .expect("set FRESH_56C4_REVIEW_AFTER_COMMIT to the source commit");
-    let scenarios = canonical_dark_desktop_scenarios()
-        .into_iter()
-        .chain(representative_light_desktop_scenarios())
-        .collect::<Vec<_>>();
-    assert_eq!(scenarios.len(), 12);
+    let scenarios = persistent_workbench_review_scenarios();
+    assert_eq!(scenarios.len(), 13);
 
     for scenario in &scenarios {
         let mut harness = realize_canonical_desktop_scenario(scenario);

@@ -1996,7 +1996,7 @@ pub struct FileExplorerConfig {
     /// explorer tree. A short string (single character recommended).
     /// A trailing space is added automatically during rendering; the
     /// renderer pads narrower indicators so collapsed/expanded rows align.
-    /// Default: ">"
+    /// Default: "▸"
     #[serde(default = "default_tree_indicator_collapsed")]
     pub tree_indicator_collapsed: String,
 
@@ -2004,7 +2004,7 @@ pub struct FileExplorerConfig {
     /// explorer tree. A short string (single character recommended).
     /// A trailing space is added automatically during rendering; the
     /// renderer pads narrower indicators so collapsed/expanded rows align.
-    /// Default: "▼"
+    /// Default: "▾"
     #[serde(default = "default_tree_indicator_expanded")]
     pub tree_indicator_expanded: String,
 }
