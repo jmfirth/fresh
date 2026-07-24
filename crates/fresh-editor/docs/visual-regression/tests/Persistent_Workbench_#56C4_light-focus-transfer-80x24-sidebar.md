@@ -2,7 +2,7 @@
 
 **Category**: Persistent Workbench #56C4 Review
 
-*Identical canonical fixture and interaction evidence for one quiet desktop editor.*
+*Identical integrated-fixture evidence for the targeted persistent-chrome refinement.*
 
 ---
 

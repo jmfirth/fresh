@@ -115,9 +115,10 @@
   <text x="82" y="32" fill="#85888e" class="terminal" style="">d</text>
   <rect x="90" y="18" width="9" height="18" fill="#18191b"/>
   <rect x="99" y="18" width="9" height="18" fill="#18191b"/>
-  <text x="100" y="32" fill="#85888e" class="terminal" style="">×</text>
+  <text x="100" y="32" fill="#696c72" class="terminal" style="">×</text>
   <rect x="108" y="18" width="9" height="18" fill="#18191b"/>
   <rect x="117" y="18" width="9" height="18" fill="#18191b"/>
+  <text x="118" y="32" fill="#393c42" class="terminal" style="">│</text>
   <rect x="126" y="18" width="9" height="18" fill="#18191b"/>
   <rect x="135" y="18" width="9" height="18" fill="#18191b"/>
   <text x="136" y="32" fill="#85888e" class="terminal" style="">c</text>
@@ -145,37 +146,38 @@
   <text x="235" y="32" fill="#85888e" class="terminal" style="">*</text>
   <rect x="243" y="18" width="9" height="18" fill="#18191b"/>
   <rect x="252" y="18" width="9" height="18" fill="#18191b"/>
-  <text x="253" y="32" fill="#85888e" class="terminal" style="">×</text>
+  <text x="253" y="32" fill="#696c72" class="terminal" style="">×</text>
   <rect x="261" y="18" width="9" height="18" fill="#18191b"/>
   <rect x="270" y="18" width="9" height="18" fill="#18191b"/>
+  <text x="271" y="32" fill="#393c42" class="terminal" style="">│</text>
   <rect x="279" y="18" width="9" height="18" fill="#1c1d1f"/>
   <rect x="288" y="18" width="9" height="18" fill="#1c1d1f"/>
-  <text x="289" y="32" fill="#ebecee" class="terminal" style="font-weight:bold;text-decoration:underline;">w</text>
+  <text x="289" y="32" fill="#ebecee" class="terminal" style="font-weight:bold;">w</text>
   <rect x="297" y="18" width="9" height="18" fill="#1c1d1f"/>
-  <text x="298" y="32" fill="#ebecee" class="terminal" style="font-weight:bold;text-decoration:underline;">o</text>
+  <text x="298" y="32" fill="#ebecee" class="terminal" style="font-weight:bold;">o</text>
   <rect x="306" y="18" width="9" height="18" fill="#1c1d1f"/>
-  <text x="307" y="32" fill="#ebecee" class="terminal" style="font-weight:bold;text-decoration:underline;">r</text>
+  <text x="307" y="32" fill="#ebecee" class="terminal" style="font-weight:bold;">r</text>
   <rect x="315" y="18" width="9" height="18" fill="#1c1d1f"/>
-  <text x="316" y="32" fill="#ebecee" class="terminal" style="font-weight:bold;text-decoration:underline;">k</text>
+  <text x="316" y="32" fill="#ebecee" class="terminal" style="font-weight:bold;">k</text>
   <rect x="324" y="18" width="9" height="18" fill="#1c1d1f"/>
-  <text x="325" y="32" fill="#ebecee" class="terminal" style="font-weight:bold;text-decoration:underline;">b</text>
+  <text x="325" y="32" fill="#ebecee" class="terminal" style="font-weight:bold;">b</text>
   <rect x="333" y="18" width="9" height="18" fill="#1c1d1f"/>
-  <text x="334" y="32" fill="#ebecee" class="terminal" style="font-weight:bold;text-decoration:underline;">e</text>
+  <text x="334" y="32" fill="#ebecee" class="terminal" style="font-weight:bold;">e</text>
   <rect x="342" y="18" width="9" height="18" fill="#1c1d1f"/>
-  <text x="343" y="32" fill="#ebecee" class="terminal" style="font-weight:bold;text-decoration:underline;">n</text>
+  <text x="343" y="32" fill="#ebecee" class="terminal" style="font-weight:bold;">n</text>
   <rect x="351" y="18" width="9" height="18" fill="#1c1d1f"/>
-  <text x="352" y="32" fill="#ebecee" class="terminal" style="font-weight:bold;text-decoration:underline;">c</text>
+  <text x="352" y="32" fill="#ebecee" class="terminal" style="font-weight:bold;">c</text>
   <rect x="360" y="18" width="9" height="18" fill="#1c1d1f"/>
-  <text x="361" y="32" fill="#ebecee" class="terminal" style="font-weight:bold;text-decoration:underline;">h</text>
+  <text x="361" y="32" fill="#ebecee" class="terminal" style="font-weight:bold;">h</text>
   <rect x="369" y="18" width="9" height="18" fill="#1c1d1f"/>
-  <text x="370" y="32" fill="#ebecee" class="terminal" style="font-weight:bold;text-decoration:underline;">.</text>
+  <text x="370" y="32" fill="#ebecee" class="terminal" style="font-weight:bold;">.</text>
   <rect x="378" y="18" width="9" height="18" fill="#1c1d1f"/>
-  <text x="379" y="32" fill="#ebecee" class="terminal" style="font-weight:bold;text-decoration:underline;">r</text>
+  <text x="379" y="32" fill="#ebecee" class="terminal" style="font-weight:bold;">r</text>
   <rect x="387" y="18" width="9" height="18" fill="#1c1d1f"/>
-  <text x="388" y="32" fill="#ebecee" class="terminal" style="font-weight:bold;text-decoration:underline;">s</text>
+  <text x="388" y="32" fill="#ebecee" class="terminal" style="font-weight:bold;">s</text>
   <rect x="396" y="18" width="9" height="18" fill="#1c1d1f"/>
   <rect x="405" y="18" width="9" height="18" fill="#1c1d1f"/>
-  <text x="406" y="32" fill="#ebecee" class="terminal" style="font-weight:bold;text-decoration:underline;">×</text>
+  <text x="406" y="32" fill="#696c72" class="terminal" style="">×</text>
   <rect x="414" y="18" width="9" height="18" fill="#1c1d1f"/>
   <rect x="423" y="18" width="9" height="18" fill="#18191b"/>
   <rect x="432" y="18" width="9" height="18" fill="#18191b"/>

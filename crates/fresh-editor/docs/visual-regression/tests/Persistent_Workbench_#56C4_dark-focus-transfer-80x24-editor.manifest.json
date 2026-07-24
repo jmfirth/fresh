@@ -2,10 +2,10 @@
   "schema_version": 1,
   "flow_name": "Persistent Workbench #56C4 dark-focus-transfer-80x24-editor",
   "category": "Persistent Workbench #56C4 Review",
-  "description": "Identical canonical fixture and interaction evidence for one quiet desktop editor.",
+  "description": "Identical integrated-fixture evidence for the targeted persistent-chrome refinement.",
   "review_context": {
-    "before_commit": "04af40f49de9ecacada29c839c7f6d59e6d96ed2",
-    "after_commit": "ed09688fa7b3844172aeb0068addcf02c230b75c",
+    "before_commit": "acce29b50cc504cb36eb337fe87d14586ab91960",
+    "after_commit": "90fd738363f3733c294394c5b51fb62c106bfb47",
     "cell_grid": {
       "width": 80,
       "height": 24
@@ -47,12 +47,17 @@
       },
       {
         "kind": "identifier",
-        "value": "Desktop Shell:identical canonical before fixture"
+        "value": "#56C4:2026-07-23-live-build-refinement"
+      },
+      {
+        "kind": "identifier",
+        "value": "Persistent Workbench #56C4:identical integrated before fixture"
       }
     ],
     "constitution_clauses": [
       "Hierarchy before decoration",
       "Border budget",
+      "Spacing and alignment",
       "Focus grammar",
       "Sidebar",
       "Document tabs and splits",

@@ -18,7 +18,7 @@ expression: "&screen_text"
                               │  Search and Replace in…  Alt+A            search_replace │                              
                               │  Show Manual             F1                      builtin │                              
 ──────────────────────────────│  Git Log: Close                                  git_log │──────────────────────────────
- file1.rs ×   file2.rs* ×   + │  Toggle Inlay Hints                              builtin │                          □ × 
+ file1.rs × │ file2.rs* ×   + │  Toggle Inlay Hints                              builtin │                          □ × 
   1 │                         │  Start/Restart LSP Ser…                          builtin │                              
 ▾ 2 │ fn helper() {           │  Copy File Path                                  builtin │                              
   3 │     let x = 42;         │  Git Blame: Close                              git_blame │                              

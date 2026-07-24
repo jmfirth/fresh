@@ -2,7 +2,7 @@
 
 **Category**: Persistent Workbench #56C4 Review
 
-*Identical canonical fixture and interaction evidence for one quiet desktop editor.*
+*Identical integrated-fixture evidence for the targeted persistent-chrome refinement.*
 
 ---
 
@@ -10,19 +10,19 @@
 
 ![explorer_focused_carets](../screenshots/Persistent_Workbench_#56C4_dark-120x35-interactions_01_explorer_focused_carets.svg)
 
-*Explorer owns input through its underlined identity, row cursor, restrained selection, and matched carets.*
+*Explorer owns input through its composed title rule, row cursor, restrained selection, and matched carets.*
 
 ## Step 2: two_pane_first_focus
 
 ![two_pane_first_focus](../screenshots/Persistent_Workbench_#56C4_dark-120x35-interactions_02_two_pane_first_focus.svg)
 
-*Two sibling document surfaces with the first pane carrying the typographic focus cue.*
+*Two sibling document surfaces with quiet one-cell tab boundaries and the first pane carrying the raised active tab.*
 
 ## Step 3: two_pane_transferred_focus
 
 ![two_pane_transferred_focus](../screenshots/Persistent_Workbench_#56C4_dark-120x35-interactions_03_two_pane_transferred_focus.svg)
 
-*Production focus transfer moves the underlined document ownership cue without changing geometry.*
+*Production focus transfer moves the raised document ownership cue without changing geometry.*
 
 ## Step 4: multicursor_multiline_selection
 

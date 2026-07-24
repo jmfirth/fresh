@@ -116,25 +116,25 @@
   <rect x="711" y="0" width="9" height="18" fill="#323237"/>
   <rect x="0" y="18" width="9" height="18" fill="#ffff00"/>
   <rect x="9" y="18" width="9" height="18" fill="#ffff00"/>
-  <text x="10" y="32" fill="#000000" class="terminal" style="font-weight:bold;text-decoration:underline;">[</text>
+  <text x="10" y="32" fill="#000000" class="terminal" style="font-weight:bold;">[</text>
   <rect x="18" y="18" width="9" height="18" fill="#ffff00"/>
-  <text x="19" y="32" fill="#000000" class="terminal" style="font-weight:bold;text-decoration:underline;">N</text>
+  <text x="19" y="32" fill="#000000" class="terminal" style="font-weight:bold;">N</text>
   <rect x="27" y="18" width="9" height="18" fill="#ffff00"/>
-  <text x="28" y="32" fill="#000000" class="terminal" style="font-weight:bold;text-decoration:underline;">o</text>
+  <text x="28" y="32" fill="#000000" class="terminal" style="font-weight:bold;">o</text>
   <rect x="36" y="18" width="9" height="18" fill="#ffff00"/>
   <rect x="45" y="18" width="9" height="18" fill="#ffff00"/>
-  <text x="46" y="32" fill="#000000" class="terminal" style="font-weight:bold;text-decoration:underline;">N</text>
+  <text x="46" y="32" fill="#000000" class="terminal" style="font-weight:bold;">N</text>
   <rect x="54" y="18" width="9" height="18" fill="#ffff00"/>
-  <text x="55" y="32" fill="#000000" class="terminal" style="font-weight:bold;text-decoration:underline;">a</text>
+  <text x="55" y="32" fill="#000000" class="terminal" style="font-weight:bold;">a</text>
   <rect x="63" y="18" width="9" height="18" fill="#ffff00"/>
-  <text x="64" y="32" fill="#000000" class="terminal" style="font-weight:bold;text-decoration:underline;">m</text>
+  <text x="64" y="32" fill="#000000" class="terminal" style="font-weight:bold;">m</text>
   <rect x="72" y="18" width="9" height="18" fill="#ffff00"/>
-  <text x="73" y="32" fill="#000000" class="terminal" style="font-weight:bold;text-decoration:underline;">e</text>
+  <text x="73" y="32" fill="#000000" class="terminal" style="font-weight:bold;">e</text>
   <rect x="81" y="18" width="9" height="18" fill="#ffff00"/>
-  <text x="82" y="32" fill="#000000" class="terminal" style="font-weight:bold;text-decoration:underline;">]</text>
+  <text x="82" y="32" fill="#000000" class="terminal" style="font-weight:bold;">]</text>
   <rect x="90" y="18" width="9" height="18" fill="#ffff00"/>
   <rect x="99" y="18" width="9" height="18" fill="#ffff00"/>
-  <text x="100" y="32" fill="#000000" class="terminal" style="font-weight:bold;text-decoration:underline;">×</text>
+  <text x="100" y="32" fill="#8c8c8c" class="terminal" style="">×</text>
   <rect x="108" y="18" width="9" height="18" fill="#ffff00"/>
   <rect x="117" y="18" width="9" height="18" fill="#1e1e23"/>
   <rect x="126" y="18" width="9" height="18" fill="#000000"/>
