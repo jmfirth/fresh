@@ -5,23 +5,23 @@ expression: "&screen_text"
  File   Edit   View   Selection   Go   LSP   Help                               
  [No Name] ×   +                                                                
   1 │          ┌────────────────┐                                               
-~              │ New Terminal   │                                               
-~              │ New File       │                                               
-~              └────────────────┘                                               
-~                                                                               
-~                                                                               
-~                                                                               
-~                                                                               
-~                                                                               
-~                                                                               
-~                                                                               
-~                                                                               
-~                                                                               
-~                                                                               
-~                                                                               
-~                                                                               
-~                                                                               
-~                                                                               
-~                                                                               
-~                                                                               
+               │ New Terminal   │                                               
+               │ New File       │                                               
+               └────────────────┘                                               
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
  Trusted  Local  Ln 1, Col 1                   LF  UTF-8  Text  Palette: Ctrl+P

@@ -1,6 +1,5 @@
 ---
 source: crates/fresh-editor/tests/common/visual_testing.rs
-assertion_line: 69
 expression: "&screen_text"
 ---
  File   Edit   View   Selection   Go   LSP   Help                                                                       
@@ -10,26 +9,26 @@ expression: "&screen_text"
   3 │     let very_long_variable_name_that_extends_beyond_normal_view = "This is a string with a lot of content that go 
   4 │     println!("{}", very_long_variable_name_that_extends_beyond_normal_view);                                      
   5 │ }                                                                                                                 
-  6 │                                                                                                                   
-~                                                                                                                       
-~                                                                                                                       
-~                                                                                                                       
-~                                                                                                                       
-~                                                                                                                       
-~                                                                                                                       
-~                                                                                                                       
-────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-│  Plugin Demo: Open Help                        Open the editor help page (uses built-in action)               welcome│
-│  Show Signature Help                           Show function parameter hints                                  builtin│
-│  Shell Command (Replace)         Alt+Shift+|   Run shell command on buffer/selection, replace con...          builtin│
-│  Search and Replace in Project   Alt+A         Search and replace text across all git-tracked files    search_replace│
-│  Show Manual                     F1            Open the help manual                                           builtin│
-│  Git Log: Close                                Close the git log panel                                        git_log│
-│  Toggle Inlay Hints                            Show or hide LSP inlay hints (type hints, paramete...          builtin│
-│  Start/Restart LSP Server                      Start or restart the LSP server for the current la...          builtin│
-│  Copy File Path                                Copy the absolute path of the current buffer's fil...          builtin│
-│  Git Blame: Close                              Close the git blame panel                                    git_blame│
-└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-  file  |  >command  |  :line  |  #buffer                                                                               
->help
+  6 │                         ┌ Command Palette ─────────────────────────────────────────┐                              
+                              │>help                                              1 / 42 │                              
+                              │──────────────────────────────────────────────────────────│                              
+                              │  Plugin Demo: Open Help                          welcome │                              
+                              │  Show Signature Help                             builtin │                              
+                              │  Shell Command (Replac…  Alt+Shift+|             builtin │                              
+                              │  Search and Replace in…  Alt+A            search_replace │                              
+                              │  Show Manual             F1                      builtin │                              
+──────────────────────────────│  Git Log: Close                                  git_log │──────────────────────────────
+ file1.rs ×   file2.rs* ×   + │  Toggle Inlay Hints                              builtin │                          □ × 
+  1 │                         │  Start/Restart LSP Ser…                          builtin │                              
+▾ 2 │ fn helper() {           │  Copy File Path                                  builtin │                              
+  3 │     let x = 42;         │  Git Blame: Close                              git_blame │                              
+  4 │     let y = x * 2;      │  Next Split              Alt+]                   builtin │                              
+  5 │     println!("Result: {}└──────────────────────────────────────────────────────────┘                              
+  6 │ }                                                                                                                 
+  7 │                                                                                                                   
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+ Trusted  Local  Ln 3, Col 16                                             LF  ASCII  Rust   LSP (off)   Palette: Ctrl+P

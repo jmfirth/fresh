@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "flow_name": "Persistent Workbench #56C4 dark-modality-120x35-command-palette",
+  "category": "Persistent Workbench #56C4 Review",
+  "description": "Identical canonical fixture and interaction evidence for one quiet desktop editor.",
+  "review_context": {
+    "before_commit": "04af40f49de9ecacada29c839c7f6d59e6d96ed2",
+    "after_commit": "2ba6b04fa92e571c1b09e842dfa6247322475492",
+    "cell_grid": {
+      "width": 120,
+      "height": 35
+    },
+    "scene": "#56C4 dark-modality-120x35-command-palette",
+    "focus_owner": "step-specific workbench region",
+    "references": [
+      {
+        "kind": "identifier",
+        "value": "#24YA:R1-current-fresh-baseline"
+      },
+      {
+        "kind": "identifier",
+        "value": "#24YA:R2-scripted-state-sequence"
+      },
+      {
+        "kind": "url",
+        "value": "https://github.com/eugenioenko/ttt/blob/afe561de0ceb6160ee49958b2b4e527155f2ca4b/docs-web/public/demo/demo.tape"
+      },
+      {
+        "kind": "identifier",
+        "value": "docs/desktop-shell/visual-language.md#canonical-proof-scenes"
+      },
+      {
+        "kind": "identifier",
+        "value": "ttt.png sha256:16b21721ef5ec8fef3d82b5220e44aa3b2058378214332cf7a93a79f27414e5e"
+      },
+      {
+        "kind": "identifier",
+        "value": "ttt.mp4 sha256:fe09fd0f2315bad5e16cb79034647b2e11337a984b911a9b0d8ef383f1b4ec72 timestamps:03.500,04.500,05.500,07.500,09.500,11.500,14.500,16.500,22.500"
+      },
+      {
+        "kind": "identifier",
+        "value": "fresh-demo2.gif sha256:31ef71464e9748ce446fe8506129dde7d69c025b9a26b159e59a13721dcd402b timestamps:00.500,07.500,08.500,12.500,15.500,21.500,24.500"
+      },
+      {
+        "kind": "identifier",
+        "value": "#56C4:one-quiet-desktop-editor"
+      },
+      {
+        "kind": "identifier",
+        "value": "Desktop Shell:identical canonical before fixture"
+      }
+    ],
+    "constitution_clauses": [
+      "Hierarchy before decoration",
+      "Border budget",
+      "Focus grammar",
+      "Sidebar",
+      "Document tabs and splits",
+      "Bottom panel",
+      "Status and command surfaces",
+      "Canonical proof scenes",
+      "Editor-first survival policy"
+    ]
+  },
+  "artifacts": {
+    "output_root": ".",
+    "markdown": "docs/visual-regression/tests/Persistent_Workbench_#56C4_dark-modality-120x35-command-palette.md",
+    "steps": [
+      {
+        "step_num": 1,
+        "name": "command-palette_focused",
+        "cell_grid": {
+          "width": 120,
+          "height": 35
+        },
+        "svg": "docs/visual-regression/screenshots/Persistent_Workbench_#56C4_dark-modality-120x35-command-palette_01_command-palette_focused.svg",
+        "snapshot": "Persistent Workbench #56C4 dark-modality-120x35-command-palette__command-palette_focused",
+        "snapshot_path": "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Persistent Workbench #56C4 dark-modality-120x35-command-palette__command-palette_focused.snap",
+        "snapshot_settings": {
+          "snapshot_path": "snapshots",
+          "prepend_module_to_snapshot": true,
+          "snapshot_suffix": null
+        }
+      }
+    ]
+  }
+}

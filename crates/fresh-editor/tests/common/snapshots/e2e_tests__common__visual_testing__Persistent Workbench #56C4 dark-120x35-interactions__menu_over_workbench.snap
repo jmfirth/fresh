@@ -1,0 +1,39 @@
+---
+source: crates/fresh-editor/tests/common/visual_testing.rs
+expression: "&screen_text"
+---
+ File   Edit   View   Selection   Go   LSP   Help                                                                       
+┌──────────────────────────────────────┐.rs* ×   workbench.rs ×  +  □ × │ workbench.rs ×   +                        □ × 
+│ New File                       Ctrl+N│kbench_axes() -> (u16, u16) {   │▾ 1 │ pub fn workbench_axes() -> (u16, u16) {  
+│ Open File...                   Ctrl+O│)                               │  2 │     (40, 8)                              
+│ ─────────────────────────────────────│                                │  3 │ }                                        
+│ Save                           Ctrl+S│                                │  4 │                                          
+│ Save As...                           │                                │                                               
+│ Save All                             │                                │                                               
+│ Revert                               │                                │                                               
+│ Reload with Encoding...              │                                │                                               
+│ ─────────────────────────────────────│                                │                                               
+│ Close Buffer                         │                                │                                               
+│ ─────────────────────────────────────│                                │                                               
+│ Switch Project...                    │                                │                                               
+│ ─────────────────────────────────────│                                │                                               
+│ Detach                               │                                │                                               
+│ Quit                           Ctrl+Q│                                │                                               
+└──────────────────────────────────────┘                                │                                               
+                       │                                                │                                               
+                       │                                                │                                               
+                       │                                                │                                               
+                       │                                                │                                               
+                       │                                                │                                               
+                       │                                                │                                               
+                       │                                                │                                               
+                       │                                                │                                               
+                       │                                                │                                               
+                       │                                                │                                               
+                       │                                                │                                               
+                       │                                                │                                               
+                       │                                                │                                               
+                       │                                                │                                               
+                       │                                                │                                               
+                       │                                                │                                               
+ Trusted  Local  Ln 3, Col 2    3 cursors  Added cursor below (3)         LF  ASCII  Rust   LSP (off)   Palette: Ctrl+P
