@@ -31,6 +31,8 @@ touches:
 opened: 2026-07-23
 started: 2026-07-23T17:59:53.730559-04:00
 active_form: Unifying Fresh into one quiet desktop editor
+source_commit: 2ba6b04fa92e571c1b09e842dfa6247322475492
+proof_commit: 4f00b96700972fdcdceab1c17d4563b8aafad1b6
 ---
 Justin's direct comparison of TTT's real desktop behavior with Fresh rejects
 the geometry-first #56C4 implementation. The palette and transient surfaces
@@ -225,3 +227,118 @@ cannot preserve shared input geometry, or needs a permanent row/column outside
 the accepted responsive budget. A coherent mockup that cannot be expressed
 through Fresh's existing Rust/Ratatui presentation seam is a product decision,
 not permission to fork the editor core silently.
+
+## 2026-07-23 implementation and proof handoff
+
+The revised candidate is ready for the required independent Sol review and
+Justin/root live-build judgment. Keep this task active until those judgments
+land.
+
+### Commits and implementation
+
+- Before: `04af40f49de9ecacada29c839c7f6d59e6d96ed2`
+- Source: `2ba6b04fa92e571c1b09e842dfa6247322475492`
+- Proof: `4f00b96700972fdcdceab1c17d4563b8aafad1b6`
+- Reassigned existing bundled dark/light theme roles into a near-continuous
+  document surface family. The editor, post-EOF area, active document tab, and
+  terminal now share one base surface; inactive tab rails and chrome recede.
+- Made active-document ownership palette-independent with bold + underline on
+  only the focused split's active tab. Focused Explorer and utility panel edges
+  remain thin and quiet; the local header/selection/cursor carries focus.
+- Simplified desktop Explorer identity, retained loading/search/remote/action
+  behavior, and changed configurable defaults to the width-safe matched
+  `▸`/`▾` pair. Default post-EOF tilde markers are now off but remain
+  configurable.
+- No layout rectangle, pointer target, buffer/tree/split/terminal model, theme
+  type, serialized theme role, or `web-ui/` code changed. Theme schema/type
+  generation was therefore not required.
+
+### Reference evidence
+
+One-frame-per-second contact sheets were generated locally under
+`/tmp/fresh-56c4-evidence/`; the meaningful states below were enlarged and
+inspected directly.
+
+- `ttt.png` SHA-256
+  `16b21721ef5ec8fef3d82b5220e44aa3b2058378214332cf7a93a79f27414e5e`
+- `ttt.mp4` SHA-256
+  `fe09fd0f2315bad5e16cb79034647b2e11337a984b911a9b0d8ef383f1b4ec72`;
+  inspected `03.500`, `04.500`, `05.500`, `07.500`, `09.500`, `11.500`,
+  `14.500`, `16.500`, and `22.500` seconds.
+- `fresh-demo2.gif` SHA-256
+  `31ef71464e9748ce446fe8506129dde7d69c025b9a26b159e59a13721dcd402b`;
+  inspected `00.500`, `07.500`, `08.500`, `12.500`, `15.500`, `21.500`,
+  and `24.500` seconds.
+
+Visible relationships shared with the supplied TTT evidence:
+
+1. Sidebar, document, and utility regions read as neighboring parts of one
+   near-continuous application surface.
+2. The active document is clearer through typography and a local cursor, not a
+   saturated tab slab.
+3. Current line and ordinary selections use restrained neutral value changes.
+4. Thin ownership edges explain splits and the panel without outlining every
+   widget.
+5. Menus, the centered command surface, status, and persistent chrome stay in
+   one subdued surface family while the document remains dominant.
+6. The diagnostic witness retains stronger semantic contrast than ordinary
+   focus or chrome.
+
+Fresh anti-patterns removed from the supplied GIF comparison:
+
+1. Bright filled active-tab blocks no longer detach tabs from documents.
+2. Post-EOF tildes and a differentiated empty-document slab no longer make the
+   editor look like a terminal canvas.
+3. The mismatched `>`/`▼` tree markers are replaced by `▸`/`▾`.
+4. Focus no longer turns Explorer or panel separators cursor-white or heavy.
+5. The real terminal no longer reads as an unrelated black region inside the
+   editor shell.
+6. Menu, status, prompt, popup, and selection fills no longer compete with code
+   as independent high-contrast slabs.
+
+### Published artifacts and inspection
+
+- Canonical/task SVGs:
+  `crates/fresh-editor/docs/visual-regression/screenshots/Persistent_Workbench_#56C4_*.svg`
+  (20 files: 12 canonical scenes and 8 interaction steps).
+- Review reports/manifests:
+  `crates/fresh-editor/docs/visual-regression/tests/Persistent_Workbench_#56C4_*`.
+- Text snapshots:
+  `crates/fresh-editor/tests/common/snapshots/*Persistent Workbench #56C4*`.
+- The four refreshed non-ignored SVGs (`Comprehensive UI A/B` and both
+  `Legacy Migration` witnesses) were also rasterized and inspected directly.
+- All 20 task SVGs were rasterized and inspected in a full-resolution contact
+  sheet. The intended dark composition, multicursor selection, diagnostic,
+  menu, real terminal panel, and representative light scene were additionally
+  enlarged. Direct review caught a still-bright focused panel edge; source was
+  corrected so both focused and unfocused panel boundaries use the quiet
+  separator style before the final pack was published.
+
+### Exact validation results
+
+- `cargo fmt --all -- --check` — pass.
+- `cargo test -p fresh-editor --lib test_tree_indicators_defaults_use_a_matched_width_safe_pair`
+  — 1 passed.
+- `cargo test -p fresh-editor --lib bundled_workbench_themes_keep_document_surfaces_continuous`
+  — 1 passed.
+- `cargo test -p fresh-editor --lib active_tab_uses_typography_to_connect_only_the_focused_document`
+  — 1 passed.
+- `cargo test -p fresh-editor --test e2e_tests test_file_explorer_custom_tree_indicators -- --nocapture`
+  — 1 passed.
+- `cargo test -p fresh-editor --test e2e_tests test_enter_toggles_directory -- --nocapture`
+  — 1 passed.
+- `cargo test -p fresh-editor --test e2e_tests canonical_desktop_fixture_realizes_the_representative_editor_scene -- --nocapture`
+  — 1 passed.
+- `cargo test -p fresh-editor --test e2e_tests canonical_desktop_panel_focus_has_non_color_header_and_local_cursor -- --nocapture`
+  — 1 passed.
+- `cargo test -p fresh-editor --test layout_geometry -- --nocapture` — 63
+  passed, including authoritative panel resize/collapse, PTY grid, focus return,
+  plugin utility, and survival geometry witnesses.
+- `cargo test -p fresh-editor --test e2e_tests visual_regression -- --nocapture`
+  — 14 passed, 7 publisher tests intentionally ignored.
+- `INSTA_UPDATE=always FRESH_56C4_REVIEW_AFTER_COMMIT=2ba6b04fa92e571c1b09e842dfa6247322475492 cargo test -p fresh-editor --test e2e_tests persistent_workbench_publish_review_pack -- --ignored --nocapture`
+  — 1 passed and published the final SHA-pinned pack.
+- `cargo check -p fresh-editor --all-targets` — pass with existing repository
+  warnings.
+- `cargo clippy -p fresh-editor --all-features --all-targets` — pass with
+  existing repository warnings (126 warnings in the broad E2E target).
