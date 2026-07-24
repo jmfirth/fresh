@@ -64,3 +64,24 @@
 - Work resumed. The ordered tail is #56C4 persistent-workbench correction,
   #HSF1 daily-driver qualification, then #3BDF legacy-shell deletion only after
   an explicit GO.
+- #56C4's Tier-C target is approved in `c763397a2` and its first production
+  handoff is `e8145fc94` plus proof pack `07a07baa5` on
+  `agent/56c4-impl`. Independent review gave the important split verdict:
+  **the hard one-look identity gate passes** (shared perimeter, continuous
+  sidebar axis, connected document baseline, and joined split/dock assembly),
+  but the handoff is **REWORK** before integration. The blocking correction
+  perimeter is right-side explorer junction mirroring, protected 40-column
+  width after perimeter/scrollbar subtraction, the overwritten left sidebar
+  tee, whitespace-grouped constrained status, the panel minimum after its new
+  baseline, authoritative edge rectangles, and the two stale right-explorer
+  E2E witnesses. Main remains at `f8c7eeadb`; do not cherry-pick the handoff
+  until those findings pass correction review.
+- Immediate next action: correct the existing `agent/56c4-impl` worktree,
+  regenerate the affected proof, review the correction at its exact SHA, then
+  integrate and ask Justin for the single live-build product judgment. #56C4
+  remains active; #HSF1 remains blocked.
+- Session-only harness caveat: this orchestrator still receives a stale
+  higher-priority 60-second blocking-wait cap even though Justin removed its
+  project source. This is not Fresh policy and must not be copied into
+  `AGENTS.md` or `ORCHESTRATOR.md`. A fresh orchestrator should use long,
+  interruptible agent waits when its active instruction stack permits them.

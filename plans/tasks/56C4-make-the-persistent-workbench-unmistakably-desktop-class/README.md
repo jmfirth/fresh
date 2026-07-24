@@ -110,3 +110,32 @@ baselines, joined split/panel axes, panel header/body assembly, and lower edge
 specified in `PERSISTENT_WORKBENCH_56C4_TARGET.md`. Production must implement
 that structural silhouette; substituting a lighter decoration-only treatment
 requires returning to this checkpoint.
+
+## First implementation review
+
+The first production handoff is `e8145fc94` with 12-scene proof pack
+`07a07baa5`. Independent Sol-medium review returned **REWORK**, while explicitly
+passing the hard one-look identity gate: the new frame reads as one terminal
+desktop workbench through the shared perimeter/lower edge, continuous sidebar
+axis, connected active-document baseline, and joined split/dock assembly. The
+visual direction is therefore retained; do not roll back to decoration-only
+chrome.
+
+Required corrections before integration:
+
+- mirror shell junction ownership correctly for a right-side explorer and
+  restore its focused E2E witnesses;
+- enforce the protected 40 editor-content columns after perimeter and scrollbar
+  subtraction, not before;
+- prevent the shell perimeter pass from overwriting the sidebar baseline's
+  left tee, and add the missing endpoint assertion;
+- replace repeated pipe-delimited constrained status grouping with the approved
+  whitespace hierarchy;
+- update the bottom-panel minimum for the added baseline so four real content
+  rows remain; and
+- consume the authoritative `frame_left`, `frame_right`, and `frame_bottom`
+  rectangles instead of reconstructing their coordinates in paint.
+
+Review worktree was clean and production correction is required. Keep this task
+active through exact-SHA correction review and Justin/root's live-build
+judgment.
