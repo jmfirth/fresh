@@ -5,7 +5,7 @@
   "description": "Identical canonical fixture and interaction evidence for one quiet desktop editor.",
   "review_context": {
     "before_commit": "04af40f49de9ecacada29c839c7f6d59e6d96ed2",
-    "after_commit": "2ba6b04fa92e571c1b09e842dfa6247322475492",
+    "after_commit": "ed09688fa7b3844172aeb0068addcf02c230b75c",
     "cell_grid": {
       "width": 60,
       "height": 16

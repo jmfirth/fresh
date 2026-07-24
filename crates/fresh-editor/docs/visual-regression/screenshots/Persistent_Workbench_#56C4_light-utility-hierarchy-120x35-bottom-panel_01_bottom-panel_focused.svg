@@ -266,10 +266,13 @@
   <rect x="585" y="18" width="9" height="18" fill="#e7e8e7"/>
   <text x="586" y="32" fill="#686a6e" class="terminal" style="">+</text>
   <rect x="594" y="18" width="9" height="18" fill="#e7e8e7"/>
+  <rect x="603" y="18" width="9" height="18" fill="#e7e8e7"/>
   <rect x="612" y="18" width="9" height="18" fill="#e7e8e7"/>
   <text x="613" y="32" fill="#7c7e82" class="terminal" style="">□</text>
+  <rect x="621" y="18" width="9" height="18" fill="#e7e8e7"/>
   <rect x="630" y="18" width="9" height="18" fill="#e7e8e7"/>
   <text x="631" y="32" fill="#7c7e82" class="terminal" style="">×</text>
+  <rect x="639" y="18" width="9" height="18" fill="#e7e8e7"/>
   <rect x="648" y="18" width="9" height="18" fill="#f8f8f7"/>
   <text x="649" y="32" fill="#bec0c3" class="terminal" style="">│</text>
   <rect x="657" y="18" width="9" height="18" fill="#e7e8e7"/>
@@ -328,10 +331,13 @@
   <rect x="1008" y="18" width="9" height="18" fill="#e7e8e7"/>
   <rect x="1017" y="18" width="9" height="18" fill="#e7e8e7"/>
   <rect x="1026" y="18" width="9" height="18" fill="#e7e8e7"/>
+  <rect x="1035" y="18" width="9" height="18" fill="#e7e8e7"/>
   <rect x="1044" y="18" width="9" height="18" fill="#e7e8e7"/>
   <text x="1045" y="32" fill="#7c7e82" class="terminal" style="">□</text>
+  <rect x="1053" y="18" width="9" height="18" fill="#e7e8e7"/>
   <rect x="1062" y="18" width="9" height="18" fill="#e7e8e7"/>
   <text x="1063" y="32" fill="#7c7e82" class="terminal" style="">×</text>
+  <rect x="1071" y="18" width="9" height="18" fill="#e7e8e7"/>
   <rect x="0" y="36" width="9" height="18" fill="#f8f8f7"/>
   <text x="1" y="50" fill="#966e00" class="terminal" style="">▾</text>
   <rect x="9" y="36" width="9" height="18" fill="#f8f8f7"/>

@@ -244,10 +244,13 @@
   <rect x="468" y="18" width="9" height="18" fill="#1e1e23"/>
   <rect x="477" y="18" width="9" height="18" fill="#1e1e23"/>
   <rect x="486" y="18" width="9" height="18" fill="#1e1e23"/>
+  <rect x="495" y="18" width="9" height="18" fill="#1e1e23"/>
   <rect x="504" y="18" width="9" height="18" fill="#1e1e23"/>
   <text x="505" y="32" fill="#8c8c8c" class="terminal" style="">□</text>
+  <rect x="513" y="18" width="9" height="18" fill="#1e1e23"/>
   <rect x="522" y="18" width="9" height="18" fill="#1e1e23"/>
   <text x="523" y="32" fill="#8c8c8c" class="terminal" style="">×</text>
+  <rect x="531" y="18" width="9" height="18" fill="#1e1e23"/>
   <rect x="540" y="18" width="9" height="18" fill="#000000"/>
   <text x="541" y="32" fill="#8c8c8c" class="terminal" style="">│</text>
   <rect x="549" y="18" width="9" height="18" fill="#000000"/>
@@ -327,10 +330,13 @@
   <rect x="1008" y="18" width="9" height="18" fill="#1e1e23"/>
   <rect x="1017" y="18" width="9" height="18" fill="#1e1e23"/>
   <rect x="1026" y="18" width="9" height="18" fill="#1e1e23"/>
+  <rect x="1035" y="18" width="9" height="18" fill="#1e1e23"/>
   <rect x="1044" y="18" width="9" height="18" fill="#1e1e23"/>
   <text x="1045" y="32" fill="#8c8c8c" class="terminal" style="">□</text>
+  <rect x="1053" y="18" width="9" height="18" fill="#1e1e23"/>
   <rect x="1062" y="18" width="9" height="18" fill="#1e1e23"/>
   <text x="1063" y="32" fill="#8c8c8c" class="terminal" style="">×</text>
+  <rect x="1071" y="18" width="9" height="18" fill="#1e1e23"/>
   <text x="1" y="50" fill="#cccccc" class="terminal" style="">L</text>
   <text x="10" y="50" fill="#cccccc" class="terminal" style="">E</text>
   <text x="19" y="50" fill="#cccccc" class="terminal" style="">G</text>
@@ -375,7 +381,7 @@
   <rect x="594" y="36" width="9" height="18" fill="#000000"/>
   <rect x="603" y="36" width="9" height="18" fill="#7f7f7f"/>
   <text x="604" y="50" fill="#ffffff" class="terminal" style="">f</text>
-  <rect x="612" y="36" width="9" height="18" fill="#001937"/>
+  <rect x="612" y="36" width="9" height="18" fill="#000000"/>
   <text x="613" y="50" fill="#ffffff" class="terminal" style="">n</text>
   <rect x="621" y="36" width="9" height="18" fill="#000000"/>
   <rect x="630" y="36" width="9" height="18" fill="#000000"/>
