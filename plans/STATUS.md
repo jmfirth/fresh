@@ -83,9 +83,15 @@
   contains 21 directly inspected task SVGs covering the persistent and
   behavioral matrix. Combined-tree fmt, light-rail, 63 geometry/PTY tests, 15
   non-ignored visual tests, and the local binary build pass.
-- Immediate next action: Justin runs `target/debug/fresh` for the decisive
-  live product judgment. #56C4 remains active and #HSF1 remains blocked until
-  that explicit GO; autonomous review cannot substitute for daily-driver taste.
+- Justin's live-build judgment is targeted #56C4 **REWORK**: the quiet
+  one-surface direction is substantially better, but thin square frame borders,
+  composed title areas, a more finished desktop tab silhouette, and consistent
+  toolbar/header/action spacing still need a focused presentation pass. Preserve
+  the accepted palette, restraint, carets, EOF quieting, semantic contrast, and
+  authoritative behavior; do not revive the rejected rounded border assembly.
+- Immediate next action: Sol refines those four chrome details with identical
+  before/after and constrained proof, followed by bounded independent review
+  and Justin's next live-build judgment. #56C4 remains active and #HSF1 blocked.
 - Session-only harness caveat: this orchestrator still receives a stale
   higher-priority 60-second blocking-wait cap even though Justin removed its
   project source. This is not Fresh policy and must not be copied into

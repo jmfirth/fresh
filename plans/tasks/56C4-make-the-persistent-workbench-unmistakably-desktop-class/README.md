@@ -431,3 +431,34 @@ validation passed:
 
 The integrated candidate binary is `target/debug/fresh`. Keep #56C4 active
 until Justin's live-build product judgment; a PASS there unlocks #HSF1.
+
+## 2026-07-23 live-build refinement
+
+Justin's live-build judgment is **targeted REWORK**: the one-surface hierarchy
+is substantially better and must be preserved, but the persistent chrome still
+needs a deliberate finishing pass in four areas:
+
+1. **Frame borders:** use thin, square, low-contrast ownership edges where TTT
+   uses them to make the application frame and sibling regions feel finished.
+   Do not resurrect the rejected rounded perimeter, heavy junction sculpture,
+   or borders around every rectangle. Borders must remain subordinate to code.
+2. **Title areas:** compose the Explorer identity and other persistent local
+   headers as intentional title/action surfaces rather than underlined text
+   floating on the base. Focus must be clear without making the whole header a
+   bright slab. Remote/search/loading variants must remain coherent.
+3. **Document and utility tabs:** refine active/inactive/dirty/preview/close/
+   overflow/action treatment so tabs visibly belong to their document or panel.
+   The current bold underline is an improvement but not the finished desktop
+   tab silhouette. Follow TTT's depth relationship without copying its exact
+   three-row implementation or spending an unapproved permanent row.
+4. **Toolbar spacing:** audit the menu bar, Explorer header/action rail,
+   document tab/action rail, and utility header/actions for consistent one-cell
+   padding and breathing room. Controls should group clearly and never collide,
+   float awkwardly, or consume the protected constrained editor budget.
+
+Publish identical before/after 120x35 dark editor/Explorer, two-pane,
+panel-open, menu, and light scenes plus 80x24/60x16 witnesses. Add rendered and
+pointer assertions for every width or action-rail change. The hard one-surface,
+border-removal, grayscale, restraint, and behavioral-stability gates still
+apply: this refinement must improve finish without turning the UI border-first
+or fragmenting the accepted surface family.
