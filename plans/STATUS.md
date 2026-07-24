@@ -64,22 +64,22 @@
 - Work resumed. The ordered tail is #56C4 persistent-workbench correction,
   #HSF1 daily-driver qualification, then #3BDF legacy-shell deletion only after
   an explicit GO.
-- #56C4's Tier-C target is approved in `c763397a2` and its first production
-  handoff is `e8145fc94` plus proof pack `07a07baa5` on
-  `agent/56c4-impl`. Independent review gave the important split verdict:
-  **the hard one-look identity gate passes** (shared perimeter, continuous
-  sidebar axis, connected document baseline, and joined split/dock assembly),
-  but the handoff is **REWORK** before integration. The blocking correction
-  perimeter is right-side explorer junction mirroring, protected 40-column
-  width after perimeter/scrollbar subtraction, the overwritten left sidebar
-  tee, whitespace-grouped constrained status, the panel minimum after its new
-  baseline, authoritative edge rectangles, and the two stale right-explorer
-  E2E witnesses. Main remains at `f8c7eeadb`; do not cherry-pick the handoff
-  until those findings pass correction review.
-- Immediate next action: correct the existing `agent/56c4-impl` worktree,
-  regenerate the affected proof, review the correction at its exact SHA, then
-  integrate and ask Justin for the single live-build product judgment. #56C4
-  remains active; #HSF1 remains blocked.
+- Justin's direct TTT/Fresh behavior comparison rejects the entire geometry-first
+  #56C4 direction as **WON'T MERGE**. Commits `e8145fc94`, `07a07baa5`,
+  `cb49508e8`, and `f2cb8b5a6` proved useful geometry but mistook a rounded
+  perimeter and joined rules for TTT's design philosophy. They remain archived
+  evidence only and must not be cherry-picked.
+- The revised #56C4 target is one quiet desktop editor: near-continuous
+  sidebar/editor/panel surfaces, code-first contrast, restrained active-line/
+  selection/focus hierarchy, document-owned tabs, sparse square ownership
+  edges, matched `▸`/`▾` Explorer carets, and stable composition through splits,
+  terminal panels, menus, modals, multicursor, diff, and theme changes. The
+  supplied `ttt.png`, `ttt.mp4`, and `fresh-demo2.gif` are the primary visual
+  evidence. Palette-only and border-first results are automatic REWORK.
+- Immediate next action: dispatch the rebuilt #56C4 from the unchanged
+  integrated baseline to Sol `high`, require direct media inspection and a
+  behavioral before/after proof pack, then obtain independent review and
+  Justin's live-build judgment. #HSF1 remains blocked.
 - Session-only harness caveat: this orchestrator still receives a stale
   higher-priority 60-second blocking-wait cap even though Justin removed its
   project source. This is not Fresh policy and must not be copied into

@@ -105,3 +105,10 @@ source: manual
 model: gpt-5.6-sol medium
 retries: 1
 notes: Source review found modal input routing regression; focused correction passed, then visual evidence passed 19/20.
+
+## 56C4
+recorded: 2026-07-23
+outcome: abandoned
+source: manual
+retries: 1
+notes: Geometry-first implementation and corrected proof rejected by Justin after direct TTT/Fresh behavior comparison; archive only, never merge.

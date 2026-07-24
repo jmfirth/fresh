@@ -18,8 +18,11 @@ The implementation-priority spine for the hard product/UX fork. Direct children 
 
 1. P2 utility arbitration (#QPSD) and the first P3 transient-surface slice
    (#4659) are complete.
-2. In P3, #56C4 corrects the persistent-workbench visual NO-GO and installs a
-   stronger one-look identity gate. This is the current critical path.
+2. In P3, #56C4 corrects the persistent-workbench visual NO-GO by replacing
+   Fresh's independently styled widget surfaces with one restrained desktop
+   editor hierarchy. The earlier geometry-first attempt is rejected; palette,
+   surface continuity, state restraint, and behavioral stability are the
+   current critical path.
 3. In P4, qualify one pinned desktop-default candidate in #HSF1.
 4. Only an explicit #HSF1 GO unlocks #3BDF legacy-gate deletion.
 

@@ -18,10 +18,11 @@ narrow survival; do not reopen those accepted contracts without a reproducer.
 1. #4659 (complete) makes the common command row, selection overlays, anchored
    popups, context menus, and core empty/loading/error states use one desktop
    grammar.
-2. #56C4 is the live-review-driven critical path: recompose the overlay-closed
-   persistent workbench until its region ownership and silhouette are
-   unmistakably desktop-class, and strengthen the rubric that previously let a
-   subtle result score highly.
+2. #56C4 is the live-reference-driven critical path: make the persistent
+   workbench feel like one real desktop editor through near-continuous surfaces,
+   restrained state hierarchy, document-owned tabs, quiet chrome, matched tree
+   carets, and stable composition across splits, panels, menus, selections, and
+   themes. The rejected geometry-first branch is evidence, not a landing path.
 
 #E070 is cancelled because the browser UI is outside this fork's product and
 cutover scope. P3 exits when #56C4 passes its target checkpoint, focused
