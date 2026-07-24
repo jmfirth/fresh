@@ -34,6 +34,7 @@ active_form: Unifying Fresh into one quiet desktop editor
 source_commit: 2ba6b04fa92e571c1b09e842dfa6247322475492
 proof_commit: 7ea29537c390cfd748705e633a11932513aa606d
 correction_source_commit: ed09688fa7b3844172aeb0068addcf02c230b75c
+review_handoff: 658e232df44f20a9b8285fc61dd77326192d46ee
 ---
 Justin's direct comparison of TTT's real desktop behavior with Fresh rejects
 the geometry-first #56C4 implementation. The palette and transient surfaces
@@ -408,3 +409,25 @@ were also rasterized and inspected individually.
 - `cargo check -p fresh-editor --all-targets` — pass with existing warnings.
 - `cargo clippy -p fresh-editor --all-features --all-targets` — pass with the
   existing 126 broad E2E warnings.
+
+## Independent verdict and integration
+
+The bounded independent Sol-medium re-review returned **PASS** at
+`658e232df44f20a9b8285fc61dd77326192d46ee`. It directly verified generated
+schema/default agreement, all five light control-rail cells and unchanged
+maximize/close geometry, corrected light SVGs, the new light command palette,
+and all 21 task SVG / 14 manifest provenance relationships. The detached review
+worktree remained clean.
+
+The branch fast-forwarded into `desktop-shell` without conflict. Combined-tree
+validation passed:
+
+- `cargo fmt --all -- --check`;
+- light split-control rail regression: 1 passed;
+- `cargo test -p fresh-editor --test layout_geometry -- --nocapture`: 63 passed;
+- `cargo test -p fresh-editor --test e2e_tests visual_regression -- --nocapture`:
+  15 passed, 7 intentional publisher ignores; and
+- `cargo build -p fresh-editor --bin fresh`.
+
+The integrated candidate binary is `target/debug/fresh`. Keep #56C4 active
+until Justin's live-build product judgment; a PASS there unlocks #HSF1.

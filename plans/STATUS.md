@@ -76,10 +76,16 @@
   terminal panels, menus, modals, multicursor, diff, and theme changes. The
   supplied `ttt.png`, `ttt.mp4`, and `fresh-demo2.gif` are the primary visual
   evidence. Palette-only and border-first results are automatic REWORK.
-- Immediate next action: dispatch the rebuilt #56C4 from the unchanged
-  integrated baseline to Sol `high`, require direct media inspection and a
-  behavioral before/after proof pack, then obtain independent review and
-  Justin's live-build judgment. #HSF1 remains blocked.
+- Sol `high` implemented the revised #56C4 as source `2ba6b04fa`, then closed
+  the independent review's bounded schema/light-rail/light-modal findings in
+  `ed09688fa` with proof `7ea29537c`. Independent Sol-medium correction review
+  passed at handoff `658e232df`, and the branch is integrated. The final pack
+  contains 21 directly inspected task SVGs covering the persistent and
+  behavioral matrix. Combined-tree fmt, light-rail, 63 geometry/PTY tests, 15
+  non-ignored visual tests, and the local binary build pass.
+- Immediate next action: Justin runs `target/debug/fresh` for the decisive
+  live product judgment. #56C4 remains active and #HSF1 remains blocked until
+  that explicit GO; autonomous review cannot substitute for daily-driver taste.
 - Session-only harness caveat: this orchestrator still receives a stale
   higher-priority 60-second blocking-wait cap even though Justin removed its
   project source. This is not Fresh policy and must not be copied into
