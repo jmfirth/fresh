@@ -7,7 +7,7 @@ complexity: easy
 tracks:
 - daily-driver-cutover
 blocked_by:
-- A0R2
+- PK53
 touches:
 - crates/fresh-editor/tests/e2e/buffer_lifecycle.rs
 - crates/fresh-editor/tests/e2e/command_palette.rs
@@ -76,3 +76,34 @@ was changed, the viewport witness was not reconciled, and the remaining
 validation matrix/full gate were not run. P0 #A0R2 owns restoring enabled
 Quick Open Tab acceptance, honest disabled rejection/skip, and Live Grep query
 protection; #STGF is blocked pending that correction.
+
+## 2026-07-25 painted-viewport reconciliation
+
+Integrated #A0R2 and #9XG2 leave one stale witness. The corrected navigation
+test locates the painted Command Palette title, input separator, and bottom
+border, computes the result-row count from those cells, walks selection to the
+last painted row, proves the top row has not moved, then sends exactly one more
+Down and proves minimal scrolling removes it. At 120x30 the current card paints
+11 result rows; that observed count is not encoded in the test. There are no
+sleeps or prompt/model-state reads.
+
+Validation:
+
+- Exact seven original STGF witnesses: PASS 7/7, 3,335 skipped; wall 0.611s.
+- Full command-palette, buffer-lifecycle, non-ignored Live Grep, #8JD8/#8G72
+  modality, and daily-driver matrix: PASS 99/99, 3,243 skipped; wall 7.469s.
+- `cargo fmt --all -- --check`: PASS.
+- Exact full locked all-features/all-targets gate: FAIL after running to
+  completion; 8,516 tests scheduled across 64 binaries, 164 skipped; command
+  wall 3,322.84s. The captured output was 838,107 characters and its aggregate
+  final pass/fail line was truncated by the execution transport, so no exact
+  count is fabricated. Failures include a broad independent cluster of
+  rendered-coordinate/chrome/theme/semantic assertions and many 180s timeouts.
+  P0 #PK53 owns a machine-readable classification and restoration of that gate.
+- The gate generated a cursor/cell delta in
+  `Comprehensive_UI_B_01_state_b.svg`; it was reverted to HEAD and was not
+  accepted as visual evidence.
+
+The STGF-owned witness contracts are satisfied, but the task remains active and
+blocked by #PK53 because its acceptance explicitly requires a green complete
+full gate.

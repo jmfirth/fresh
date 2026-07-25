@@ -266,6 +266,40 @@ with one `PromptType::tab_suggestion_behavior` semantic policy. Quick Open
 accepts completion values; Live Grep preserves its query because its Finder
 values are opaque identity. The full 8,500-test locked gate remains STGF-owned
 after its separate viewport-witness reconciliation.
+
+#STGF painted-viewport reconciliation on base `59a441fb0`:
+
+cargo nextest run -j=4 --locked -p fresh-editor --test e2e_tests \
+  -E '<the seven exact original STGF witnesses>'
+PASS: 7 passed, 0 failed, 3335 skipped; wall 0.611s.
+
+cargo nextest run -j=4 --locked -p fresh-editor --test e2e_tests \
+  -E '<full command_palette, buffer_lifecycle, nonignored live_grep, \
+      #8JD8/#8G72 modality replacements, and daily_driver>'
+PASS: 99 passed, 0 failed, 3243 skipped; wall 7.469s.
+
+cargo fmt --all -- --check
+PASS.
+
+/usr/bin/time -p cargo nextest run -j=4 --no-fail-fast --locked \
+  --all-features --all-targets
+FAIL after completion: 8,516 tests scheduled across 64 binaries, 164 skipped;
+nextest run id `4183e3f3-420d-4317-8adb-2484e787055e`; wall 3,322.84s
+(user 4,094.16s, sys 263.51s). The 838,107-character captured output lost its
+aggregate final status line to transport truncation, so no exact pass/fail
+count is inferred. Observed residuals span gutter/live-diff/review/theme-editor
+plugins, search-replace, terminal/context menus, prompt/rendering/current-line/
+scroll/search/settings/theme/toggle-bars/unicode/window-switch E2E, CRLF syntax
+integration, scene parity, and migrated semantic wrap/recenter/diff-scroll
+tests, with many 180s timeouts. P0 #PK53 owns machine-readable classification
+and restoration of this independent full-gate residual.
+
+The viewport witness itself now derives its boundary from the painted title,
+input separator, and bottom border. It proves no scroll through the last
+painted selection and minimal scroll on the next Down without encoding the
+currently observed 11-row card height. The full gate also generated an
+unintended `Comprehensive_UI_B_01_state_b.svg` cursor/cell delta; it was
+reverted rather than accepted.
 ```
 
 Plugin API/types and schemas were not changed, so plugin type generation was
@@ -295,9 +329,10 @@ tab slab.
 |---|---|---|---|
 | #TN80 | Evidence blocker, bounded | Cached-geometry/OSC-safe extraction repairs removed the preview-tab and coordinate hangs. Its bounded replay excluding the two #8JD8 policy fossils passed 142 tests and left the seven fast #STGF contract mismatches. | Close after #8JD8 and #STGF reconcile their policy witnesses and the combined gate is replayed. |
 | #8JD8 | Resolved evidence mismatch | The goto-line click witness expected an outside modal click to commit to the buffer, and the file-reveal witness attempted to maximize UtilityDock despite the accepted rejection policy. Both are replaced by discriminating rendered-output journeys for the accepted contracts; standalone, parallel, and neighboring policy matrices pass. | Complete this evidence reconciliation; no production behavior changed. |
-| #STGF | Evidence blocker | #9XG2 resolves the three quit-save-chain failures; palette replay found the Tab production regression #A0R2 plus one stale viewport-boundary witness. | Resume after #A0R2, reconcile the painted viewport boundary, then replay the full locked all-features/all-targets gate. |
+| #STGF | Evidence blocker | All seven original witnesses and the 99-test owner matrix pass; the viewport boundary is derived from painted card geometry. Its required full locked gate completed but exposed #PK53. | Keep blocked until #PK53 restores the exact full gate; then replay and complete. |
 | #9XG2 | Resolved production correctness blocker | The quit-save chain created `PromptType::SaveFileAs` without the `FileOpenState` required by desktop rendering/input. One lifecycle entry point now initializes both for every Save As route; the three public data-safety reproducers and owner matrices pass. | Complete and unblock #STGF; retain the public witnesses. |
 | #A0R2 | P0 production interaction blocker | Desktop Quick Open inherited a broad overlay Tab no-op that was introduced specifically for Live Grep opaque result ids. Enabled selected commands remain painted but cannot be accepted with the documented Tab route. | Restore Quick Open enabled acceptance and disabled rejection/skip while preserving Live Grep query protection, then unblock #STGF. |
+| #PK53 | P0 full-gate blocker | The post-STGF exact all-features/all-targets run scheduled 8,516 tests and completed in 3,322.84s, exposing broad rendered/theme/semantic failures and many 180s timeouts outside the green STGF owner matrix. | Produce machine-readable aggregate evidence, split systemic causes from stale witnesses, and restore the exact locked gate. |
 | #8G72 | Resolved evidence mismatch | The stale witness inspected internal tab/split/sidebar/status state and panicked before modality. Its replacement creates all required regions through public keyboard/mouse actions, derives five targets from painted text, proves every click leaves Quick Open's rendered query in keyboard ownership, and requires Esc to restore the exact prior frame. Standalone and parallel neighboring modal gates pass. | Complete this evidence reconciliation; no production behavior changed. |
 
 The three new composition journeys and direct artifact inspection found no

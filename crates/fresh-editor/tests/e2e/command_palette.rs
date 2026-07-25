@@ -1199,15 +1199,40 @@ fn test_command_palette_keyboard_nav_inside_viewport_does_not_scroll() {
         .unwrap();
     harness.render().unwrap();
 
-    // The first command (alphabetically) — anchored on row 0 of the list.
+    // Derive the result viewport from the painted card: the separator is the
+    // first full horizontal rule below the title and the bottom border closes
+    // the list. This keeps the witness coupled to actual palette geometry,
+    // including desktop-card height changes, instead of the legacy ten-row
+    // popup cap.
+    let (palette_x, palette_top) = harness
+        .find_text_on_screen("┌ Command Palette")
+        .expect("Painted command-palette title border should be visible");
+    let terminal_height = harness.terminal_height() as u16;
+    let separator = (palette_top + 1..terminal_height)
+        .find(|row| {
+            harness.get_cell(palette_x, *row).as_deref() == Some("│")
+                && harness.get_cell(palette_x + 1, *row).as_deref() == Some("─")
+        })
+        .expect("Painted separator below the palette input should be visible");
+    let palette_bottom = (separator + 1..terminal_height)
+        .find(|row| harness.get_cell(palette_x, *row).as_deref() == Some("└"))
+        .expect("Painted command-palette bottom border should be visible");
+    let visible_rows = usize::from(palette_bottom - separator - 1);
+    assert!(
+        visible_rows > 1,
+        "Palette should paint multiple result rows"
+    );
+
+    // The first command (alphabetically) is anchored on the first painted
+    // result row.
     let initial_top = harness
         .find_text_on_screen("Add Cursor Above")
         .expect("Top item should be visible when popup opens")
         .1;
 
-    // 9 Down keys take selection from row 0 to row 9 — still inside the
-    // 10-row viewport, so the top item must not have scrolled away.
-    for _ in 0..9 {
+    // Walk from the first selection to the last painted row. The top item must
+    // remain fixed until selection actually leaves that viewport.
+    for _ in 1..visible_rows {
         harness.send_key(KeyCode::Down, KeyModifiers::NONE).unwrap();
     }
     harness.render().unwrap();
@@ -1220,8 +1245,8 @@ fn test_command_palette_keyboard_nav_inside_viewport_does_not_scroll() {
         "Top suggestion row must not have moved while selection stays inside the viewport"
     );
 
-    // 10th Down moves selection past the viewport; only now should the list
-    // scroll so the top item disappears.
+    // One more Down moves selection past the painted viewport; only now should
+    // minimal scrolling remove the original top item.
     harness.send_key(KeyCode::Down, KeyModifiers::NONE).unwrap();
     harness.render().unwrap();
     harness.assert_screen_not_contains("Add Cursor Above");
