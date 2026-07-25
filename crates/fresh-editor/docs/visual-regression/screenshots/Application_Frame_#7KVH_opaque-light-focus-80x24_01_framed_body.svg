@@ -159,7 +159,7 @@
   <rect x="207" y="18" width="9" height="18" fill="#e7e8e7"/>
   <text x="208" y="32" fill="#7c7e82" class="terminal" style="text-decoration:underline;">×</text>
   <rect x="216" y="18" width="9" height="18" fill="#f8f8f7"/>
-  <text x="217" y="32" fill="#bec0c3" class="terminal" style="text-decoration:underline;">┼</text>
+  <text x="217" y="32" fill="#bec0c3" class="terminal" style="text-decoration:underline;">┬</text>
   <rect x="225" y="18" width="9" height="18" fill="#e7e8e7"/>
   <text x="226" y="32" fill="#686a6e" class="terminal" style="text-decoration:underline;">‹</text>
   <rect x="234" y="18" width="9" height="18" fill="#e7e8e7"/>
@@ -1286,7 +1286,7 @@
   <rect x="459" y="198" width="9" height="18" fill="#f8f8f7"/>
   <text x="460" y="212" fill="#bec0c3" class="terminal" style="">─</text>
   <rect x="468" y="198" width="9" height="18" fill="#f8f8f7"/>
-  <text x="469" y="212" fill="#bec0c3" class="terminal" style="">─</text>
+  <text x="469" y="212" fill="#bec0c3" class="terminal" style="">┴</text>
   <rect x="477" y="198" width="9" height="18" fill="#f8f8f7"/>
   <text x="478" y="212" fill="#bec0c3" class="terminal" style="">─</text>
   <rect x="486" y="198" width="9" height="18" fill="#f8f8f7"/>

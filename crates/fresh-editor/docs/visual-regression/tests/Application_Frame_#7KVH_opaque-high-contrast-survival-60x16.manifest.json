@@ -5,7 +5,7 @@
   "description": "One quiet square workspace-body perimeter shares the adaptive-chrome top axis, with open aligned global menu/status surfaces.",
   "review_context": {
     "before_commit": "24831ecf4",
-    "after_commit": "474f05ffa3d84110901079098c7641a2235d064a",
+    "after_commit": "12c0ca0bb75357c425c9d56b47b468dc32156c0b",
     "cell_grid": {
       "width": 60,
       "height": 16

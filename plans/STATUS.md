@@ -207,7 +207,7 @@
   #QYFD/#K16H and #VYAF → #CFCX now precede renewed #HSF1 GO; #3BDF remains
   blocked.
 - #7KVH now has a source-complete continuous-frame candidate through
-  `474f05ffa`: one square body perimeter shares the adaptive chrome's top axis,
+  `12c0ca0bb`: one square body perimeter shares the adaptive chrome's top axis,
   all body consumers use the inset `ShellLayout` rectangles, native context
   menus clamp and hit-test against that body, and Explorer/split/UtilityDock
   axes terminate into the same boundary. Fourteen permanent SVG witnesses span
@@ -215,3 +215,7 @@
   prompt, modal, theme, and status-pressure states. Focused geometry, visual,
   scene-parity, formatting, check, and clippy gates are green; the task remains
   active for independent/root review and Justin's live terminal judgment.
+  Independent cell review caught and the candidate now corrects two junction
+  defects from the first evidence pass: split-to-UtilityDock termination is
+  `┴`, and the compact Explorer top divider is `┬`, with left/right-sidebar raw
+  witnesses and regenerated/directly inspected review artifacts.

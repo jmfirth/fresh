@@ -33,13 +33,17 @@ commits:
 - 4d3184009
 - ef57fc015
 - 474f05ffa
+- 12c0ca0bb
 tests:
 - shell_layout unit tests (8 passed)
 - desktop_application_frame_shares_the_adaptive_chrome_top_axis (1 passed)
 - layout_geometry (63 passed)
 - context_menu_paint_and_hit_clamp_to_offset_body_interior (1 passed)
 - explorer_context_menu (28 passed)
-- visual_regression (18 passed, 9 ignored)
+- visual_regression (20 passed, 9 ignored)
+- frame_junctions_encode_only_connected_directions (1 passed)
+- desktop_frame_uses_actual_arms_at_split_to_utility_boundary (1 passed; left/right Explorer)
+- compact_frame_explorer_top_divider_has_no_upward_arm (1 passed; left/right Explorer)
 - scene_parity --features web (8 passed)
 - application_frame_publish_review_pack (1 passed; ignored publisher run explicitly)
 - cargo fmt -- --check
@@ -125,7 +129,7 @@ with matching Markdown transcripts and provenance manifests under
 80x24, and 60x16; Explorer left/right; UtilityDock open/closed and editor/panel
 focus; prompt and modal states; terminal-host-blue and opaque dark/light/high
 contrast themes; and pressured status content. The manifests identify source
-commit `474f05ffa3d84110901079098c7641a2235d064a` and the pinned TTT still/video
+commit `12c0ca0bb75357c425c9d56b47b468dc32156c0b` and the pinned TTT still/video
 samples.
 
 Direct inspection against the TTT references accepts the expanded composition:
@@ -146,3 +150,23 @@ No unrelated content, theme, or interaction-state delta was observed.
 The implementation and deterministic evidence gates are green. The task stays
 active for independent/root review and Justin's live terminal judgment; those
 Tier-C judgments are not claimed by the producing agent.
+
+### Junction-review correction
+
+Independent review of `18108d7ed` found two exact cell defects: an editor
+vertical split ended into the UtilityDock boundary as plain `─`, and the compact
+Explorer divider used `┼` on the top perimeter despite having no upward arm.
+Commit `12c0ca0bb` replaces endpoint-specific substitutions with a deterministic
+connection map. Perimeter, Explorer, adaptive-chrome baseline, and split spans
+contribute their actual up/right/down/left arms; only cells with three or four
+arms are repainted with the corresponding tee or cross.
+
+Raw-cell witnesses cover the 120x35 vertical-split/UtilityDock `┴` and compact
+Explorer-top `┬` in both left- and right-sidebar arrangements. The existing
+panel-boundary witness now requires `┴` only where a vertical split terminates
+and `─` elsewhere. Regenerated canonical evidence changes only Comprehensive UI
+A's erroneous `┼` to `┬`. Regenerated #7KVH evidence also exposes and accepts
+the resulting real connections: expanded header baselines meet side rails as
+`├`/`┤`, crossings use `┼`, and UtilityDock terminations use `┴`. The 120x35
+UtilityDock, compact 80x24, and mirrored 92x40 right-sidebar SVGs were directly
+inspected rather than accepted from snapshot output alone.

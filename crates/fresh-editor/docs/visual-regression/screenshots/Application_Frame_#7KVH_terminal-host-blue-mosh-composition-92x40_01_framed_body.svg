@@ -183,7 +183,7 @@
   <text x="784" y="50" fill="#44475a" class="terminal" style="">□</text>
   <text x="802" y="50" fill="#44475a" class="terminal" style="">×</text>
   <text x="820" y="50" fill="#44475a" class="terminal" style="">│</text>
-  <text x="1" y="68" fill="#44475a" class="terminal" style="">│</text>
+  <text x="1" y="68" fill="#44475a" class="terminal" style="">├</text>
   <text x="10" y="68" fill="#44475a" class="terminal" style="">─</text>
   <text x="19" y="68" fill="#44475a" class="terminal" style="">─</text>
   <text x="28" y="68" fill="#44475a" class="terminal" style="">─</text>
@@ -260,7 +260,7 @@
   <text x="793" y="68" fill="#44475a" class="terminal" style="">─</text>
   <text x="802" y="68" fill="#44475a" class="terminal" style="">─</text>
   <text x="811" y="68" fill="#44475a" class="terminal" style="">─</text>
-  <text x="820" y="68" fill="#44475a" class="terminal" style="">│</text>
+  <text x="820" y="68" fill="#44475a" class="terminal" style="">┤</text>
   <text x="1" y="86" fill="#44475a" class="terminal" style="">│</text>
   <text x="10" y="86" fill="#f1fa8c" class="terminal" style="">▾</text>
   <text x="28" y="86" fill="#ff5555" class="terminal" style="">p</text>

@@ -48,7 +48,7 @@
   <text x="118" y="32" fill="#6272a4" class="terminal" style="text-decoration:underline;">e</text>
   <text x="127" y="32" fill="#6272a4" class="terminal" style="text-decoration:underline;">r</text>
   <text x="208" y="32" fill="#44475a" class="terminal" style="text-decoration:underline;">×</text>
-  <text x="217" y="32" fill="#44475a" class="terminal" style="text-decoration:underline;">┼</text>
+  <text x="217" y="32" fill="#44475a" class="terminal" style="text-decoration:underline;">┬</text>
   <text x="226" y="32" fill="#6272a4" class="terminal" style="text-decoration:underline;">‹</text>
   <text x="244" y="32" fill="#6272a4" class="terminal" style="font-weight:bold;">w</text>
   <text x="253" y="32" fill="#6272a4" class="terminal" style="font-weight:bold;">o</text>
@@ -389,7 +389,7 @@
   <text x="442" y="212" fill="#44475a" class="terminal" style="">─</text>
   <text x="451" y="212" fill="#44475a" class="terminal" style="">─</text>
   <text x="460" y="212" fill="#44475a" class="terminal" style="">─</text>
-  <text x="469" y="212" fill="#44475a" class="terminal" style="">─</text>
+  <text x="469" y="212" fill="#44475a" class="terminal" style="">┴</text>
   <text x="478" y="212" fill="#44475a" class="terminal" style="">─</text>
   <text x="487" y="212" fill="#44475a" class="terminal" style="">─</text>
   <text x="496" y="212" fill="#44475a" class="terminal" style="">─</text>

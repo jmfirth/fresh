@@ -151,7 +151,7 @@
   <rect x="207" y="18" width="9" height="18" fill="#18191b"/>
   <text x="208" y="32" fill="#696c72" class="terminal" style="text-decoration:underline;">×</text>
   <rect x="216" y="18" width="9" height="18" fill="#1c1d1f"/>
-  <text x="217" y="32" fill="#393c42" class="terminal" style="text-decoration:underline;">┼</text>
+  <text x="217" y="32" fill="#393c42" class="terminal" style="text-decoration:underline;">┬</text>
   <rect x="225" y="18" width="9" height="18" fill="#18191b"/>
   <text x="226" y="32" fill="#85888e" class="terminal" style="text-decoration:underline;">‹</text>
   <rect x="234" y="18" width="9" height="18" fill="#1c1d1f"/>
