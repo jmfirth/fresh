@@ -160,3 +160,11 @@ source: manual
 model: gpt-5.6-sol/medium
 retries: 0
 notes: Replaced model-state prompt fossil with rendered public-action modality witness across editor/sidebar/panel/status/tab; focused 4-test matrix passed.
+
+## STGF
+recorded: 2026-07-25
+outcome: rework
+source: manual
+model: gpt-5.6-sol/medium
+retries: 0
+notes: Public quit/save reproducer confirmed invisible desktop Save As continuation; filed owning P0 #9XG2 and preserved data-safety witnesses.
