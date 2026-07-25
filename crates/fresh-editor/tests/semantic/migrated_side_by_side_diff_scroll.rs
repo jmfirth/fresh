@@ -175,7 +175,7 @@ fn migrated_side_by_side_diff_scrollbar_click_near_top() {
     let mut events = wheel_down(60, 20, 20);
     events.push(InputEvent::Mouse(MouseEvent::Click {
         col: 119,
-        row: 2,
+        row: 3,
         button: MouseButton::Left,
     }));
     assert_layout_scenario(LayoutScenario {

@@ -26,11 +26,11 @@ fn setup_audit_mode_plugin(repo: &GitTestRepo) {
 }
 
 /// Check if we're in the diff view.
-/// We check for "*Diff:" in tab bar and "OLD (HEAD)" header which are visible
+/// We check for the diff tab and "OLD (HEAD)" header which are visible
 /// at any viewport width. The "Side-by-side diff:" status message may be truncated
 /// in narrow viewports.
 fn is_in_diff_view(screen: &str) -> bool {
-    let has_diff_tab = screen.contains("*Diff:");
+    let has_diff_tab = screen.contains("Diff:");
     let has_old_header = screen.contains("OLD (HEAD)");
     let has_full_status = screen.contains("Side-by-side diff:");
     (has_diff_tab && has_old_header) || has_full_status
@@ -911,12 +911,17 @@ fn test_diff_mouse_click_moves_cursor() {
     // - Right pane header "NEW (Working)" starts around col 60
     // - Content rows start at row 4 (after menu bar, tab bar, headers)
     // - Line numbers take ~4 chars, then content
-    // Click on row 5 (line 2 content), column 10 (in left pane content area)
+    let (click_row, click_col) = harness
+        .screen_to_string()
+        .lines()
+        .enumerate()
+        .find_map(|(row, line)| line.find("2 second").map(|col| (row as u16, col as u16)))
+        .expect("left diff pane should render line 2");
     harness
         .send_mouse(MouseEvent {
             kind: MouseEventKind::Down(MouseButton::Left),
-            column: 10,
-            row: 5,
+            column: click_col,
+            row: click_row,
             modifiers: KeyModifiers::NONE,
         })
         .unwrap();
@@ -924,8 +929,8 @@ fn test_diff_mouse_click_moves_cursor() {
     harness
         .send_mouse(MouseEvent {
             kind: MouseEventKind::Up(MouseButton::Left),
-            column: 10,
-            row: 5,
+            column: click_col,
+            row: click_row,
             modifiers: KeyModifiers::NONE,
         })
         .unwrap();
@@ -1980,12 +1985,7 @@ fn test_diff_copy_no_empty_lines() {
 
     // Check the prompt shows the pasted content
     // Quick Open starts with ">" prefix, so pasted content goes into ">pasted_content" format
-    let screen = harness.screen_to_string();
-    // Find the prompt input line (starts with ">" and not part of hints)
-    let prompt_line = screen
-        .lines()
-        .find(|l| l.starts_with(">") && !l.contains(">command"))
-        .unwrap_or("");
+    let prompt_line = harness.editor().prompt_input().unwrap_or("");
 
     // Should contain line content (verifies copy worked)
     assert!(
@@ -2078,12 +2078,7 @@ fn test_diff_copy_preserves_selection() {
 
     // Should have copied 4 characters: "firs" (first 4 chars of "first")
     // Quick Open starts with ">" prefix, so pasted content goes into ">pasted_content" format
-    let screen = harness.screen_to_string();
-    // Find the prompt input line (starts with ">" and not part of hints)
-    let prompt_line = screen
-        .lines()
-        .find(|l| l.starts_with(">") && !l.contains(">command"))
-        .unwrap_or("");
+    let prompt_line = harness.editor().prompt_input().unwrap_or("");
     assert!(
         prompt_line.contains("firs"),
         "Should have 4 chars after extending selection post-copy. Prompt: {}",

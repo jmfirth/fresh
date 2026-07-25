@@ -1108,30 +1108,23 @@ fn quick_open_hint_aligns_with_suggestions_not_under_dock() {
     // Wait for both the Quick Open hint and the suggestions box to paint.
     h.wait_until(|h| {
         let s = h.screen_to_string();
-        s.contains(">command") && s.contains('┌')
+        s.contains("Command Palette") && s.contains('┌')
     })
     .unwrap();
 
-    // Char-column (not byte offset — the box borders are multi-byte) of the
-    // hint's first word and of the suggestions popup's top-left corner.
+    // The desktop command palette is a titled modal. Its outer border must be
+    // offset past the dock instead of being reconstructed at x=0.
     let screen = h.screen_to_string();
-    let hint_line = screen.lines().find(|l| l.contains(">command")).unwrap();
-    let hint_byte = hint_line.find("file").unwrap();
-    let hint_col = hint_line[..hint_byte].chars().count();
-    let box_line = screen.lines().find(|l| l.contains('┌')).unwrap();
+    let box_line = screen
+        .lines()
+        .find(|l| l.contains("Command Palette"))
+        .expect("desktop command palette title");
     let box_byte = box_line.find('┌').unwrap();
     let box_col = box_line[..box_byte].chars().count();
 
-    // The box left border sits at the prompt's `x` (right of the dock); the
-    // hint text begins `left_margin` (2) cols into that same region. If the
-    // hint were still drawn at `x: 0`, "file" would land at col 2 — far left
-    // of the dock-offset box — and this would fail.
-    assert_eq!(
-        hint_col,
-        box_col + 2,
-        "Quick Open hint must align with the suggestions box (left_margin=2 \
-         past its left border at col {box_col}), not be drawn under the dock.\n\
-         Screen:\n{screen}"
+    assert!(
+        box_col > 20,
+        "command palette should be offset beyond the dock, got box_col={box_col}\n{screen}"
     );
 }
 

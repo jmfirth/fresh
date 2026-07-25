@@ -103,10 +103,12 @@ fn test_save_as_external_file_has_tab_after_restore() {
         // The external file should be visible in the content area
         harness.assert_screen_contains("scratch notes");
 
-        // The tab bar is on row 1 (0-indexed, row 0 is the menu bar).
-        // Check that "scratch.txt" appears in the tab bar row, not just
-        // in the status bar at the bottom.
-        let tab_bar_row = harness.screen_row_text(1);
+        let tab_bar_row = harness
+            .screen_to_string()
+            .lines()
+            .find(|line| line.contains("scratch.txt") && line.contains('×'))
+            .expect("restored external file should have a rendered tab")
+            .to_string();
         eprintln!("Tab bar row: {}", tab_bar_row);
         let screen = harness.screen_to_string();
         eprintln!("Full screen:\n{}", screen);

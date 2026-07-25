@@ -5,6 +5,19 @@ use crate::common::harness::EditorTestHarness;
 use crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::fs;
 
+fn active_split_geometry(
+    harness: &EditorTestHarness,
+) -> (ratatui::layout::Rect, ratatui::layout::Rect) {
+    let active = harness.editor().active_buffer();
+    harness
+        .editor()
+        .get_split_areas()
+        .iter()
+        .find(|(_, buffer_id, _, _, _, _)| *buffer_id == active)
+        .map(|(_, _, content, scrollbar, _, _)| (*content, *scrollbar))
+        .expect("active split geometry")
+}
+
 /// Test scrollbar rendering in a single split
 #[test]
 fn test_scrollbar_renders() {
@@ -136,10 +149,15 @@ fn test_scrollbar_drag() {
     // Should now be at or near the top
     let initial_top_line = harness.top_line_number();
 
-    // Drag scrollbar from top to middle
-    // Terminal is 80x24, scrollbar is at column 79
-    // Drag from row 2 to row 12 (middle of content area)
-    harness.mouse_drag(79, 2, 79, 12).unwrap();
+    let (content, scrollbar) = active_split_geometry(&harness);
+    harness
+        .mouse_drag(
+            scrollbar.x,
+            content.y,
+            scrollbar.x,
+            content.y + content.height / 2,
+        )
+        .unwrap();
 
     harness.render().unwrap();
 
@@ -167,10 +185,8 @@ fn test_mouse_click_positions_cursor() {
     let buffer_len = harness.buffer_len();
     assert_eq!(harness.cursor_position(), buffer_len);
 
-    // Click on second line, near the beginning (accounting for line numbers gutter)
-    // Line numbers take about 6 columns, so click at column 10 (in text area)
-    // Row 2 is first line of content (after tabs header)
-    harness.mouse_click(10, 2).unwrap();
+    let (content, _) = active_split_geometry(&harness);
+    harness.mouse_click(content.x + 10, content.y).unwrap();
 
     harness.render().unwrap();
 
@@ -432,9 +448,8 @@ fn test_mouse_click_past_end_of_line() {
     let buffer_len = harness.buffer_len();
     assert_eq!(harness.cursor_position(), buffer_len);
 
-    // Click way past the end of "hello" on the first content line (row 2)
-    // Line numbers take about 6 columns, so click at column 50 (well past "hello" which ends around column 11)
-    harness.mouse_click(50, 2).unwrap();
+    let (content, _) = active_split_geometry(&harness);
+    harness.mouse_click(content.x + 50, content.y).unwrap();
     harness.render().unwrap();
 
     // Cursor should be at position 5, which is the newline after "hello"
@@ -501,12 +516,17 @@ fn test_scrollbar_drag_on_large_file() {
     let initial_top_line = harness.top_line_number();
     println!("Initial top line: {}", initial_top_line);
 
-    // Drag scrollbar from near top to middle - this should be instant, not hang
-    // Terminal is 80x24, scrollbar is at column 79
-    // Drag from row 2 to row 12 (middle of content area)
+    let (content, scrollbar) = active_split_geometry(&harness);
     println!("\n=== Dragging scrollbar on 61MB file ===");
     let start = Instant::now();
-    harness.mouse_drag(79, 2, 79, 12).unwrap();
+    harness
+        .mouse_drag(
+            scrollbar.x,
+            content.y,
+            scrollbar.x,
+            content.y + content.height / 2,
+        )
+        .unwrap();
     let drag_time = start.elapsed();
 
     harness.render().unwrap();
@@ -531,7 +551,14 @@ fn test_scrollbar_drag_on_large_file() {
     // Test dragging back up
     println!("\n=== Dragging scrollbar back up ===");
     let start = Instant::now();
-    harness.mouse_drag(79, 12, 79, 4).unwrap();
+    harness
+        .mouse_drag(
+            scrollbar.x,
+            content.y + content.height / 2,
+            scrollbar.x,
+            content.y + 2,
+        )
+        .unwrap();
     let drag_back_time = start.elapsed();
 
     harness.render().unwrap();
@@ -643,8 +670,16 @@ fn test_scrollbar_drag_updates_cursor_position() {
 
     // Drag scrollbar from top to near bottom
     // This should scroll the viewport down significantly
-    println!("\nDragging scrollbar from row 2 to row 18");
-    harness.mouse_drag(79, 2, 79, 18).unwrap();
+    let (content, scrollbar) = active_split_geometry(&harness);
+    println!("\nDragging scrollbar through the painted track");
+    harness
+        .mouse_drag(
+            scrollbar.x,
+            content.y,
+            scrollbar.x,
+            content.bottom().saturating_sub(2),
+        )
+        .unwrap();
     harness.render().unwrap();
 
     let cursor_pos_after_drag = harness.cursor_position();
@@ -1075,7 +1110,6 @@ fn test_tab_close_button_hover_changes_color() {
 /// the hover detection correctly identifies which tab (if any) is under the cursor
 #[test]
 fn test_tab_hover_position_accuracy() {
-    use crate::common::harness::layout;
     use ratatui::style::Color;
 
     let mut harness = EditorTestHarness::new(80, 24).unwrap();
@@ -1084,17 +1118,19 @@ fn test_tab_hover_position_accuracy() {
     harness.new_buffer().unwrap();
     harness.render().unwrap();
 
-    let screen = harness.screen_to_string();
-    let tab_row: String = screen
-        .lines()
-        .nth(layout::TAB_BAR_ROW)
-        .unwrap_or("")
-        .to_string();
+    let geometry = harness
+        .editor()
+        .split_tab_geometry_for_tests()
+        .first()
+        .expect("tab geometry")
+        .clone();
+    let tab_y = geometry.bar.bottom().saturating_sub(1);
+    let tab_row = harness.get_row_text(tab_y);
 
     println!("Tab row: '{}'", tab_row);
 
     // Find all × positions (there should be 2, one for each tab)
-    let x_positions: Vec<usize> = tab_row.match_indices('×').map(|(i, _)| i).collect();
+    let x_positions: Vec<u16> = geometry.tabs.iter().map(|(_, close)| close.x).collect();
     println!("× positions: {:?}", x_positions);
     assert_eq!(
         x_positions.len(),
@@ -1117,27 +1153,17 @@ fn test_tab_hover_position_accuracy() {
         // Get colors of both × before hovering
         let colors_before: Vec<_> = x_positions
             .iter()
-            .map(|&pos| {
-                harness
-                    .get_cell_style(pos as u16, layout::TAB_BAR_ROW as u16)
-                    .and_then(|s| s.fg)
-            })
+            .map(|&pos| harness.get_cell_style(pos, tab_y).and_then(|s| s.fg))
             .collect();
         println!("Colors before hover: {:?}", colors_before);
 
         // Hover over the current close button
-        harness
-            .mouse_move(x_pos as u16, layout::TAB_BAR_ROW as u16)
-            .unwrap();
+        harness.mouse_move(x_pos, tab_y).unwrap();
 
         // Get colors of both × after hovering
         let colors_after: Vec<_> = x_positions
             .iter()
-            .map(|&pos| {
-                harness
-                    .get_cell_style(pos as u16, layout::TAB_BAR_ROW as u16)
-                    .and_then(|s| s.fg)
-            })
+            .map(|&pos| harness.get_cell_style(pos, tab_y).and_then(|s| s.fg))
             .collect();
         println!("Colors after hover: {:?}", colors_after);
 

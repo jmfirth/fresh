@@ -1,6 +1,7 @@
 use crate::common::harness::{copy_plugin, copy_plugin_lib, EditorTestHarness, HarnessOptions};
 use crate::common::tracing::init_tracing_from_env;
 use crossterm::event::{KeyCode, KeyModifiers};
+use fresh::config::Config;
 use fresh::config_io::DirectoryContext;
 use ratatui::style::Color;
 use std::fs;
@@ -9,6 +10,10 @@ use std::fs;
 /// After running "Edit Theme" command, this waits for the theme selection prompt
 /// and types "dark" to explicitly select the dark builtin theme.
 fn open_theme_editor(harness: &mut EditorTestHarness) {
+    open_theme_editor_named(harness, "dark");
+}
+
+fn open_theme_editor_named(harness: &mut EditorTestHarness, theme_name: &str) {
     // Open command palette
     harness
         .send_key(KeyCode::Char('p'), KeyModifiers::CONTROL)
@@ -30,9 +35,9 @@ fn open_theme_editor(harness: &mut EditorTestHarness) {
         .wait_until(|h| h.screen_to_string().contains("Select theme to edit"))
         .unwrap();
 
-    // Type "dark" to select the dark builtin theme explicitly
+    // Type the exact theme name to avoid selection-order coupling.
     // (Plugin prompts now use suggestion values when selected, so we type to be explicit)
-    harness.type_text("dark").unwrap();
+    harness.type_text(theme_name).unwrap();
     harness.render().unwrap();
 
     // Select it
@@ -3876,10 +3881,11 @@ fn test_named_color_swatch_uses_native_ansi_color() {
     // Create a theme with a named color "Yellow" for tab_active_fg.
     // The swatch should render as Color::Yellow (native ANSI),
     // not Color::Rgb(255, 255, 0).
-    let themes_dir = project_root.join("themes");
-    fs::create_dir(&themes_dir).unwrap();
+    let context_temp = tempfile::TempDir::new().unwrap();
+    let dir_context = DirectoryContext::for_testing(context_temp.path());
+    fs::create_dir_all(dir_context.themes_dir()).unwrap();
     let test_theme = r#"{
-        "name": "dark",
+        "name": "named-color-test",
         "editor": {
             "bg": [30, 30, 30],
             "fg": [212, 212, 212]
@@ -3892,114 +3898,45 @@ fn test_named_color_swatch_uses_native_ansi_color() {
         "diagnostic": {},
         "syntax": {}
     }"#;
-    fs::write(themes_dir.join("dark.json"), test_theme).unwrap();
+    fs::write(
+        dir_context.themes_dir().join("named-color-test.json"),
+        test_theme,
+    )
+    .unwrap();
 
+    let config = Config {
+        theme: "named-color-test".into(),
+        ..Default::default()
+    };
     let mut harness =
-        EditorTestHarness::with_config_and_working_dir(120, 40, Default::default(), project_root)
+        EditorTestHarness::with_shared_dir_context(120, 40, config, project_root, dir_context)
             .unwrap();
     harness.render().unwrap();
 
     // Open theme editor
-    open_theme_editor(&mut harness);
+    open_theme_editor_named(&mut harness, "named-color-test");
 
     // Wait for the theme editor to fully display
     harness
         .wait_until(|h| h.screen_to_string().contains("Theme Editor"))
         .unwrap();
 
-    // The "ui" section is collapsed by default. Navigate down until the
-    // selection indicator (▸) lands on the UI Elements section header.
-    //
-    // Use true semantic waiting: after each Down press, wait until the
-    // *selected line's content* (the line containing ▸) actually changes.
-    // Waiting on "screen changed" is unreliable because unrelated async
-    // work (timers, async redraws, etc.) can flip a cell between the
-    // key-press and the real selection update, making the previous wait
-    // return early and letting the test race ahead of the plugin thread —
-    // which was the source of this test's intermittent timeouts.
-    let selection_indicator = '\u{25B8}'; // ▸
-    let selected_line = |h: &EditorTestHarness| -> Option<String> {
-        h.screen_to_string()
-            .lines()
-            .find(|l| l.contains(selection_indicator))
-            .map(|s| s.to_string())
-    };
-    let line_is_collapsed_ui_section = |l: &str| l.contains("> UI") || l.contains("> ui");
-    let line_is_expanded_ui_section = |l: &str| l.contains("▼ UI") || l.contains("▼ ui");
-
-    loop {
-        if selected_line(&harness)
-            .as_deref()
-            .map(line_is_collapsed_ui_section)
-            .unwrap_or(false)
-        {
-            break;
-        }
-        let before = selected_line(&harness);
-        harness.send_key(KeyCode::Down, KeyModifiers::NONE).unwrap();
-        // Wait until ▸ is visible AND on a different line. Without the
-        // is_some() guard, a transient scroll-lag frame (where ▸ is
-        // off-viewport) would satisfy `None != Some(old)`, letting the
-        // loop capture `before = None` on the next iteration and then
-        // block forever on `None != None`.
-        harness
-            .wait_until(|h| {
-                let cur = selected_line(h);
-                cur.is_some() && cur != before
-            })
-            .unwrap();
-    }
-
-    // Expand the UI section and wait semantically for the selected line
-    // to flip from collapsed (▸> UI) to expanded (▸▼ UI).
+    // Filter to the named field so its row is visible independent of the
+    // viewport height and section ordering. This keeps the assertion focused
+    // on ANSI-vs-RGB rendering rather than tree-navigation timing.
+    harness
+        .send_key(KeyCode::Char('/'), KeyModifiers::NONE)
+        .unwrap();
+    harness.wait_for_prompt().unwrap();
+    harness.type_text("tab_active_fg").unwrap();
     harness
         .send_key(KeyCode::Enter, KeyModifiers::NONE)
         .unwrap();
+    harness.wait_for_prompt_closed().unwrap();
     harness
-        .wait_until(|h| {
-            selected_line(h)
-                .as_deref()
-                .map(line_is_expanded_ui_section)
-                .unwrap_or(false)
-        })
+        .send_key(KeyCode::Enter, KeyModifiers::NONE)
         .unwrap();
 
-    // Navigate down to tab_active_fg within the expanded UI section.
-    // Same semantic-wait pattern: wait for the selected line's content to
-    // change after each Down press, not just for any screen cell to flip.
-    loop {
-        if selected_line(&harness)
-            .as_deref()
-            .map(|l| l.contains("tab_active_fg"))
-            .unwrap_or(false)
-        {
-            break;
-        }
-        let before = selected_line(&harness);
-        harness.send_key(KeyCode::Down, KeyModifiers::NONE).unwrap();
-        harness
-            .wait_until(|h| {
-                let cur = selected_line(h);
-                cur.is_some() && cur != before
-            })
-            .unwrap();
-    }
-
-    // Move selection away so the tab_active_fg row renders without the
-    // selection highlight (which adds a bg overlay that breaks the
-    // fg==bg swatch detection).
-    let before = selected_line(&harness);
-    harness.send_key(KeyCode::Down, KeyModifiers::NONE).unwrap();
-    harness
-        .wait_until(|h| {
-            let cur = selected_line(h);
-            cur.is_some() && cur != before
-        })
-        .unwrap();
-
-    // Wait for the tab_active_fg swatch to render with the correct native
-    // ANSI Yellow color. On slow CI the plugin may not have finished
-    // painting the inline overlay yet.
     harness
         .wait_until(|h| {
             let screen = h.screen_to_string();
@@ -4080,8 +4017,8 @@ fn test_theme_editor_colors_update_on_theme_change() {
         .bg;
     assert_eq!(
         dark_row_empty_bg,
-        Some(Color::Rgb(30, 30, 30)),
-        "With dark theme, theme editor buffer empty cells should have bg [30,30,30], got {:?}. \
+        Some(Color::Rgb(28, 29, 31)),
+        "With dark theme, theme editor buffer empty cells should use the current dark editor bg, got {:?}. \
          Screen:\n{}",
         dark_row_empty_bg,
         harness.screen_to_string(),
@@ -4126,7 +4063,7 @@ fn test_theme_editor_colors_update_on_theme_change() {
         .bg;
     assert_eq!(
         light_row_empty_bg,
-        Some(Color::Rgb(255, 255, 255)),
+        Some(Color::Rgb(248, 248, 247)),
         "After switching to light theme, theme editor buffer empty cells should have \
          bg [255,255,255], got {:?}. Screen:\n{}",
         light_row_empty_bg,

@@ -1301,6 +1301,13 @@ impl Editor {
             return r;
         }
 
+        // The desktop file browser is itself rendered as an overlay prompt,
+        // but owns double-click navigation inside its list. Route that before
+        // the generic overlay swallow below.
+        if self.handle_file_open_double_click(col, row) {
+            return Ok(());
+        }
+
         // Mouse-modal overlay: swallow any double-click that wasn't on a
         // result row so it can't reach (and word-select in) the buffer below.
         if self.overlay_prompt_active() {
@@ -1314,11 +1321,6 @@ impl Editor {
         } else {
             // Double-click outside popup - dismiss transient popups
             self.dismiss_transient_popups();
-        }
-
-        // Is it in the file open dialog?
-        if self.handle_file_open_double_click(col, row) {
-            return Ok(());
         }
 
         // Is it in the file explorer? Double-click opens file AND focuses editor.

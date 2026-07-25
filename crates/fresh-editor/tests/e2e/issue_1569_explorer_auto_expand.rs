@@ -63,17 +63,10 @@ fn test_file_explorer_auto_expands_to_current_file_on_first_open() {
     fn explorer_panel_text(screen: &str) -> String {
         screen
             .lines()
-            .filter(|line| line.starts_with('┌') || line.starts_with('└') || line.starts_with('│'))
             .map(|line| {
-                // Find the first "right border" character after the initial
-                // border char — this is the end of the explorer panel.
-                let mut it = line.char_indices();
-                let _left = it.next(); // skip leading border
-                let end = it
-                    .find(|(_, c)| matches!(c, '┐' | '┘' | '│'))
-                    .map(|(i, c)| i + c.len_utf8())
-                    .unwrap_or(line.len());
-                line[..end].to_string()
+                // The desktop explorer is a left dock separated from the
+                // editor by the first vertical divider on each content row.
+                line.split('│').next().unwrap_or(line).to_string()
             })
             .collect::<Vec<_>>()
             .join("\n")

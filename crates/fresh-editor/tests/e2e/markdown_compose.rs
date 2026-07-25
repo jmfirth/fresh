@@ -1425,7 +1425,7 @@ End of table test.
     // Data rows use │, separator uses ├/┼/┤ — extract positions of all of these.
     let all_table_rows: Vec<&str> = screen
         .lines()
-        .filter(|l| l.contains('│') || l.contains('┼'))
+        .filter(|l| l.contains('┼') || l.chars().filter(|c| *c == '│').count() >= 3)
         .collect();
     assert!(
         all_table_rows.len() >= 3,
@@ -2226,7 +2226,10 @@ fn test_compose_mode_link_auto_expose() {
         .wait_until_stable(|h| !h.screen_to_string().contains("](#"))
         .unwrap();
 
-    let link_row: u16 = 4; // row 0=menu, 1=tabs, 2="# Test", 3=blank, 4=link line
+    let link_row = harness
+        .find_text_on_screen("Quick Install")
+        .expect("concealed link label should remain visible")
+        .1;
 
     // ── 1. Cursor on heading — link should be fully concealed ────────────
     harness
@@ -2390,7 +2393,7 @@ End.
         .enumerate()
         .filter(|(_, l)| {
             let t = l.trim();
-            t.contains('│') || t.contains('┼') || t.contains('├')
+            t.contains('┼') || t.contains('├') || t.chars().filter(|c| *c == '│').count() >= 3
         })
         .collect();
 
@@ -2785,7 +2788,8 @@ Trailing text.
     harness
         .wait_until_stable(|h| {
             let s = h.screen_to_string();
-            s.contains('┌') && s.contains('┐') && s.contains('└') && s.contains('┘')
+            s.lines()
+                .any(|line| line.contains('┬') || line.contains('┴') || line.contains('┼'))
         })
         .unwrap();
 
@@ -2794,14 +2798,7 @@ Trailing text.
     harness
         .wait_until_stable(|h| {
             let s = h.screen_to_string();
-            !s.contains('┌')
-                && !s.contains('┐')
-                && !s.contains('└')
-                && !s.contains('┘')
-                && !s.contains('┬')
-                && !s.contains('┴')
-                && !s.contains('├')
-                && !s.contains('┤')
+            !s.contains('┬') && !s.contains('┴') && !s.contains('├') && !s.contains('┤')
         })
         .unwrap();
 

@@ -26,7 +26,7 @@ fn trigger_git_grep(harness: &mut EditorTestHarness) {
         .unwrap();
     // Wait for the grep prompt to be visible before returning so callers can
     // type their query immediately without racing the async plugin mount.
-    harness.wait_for_screen_contains("Git grep: ").unwrap();
+    harness.wait_for_screen_contains("Git grep:").unwrap();
 }
 
 /// Helper to trigger git find file via command palette
@@ -296,7 +296,7 @@ fn test_git_grep_cancel() {
     // Trigger git grep
     trigger_git_grep(&mut harness);
 
-    harness.assert_screen_contains("Git grep: ");
+    harness.assert_screen_contains("Git grep:");
 
     // Type something
     harness.type_text("config").unwrap();
@@ -306,7 +306,7 @@ fn test_git_grep_cancel() {
     harness.render().unwrap();
 
     // Prompt should be gone
-    harness.assert_screen_not_contains("Git grep: ");
+    harness.assert_screen_not_contains("Git grep:");
 }
 
 /// Regression test for issue #2591 (papercut): a query with no matches must be
@@ -1846,7 +1846,13 @@ fn trigger_git_blame(harness: &mut EditorTestHarness) {
     harness
         .send_key(KeyCode::Enter, KeyModifiers::NONE)
         .unwrap();
-    harness.wait_for_screen_contains("──").unwrap();
+    harness.wait_for_screen_contains("blame:").unwrap();
+}
+
+fn has_blame_header(screen: &str) -> bool {
+    screen
+        .lines()
+        .any(|line| line.contains('│') && line.contains("──") && !line.contains('×'))
 }
 
 /// Test git blame opens and shows blame blocks with headers
@@ -2027,15 +2033,16 @@ fn test_git_blame_close() {
         .wait_until(|h| {
             let screen = h.screen_to_string();
             // Original file should be visible without blame headers
-            screen.contains("fn main") && !screen.contains("──")
+            screen.contains("fn main") && !has_blame_header(&screen)
         })
         .unwrap();
 
     let screen_after = harness.screen_to_string();
     println!("After closing:\n{screen_after}");
 
-    // Should no longer show git blame headers
-    harness.assert_screen_not_contains("──");
+    // Should no longer show git blame headers. The desktop shell itself uses
+    // horizontal box drawing, so only the blame-header shape is meaningful.
+    assert!(!has_blame_header(&screen_after));
 }
 
 /// Regression: after the blame buffer is closed by some path *other* than the
@@ -2085,7 +2092,7 @@ fn test_git_blame_reopen_after_external_close() {
     harness.wait_for_prompt().unwrap();
     harness.type_text("Close Buffer").unwrap();
     harness
-        .wait_until(|h| h.screen_to_string().contains("Close the current buffer"))
+        .wait_until(|h| h.screen_to_string().matches("Close Buffer").count() >= 2)
         .unwrap();
     harness
         .send_key(KeyCode::Enter, KeyModifiers::NONE)
@@ -2094,7 +2101,7 @@ fn test_git_blame_reopen_after_external_close() {
 
     // Blame headers are gone.
     harness
-        .wait_until(|h| !h.screen_to_string().contains("──"))
+        .wait_until(|h| !has_blame_header(&h.screen_to_string()))
         .unwrap();
 
     // Make sure a real file buffer is focused again before reopening.
@@ -2113,7 +2120,7 @@ fn test_git_blame_reopen_after_external_close() {
 
     let screen = harness.screen_to_string();
     assert!(
-        screen.contains("──"),
+        has_blame_header(&screen),
         "Blame should reopen after an external close.\nScreen:\n{screen}"
     );
     assert!(
@@ -2823,7 +2830,7 @@ fn test_view_transform_scroll_with_single_virtual_line() {
     // Verify exact line order by extracting content lines from screen
     let content_lines: Vec<&str> = screen
         .lines()
-        .filter(|l| l.contains("│") && !l.contains("~"))
+        .filter(|l| l.contains("│") && !l.contains("~") && !l.contains('×'))
         .collect();
 
     println!("Content lines: {content_lines:?}");
@@ -2900,25 +2907,20 @@ fn test_git_blame_original_buffer_not_decorated() {
 
     // Original file should NOT have blame headers
     assert!(
-        !screen_before_blame.contains("──"),
+        !has_blame_header(&screen_before_blame),
         "Original file should NOT have blame headers before opening blame"
     );
 
     // Trigger git blame
     trigger_git_blame(&mut harness);
 
-    // Wait until blame view appears
-    harness
-        .wait_until(|h| h.screen_to_string().contains("──"))
-        .unwrap();
-
     let screen_with_blame = harness.screen_to_string();
     println!("Screen with blame:\n{screen_with_blame}");
 
-    // Blame view SHOULD have headers
+    // Blame view should have its dedicated transformed-buffer tab.
     assert!(
-        screen_with_blame.contains("──"),
-        "Blame view should have headers"
+        screen_with_blame.contains("blame:main.rs"),
+        "Blame view should have its dedicated tab"
     );
 
     // Close blame with q
@@ -2930,7 +2932,7 @@ fn test_git_blame_original_buffer_not_decorated() {
     harness
         .wait_until(|h| {
             let screen = h.screen_to_string();
-            screen.contains("fn main") && !screen.contains("──")
+            screen.contains("fn main") && !has_blame_header(&screen)
         })
         .unwrap();
 
@@ -2939,7 +2941,7 @@ fn test_git_blame_original_buffer_not_decorated() {
 
     // After closing, original file should NOT have blame headers
     assert!(
-        !screen_after_close.contains("──"),
+        !has_blame_header(&screen_after_close),
         "Original file should NOT have blame headers after closing blame"
     );
 }

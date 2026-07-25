@@ -85,7 +85,6 @@ fn test_switch_project_shows_folder_browser() {
         .wait_until(|h| {
             let screen = h.screen_to_string();
             screen.contains("Navigation:")
-                && screen.contains("Open")
                 && (screen.contains("subdir1") || screen.contains("subdir2"))
         })
         .expect("Folder browser should appear with directories listed");
@@ -845,6 +844,7 @@ fn double_click_at(harness: &mut EditorTestHarness, col: u16, row: u16) {
     };
     send(harness, MouseEventKind::Down(MouseButton::Left));
     send(harness, MouseEventKind::Up(MouseButton::Left));
+    harness.process_async_and_render().unwrap();
     send(harness, MouseEventKind::Down(MouseButton::Left));
     send(harness, MouseEventKind::Up(MouseButton::Left));
     harness.render().unwrap();
@@ -895,9 +895,14 @@ fn test_switch_project_double_click_navigates_into_folder() {
     // Find the screen row containing the target directory and pick a click
     // column inside the directory name.
     let screen = harness.screen_to_string();
+    let name_row = screen
+        .lines()
+        .position(|line| line.contains("Name▲"))
+        .expect("folder browser should show the Name header");
     let (row_idx, line) = screen
         .lines()
         .enumerate()
+        .skip(name_row + 1)
         .find(|(_, l)| l.contains("targetdir"))
         .expect("Should find row containing 'targetdir'");
     let col = line

@@ -80,6 +80,9 @@ fn desktop_file_picker_is_centered_modal_at_canonical_sizes() {
         harness
             .wait_until(|h| h.screen_to_string().contains("Open file:"))
             .unwrap();
+        harness
+            .wait_until(|h| h.screen_to_string().contains("picker-marker.rs"))
+            .unwrap();
         harness.render().unwrap();
 
         let bottom = height - 1;
@@ -442,18 +445,19 @@ fn test_prompt_rendering() {
     let _screen = harness.screen_to_string();
     harness.assert_screen_contains("Open file:");
 
-    // Check the prompt styling
-    let buffer = harness.buffer();
-    let status_y = buffer.area.height - 1; // Status bar is at the bottom
-
-    // Check a cell in the status bar has the high-contrast theme's prompt background
-    // (default theme is high-contrast, which uses Rgb(10, 10, 10) for prompt_bg)
-    let first_cell_pos = buffer.index_of(0, status_y);
-    let first_cell = &buffer.content[first_cell_pos];
+    let screen = harness.screen_to_string();
+    let (title_y, title_x) = screen
+        .lines()
+        .enumerate()
+        .find_map(|(y, line)| line.find("Open file:").map(|x| (y as u16, x as u16)))
+        .expect("rendered Open file title");
+    let title_cell = harness
+        .get_cell_style(title_x, title_y)
+        .expect("title cell style");
     assert_eq!(
-        first_cell.bg,
-        ratatui::style::Color::Rgb(10, 10, 10),
-        "Prompt should have high-contrast theme prompt background"
+        title_cell.bg,
+        Some(harness.editor().theme().prompt_bg),
+        "desktop picker title should use the active prompt background"
     );
 }
 

@@ -828,7 +828,6 @@ fn test_lsp_waiting_indicator() -> anyhow::Result<()> {
 
     harness.open_file(&test_file)?;
     harness.render()?;
-
     // Position cursor inside the function
     harness.send_key(KeyCode::Down, KeyModifiers::NONE)?;
     harness.send_key(KeyCode::End, KeyModifiers::NONE)?;
@@ -4315,10 +4314,11 @@ fn test_hover_popup_persists_within_symbol_and_popup() -> anyhow::Result<()> {
 
     harness.open_file(&test_file)?;
     harness.render()?;
+    let first_content_row = harness.content_area_rows().0 as u16;
 
     // Move mouse over the symbol "example_function" to trigger hover state
     // The gutter takes some columns, so move to column ~10 which should be over the symbol
-    harness.mouse_move(10, 2)?;
+    harness.mouse_move(10, first_content_row)?;
     harness.render()?;
 
     // Force check mouse hover to bypass the 500ms timer and send the request
@@ -4329,7 +4329,7 @@ fn test_hover_popup_persists_within_symbol_and_popup() -> anyhow::Result<()> {
 
     // Test 1: Mouse move within the symbol range should keep popup
     // Move mouse slightly to the right (still within 10 char range)
-    harness.mouse_move(12, 2)?;
+    harness.mouse_move(12, first_content_row)?;
 
     assert!(
         harness.editor().active_state().popups.is_visible(),
@@ -4414,9 +4414,10 @@ fn test_hover_popup_persists_through_click_after_outside_move() -> anyhow::Resul
 
     harness.open_file(&test_file)?;
     harness.render()?;
+    let first_content_row = harness.content_area_rows().0 as u16;
 
     // Trigger the hover popup over the function name.
-    harness.mouse_move(10, 2)?;
+    harness.mouse_move(10, first_content_row)?;
     harness.render()?;
     harness.editor_mut().force_check_mouse_hover();
     harness.wait_until(|h| h.editor().active_state().popups.is_visible())?;
@@ -4438,10 +4439,10 @@ fn test_hover_popup_persists_through_click_after_outside_move() -> anyhow::Resul
     //    these positions previously dismissed the popup independently
     //    (different byte-position, gutter cell, empty line-end), so this is
     //    where the hover would disappear before the user gets to click.
-    harness.mouse_move(2, 2)?; // gutter / line-number area
-    harness.mouse_move(2, 4)?; // empty editor row
-    harness.mouse_move(40, 4)?; // empty cell past line end on another row
-    harness.mouse_move(10, 2)?; // back over the hovered symbol
+    harness.mouse_move(2, first_content_row)?; // gutter / line-number area
+    harness.mouse_move(2, first_content_row + 2)?; // empty editor row
+    harness.mouse_move(40, first_content_row + 2)?; // empty cell past line end on another row
+    harness.mouse_move(10, first_content_row)?; // back over the hovered symbol
 
     assert!(
         harness.editor().active_state().popups.is_visible(),
@@ -4514,9 +4515,10 @@ fn test_hover_popup_does_not_accumulate_across_hovers() -> anyhow::Result<()> {
 
     harness.open_file(&test_file)?;
     harness.render()?;
+    let first_content_row = harness.content_area_rows().0 as u16;
 
     // First hover — over `alpha_function`.
-    harness.mouse_move(10, 2)?;
+    harness.mouse_move(10, first_content_row)?;
     harness.render()?;
     harness.editor_mut().force_check_mouse_hover();
     harness.wait_until(|h| h.editor().active_state().popups.is_visible())?;
@@ -4528,7 +4530,7 @@ fn test_hover_popup_does_not_accumulate_across_hovers() -> anyhow::Result<()> {
 
     // Second hover — move to `beta_function` (a different word). Wait for
     // the debounce, force the request, and wait for the response.
-    harness.mouse_move(35, 2)?;
+    harness.mouse_move(35, first_content_row)?;
     harness.sleep(std::time::Duration::from_millis(600));
     harness.editor_mut().force_check_mouse_hover();
     // Settle: render until the editor has processed at least one further
@@ -6981,7 +6983,7 @@ fn test_hover_popup_follows_mouse_when_lsp_returns_no_range() -> anyhow::Result<
     // that keeps every sample inside the identifier.
     let gutter_width = harness.editor().active_state().margins.left_total_width() as u16;
     let initial_col = gutter_width + 6;
-    let initial_row = 2u16;
+    let initial_row = harness.content_area_rows().0 as u16;
     harness.mouse_move(initial_col, initial_row)?;
     harness.render()?;
 
@@ -7203,7 +7205,7 @@ fn test_hover_does_not_trigger_past_end_of_line() -> anyhow::Result<()> {
     // First, verify that hover DOES work when mouse is on actual content
     // Hover over "foo" (around column 10 with gutter)
     let on_content_col = 10u16;
-    let line_row = 2u16; // First line of content (after tab bar)
+    let line_row = harness.content_area_rows().0 as u16;
     harness.mouse_move(on_content_col, line_row)?;
     harness.render()?;
     harness.sleep(Duration::from_millis(600));
@@ -7308,8 +7310,7 @@ fn test_hover_does_not_trigger_on_empty_line() -> anyhow::Result<()> {
     harness.render()?;
 
     // First verify hover DOES work on the symbol (to prove LSP is connected)
-    // Row 4 = Line 3 (fn foo() {}) after tab bar at row 0-1
-    let symbol_row = 4u16;
+    let symbol_row = harness.content_area_rows().0 as u16 + 2;
     let symbol_col = 10u16;
     harness.mouse_move(symbol_col, symbol_row)?;
     harness.render()?;
@@ -7399,10 +7400,10 @@ fn test_hover_suppressed_while_lsp_status_popup_open() -> anyhow::Result<()> {
     harness.open_file(&test_file)?;
     harness.render()?;
 
-    // `fn foo() {}` is line 3 -> display row 4 after the tab bar; `foo` sits
-    // around column 10. Sanity-check that hover works normally first, so the
+    // `fn foo() {}` is line 3; derive its display row from the current shell
+    // geometry. Sanity-check that hover works normally first, so the
     // suppression assertion below can't pass for the wrong reason.
-    let symbol_row = 4u16;
+    let symbol_row = harness.content_area_rows().0 as u16 + 2;
     let symbol_col = 10u16;
     harness.mouse_move(symbol_col, symbol_row)?;
     harness.render()?;
@@ -7508,7 +7509,7 @@ fn test_hover_no_duplicate_popup_when_moving_within_symbol() -> anyhow::Result<(
     harness.open_file(&test_file)?;
     harness.render()?;
 
-    let symbol_row = 2u16; // First line after tab bar
+    let symbol_row = harness.content_area_rows().0 as u16;
 
     // Step 1: Move mouse to first position within symbol
     let first_col = 10u16;
@@ -7536,24 +7537,13 @@ fn test_hover_no_duplicate_popup_when_moving_within_symbol() -> anyhow::Result<(
     // Step 6: Wait for screen to stabilize after any second response would have arrived
     harness.wait_until_stable(|h| h.screen_to_string().contains("Test hover content"))?;
 
-    // Count corners - should have exactly 1 popup, not 2
+    // The hover content should only be painted once. Shell chrome also uses
+    // box-drawing corners, so counting all corners is not a popup invariant.
     let screen = harness.screen_to_string();
-    let corners = (
-        screen.matches('┌').count(),
-        screen.matches('┐').count(),
-        screen.matches('└').count(),
-        screen.matches('┘').count(),
-    );
     assert_eq!(
-        corners,
-        (1, 1, 1, 1),
-        "Should have exactly 1 popup (one of each corner). \
-         Got corners (┌={}, ┐={}, └={}, ┘={}). This indicates duplicate hover popups. \
-         Screen:\n{}",
-        corners.0,
-        corners.1,
-        corners.2,
-        corners.3,
+        screen.matches("Test hover content").count(),
+        1,
+        "Should paint exactly one hover popup. Screen:\n{}",
         screen
     );
 
@@ -8931,10 +8921,9 @@ log("STOPPED")
 
     // Clangd reports the diagnostic at line 5 (0-indexed), char 0 - the empty line
     // AFTER "int x". The ● gutter marker should appear on that line or the int x line.
-    // Content area starts at screen row 2 (after menu bar and tab bar).
-    // File line 4 (int x) = screen row 5, file line 5 (empty) = screen row 6.
-    let intx_row = 2 + 3; // file line 4 (1-indexed) → screen row 5
-    let diag_row = 2 + 4; // file line 5 (1-indexed, empty trailing line) → screen row 6
+    let first_content_row = harness.content_area_rows().0;
+    let intx_row = first_content_row + 3;
+    let diag_row = first_content_row + 4;
     let intx_content = harness.get_screen_row(intx_row);
     let diag_content = harness.get_screen_row(diag_row);
 

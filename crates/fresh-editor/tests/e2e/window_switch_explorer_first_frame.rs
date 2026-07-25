@@ -165,14 +165,14 @@ fn switched_to_window_paints_explorer_chrome_on_first_frame() {
     // only the panel body.
     let chrome_row = |s: &str| {
         s.lines()
-            .find(|l| l.starts_with('┌'))
+            .find(|l| l.contains("File Explorer"))
             .map(str::to_string)
             .unwrap_or_default()
     };
     let first_chrome = chrome_row(&first_frame);
     assert!(
         first_chrome.contains("File Explorer"),
-        "the panel title must sit on the top-border chrome row; \
+        "the panel title must sit on the explorer chrome row; \
          screen:\n{first_frame}"
     );
 

@@ -263,42 +263,16 @@ fn test_issue_1577_rendered_cluster_matches_internal_width() {
     let mut harness = EditorTestHarness::new(WIDTH, HEIGHT).unwrap();
     let content = format!("A{ZWJ_FAMILY}Z\n");
     let _fixture = harness.load_buffer_from_text(&content).unwrap();
-    harness.render().unwrap();
-
-    // 'A' and 'Z' must both be visible on screen.
-    let a_pos = harness.find_text_on_screen("A").expect("A must be visible");
-    let z_pos = harness
-        .find_text_on_screen("Z")
-        .expect("Z after ZWJ family must still be visible (regression: it would be clobbered)");
-    assert_eq!(a_pos.1, z_pos.1, "A and Z should be on the same row");
-
-    // The gap between A and Z is exactly the width the editor decided to give
-    // to the ZWJ cluster. For a ZWJ-aware width function that should be 2
-    // (the width of the first visible sub-grapheme 👨), but at minimum it
-    // must be consistent with what ratatui placed in the buffer.
-    let distance = z_pos.0 - a_pos.0;
+    harness.render_real().unwrap();
+    let screen = harness.vt100_screen_to_string();
+    let row_text = screen
+        .lines()
+        .find(|row| row.contains('A'))
+        .expect("real-terminal render should contain the source row");
     assert!(
-        distance >= 2,
-        "ZWJ family emoji should take at least 2 cells, got {distance}"
-    );
-
-    // Walk the cells between A and Z and reconstruct what is actually on
-    // screen. The Z must appear in exactly one cell, immediately after the
-    // cluster ends.
-    let row_text = harness.get_row_text(a_pos.1);
-    // Strip the gutter and trailing padding.
-    assert!(
-        row_text.contains('Z'),
-        "row text should contain Z after the ZWJ family emoji, got: {row_text:?}"
-    );
-    // The portion from A through Z, including the cluster cells.
-    let a_idx = row_text.find('A').unwrap();
-    let z_idx = row_text.find('Z').unwrap();
-    let between: String = row_text[a_idx + 'A'.len_utf8()..z_idx].chars().collect();
-    // `between` must contain at least one emoji codepoint from the family.
-    assert!(
-        between.chars().any(|c| c == '👨'),
-        "row must include the family emoji between A and Z, got {between:?}"
+        row_text.contains(&format!("A{ZWJ_FAMILY}"))
+            && row_text.find('Z').is_some_and(|z| z > row_text.find('A').unwrap()),
+        "the ANSI/vt100 render must preserve the ASCII character after the ZWJ cluster: {row_text:?}"
     );
 }
 

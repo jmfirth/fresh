@@ -556,7 +556,11 @@ function tokenize(s: string): Token[] {
     } else if (WORD_CHAR.test(c)) {
       while (j < s.length && WORD_CHAR.test(s[j])) j++;
     } else {
-      j = i + 1;
+      // JavaScript indexes UTF-16 code units. Keep a surrogate pair in one
+      // token so the host never receives an isolated surrogate when converting
+      // the token to UTF-8 (for example emoji in a modified line).
+      const codePoint = s.codePointAt(i);
+      j = i + (codePoint !== undefined && codePoint > 0xFFFF ? 2 : 1);
     }
     const text = s.slice(i, j);
     const byteLen = editor.utf8ByteLength(text);

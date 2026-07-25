@@ -232,7 +232,7 @@ fn test_quick_open_goto_line_hint() {
     harness
         .wait_until(|h| {
             let s = h.screen_to_string();
-            s.contains("line") || s.contains("Line")
+            s.contains("relative jump")
         })
         .unwrap();
 
@@ -536,7 +536,7 @@ fn test_quick_open_mode_switching() {
     harness
         .wait_until(|h| {
             let s = h.screen_to_string();
-            s.contains("line") || s.contains("Line")
+            s.contains("relative jump")
         })
         .unwrap();
 

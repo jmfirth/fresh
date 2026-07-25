@@ -670,7 +670,12 @@ fn test_all_cursors_visible_in_viewport() {
     // Line numbers take up some space (e.g., "1 ", "2 ", "3 ")
     // Let's check multiple x positions to find the cursor
 
-    let line_y_positions = vec![1, 2, 3]; // y positions of the three lines
+    let (first_content_row, _) = harness.content_area_rows();
+    let line_y_positions = [
+        first_content_row as u16,
+        first_content_row as u16 + 1,
+        first_content_row as u16 + 2,
+    ];
 
     let mut cursor_indicators_found = 0;
 

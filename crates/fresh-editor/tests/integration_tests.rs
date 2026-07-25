@@ -1320,9 +1320,8 @@ fn test_crlf_syntax_highlighting_offset() {
     eprintln!("Buffer has CRLF: {}", has_crlf);
     eprintln!("Buffer content bytes: {:?}", buffer_content.as_bytes());
 
-    // Content area starts at row 2 (after menu bar and tab bar)
-    // Line 1 is at screen row 2, line 2 at row 3, line 3 at row 4
-    // The gutter (line numbers) takes up some columns, so we need to find where content starts
+    let (first_content_row, _) = harness.content_area_rows();
+    let first_content_row = first_content_row as u16;
 
     // Helper to find the column where a character appears on a row
     // We iterate character by character to get the correct column index
@@ -1337,12 +1336,18 @@ fn test_crlf_syntax_highlighting_offset() {
     };
 
     // Find where 'p' of 'pub' is on each line
-    let line1_p_col = find_char_col(&harness, 2, 'p').expect("Should find 'p' on line 1");
-    let line2_p_col = find_char_col(&harness, 3, 'p').expect("Should find 'p' on line 2");
-    let line3_p_col = find_char_col(&harness, 4, 'p').expect("Should find 'p' on line 3");
-    let line4_p_col = find_char_col(&harness, 5, 'p').expect("Should find 'p' on line 4");
-    let line5_p_col = find_char_col(&harness, 6, 'p').expect("Should find 'p' on line 5");
-    let line6_p_col = find_char_col(&harness, 7, 'p').expect("Should find 'p' on line 6");
+    let line1_p_col =
+        find_char_col(&harness, first_content_row, 'p').expect("Should find 'p' on line 1");
+    let line2_p_col =
+        find_char_col(&harness, first_content_row + 1, 'p').expect("Should find 'p' on line 2");
+    let line3_p_col =
+        find_char_col(&harness, first_content_row + 2, 'p').expect("Should find 'p' on line 3");
+    let line4_p_col =
+        find_char_col(&harness, first_content_row + 3, 'p').expect("Should find 'p' on line 4");
+    let line5_p_col =
+        find_char_col(&harness, first_content_row + 4, 'p').expect("Should find 'p' on line 5");
+    let line6_p_col =
+        find_char_col(&harness, first_content_row + 5, 'p').expect("Should find 'p' on line 6");
 
     eprintln!(
         "Found 'p' at columns: 1={}, 2={}, 3={}, 4={}, 5={}, 6={}",
@@ -1365,12 +1370,12 @@ fn test_crlf_syntax_highlighting_offset() {
         harness.get_cell_style(col, row).and_then(|s| s.fg)
     };
 
-    let line1_p_color = get_fg_color(&harness, 2, line1_p_col);
-    let line2_p_color = get_fg_color(&harness, 3, line2_p_col);
-    let line3_p_color = get_fg_color(&harness, 4, line3_p_col);
-    let line4_p_color = get_fg_color(&harness, 5, line4_p_col);
-    let line5_p_color = get_fg_color(&harness, 6, line5_p_col);
-    let line6_p_color = get_fg_color(&harness, 7, line6_p_col);
+    let line1_p_color = get_fg_color(&harness, first_content_row, line1_p_col);
+    let line2_p_color = get_fg_color(&harness, first_content_row + 1, line2_p_col);
+    let line3_p_color = get_fg_color(&harness, first_content_row + 2, line3_p_col);
+    let line4_p_color = get_fg_color(&harness, first_content_row + 3, line4_p_col);
+    let line5_p_color = get_fg_color(&harness, first_content_row + 4, line5_p_col);
+    let line6_p_color = get_fg_color(&harness, first_content_row + 5, line6_p_col);
 
     eprintln!("Colors at 'p' position:");
     eprintln!("  Line 1 (row 2, col {}): {:?}", line1_p_col, line1_p_color);
@@ -1384,42 +1389,54 @@ fn test_crlf_syntax_highlighting_offset() {
     eprintln!("Chars at 'p' position:");
     eprintln!(
         "  Line 1: '{}'",
-        harness.get_cell(line1_p_col, 2).unwrap_or_default()
+        harness
+            .get_cell(line1_p_col, first_content_row)
+            .unwrap_or_default()
     );
     eprintln!(
         "  Line 2: '{}'",
-        harness.get_cell(line2_p_col, 3).unwrap_or_default()
+        harness
+            .get_cell(line2_p_col, first_content_row + 1)
+            .unwrap_or_default()
     );
     eprintln!(
         "  Line 3: '{}'",
-        harness.get_cell(line3_p_col, 4).unwrap_or_default()
+        harness
+            .get_cell(line3_p_col, first_content_row + 2)
+            .unwrap_or_default()
     );
     eprintln!(
         "  Line 4: '{}'",
-        harness.get_cell(line4_p_col, 5).unwrap_or_default()
+        harness
+            .get_cell(line4_p_col, first_content_row + 3)
+            .unwrap_or_default()
     );
     eprintln!(
         "  Line 5: '{}'",
-        harness.get_cell(line5_p_col, 6).unwrap_or_default()
+        harness
+            .get_cell(line5_p_col, first_content_row + 4)
+            .unwrap_or_default()
     );
     eprintln!(
         "  Line 6: '{}'",
-        harness.get_cell(line6_p_col, 7).unwrap_or_default()
+        harness
+            .get_cell(line6_p_col, first_content_row + 5)
+            .unwrap_or_default()
     );
 
     // Check color of number (should be different from keyword if highlighting works)
     // Format: "public int x = N;" - number is at col+15 from 'p'
     // p=0,u=1,b=2,l=3,i=4,c=5,space=6,i=7,n=8,t=9,space=10,x=11,space=12,==13,space=14,N=15
     let num_offset = 15;
-    let line1_num_color = get_fg_color(&harness, 2, line1_p_col + num_offset);
-    let line6_num_color = get_fg_color(&harness, 7, line6_p_col + num_offset);
+    let line1_num_color = get_fg_color(&harness, first_content_row, line1_p_col + num_offset);
+    let line6_num_color = get_fg_color(&harness, first_content_row + 5, line6_p_col + num_offset);
     eprintln!("Number colors:");
     eprintln!(
         "  Line 1 number (col {}): {:?}, char: '{}'",
         line1_p_col + num_offset,
         line1_num_color,
         harness
-            .get_cell(line1_p_col + num_offset, 2)
+            .get_cell(line1_p_col + num_offset, first_content_row)
             .unwrap_or_default()
     );
     eprintln!(
@@ -1427,7 +1444,7 @@ fn test_crlf_syntax_highlighting_offset() {
         line6_p_col + num_offset,
         line6_num_color,
         harness
-            .get_cell(line6_p_col + num_offset, 7)
+            .get_cell(line6_p_col + num_offset, first_content_row + 5)
             .unwrap_or_default()
     );
 

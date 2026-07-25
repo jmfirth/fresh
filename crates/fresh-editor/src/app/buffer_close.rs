@@ -295,6 +295,17 @@ impl Editor {
             .get(&active_split)
             .and_then(|vs| {
                 use crate::view::split::TabTarget;
+                // A group can be the effective active tab while the host
+                // split's housekeeping buffer is some ordinary buffer. If
+                // that buffer is closed, keep the already-active group as the
+                // replacement even when older state did not record the group
+                // in focus_history; otherwise the resolver synthesizes a
+                // visible [No Name] tab beside the group.
+                if let TabTarget::Group(leaf) = vs.active_target() {
+                    if self.active_window().grouped_subtrees.contains_key(&leaf) {
+                        return Some(TabTarget::Group(leaf));
+                    }
+                }
                 vs.focus_history.iter().rev().find_map(|t| match t {
                     TabTarget::Buffer(bid) if *bid == id => None, // skip the closing buffer
                     TabTarget::Buffer(bid) => {

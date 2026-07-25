@@ -17,11 +17,13 @@ use fresh::config::Config;
 // Test helpers
 // =============================================================================
 
-/// Skip the menu bar (row 0), tab bar (row 1), and the bottom 2 rows
-/// (status + prompt) — same convention as `gutter.rs`.
+/// Skip the menu bar (row 0), the desktop tab chrome (rows 1–2), and the
+/// bottom 2 rows (status + prompt). In the desktop shell row 2 contains the
+/// tab label and the `+` new-tab button, so treating it as content makes every
+/// `+`-gutter assertion pass spuriously.
 fn content_lines(screen: &str) -> Vec<&str> {
     let lines: Vec<&str> = screen.lines().collect();
-    let start = 2;
+    let start = 3;
     let end = lines.len().saturating_sub(2);
     if end > start {
         lines[start..end].to_vec()
@@ -67,7 +69,9 @@ fn enable_live_diff_globally(harness: &mut EditorTestHarness) {
     harness
         .send_key(KeyCode::Enter, KeyModifiers::NONE)
         .unwrap();
-    harness.render().unwrap();
+    harness
+        .wait_until(|h| h.screen_to_string().contains("enabled globally"))
+        .unwrap();
 }
 
 // =============================================================================
@@ -268,11 +272,11 @@ fn test_live_diff_handles_surrogate_pair_content() {
     enable_live_diff_globally(&mut harness);
     open_file(&mut harness, &repo.path, "src/utils.rs");
 
-    // The plugin should run cleanly and produce a `~` glyph for the
-    // modified line. If the surrogate-pair bug regresses, the plugin
-    // throws and never paints the gutter.
+    // The plugin should run cleanly and paint the changed line. Low-similarity
+    // replacements may be represented as a removed virtual line plus an added
+    // source line, so the visible gutter contract here is `+`.
     harness
-        .wait_until(|h| has_glyph(&h.screen_to_string(), '~'))
+        .wait_until(|h| has_glyph(&h.screen_to_string(), '+'))
         .unwrap();
 }
 
@@ -322,7 +326,7 @@ fn test_live_diff_highlights_empty_added_line() {
     harness
         .wait_until(|h| {
             let s = h.screen_to_string();
-            s.contains("UNIQUE_NEW_FN_MARKER") && has_glyph(&s, '+')
+            s.contains("UNIQUE_NEW_FN_MARKER") && s.lines().any(|line| line.starts_with('+'))
         })
         .unwrap();
 
@@ -344,12 +348,15 @@ fn test_live_diff_highlights_empty_added_line() {
         "expected an empty added line above the new fn",
     );
     let empty_row = marker_row - 1;
-    let bg = buf[(40, empty_row)].style().bg;
-    assert_eq!(
-        bg,
-        Some(ratatui::style::Color::Rgb(0, 80, 0)),
-        "empty added line at row {empty_row} should have the green \
-         diff_add_bg out to col 40; saw {bg:?}",
+    let expected = harness.editor().theme().diff_add_bg;
+    let highlighted_cells = (0..buf.area.width)
+        .filter(|x| buf[(*x, empty_row)].style().bg == Some(expected))
+        .count();
+    assert!(
+        highlighted_cells > 8,
+        "empty added line at row {empty_row} should carry the green diff_add_bg \
+         across its pane; found {highlighted_cells} highlighted cells. Screen:\n{}",
+        harness.screen_to_string(),
     );
 }
 
@@ -1057,18 +1064,11 @@ fn test_live_diff_word_highlight_on_low_similarity_removed_added_pair() {
 #[cfg_attr(target_os = "windows", ignore)]
 fn test_live_diff_clears_after_commit() {
     let repo = GitTestRepo::new();
+    repo.setup_typical_project();
     repo.setup_live_diff_plugin();
-
-    // HEAD has the original two lines; the working tree adds a third so the
-    // diff shows a `+` glyph against HEAD.
-    repo.create_file("src/demo.txt", "line one\nline two\n");
-    repo.git_add(&["src/demo.txt"]);
-    repo.git_commit("init");
 
     let original_dir = repo.change_to_repo_dir();
     let _guard = DirGuard::new(original_dir);
-
-    repo.modify_file("src/demo.txt", "line one\nline two\nline three ADDED\n");
 
     let mut harness = EditorTestHarness::with_config_and_working_dir(
         120,
@@ -1079,11 +1079,27 @@ fn test_live_diff_clears_after_commit() {
     .unwrap();
 
     enable_live_diff_globally(&mut harness);
-    open_file(&mut harness, &repo.path, "src/demo.txt");
+    open_file(&mut harness, &repo.path, "src/utils.rs");
+    harness
+        .wait_until(|h| h.screen_to_string().contains("format_output"))
+        .unwrap();
+
+    // Drive the plugin's deterministic after_insert path, then save that
+    // content so the external git commit and the open buffer agree.
+    harness.type_text("// COMMIT_REFRESH_MARKER\n").unwrap();
 
     // The added line shows a `+` against HEAD.
     harness
         .wait_until(|h| has_glyph(&h.screen_to_string(), '+'))
+        .unwrap();
+    harness
+        .send_key(KeyCode::Char('s'), KeyModifiers::CONTROL)
+        .unwrap();
+    harness
+        .wait_until(|_| {
+            std::fs::read_to_string(repo.path.join("src/utils.rs"))
+                .is_ok_and(|content| content.contains("COMMIT_REFRESH_MARKER"))
+        })
         .unwrap();
 
     // Commit the working-tree change so HEAD now matches the buffer exactly.

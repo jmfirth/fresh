@@ -135,7 +135,22 @@ impl RenderSnapshot {
         let observed_cursor = harness.render_observing_cursor().ok().flatten();
         let _ = harness.render_real();
         let screen = harness.vt100_screen_to_string();
-        let rendered_rows: Vec<String> = screen.split('\n').map(|s| s.to_string()).collect();
+        let (first_content_row, last_content_row) = harness.content_area_rows();
+        // Keep terminal-relative row indices stable for cursor and explicit-row
+        // assertions, but do not expose desktop shell chrome as editor content.
+        // In particular, tab borders contain `│` and were previously mistaken
+        // for wrapped buffer rows by the semantic row matchers.
+        let rendered_rows: Vec<String> = screen
+            .split('\n')
+            .enumerate()
+            .map(|(row, text)| {
+                if (first_content_row as usize..=last_content_row as usize).contains(&row) {
+                    text.to_string()
+                } else {
+                    String::new()
+                }
+            })
+            .collect();
         let terminal_cursor = observed_cursor;
         let api = harness.api_mut();
         let cursor_byte = api.primary_caret().position;

@@ -514,8 +514,8 @@ fn test_prompt_copy_paste_workflow() {
         .unwrap();
     harness.render().unwrap();
 
-    // The prompt should be empty now (just hints line visible)
-    harness.assert_screen_contains(">command");
+    // The desktop palette hides the legacy inline hint when input is empty.
+    assert_eq!(harness.editor().prompt_input(), Some(""));
 
     // Paste the copied text back
     harness
@@ -552,7 +552,7 @@ fn test_prompt_cut_paste_workflow() {
     // The prompt should be empty now (text was cut)
     let screen = harness.screen_to_string();
     assert!(
-        screen.contains(">command") && !screen.contains("cut me"),
+        harness.editor().prompt_input() == Some("") && !screen.contains("cut me"),
         "Prompt should be empty after cut. Screen:\n{}",
         screen
     );

@@ -142,8 +142,13 @@ fn test_compact_chain_keeps_cursor_on_visible_row_after_enter() {
     // The hardware cursor (used for blinking) is also placed on that
     // same visible row.
     let (cursor_x_after, cursor_row_after) = harness.screen_cursor_position();
+    let explorer = harness
+        .editor()
+        .shell_layout_for_tests()
+        .and_then(|layout| layout.file_explorer)
+        .expect("rendered explorer geometry");
     assert!(
-        cursor_row_after >= 1 && cursor_x_after >= 1,
+        explorer.contains((cursor_x_after, cursor_row_after).into()),
         "hardware cursor should sit inside the explorer pane after expansion, \
          got ({cursor_x_after}, {cursor_row_after}). \
          A cursor at the origin sentinel indicates the renderer never placed \

@@ -51,6 +51,16 @@ fn find_cell_with_symbol(harness: &EditorTestHarness, symbol: &str) -> Option<(u
     None
 }
 
+fn split_separator(harness: &EditorTestHarness) -> (u16, u16) {
+    let (_, _, x, y, _) = harness
+        .editor()
+        .get_separator_areas()
+        .first()
+        .copied()
+        .expect("split should populate the shared render/hit-test separator geometry");
+    (x, y)
+}
+
 #[test]
 fn test_light_theme_vertical_split_separator_has_editor_bg() {
     let config = Config {
@@ -111,8 +121,7 @@ fn test_light_theme_horizontal_split_separator_has_editor_bg() {
 
     split_horizontal(&mut harness);
 
-    let (sep_x, sep_y) = find_cell_with_symbol(&harness, "─")
-        .expect("horizontal split should render at least one ─ separator cell");
+    let (sep_x, sep_y) = split_separator(&harness);
 
     let style = harness
         .get_cell_style(sep_x, sep_y)

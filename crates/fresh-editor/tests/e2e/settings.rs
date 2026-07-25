@@ -1524,7 +1524,12 @@ fn test_settings_file_explorer_width_applies_live() {
     assert!(harness.editor().file_explorer_visible());
 
     // Sanity: on a 100-col terminal, 30% = 30 cols.
-    let before = find_settings_explorer_border_col(&harness) + 1;
+    let before = harness
+        .editor()
+        .shell_layout_for_tests()
+        .and_then(|layout| layout.file_explorer)
+        .expect("rendered Explorer")
+        .width;
     assert_eq!(
         before, 30,
         "baseline: default 30% should render 30 cols on a 100-col terminal"
@@ -1583,35 +1588,15 @@ fn test_settings_file_explorer_width_applies_live() {
 
     // …and the rendered explorer panel must reflect it too — live, without a
     // restart.
-    let after = find_settings_explorer_border_col(&harness) + 1;
+    let after = harness
+        .editor()
+        .shell_layout_for_tests()
+        .and_then(|layout| layout.file_explorer)
+        .expect("rendered Explorer after Settings update")
+        .width;
     assert_eq!(
         after, 24,
         "explorer panel should re-render at 24 columns immediately after saving settings.\nScreen:\n{}",
-        harness.screen_to_string()
-    );
-}
-
-/// Helper: find the right border column of the file explorer on screen.
-/// (Local copy so this test file doesn't depend on `file_explorer.rs`.)
-fn find_settings_explorer_border_col(harness: &EditorTestHarness) -> u16 {
-    for row in 0..40u16 {
-        let text = harness.get_row_text(row);
-        for (i, ch) in text.chars().enumerate() {
-            if ch == '┐' {
-                return i as u16;
-            }
-        }
-    }
-    for row in (0..40u16).rev() {
-        let text = harness.get_row_text(row);
-        for (i, ch) in text.chars().enumerate() {
-            if ch == '┘' {
-                return i as u16;
-            }
-        }
-    }
-    panic!(
-        "Could not find file explorer border on screen.\nScreen:\n{}",
         harness.screen_to_string()
     );
 }
@@ -2734,7 +2719,8 @@ fn test_line_wrap_config_applied_to_new_buffers() {
     // Find the content area (after menu bar and tab bar)
     // Line 2 should be a tilde (empty line marker) when not wrapping
     // When wrapped, it would contain X's
-    let line2_content = lines.get(3).unwrap_or(&""); // 0=menu, 1=tabs, 2=line1, 3=line2
+    let (content_row, _) = harness.content_area_rows();
+    let line2_content = lines.get(content_row + 1).unwrap_or(&"");
     assert!(
         !line2_content.contains("X"),
         "Long line should not wrap when config.editor.line_wrap=false. Line 2: '{}'. Screen:\n{}",

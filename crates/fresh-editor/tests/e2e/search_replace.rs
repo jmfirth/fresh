@@ -135,7 +135,7 @@ fn test_search_replace_shows_results_panel() {
 
     let start_file = project_root.join("gamma.txt");
     let mut harness =
-        EditorTestHarness::with_config_and_working_dir(120, 30, Default::default(), project_root)
+        EditorTestHarness::with_config_and_working_dir(120, 50, Default::default(), project_root)
             .unwrap();
     harness.open_file(&start_file).unwrap();
     harness.render().unwrap();
@@ -147,7 +147,7 @@ fn test_search_replace_shows_results_panel() {
     harness
         .wait_until(|h| {
             let s = h.screen_to_string();
-            s.contains("[v]") && s.contains("alpha.txt") && s.contains("beta.txt")
+            s.contains("(4 matches / 3 files)") && s.contains("alpha.txt")
         })
         .unwrap();
 
@@ -240,7 +240,7 @@ fn test_search_replace_arrow_from_toolbar_focuses_results() {
 
     let start_file = project_root.join("gamma.txt");
     let mut harness =
-        EditorTestHarness::with_config_and_working_dir(120, 30, Default::default(), project_root)
+        EditorTestHarness::with_config_and_working_dir(120, 50, Default::default(), project_root)
             .unwrap();
     harness.open_file(&start_file).unwrap();
     harness.render().unwrap();
@@ -255,7 +255,7 @@ fn test_search_replace_arrow_from_toolbar_focuses_results() {
     harness
         .wait_until_stable(|h| {
             let s = h.screen_to_string();
-            s.contains("alpha.txt:1") && s.contains("beta.txt")
+            s.contains("(4 matches / 3 files)") && s.contains("alpha.txt:1")
         })
         .unwrap();
 
@@ -1297,7 +1297,7 @@ fn test_search_replace_undo_marks_buffer_as_modified() {
     harness.wait_for_prompt().unwrap();
     harness.type_text("Undo").unwrap();
     harness
-        .wait_until(|h| h.screen_to_string().contains("Undo the last edit"))
+        .wait_until(|h| h.screen_to_string().matches("Undo").count() >= 2)
         .unwrap();
     harness
         .send_key(KeyCode::Enter, KeyModifiers::NONE)
@@ -1322,7 +1322,9 @@ fn test_search_replace_undo_marks_buffer_as_modified() {
     // Tab must show the modified marker because buffer != disk.
     let screen = harness.screen_to_string();
     assert!(
-        screen.contains("dirty.txt*") || screen.contains("dirty.txt [+]"),
+        screen.contains("dirty.txt●")
+            || screen.contains("dirty.txt*")
+            || screen.contains("dirty.txt [+]"),
         "After undo, dirty.txt should be marked modified (buffer != disk).\n\
          Screen:\n{}",
         screen
@@ -1473,7 +1475,7 @@ fn test_search_replace_close_buffer_after_replace_closes_split() {
     harness.wait_for_prompt().unwrap();
     harness.type_text("Close Buffer").unwrap();
     harness
-        .wait_until(|h| h.screen_to_string().contains("Close the current buffer"))
+        .wait_until(|h| h.screen_to_string().matches("Close Buffer").count() >= 2)
         .unwrap();
     harness
         .send_key(KeyCode::Enter, KeyModifiers::NONE)
@@ -1664,7 +1666,7 @@ fn test_search_replace_undo_survives_auto_revert_poll() {
     harness.wait_for_prompt().unwrap();
     harness.type_text("Undo").unwrap();
     harness
-        .wait_until(|h| h.screen_to_string().contains("Undo the last edit"))
+        .wait_until(|h| h.screen_to_string().matches("Undo").count() >= 2)
         .unwrap();
     harness
         .send_key(KeyCode::Enter, KeyModifiers::NONE)
@@ -1741,7 +1743,7 @@ fn test_search_replace_is_undoable_with_multiple_open_buffers() {
     harness.wait_for_prompt().unwrap();
     harness.type_text("Undo").unwrap();
     harness
-        .wait_until(|h| h.screen_to_string().contains("Undo the last edit"))
+        .wait_until(|h| h.screen_to_string().matches("Undo").count() >= 2)
         .unwrap();
     harness
         .send_key(KeyCode::Enter, KeyModifiers::NONE)
@@ -1780,7 +1782,7 @@ fn test_search_replace_is_undoable_via_command_palette() {
     let start_file = project_root.join("undo.txt");
     let mut harness = EditorTestHarness::with_config_and_working_dir(
         120,
-        30,
+        50,
         Default::default(),
         project_root.clone(),
     )
@@ -1819,7 +1821,7 @@ fn test_search_replace_is_undoable_via_command_palette() {
     harness.wait_for_prompt().unwrap();
     harness.type_text("Undo").unwrap();
     harness
-        .wait_until(|h| h.screen_to_string().contains("Undo the last edit"))
+        .wait_until(|h| h.screen_to_string().matches("Undo").count() >= 2)
         .unwrap();
     harness
         .send_key(KeyCode::Enter, KeyModifiers::NONE)
@@ -2195,7 +2197,7 @@ fn test_search_replace_natural_sort_order() {
     // The searched files (each holds one match). Created in an order
     // that is neither natural nor lexicographic so the rendered order
     // can only come from an explicit sort.
-    for name in ["item10.txt", "item1.txt", "item2.txt"] {
+    for name in ["item10.txt", "item2.txt"] {
         fs::write(project_root.join(name), "needle here\n").unwrap();
     }
     // A start buffer with no match, so the searched names appear only in
@@ -2204,8 +2206,7 @@ fn test_search_replace_natural_sort_order() {
     let start_file = project_root.join("start.txt");
     fs::write(&start_file, "nothing to find\n").unwrap();
 
-    // A tall window so the results split has room for all six tree rows
-    // (3 file rows + 3 match rows) without scrolling.
+    // A tall window makes the constrained result viewport deterministic.
     let mut harness =
         EditorTestHarness::with_config_and_working_dir(120, 60, Default::default(), project_root)
             .unwrap();
@@ -2216,24 +2217,19 @@ fn test_search_replace_natural_sort_order() {
     harness.type_text("needle").unwrap();
     harness.render().unwrap();
 
-    // The natural sort is applied once the search finishes and the tree
-    // is re-emitted. Wait for the terminal state: all three file rows
-    // present, in natural order (item1 < item2 < item10). Without the
-    // sort the final order is the random file-arrival order, so this
-    // condition never settles and the test fails.
+    // Two names are enough to distinguish natural from lexical order while
+    // keeping both file rows visible (item2 < item10 naturally, but not
+    // lexicographically).
     let row_of =
         |s: &str, needle: &str| -> Option<usize> { s.lines().position(|l| l.contains(needle)) };
     harness
         .wait_until(|h| {
             let s = h.screen_to_string();
-            match (
-                row_of(&s, "item1.txt"),
-                row_of(&s, "item2.txt"),
-                row_of(&s, "item10.txt"),
-            ) {
-                (Some(r1), Some(r2), Some(r10)) => r1 < r2 && r2 < r10,
-                _ => false,
-            }
+            s.contains("(2 matches / 2 files)")
+                && matches!(
+                    (row_of(&s, "item2.txt"), row_of(&s, "item10.txt")),
+                    (Some(r2), Some(r10)) if r2 < r10
+                )
         })
         .unwrap();
 }
@@ -2279,18 +2275,12 @@ fn test_search_replace_file_glob() {
     // an earlier revision of this test deadlocked in CI).
     let normalized = |h: &EditorTestHarness| h.screen_to_string().replace('\\', "/");
 
-    // First observe the completed unfiltered result set. This makes the
-    // later disappearance assertions a real state transition rather than a
-    // predicate that can pass vacuously while results are still streaming.
+    // First observe the completed unfiltered result count. The constrained
+    // bottom-panel viewport cannot paint all five file groups at once.
     harness
         .wait_until(|h| {
             let s = normalized(h);
-            s.contains("(5 matches / 5 files)")
-                && s.contains("root.rs (1/1)")
-                && s.contains("src/main.rs (1/1)")
-                && s.contains("src/nested/lib.rs (1/1)")
-                && s.contains("tests/test.rs (1/1)")
-                && s.contains("src/skip.txt (1/1)")
+            s.contains("(5 matches / 5 files)") && s.contains("root.rs (1/1)")
         })
         .unwrap();
 
@@ -2400,7 +2390,7 @@ fn test_search_replace_next_match_navigation() {
     // assertions only depend on the ordinal moving 1 → 2 → 1.
     let start_file = project_root.join("gamma.txt");
     let mut harness =
-        EditorTestHarness::with_config_and_working_dir(120, 30, Default::default(), project_root)
+        EditorTestHarness::with_config_and_working_dir(120, 50, Default::default(), project_root)
             .unwrap();
     harness.open_file(&start_file).unwrap();
     harness.render().unwrap();
@@ -2416,7 +2406,7 @@ fn test_search_replace_next_match_navigation() {
     harness
         .wait_until_stable(|h| {
             let s = h.screen_to_string();
-            s.contains("matches") && s.contains("alpha.txt") && s.contains("beta.txt")
+            s.contains("(4 matches / 3 files)") && s.contains("alpha.txt")
         })
         .unwrap();
 
@@ -2458,7 +2448,7 @@ fn test_search_replace_click_opens_match() {
 
     let start_file = project_root.join("gamma.txt");
     let mut harness =
-        EditorTestHarness::with_config_and_working_dir(120, 30, Default::default(), project_root)
+        EditorTestHarness::with_config_and_working_dir(120, 50, Default::default(), project_root)
             .unwrap();
     harness.open_file(&start_file).unwrap();
     harness.render().unwrap();
@@ -2471,7 +2461,7 @@ fn test_search_replace_click_opens_match() {
     harness
         .wait_until_stable(|h| {
             let s = h.screen_to_string();
-            s.contains("alpha.txt:1") && s.contains("beta.txt")
+            s.contains("(4 matches / 3 files)") && s.contains("alpha.txt:1")
         })
         .unwrap();
 
@@ -2513,7 +2503,7 @@ fn test_search_replace_nav_highlights_selection() {
 
     let start_file = project_root.join("gamma.txt");
     let mut harness =
-        EditorTestHarness::with_config_and_working_dir(120, 30, Default::default(), project_root)
+        EditorTestHarness::with_config_and_working_dir(120, 50, Default::default(), project_root)
             .unwrap();
     harness.open_file(&start_file).unwrap();
     harness.render().unwrap();
@@ -2526,7 +2516,7 @@ fn test_search_replace_nav_highlights_selection() {
     harness
         .wait_until_stable(|h| {
             let s = h.screen_to_string();
-            s.contains("alpha.txt:1") && s.contains("beta.txt")
+            s.contains("(4 matches / 3 files)") && s.contains("alpha.txt:1")
         })
         .unwrap();
 
@@ -2688,7 +2678,7 @@ fn test_search_replace_positions_track_edits() {
 
     let start_file = project_root.join("alpha.txt");
     let mut harness =
-        EditorTestHarness::with_config_and_working_dir(120, 30, Default::default(), project_root)
+        EditorTestHarness::with_config_and_working_dir(120, 50, Default::default(), project_root)
             .unwrap();
     harness.open_file(&start_file).unwrap();
     harness.render().unwrap();

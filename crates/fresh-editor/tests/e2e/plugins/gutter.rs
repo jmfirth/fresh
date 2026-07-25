@@ -9,20 +9,15 @@ use fresh::config::Config;
 // Test Helpers
 // =============================================================================
 
-/// Get content lines from screen (skip menu bar, tab bar, and bottom UI elements)
-/// Content lines start at row 2 (after menu bar and tab bar) and end before status bar
+/// Get numbered editor content rows, excluding shell chrome and overlays.
 fn get_content_lines(screen: &str) -> Vec<&str> {
-    let lines: Vec<&str> = screen.lines().collect();
-    // Skip: row 0 (menu bar), row 1 (tab bar)
-    // Skip: last 2 rows (status bar, prompt line)
-    let content_start = 2;
-    let content_end = lines.len().saturating_sub(2);
-
-    if content_end > content_start {
-        lines[content_start..content_end].to_vec()
-    } else {
-        vec![]
-    }
+    screen
+        .lines()
+        .filter(|line| {
+            line.rsplit_once('│')
+                .is_some_and(|(gutter, _)| gutter.chars().any(|c| c.is_ascii_digit()))
+        })
+        .collect()
 }
 
 /// Check if any content line has a gutter indicator symbol

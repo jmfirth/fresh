@@ -752,7 +752,7 @@ fn test_search_prompt_grapheme_movement() {
     harness.render().unwrap();
 
     // Verify text appears in prompt
-    harness.assert_screen_contains(thai_text);
+    assert_eq!(harness.editor().prompt_input(), Some(thai_text));
 
     // Get screen cursor position at end
     let (end_x, end_y) = harness.screen_cursor_position();
@@ -841,7 +841,7 @@ fn test_file_open_prompt_grapheme_movement() {
     harness.render().unwrap();
 
     // Verify text appears in prompt
-    harness.assert_screen_contains(thai_text);
+    assert_eq!(harness.editor().prompt_input(), Some(thai_text));
 
     // Get screen cursor position at end
     let (end_x, end_y) = harness.screen_cursor_position();

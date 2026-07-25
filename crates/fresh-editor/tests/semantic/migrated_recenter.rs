@@ -33,11 +33,11 @@ fn migrated_recenter_lands_cursor_in_middle_band_of_viewport() {
         description: "Recenter centres cursor in 10-row viewport".into(),
         initial_text: long_buffer(50),
         width: 40,
-        height: 10,
+        height: 24,
         actions: move_down_n_then_recenter(25),
         expected_top_byte: None,
         expected_snapshot: RenderSnapshotExpect {
-            hardware_cursor_row_in: Some((3, 4)),
+            hardware_cursor_row_in: Some((10, 14)),
             ..Default::default()
         },
         ..Default::default()
@@ -53,11 +53,11 @@ fn anti_recenter_dropped_leaves_cursor_at_viewport_bottom() {
         description: "anti: Recenter dropped — cursor stays above the middle band".into(),
         initial_text: long_buffer(50),
         width: 40,
-        height: 10,
+        height: 24,
         actions: (0..25).map(|_| Action::MoveDown).collect(),
         expected_top_byte: None,
         expected_snapshot: RenderSnapshotExpect {
-            hardware_cursor_row_in: Some((3, 4)),
+            hardware_cursor_row_in: Some((10, 14)),
             ..Default::default()
         },
         ..Default::default()

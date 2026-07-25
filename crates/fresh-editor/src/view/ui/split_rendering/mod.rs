@@ -3213,7 +3213,9 @@ mod tests {
 
     /// Check whether any span on a given line has `current_line_bg` as its background.
     fn line_has_current_line_bg(output: &LineRenderOutput, line_idx: usize) -> bool {
-        let current_line_bg = ratatui::style::Color::Rgb(40, 40, 40);
+        let current_line_bg = Theme::load_builtin(theme::THEME_DARK)
+            .expect("dark theme")
+            .current_line_bg;
         if let Some(line) = output.lines.get(line_idx) {
             line.spans
                 .iter()

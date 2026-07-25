@@ -1909,10 +1909,11 @@ fn test_page_down_when_buffer_equals_viewport_height() {
     use tempfile::TempDir;
 
     let terminal_height = 24u16;
-    // Layout: menu bar, tab bar, content, status bar, prompt line
-    // Content area is terminal_height - 3 (rows 2 to terminal_height-3)
-    let viewport_height = (terminal_height - 3) as usize; // 21 lines
-    let expected_bottom_row = terminal_height - 3; // Row 21
+    let probe = EditorTestHarness::new(80, terminal_height).unwrap();
+    let (content_first_row, content_last_row) = probe.content_area_rows();
+    let viewport_height = content_last_row - content_first_row + 1;
+    let expected_bottom_row = content_last_row as u16;
+    drop(probe);
 
     // Create buffer with exactly viewport_height lines
     let temp_dir = TempDir::new().unwrap();
@@ -2348,7 +2349,12 @@ fn test_cursor_never_on_status_bar_when_scrolling() {
     );
 
     // Calculate the status bar row
-    let status_bar_row = crate::common::harness::layout::status_bar_row(terminal_height as usize);
+    let status_bar_row = harness
+        .editor()
+        .shell_layout_for_tests()
+        .and_then(|layout| layout.status_bar)
+        .expect("rendered status bar")
+        .y as usize;
     let (content_first_row, content_last_row) = harness.content_area_rows();
 
     println!(

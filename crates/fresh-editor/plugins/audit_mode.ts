@@ -2834,8 +2834,10 @@ async function applyLineSelection(action: 'stage' | 'unstage' | 'discard') {
         discard: "discarded",
     };
     const past = pastTense[action];
-    editor.setStatus(editor.t(`status.lines_${past}`) || `Lines ${past}`);
     await refreshMagitData();
+    // Refreshing the review status rewrites the status bar. Publish the
+    // action confirmation afterwards so the user can actually observe it.
+    editor.setStatus(editor.t(`status.lines_${past}`) || `Lines ${past}`);
 }
 
 function review_collapse_all() {

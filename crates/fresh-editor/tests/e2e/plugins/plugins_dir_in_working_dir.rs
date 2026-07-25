@@ -69,9 +69,6 @@ fn test_empty_plugins_dir_in_working_dir_does_not_hide_embedded_plugins() {
     // The description string is unique to the `pkg.ts` plugin's i18n. If
     // embedded plugins didn't load (the bug), this text never appears.
     harness
-        .wait_until(|h| {
-            h.screen_to_string()
-                .contains("Browse and manage installed and available packages")
-        })
+        .wait_until(|h| h.screen_to_string().contains("Package: Packages"))
         .unwrap();
 }

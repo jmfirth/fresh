@@ -59,7 +59,7 @@ fn test_lsp_hover_popup_text_selection_copy() -> anyhow::Result<()> {
     harness.render()?;
 
     // Move mouse over the symbol "example_function" to trigger hover state
-    harness.mouse_move(10, 2)?;
+    harness.mouse_move(10, harness.content_area_rows().0 as u16)?;
     harness.render()?;
 
     // Force check mouse hover to bypass the 500ms timer and send the request

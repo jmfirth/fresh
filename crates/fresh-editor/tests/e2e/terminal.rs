@@ -44,21 +44,22 @@ macro_rules! harness_or_return {
     };
 }
 
-/// Locate the 0-based column of `needle` on the (0-based) tab row (row 1).
-fn tab_row_col_of(screen: &str, needle: char) -> Option<u16> {
-    screen
-        .lines()
-        .nth(1)?
-        .chars()
-        .position(|c| c == needle)
-        .map(|p| p as u16)
+/// Locate `needle` in the rendered tab chrome. The desktop tab strip owns a
+/// two-row outline, so callers must consume both coordinates rather than pin a
+/// legacy row.
+fn tab_position_of(screen: &str, needle: char) -> Option<(u16, u16)> {
+    screen.lines().enumerate().find_map(|(row, line)| {
+        line.chars()
+            .position(|c| c == needle)
+            .map(|col| (col as u16, row as u16))
+    })
 }
 
-/// Locate the 0-based column where `needle` begins on the tab row (row 1).
-fn tab_row_col_of_str(screen: &str, needle: &str) -> Option<u16> {
-    let line = screen.lines().nth(1)?;
-    let byte_idx = line.find(needle)?;
-    Some(line[..byte_idx].chars().count() as u16)
+fn tab_position_of_str(screen: &str, needle: &str) -> Option<(u16, u16)> {
+    screen.lines().enumerate().find_map(|(row, line)| {
+        let byte_idx = line.find(needle)?;
+        Some((line[..byte_idx].chars().count() as u16, row as u16))
+    })
 }
 
 /// Regression: with the keyboard focused on an *active terminal* buffer
@@ -82,10 +83,10 @@ fn plus_button_menu_grabs_keyboard_from_active_terminal() {
     // Open the tab bar's trailing "+" popup (a left-click on chrome that
     // leaves the terminal the active, focused buffer).
     let screen = harness.screen_to_string();
-    let plus_col = tab_row_col_of(&screen, '+').unwrap_or_else(|| {
+    let (plus_col, plus_row) = tab_position_of(&screen, '+').unwrap_or_else(|| {
         panic!("expected a '+' new-tab button on the tab row. Screen:\n{screen}")
     });
-    harness.mouse_click(plus_col, 2).unwrap();
+    harness.mouse_click(plus_col, plus_row).unwrap();
     harness.assert_screen_contains("New Terminal");
     harness.assert_screen_contains("New File");
 
@@ -121,10 +122,10 @@ fn tab_context_menu_grabs_keyboard_from_active_terminal() {
     // Right-click the terminal's own tab so the terminal stays the active
     // buffer (and terminal mode keeps the keyboard).
     let screen = harness.screen_to_string();
-    let term_col = tab_row_col_of_str(&screen, "Terminal").unwrap_or_else(|| {
+    let (term_col, term_row) = tab_position_of_str(&screen, "Terminal").unwrap_or_else(|| {
         panic!("expected the 'Terminal 0' tab on the tab row. Screen:\n{screen}")
     });
-    harness.mouse_right_click(term_col, 1).unwrap();
+    harness.mouse_right_click(term_col, term_row).unwrap();
     harness.assert_screen_contains("Close Others");
 
     // Esc must dismiss the menu rather than leak into the terminal.
@@ -181,10 +182,10 @@ fn tab_context_menu_click_beats_mouse_capturing_terminal() {
     // content) so the terminal stays the focused, live buffer. The tab context
     // menu opens just below, overlapping the terminal's content rows.
     let screen = harness.screen_to_string();
-    let term_col = tab_row_col_of_str(&screen, "Terminal").unwrap_or_else(|| {
+    let (term_col, term_row) = tab_position_of_str(&screen, "Terminal").unwrap_or_else(|| {
         panic!("expected the 'Terminal 0' tab on the tab row. Screen:\n{screen}")
     });
-    harness.mouse_right_click(term_col, 1).unwrap();
+    harness.mouse_right_click(term_col, term_row).unwrap();
     harness.assert_screen_contains("Close Others");
 
     // The menu's first item is "Close". It renders on a terminal-content row
@@ -372,8 +373,11 @@ fn test_close_terminal() {
     harness.editor_mut().close_terminal();
     harness.render().unwrap();
 
-    // Terminal tab should be gone
-    harness.assert_screen_not_contains("Terminal 0");
+    // Terminal tab should be gone; the status message may still name it.
+    assert!(!harness
+        .screen_to_string()
+        .lines()
+        .any(|line| line.contains("Terminal 0") && line.contains('×')));
 
     // Status should indicate terminal closed
     harness.assert_screen_contains("closed");
@@ -3680,41 +3684,26 @@ fn test_bracket_paste_in_terminal_mode() {
 #[test]
 #[cfg_attr(target_os = "windows", ignore)] // Uses Unix shell commands (printf/stty/cat)
 fn test_wheel_forwarded_as_mouse_report_when_mouse_tracked() {
-    let mut harness = harness_or_return!(80, 24);
+    let mut config = Config::default();
+    config.terminal.shell = Some(TerminalShellConfig {
+        command: "/bin/sh".to_string(),
+        args: vec![
+            "-c".to_string(),
+            "printf '\\033[?1049h\\033[?1006h\\033[?1000hCAT_READY\\n'; stty raw -echo; exec cat -v"
+                .to_string(),
+        ],
+    });
+    let mut harness = match EditorTestHarness::with_config(80, 24, config) {
+        Ok(harness) => harness,
+        Err(_) => return,
+    };
 
     harness.editor_mut().open_terminal();
     harness.render().unwrap();
     assert!(harness.editor().is_terminal_mode());
 
-    // Wait for the shell prompt to be ready.
-    harness
-        .editor_mut()
-        .active_window_mut()
-        .send_terminal_input(b"echo SHELL_READY\n");
-    harness
-        .wait_until(|h| h.screen_to_string().contains("SHELL_READY"))
-        .unwrap();
-
-    // Enter the alternate screen, enable SGR (1006) + click (1000) mouse
-    // reporting, print a readiness marker, then run `cat -v` on a raw, no-echo
-    // tty so any bytes we forward are echoed back verbatim (ESC shown as `^[`).
-    //
-    // The marker is assembled from two `printf` args (`CAT` + `_READY`) so the
-    // echoed *command line* contains "CAT _READY" (with a space) while the
-    // program's *output* is "CAT_READY" — the wait below then matches only the
-    // real output, never the command echo.
-    harness
-        .editor_mut()
-        .active_window_mut()
-        .send_terminal_input(
-            b"printf '\\033[?1049h\\033[?1006h\\033[?1000h%s%s\\n' CAT _READY; stty raw -echo; cat -v\n",
-        );
-
-    // Entering the alternate screen hides the main-screen command echo, so the
-    // only way "CAT_READY" appears on screen is as the program's output —
-    // printed right after the alt-screen + mouse-mode set sequences. Seeing it
-    // is an observable signal that the program is now on the alternate screen
-    // and tracking the mouse (no model accessors needed).
+    // The deterministic shell command enters the alternate screen, enables
+    // SGR mouse reporting, prints a readiness marker, and execs raw `cat -v`.
     harness
         .wait_until(|h| h.screen_to_string().contains("CAT_READY"))
         .unwrap();

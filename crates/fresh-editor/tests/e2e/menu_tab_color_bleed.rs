@@ -22,8 +22,10 @@ fn test_active_tab_color_does_not_bleed_through_menu() {
     let mut harness = EditorTestHarness::new(80, 30).unwrap();
     harness.render().unwrap();
 
-    // Verify the active tab is visible on the tab bar (row 1)
-    let tab_row = 1u16;
+    // Locate the active tab from the rendered desktop chrome.
+    let (_, tab_row) = harness
+        .find_text_on_screen("No Name")
+        .expect("active tab label should be visible");
     let tab_row_text = harness.get_row_text(tab_row);
     assert!(
         tab_row_text.contains("No Name"),
@@ -43,8 +45,11 @@ fn test_active_tab_color_does_not_bleed_through_menu() {
 
     let screen = harness.screen_to_string();
 
-    // Find the dropdown's column range on row 1 by locating box-drawing chars
-    let row_chars: Vec<char> = harness.get_row_text(tab_row).chars().collect();
+    let (_, first_item_row) = harness
+        .find_text_on_screen("New File")
+        .expect("File menu item should be rendered");
+    let border_row = first_item_row.saturating_sub(1);
+    let row_chars: Vec<char> = harness.get_row_text(border_row).chars().collect();
     let menu_left = row_chars
         .iter()
         .position(|&c| c == '┌')
@@ -56,7 +61,7 @@ fn test_active_tab_color_does_not_bleed_through_menu() {
 
     // Collect styles of ALL border cells on the top border (row 1)
     let border_styles: Vec<_> = (menu_left..=menu_right)
-        .filter_map(|col| harness.get_cell_style(col, tab_row).map(|s| (col, s)))
+        .filter_map(|col| harness.get_cell_style(col, border_row).map(|s| (col, s)))
         .collect();
 
     // All top border cells should have UNIFORM styling. If some cells have

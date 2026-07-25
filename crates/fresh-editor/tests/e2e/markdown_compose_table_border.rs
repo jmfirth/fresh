@@ -15,12 +15,19 @@ fn table_frame_right_edges(screen: &str) -> Vec<usize> {
             .map(|(i, _)| i)
             .last()
     };
-    // Take the first contiguous run of table lines (skip any stray box glyphs
-    // elsewhere on screen).
+    let is_table_line = |line: &str| {
+        line.chars()
+            .filter(|c| matches!(c, '┌' | '┬' | '┐' | '├' | '┼' | '┤' | '└' | '┴' | '┘' | '│'))
+            .count()
+            >= 3
+    };
     let mut edges = std::collections::BTreeSet::new();
     let mut in_table = false;
     for line in screen.lines() {
-        match right_edge(line) {
+        if !in_table && !is_table_line(line) {
+            continue;
+        }
+        match right_edge(line).filter(|_| is_table_line(line)) {
             Some(col) => {
                 in_table = true;
                 edges.insert(col);
@@ -205,15 +212,23 @@ Tail paragraph two.
         after,
     );
 
-    // Exactly one frame: no missing, duplicated, or orphaned corners.
+    let frame_rows = &rows[header_idx - 1..];
+    // Exactly one table frame: shell tab corners are outside this slice and
+    // do not count as Markdown table geometry.
     assert_eq!(
-        after.matches('┌').count(),
+        frame_rows
+            .iter()
+            .filter(|line| line.contains('┌') && line.contains('┬'))
+            .count(),
         1,
         "expected exactly one table top-left corner (┌).\nScreen:\n{}",
         after,
     );
     assert_eq!(
-        after.matches('└').count(),
+        frame_rows
+            .iter()
+            .filter(|line| line.contains('└') && line.contains('┴'))
+            .count(),
         1,
         "expected exactly one table bottom-left corner (└).\nScreen:\n{}",
         after,
@@ -252,7 +267,7 @@ fn assert_table_frame_well_formed(screen: &str) {
     let lines: Vec<&str> = screen.lines().collect();
     let top = lines
         .iter()
-        .position(|l| l.contains('┌'))
+        .position(|l| l.contains('┌') && l.contains('┬'))
         .unwrap_or_else(|| panic!("no table top border (┌) on screen.\nScreen:\n{}", screen));
     let bottom = lines
         .iter()
@@ -442,7 +457,10 @@ Tail paragraph.
     let after = harness.screen_to_string();
     // Still exactly one frame…
     assert_eq!(
-        after.matches('┌').count(),
+        after
+            .lines()
+            .filter(|line| line.contains('┌') && line.contains('┬'))
+            .count(),
         1,
         "expected exactly one table top-left corner (┌).\nScreen:\n{}",
         after,

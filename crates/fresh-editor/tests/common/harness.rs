@@ -1518,7 +1518,9 @@ impl EditorTestHarness {
 
         for (row, (test_line, vt100_line)) in test_lines.iter().zip(vt100_lines.iter()).enumerate()
         {
-            if test_line != vt100_line {
+            // TestBackend omits terminal padding while vt100 retains it. ANSI
+            // parity concerns visible cells, not trailing blank serialization.
+            if test_line.trim_end() != vt100_line.trim_end() {
                 differences.push(format!(
                     "Row {}: TestBackend vs VT100 mismatch:\n  Test:  {:?}\n  VT100: {:?}",
                     row, test_line, vt100_line

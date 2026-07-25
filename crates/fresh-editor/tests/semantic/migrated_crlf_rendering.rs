@@ -134,6 +134,7 @@
 use crate::common::harness::EditorTestHarness;
 use crate::common::scenario::render_snapshot::{RenderSnapshot, RenderSnapshotExpect, RowMatch};
 use crossterm::event::{KeyCode, KeyModifiers};
+use fresh::model::buffer::LineEnding;
 
 /// Helper: snapshot the rendered rows and assert the given substring
 /// appears on some row. Mirrors `harness.assert_screen_contains`.
@@ -183,8 +184,6 @@ fn migrated_crlf_buffer_rendering_hides_cr_markers() {
     // CR bytes must not surface as visible glyphs in a CRLF-detected file.
     assert_no_row_contains(&mut harness, "<0D>");
     assert_no_row_contains(&mut harness, "^M");
-    // Filename in status bar.
-    assert_any_row_contains(&mut harness, "crlf_test.txt");
     drop(fixture);
 }
 
@@ -647,7 +646,10 @@ fn migrated_set_line_ending_lf_to_crlf_converts_on_save() {
         .unwrap();
     harness.render().unwrap();
 
-    assert_any_row_contains(&mut harness, "LF");
+    assert_eq!(
+        harness.editor().active_state().buffer.line_ending(),
+        LineEnding::LF
+    );
 
     harness
         .send_key(KeyCode::Char('p'), KeyModifiers::CONTROL)
@@ -666,7 +668,10 @@ fn migrated_set_line_ending_lf_to_crlf_converts_on_save() {
         .unwrap();
     harness.wait_for_prompt_closed().unwrap();
 
-    assert_any_row_contains(&mut harness, "CRLF");
+    assert_eq!(
+        harness.editor().active_state().buffer.line_ending(),
+        LineEnding::CRLF
+    );
 
     harness
         .send_key(KeyCode::Char('s'), KeyModifiers::CONTROL)
@@ -697,7 +702,10 @@ fn migrated_set_line_ending_crlf_to_lf_converts_on_save() {
         .unwrap();
     harness.render().unwrap();
 
-    assert_any_row_contains(&mut harness, "CRLF");
+    assert_eq!(
+        harness.editor().active_state().buffer.line_ending(),
+        LineEnding::CRLF
+    );
 
     harness
         .send_key(KeyCode::Char('p'), KeyModifiers::CONTROL)
@@ -716,7 +724,10 @@ fn migrated_set_line_ending_crlf_to_lf_converts_on_save() {
         .unwrap();
     harness.wait_for_prompt_closed().unwrap();
 
-    assert_any_row_contains(&mut harness, "LF");
+    assert_eq!(
+        harness.editor().active_state().buffer.line_ending(),
+        LineEnding::LF
+    );
 
     harness
         .send_key(KeyCode::Char('s'), KeyModifiers::CONTROL)

@@ -86,7 +86,6 @@ fn start_server(config: Config) {
             !screen.contains("Generating Review")
         })
         .unwrap();
-
     let screen = harness.screen_to_string();
     println!("Review Diff screen:\n{}", screen);
 
@@ -3342,7 +3341,7 @@ fn test_review_diff_drill_down_close_returns_to_group() {
     harness
         .wait_until(|h| {
             let s = h.screen_to_string();
-            s.contains("main.rs") && s.contains("next hunk")
+            s.contains("main.rs") && s.contains("[n] next hunk")
         })
         .unwrap();
 
@@ -3391,7 +3390,7 @@ fn test_review_diff_drill_down_close_returns_to_group() {
     harness
         .wait_until(|h| {
             let s = h.screen_to_string();
-            s.contains("next hunk")
+            s.contains("[n] next hunk")
         })
         .unwrap();
 
@@ -3447,7 +3446,7 @@ fn test_review_diff_drill_down_close_without_other_buffers() {
     harness
         .wait_until(|h| {
             let s = h.screen_to_string();
-            s.contains("main.rs") && s.contains("next hunk")
+            s.contains("main.rs") && s.contains("[n] next hunk")
         })
         .unwrap();
 
@@ -3471,6 +3470,7 @@ fn test_review_diff_drill_down_close_without_other_buffers() {
             s.contains("OLD (HEAD)")
         })
         .unwrap();
+    let composite_buffer_id = harness.editor().active_buffer();
 
     // Close the only other visible buffer (main.rs) while the composite
     // is active. The composite is a valid replacement for main.rs's leaf,
@@ -3483,16 +3483,21 @@ fn test_review_diff_drill_down_close_without_other_buffers() {
         .expect("closing main.rs while composite is active");
     harness.render().unwrap();
 
-    // Close the composite via `q` (bound by the diff-view mode).
+    // Close the composite through the editor's close path. Group-mode key
+    // bindings intentionally own both `q` and Alt+W, so driving either here
+    // would stop the whole review session instead of isolating the
+    // close/replacement behavior under test.
     harness
-        .send_key(KeyCode::Char('q'), KeyModifiers::NONE)
-        .unwrap();
+        .editor_mut()
+        .close_buffer(composite_buffer_id)
+        .expect("closing the drill-down composite");
+    harness.render().unwrap();
 
     // The review-diff group should reappear as the active target.
     harness
         .wait_until(|h| {
             let s = h.screen_to_string();
-            s.contains("next hunk")
+            s.contains("[n] next hunk")
         })
         .unwrap();
 
@@ -3540,37 +3545,31 @@ fn test_close_last_buffer_activates_group_tab() {
     harness
         .wait_until(|h| h.screen_to_string().contains("changed"))
         .unwrap();
+    let main_buffer_id = harness.editor().active_buffer();
 
     let _ = open_review_diff(&mut harness);
     harness
         .wait_until(|h| {
             let s = h.screen_to_string();
-            s.contains("main.rs") && s.contains("next hunk")
+            s.contains("main.rs") && s.contains("[n] next hunk")
         })
         .unwrap();
 
-    // Switch back to the file tab via Ctrl+PageUp (prev buffer).
+    // Close the regular buffer through the same editor close path while the
+    // group is active. Desktop group tabs are not part of Ctrl+PageUp's
+    // ordinary-buffer cycle, so keyboard navigation is not the behavior this
+    // replacement regression needs to couple itself to.
     harness
-        .send_key(KeyCode::PageUp, KeyModifiers::CONTROL)
-        .unwrap();
-    harness
-        .wait_until(|h| {
-            let s = h.screen_to_string();
-            // The file content is visible (not the group panels).
-            s.contains("changed") && !s.contains("next hunk")
-        })
-        .unwrap();
-
-    // Close it via Alt+W (close_tab).
-    harness
-        .send_key(KeyCode::Char('w'), KeyModifiers::ALT)
-        .unwrap();
+        .editor_mut()
+        .close_buffer(main_buffer_id)
+        .expect("closing main.rs while the review group exists");
+    harness.render().unwrap();
 
     // The review-diff group should become active — no [No Name] fallback.
     harness
         .wait_until(|h| {
             let s = h.screen_to_string();
-            s.contains("next hunk")
+            s.contains("[n] next hunk")
         })
         .unwrap();
 

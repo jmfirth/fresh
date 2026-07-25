@@ -56,7 +56,7 @@ fn first_token(screen: &str, prefix: &str) -> Option<String> {
 fn first_explorer_token(screen: &str, prefix: &str) -> Option<String> {
     screen
         .lines()
-        .filter(|l| l.starts_with('│'))
+        .filter(|l| l.contains('│') && !l.contains("(preview)"))
         .find_map(|l| token_after(l, prefix))
 }
 

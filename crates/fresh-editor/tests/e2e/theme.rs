@@ -30,10 +30,10 @@ fn test_theme_loading_from_config_dark() {
     assert_eq!(theme.name, "dark");
 
     // Verify some dark theme colors
-    assert_eq!(theme.editor_bg, Color::Rgb(30, 30, 30));
-    assert_eq!(theme.editor_fg, Color::Rgb(212, 212, 212));
-    assert_eq!(theme.tab_active_fg, Color::Yellow);
-    assert_eq!(theme.tab_active_bg, Color::Blue);
+    assert_eq!(theme.editor_bg, Color::Rgb(28, 29, 31));
+    assert_eq!(theme.editor_fg, Color::Rgb(210, 212, 216));
+    assert_eq!(theme.tab_active_fg, Color::Rgb(235, 236, 238));
+    assert_eq!(theme.tab_active_bg, Color::Rgb(28, 29, 31));
 }
 
 #[test]
@@ -49,10 +49,10 @@ fn test_theme_loading_from_config_light() {
     assert_eq!(theme.name, "light");
 
     // Verify some light theme colors (from Theme::from_name(theme::THEME_LIGHT) Rust fallback)
-    assert_eq!(theme.editor_bg, Color::Rgb(255, 255, 255));
-    assert_eq!(theme.editor_fg, Color::Rgb(0, 0, 0));
-    assert_eq!(theme.tab_active_fg, Color::Rgb(40, 40, 40));
-    assert_eq!(theme.tab_active_bg, Color::Rgb(255, 255, 255));
+    assert_eq!(theme.editor_bg, Color::Rgb(248, 248, 247));
+    assert_eq!(theme.editor_fg, Color::Rgb(35, 36, 38));
+    assert_eq!(theme.tab_active_fg, Color::Rgb(31, 32, 34));
+    assert_eq!(theme.tab_active_bg, Color::Rgb(248, 248, 247));
 
     // Regression guard for issue #2033: `syntax.variable` must visibly
     // differentiate from black body text on the white editor background.
@@ -112,9 +112,15 @@ fn test_theme_renders_with_correct_tab_colors() {
     // The active tab should have the theme's tab_active colors
     let theme = harness.editor().theme();
 
-    // Get style of a cell in the tab bar area (row 1, after menu bar at row 0)
-    if let Some(style) = harness.get_cell_style(1, 1) {
-        // For dark theme, active tab has yellow fg and blue bg
+    let tab_row = harness
+        .editor()
+        .split_tab_geometry_for_tests()
+        .first()
+        .expect("active split tab geometry")
+        .bar
+        .bottom()
+        .saturating_sub(1);
+    if let Some(style) = harness.get_cell_style(1, tab_row) {
         assert_eq!(style.fg, Some(theme.tab_active_fg));
         assert_eq!(style.bg, Some(theme.tab_active_bg));
     }
@@ -327,10 +333,10 @@ fn test_theme_selection_colors() {
     assert_ne!(dark_theme.selection_bg, light_theme.selection_bg);
 
     // Dark theme has a darker selection background
-    assert_eq!(dark_theme.selection_bg, Color::Rgb(50, 50, 60));
+    assert_eq!(dark_theme.selection_bg, Color::Rgb(51, 55, 62));
 
     // Light theme has a lighter selection background
-    assert_eq!(light_theme.selection_bg, Color::Rgb(225, 232, 242));
+    assert_eq!(light_theme.selection_bg, Color::Rgb(221, 225, 230));
 }
 
 /// Regression test for issue #2033: LSP-hover body text was rendered with
@@ -396,10 +402,10 @@ fn test_theme_popup_colors() {
     let theme = harness.editor().theme();
 
     // Verify popup colors
-    assert_eq!(theme.popup_border_fg, Color::Gray);
-    assert_eq!(theme.popup_bg, Color::Rgb(30, 30, 30));
-    assert_eq!(theme.popup_selection_bg, Color::Rgb(58, 79, 120));
-    assert_eq!(theme.popup_text_fg, Color::White);
+    assert_eq!(theme.popup_border_fg, Color::Rgb(78, 81, 88));
+    assert_eq!(theme.popup_bg, Color::Rgb(29, 30, 33));
+    assert_eq!(theme.popup_selection_bg, Color::Rgb(51, 55, 62));
+    assert_eq!(theme.popup_text_fg, Color::Rgb(225, 227, 230));
 }
 
 #[test]
@@ -497,9 +503,8 @@ fn test_issue_1001_theme_persists_after_restart_with_name_mismatch() {
     harness.render().unwrap();
 
     // Verify default theme is high-contrast (the fallback).
-    // Sample the first content row (row 2) inside the editor area so we hit
-    // `editor.bg` rather than the post-EOF shade (`editor.after_eof_bg`).
-    let default_style = harness.get_cell_style(5, 2);
+    let (content_row, _) = harness.content_area_rows();
+    let default_style = harness.get_cell_style(5, content_row as u16);
     let default_bg = default_style.and_then(|s| s.bg);
     assert_eq!(
         default_bg,
@@ -544,7 +549,8 @@ fn test_issue_1001_theme_persists_after_restart_with_name_mismatch() {
     // Verify the theme was applied by checking rendered editor background color.
     // Catppuccin Mocha uses Rgb(30, 30, 46), NOT black.
     let catppuccin_bg = Color::Rgb(30, 30, 46);
-    let applied_style = harness.get_cell_style(5, 2);
+    let (content_row, _) = harness.content_area_rows();
+    let applied_style = harness.get_cell_style(5, content_row as u16);
     let applied_bg = applied_style.and_then(|s| s.bg);
     assert_eq!(
         applied_bg,
@@ -601,7 +607,8 @@ fn test_issue_1001_theme_persists_after_restart_with_name_mismatch() {
 
     // The restarted editor should load catppuccin-mocha, NOT fall back to high-contrast.
     // Verify by checking the rendered editor background color.
-    let restarted_style = harness2.get_cell_style(5, 2);
+    let (content_row, _) = harness2.content_area_rows();
+    let restarted_style = harness2.get_cell_style(5, content_row as u16);
     let restarted_bg = restarted_style.and_then(|s| s.bg);
     assert_eq!(
         restarted_bg,
@@ -663,7 +670,8 @@ fn test_issue_1001_config_with_spaces_in_theme_name_loads_correctly() {
     // The editor should normalize "Catppuccin Mocha" → "catppuccin-mocha" on lookup
     // and find the theme. Verify by checking rendered background.
     let catppuccin_bg = Color::Rgb(30, 30, 46);
-    let style = harness.get_cell_style(5, 2);
+    let (content_row, _) = harness.content_area_rows();
+    let style = harness.get_cell_style(5, content_row as u16);
     let bg = style.and_then(|s| s.bg);
     assert_eq!(
         bg,

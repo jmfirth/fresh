@@ -1948,11 +1948,11 @@ mod tests {
             .last_layout_signature
             .expect("second resize records a signature");
 
-        assert_eq!(
-            (first.2, first.3, first.4, first.5),
-            (second.2, second.3, second.4, second.5),
-            "test setup requires identical focused content geometry"
-        );
+        // The desktop shell preserves a one-cell editor survival column as
+        // the frame grows, so focused content geometry no longer has to be
+        // identical for a saturated Explorer. The notification signature
+        // must still retain the outer dimensions independently of whatever
+        // content geometry the shell computes.
         assert_eq!(first.1, second.1);
         assert_ne!(first.0, second.0);
         assert_ne!(first, second, "OS width must defeat resize-hook dedupe");

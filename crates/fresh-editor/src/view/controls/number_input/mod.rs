@@ -392,9 +392,9 @@ impl NumberInputColors {
             button: theme.menu_active_fg,
             focused: theme.settings_selected_bg,
             focused_fg: theme.settings_selected_fg,
-            // Use the editor's text-selection bg so the in-edit selection
-            // is visible against the row's focus highlight (`focused`).
-            selection_bg: theme.selection_bg,
+            // Number editing is a text-input surface. Keep its selection
+            // distinct from the surrounding settings-row focus treatment.
+            selection_bg: theme.text_input_selection_bg,
             disabled: theme.line_number_fg,
         }
     }

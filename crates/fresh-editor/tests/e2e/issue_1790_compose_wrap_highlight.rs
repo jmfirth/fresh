@@ -131,7 +131,7 @@ fn test_compose_wrapped_paragraph_highlight_follows_cursor() {
 
     // Default dark theme `current_line_bg` (matches existing tests in
     // rendering.rs).
-    let current_line_bg = Color::Rgb(40, 40, 40);
+    let current_line_bg = Color::Rgb(37, 39, 42);
 
     // Wait for the highlight pipeline to actually paint `current_line_bg`
     // at the cursor cell.  A bare "bg has stopped changing" wait isn't

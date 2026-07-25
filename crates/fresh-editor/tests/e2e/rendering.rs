@@ -623,7 +623,7 @@ fn test_current_line_highlight_spans_full_width() {
     harness.render().unwrap();
 
     let (content_row, _) = harness.content_area_rows();
-    let current_line_bg = Color::Rgb(40, 40, 40); // dark theme current_line_bg
+    let current_line_bg = Color::Rgb(37, 39, 42); // dark theme current_line_bg
 
     // Cursor starts on line 0 (content_row).
     // Check a cell in the content area on the cursor line — both within text
@@ -693,7 +693,7 @@ fn test_current_line_highlight_disabled() {
     harness.render().unwrap();
 
     let (content_row, _) = harness.content_area_rows();
-    let current_line_bg = Color::Rgb(40, 40, 40);
+    let current_line_bg = Color::Rgb(37, 39, 42);
     let gutter_width: u16 = 8;
 
     // Cursor line content cell should NOT have current_line_bg
@@ -737,7 +737,7 @@ fn test_current_line_highlight_follows_cursor_movement() {
     harness.render().unwrap();
 
     let (content_row, _) = harness.content_area_rows();
-    let current_line_bg = Color::Rgb(40, 40, 40);
+    let current_line_bg = Color::Rgb(37, 39, 42);
     let gutter_width: u16 = 8;
 
     // Initially cursor is on line 0
@@ -810,7 +810,7 @@ fn test_current_column_highlight_tints_full_column() {
         .0;
 
     let (content_row, _) = harness.content_area_rows();
-    let current_line_bg = Color::Rgb(40, 40, 40);
+    let current_line_bg = Color::Rgb(37, 39, 42);
     let other_row = content_row as u16 + 1;
 
     // Cursor column should be tinted on a non-cursor line (e.g. line 1),
@@ -870,7 +870,7 @@ fn test_current_column_highlight_disabled_is_noop() {
         .0;
 
     let (content_row, _) = harness.content_area_rows();
-    let current_line_bg = Color::Rgb(40, 40, 40);
+    let current_line_bg = Color::Rgb(37, 39, 42);
 
     // On a non-cursor line, the cursor's column should not be tinted.
     let col_cell = harness
@@ -905,7 +905,7 @@ fn test_hide_current_line_on_selection() {
     harness.render().unwrap();
 
     let (content_row, _) = harness.content_area_rows();
-    let current_line_bg = Color::Rgb(40, 40, 40);
+    let current_line_bg = Color::Rgb(37, 39, 42);
     let gutter_width: u16 = 8;
 
     // Initially with no selection, current_line_bg should be present in the gutter
