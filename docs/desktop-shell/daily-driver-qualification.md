@@ -91,7 +91,7 @@ filesystem/process authority remains unexercised.
 | Real iPhone/Mosh presentation | PASS, visual only | Justin accepted the screenshot as “Gorgeous!” This does not prove editing depth, remote filesystem behavior, or dogfood duration. |
 | Linux, Windows, real SSH, other terminals | UNEXERCISED | No claim is inferred from macOS/TestBackend/Mosh evidence. |
 | Substantive coding-session dogfood | UNEXERCISED / Tier-C pending | No session or elapsed idle time is fabricated. |
-| Independent source-neutral audit | PENDING | This evidence commit publishes the audit packet; it does not self-certify the required independent review. |
+| Independent source-neutral audit | PASS | A separate Sol-medium audit at `ce86cb306` verified source/test-byte provenance, reran the three rendered journeys, matched the screenshot hash/dimensions, restored and replayed the exact isolated daemon transcript, and found no fabricated dogfood or hidden GO claim. |
 | Justin/root cutover decision | NO-GO / Tier-C pending | No explicit legacy-shell deletion GO has been issued. |
 
 ## Commands and results
@@ -125,8 +125,87 @@ PASS: 10/10 sequential repetitions.
 <same 210-test nextest expression>
 PASS: 210 passed, 0 failed, 3136 skipped; run 7e1a28be-3757-4039-bcbc-48445757d39a; wall 18.14s.
 
-<tmux shell + unique daemon + isolated XDG dirs; palette Detach>
-PASS: first frame, dirty edit, client return, daemon listed, dirty reattach, and cleanup.
+set -eu
+journey_root=$(mktemp -d /tmp/fresh-hsf1-daemon.XXXXXX)
+runtime_dir="$journey_root/runtime"
+state_dir="$journey_root/state"
+config_dir="$journey_root/config"
+project_dir="$journey_root/project"
+mkdir -p "$runtime_dir" "$state_dir" "$config_dir" "$project_dir"
+touch "$project_dir/journey.txt"
+
+daemon_name="hsf1-final-$$"
+tmux_name="hsf1-final-$$"
+binary_path="$PWD/target/debug/fresh"
+attach_cmd="env XDG_RUNTIME_DIR='$runtime_dir' XDG_STATE_HOME='$state_dir' XDG_CONFIG_HOME='$config_dir' '$binary_path' -a '$daemon_name' journey.txt"
+
+cleanup() {
+  env XDG_RUNTIME_DIR="$runtime_dir" XDG_STATE_HOME="$state_dir" XDG_CONFIG_HOME="$config_dir" "$binary_path" --cmd daemon kill "$daemon_name" >/dev/null 2>&1 || true
+  tmux kill-session -t "$tmux_name" >/dev/null 2>&1 || true
+  trash "$journey_root" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+tmux new-session -d -s "$tmux_name" -x 100 -y 32 -c "$project_dir" zsh
+tmux set-option -t "$tmux_name" remain-on-exit on
+tmux send-keys -t "$tmux_name" -l "$attach_cmd"
+tmux send-keys -t "$tmux_name" Enter
+
+for poll_index in $(seq 1 200); do
+  first_frame=$(tmux capture-pane -ep -t "$tmux_name" -S - 2>/dev/null || true)
+  printf '%s' "$first_frame" | rg -q 'journey.txt' && break
+  [ "$poll_index" -eq 200 ] && exit 1
+  sleep 0.05
+done
+
+tmux send-keys -t "$tmux_name" -l 'HSF1_DAEMON_EDIT'
+for poll_index in $(seq 1 100); do
+  edited_frame=$(tmux capture-pane -ep -t "$tmux_name" -S -)
+  printf '%s' "$edited_frame" | rg -q 'HSF1_DAEMON_EDIT' && break
+  [ "$poll_index" -eq 100 ] && exit 1
+  sleep 0.05
+done
+
+tmux send-keys -t "$tmux_name" C-p
+sleep 0.1
+tmux send-keys -t "$tmux_name" -l 'Detach'
+for poll_index in $(seq 1 100); do
+  palette_frame=$(tmux capture-pane -ep -t "$tmux_name" -S -)
+  printf '%s' "$palette_frame" | rg -q '>Detach' && break
+  [ "$poll_index" -eq 100 ] && exit 1
+  sleep 0.05
+done
+
+tmux send-keys -t "$tmux_name" Enter
+for poll_index in $(seq 1 200); do
+  detached_frame=$(tmux capture-pane -ep -t "$tmux_name" -S - 2>/dev/null || true)
+  printf '%s' "$detached_frame" | rg -q 'Client exit: ServerQuit|Detached from daemon|fresh-hsf1-daemon' && break
+  sleep 0.05
+done
+
+list_output=$(env XDG_RUNTIME_DIR="$runtime_dir" XDG_STATE_HOME="$state_dir" XDG_CONFIG_HOME="$config_dir" "$binary_path" --cmd daemon list)
+printf '%s\n' "$list_output"
+printf '%s' "$list_output" | rg -q "$daemon_name"
+
+tmux send-keys -t "$tmux_name" -l "$attach_cmd"
+tmux send-keys -t "$tmux_name" Enter
+for poll_index in $(seq 1 200); do
+  reattached_frame=$(tmux capture-pane -ep -t "$tmux_name" -S - 2>/dev/null || true)
+  printf '%s' "$reattached_frame" | rg -q 'HSF1_DAEMON_EDIT' && break
+  [ "$poll_index" -eq 200 ] && exit 1
+  sleep 0.05
+done
+
+printf 'daemon=%s\nfirst_frame=PASS\ndirty_edit=PASS\ndetach_returned_to_shell=PASS\ndaemon_alive=PASS\nreattach_dirty_render=PASS\n' "$daemon_name"
+
+env XDG_RUNTIME_DIR="$runtime_dir" XDG_STATE_HOME="$state_dir" XDG_CONFIG_HOME="$config_dir" "$binary_path" --cmd daemon kill "$daemon_name"
+if env XDG_RUNTIME_DIR="$runtime_dir" XDG_STATE_HOME="$state_dir" XDG_CONFIG_HOME="$config_dir" "$binary_path" --cmd daemon list | rg -q "$daemon_name"; then
+  exit 1
+fi
+printf 'cleanup_verified=PASS\n'
+
+PASS: first frame, dirty edit, client return, daemon listed, dirty reattach,
+and cleanup. `XDG_CONFIG_HOME` remained an empty isolated directory.
 
 cargo nextest run --locked --all-features --all-targets
 REUSED IDENTICAL-SOURCE PASS: 8,524 passed, 165 skipped, zero failures/timeouts; run 56273503-f83b-4f89-bdbb-896b8428b436.
@@ -177,7 +256,7 @@ accepted. The final evidence diff contains no SVG/snapshot changes.
 | #PK53 full residual | RESOLVED | The 8,524/165 exact result supersedes earlier incomplete and 8,516-test checkpoints. |
 | Terminal scroll-selection witness | OBSERVE | One concurrency miss followed by 10/10 sequential, clean 210-test replay, and clean full gate. No reproducible owning defect exists in this pass. |
 | Coding-session threshold | OPEN TIER-C | Justin must choose and perform the substantive session and define the allowed defect threshold. |
-| Independent source-neutral audit | OPEN | Run after this evidence commit exists; the packet below is ready for a separate Sol-medium audit. |
+| Independent source-neutral audit | RESOLVED / PASS | Separate worktree audit at `ce86cb306` verified provenance and claim boundaries, reran the rendered journey pack (3/3), independently replayed the restored daemon transcript, and verified cleanup. |
 | Explicit cutover GO | OPEN TIER-C | Justin/root must explicitly authorize legacy-shell deletion afterward. |
 
 ## Source-neutral audit packet
@@ -202,3 +281,34 @@ editing, navigation, LSP, splits, and the terminal panel) and choose the allowed
 cutover defect threshold (suggested: zero data-loss/correctness blockers and no
 unworked-around P1 interaction defects).** The separate explicit GO/NO-GO call
 follows the recorded session.
+
+## Independent audit verdict
+
+**PASS for the source-neutral evidence packet; overall cutover remains
+CONDITIONAL / NO-GO.** A separate Sol-medium audit at evidence HEAD
+`ce86cb306` established:
+
+- `e7585799f`, accepted candidate `92c78975c`, dispatch base `82236f45d`,
+  and evidence HEAD have identical `crates/`, `Cargo.toml`, and `Cargo.lock`
+  bytes. Reusing locked run `56273503-f83b-4f89-bdbb-896b8428b436` is valid.
+- The rendered daily-driver pack independently passes 3/3 and contains a
+  positive same-fixture `editor.legacy_shell=true` control, rather than a
+  model-only assertion that the desktop shell is active.
+- The screenshot independently matches the recorded 923x2000 dimensions and
+  SHA-256. Its claim remains presentation-only; sustained coding, real SSH,
+  Linux, Windows/ConPTY, and other terminal emulators remain unexercised.
+- The initially published daemon placeholder was an evidence reproducibility
+  defect. The author recovered the exact transcript above without expanding
+  its claim, and the auditor replayed it with fresh names and paths: first
+  frame, dirty edit, detach return, daemon liveness, dirty reattach, kill, and
+  absence from the isolated daemon list all passed. No audit-named tmux or
+  temporary state remained.
+- The open ledger discloses the one terminal scroll-selection concurrency miss
+  and does not invent an owning product defect after its sequential, repeated
+  matrix, and exact full-gate passes. It also does not fabricate a dogfood
+  session or explicit GO.
+
+Remaining Tier-C gates are unchanged: Justin must ratify the substantive
+desktop-default coding-session duration and allowed defect threshold, perform
+and record that real-use session, then issue an explicit GO/NO-GO. #HSF1 stays
+active and #3BDF stays blocked until then.

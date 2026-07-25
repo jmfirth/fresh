@@ -187,3 +187,12 @@
   filesystem pass. #HSF1 remains active and #3BDF remains gated: the
   substantive coding-session threshold/allowed defect threshold and explicit
   Justin/root cutover GO are still Tier-C.
+- Independent Sol-medium HSF1 audit passes after catching one evidence-only
+  reproducibility gap: the real daemon journey had been summarized with a
+  placeholder rather than its exact command transcript. The original transcript
+  was recovered, published, and independently replayed with fresh isolated
+  state; dirty detach/reattach, daemon liveness, kill, and cleanup all pass.
+  Product/test provenance, rendered legacy discrimination, the disclosed
+  intermittent witness, and the Mosh presentation-only boundary also pass
+  review. The product verdict remains CONDITIONAL / NO-GO pending the Tier-C
+  real-use threshold/session and Justin/root's explicit cutover decision.

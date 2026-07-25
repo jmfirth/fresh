@@ -183,3 +183,31 @@ artifacts, platform boundaries, and open-defect ledger are in
 real coding-session threshold/allowed defect threshold and Justin/root's
 explicit cutover GO remain Tier-C. The required independent Sol-medium audit
 must review the committed packet; this authoring pass does not self-certify it.
+
+## 2026-07-25 independent source-neutral audit
+
+**PASS for the deterministic evidence packet; CONDITIONAL / NO-GO remains the
+product verdict.** A separate Sol-medium audit at `ce86cb306` verified that the
+full-gated source `e7585799f`, accepted candidate `92c78975c`, dispatch base
+`82236f45d`, and current evidence HEAD have identical product/test bytes. The
+auditor independently reran the three rendered daily-driver journeys (3/3),
+confirmed their same-fixture legacy-shell discrimination, matched the Mosh
+screenshot's 923x2000 dimensions and SHA-256, and preserved its
+presentation-only claim boundary.
+
+The audit initially returned REWORK because the daemon command ledger contained
+a placeholder instead of the promised replayable transcript. The evidence
+author recovered the exact original shell/tmux transcript without adding a new
+claim. The auditor replayed it with fresh isolated XDG/project paths and unique
+daemon/tmux names: initial render, dirty `HSF1_DAEMON_EDIT`, palette Detach,
+client return, daemon liveness, dirty reattach, explicit kill, and absence from
+the isolated daemon list all passed. The trap removed the audit tmux session and
+temporary tree. The exact transcript and observed boundary are now durable in
+`docs/desktop-shell/daily-driver-qualification.md`.
+
+No hidden correctness or visual-contract failure was found. The disclosed
+terminal scroll-selection concurrency miss remains OBSERVE rather than being
+erased or promoted without reproduction. No human coding session or cutover GO
+is fabricated. #HSF1 therefore remains active and #3BDF blocked solely on the
+Tier-C substantive-session duration/defect threshold, the actual recorded
+desktop-default session, and Justin/root's explicit GO/NO-GO.
