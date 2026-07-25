@@ -11,14 +11,15 @@ wave merely to collect cleaner model data.
   top-level product/architecture seat. Escalate a concrete task to `high` only
   for a new architecture boundary, Tier-C product judgment, or conflicting
   evidence; never use Sol above `high`.
-- **GPT-5.6 Terra:** successful trial, not a standing routing lane. Do not use
-  it by default merely because a task is implementation-shaped; reopen it only
-  against a concrete measured constraint that makes Sol `medium` unsuitable.
-- **GPT-5.6 Luna:** `max` is the next targeted experiment. The first trials at
-  other efforts showed unacceptable time-to-accepted-change, so reserve Max for
-  one future bounded diagnostic task with an early progress budget and
-  independent Sol review. The former #E070 trial was cancelled when web UI left
-  product scope; do not invent replacement work merely to benchmark Luna.
+- **GPT-5.6 Luna:** `xhigh` is the preferred economy lane for tightly bounded,
+  mechanical, or diagnostic work when callable. Require an exact deliverable,
+  a repeatability contract, and an early progress budget; prior Fresh trials
+  still rule it out for broad architecture, UX, and silhouette judgment.
+- **GPT-5.6 Terra:** no standing routing lane. At every supplied benchmark
+  point, Luna or Sol offers more intelligence for no greater cost or comparable
+  intelligence for less. Use Terra only by explicit exception when a measured
+  constraint makes both Sol `medium` and Luna `xhigh` unsuitable, and record
+  that constraint in the dispatch ledger.
 
 Escalate by judgment risk and semantic blast radius, not line count. Record the
 model, effort, reported tokens/cost when available, elapsed time when useful,
@@ -56,10 +57,10 @@ repository.
 The meaningful result is dominance, not a subjective quality claim: at every
 Terra point, Luna or Sol offers either more intelligence at no greater cost or
 the same intelligence for less. Terra therefore has no default routing role.
-Luna Max is the next targeted Fresh trial because it is the chart's standout
-cost-efficient high-effort point. Fresh's own failed/rework-heavy trials at
-other Luna efforts still keep it out of broad critical-path work until that
-bounded trial earns a different practical conclusion.
+The operative roster uses Luna `xhigh` as the cheap bounded-work lane and Sol
+`medium` for substantive work. Fresh's failed or rework-heavy Luna trials still
+justify strict scope and an early progress gate; they do not create a reason to
+pay the Terra premium by default.
 
 ## Earlier Agentic Index reference (superseded)
 
@@ -96,12 +97,12 @@ is the chart's benchmark cost, not a claim about the cost of one Fresh task.
 
 ### Routing interpretation
 
-- Luna `xhigh` is the chart's standout default-value point: 70 at 300.
+- Luna `xhigh` is the chart's standout bounded-work value point: 70 at 300.
 - Luna `ultra` is the anomaly worth testing: 75 at 420, above Sol `high`'s 74
   at 1050 and near Terra `ultra`'s 78 at 950.
-- Terra `xhigh` is the bounded-work judgment tier: the aggregate score equals
-  Luna `xhigh`, so Terra must earn its premium through lower semantic-perimeter
-  risk on real tasks.
+- Terra `xhigh` ties Luna `xhigh` on aggregate score at more than twice the
+  listed cost. Historical Fresh success remains useful evidence of capability,
+  but does not establish a standing lane at that premium.
 - Sol `high` is the architecture/review knee. Higher Sol efforts are prohibited
   here because their chart gains are small relative to cost.
 - Aggregate solve score does not measure product taste, architectural judgment,

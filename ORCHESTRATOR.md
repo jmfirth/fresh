@@ -70,14 +70,17 @@ is expected to change:
   It is also the top-level orchestrator/product-architecture seat. Use Sol
   `high` only when a genuinely new architecture boundary, Tier-C product call,
   or conflicting evidence warrants it; never dispatch Sol above `high`.
-- **Terra:** a successful experiment, not a standing routing lane. Do not
-  dispatch it merely to reduce a task to a coding role; reopen that decision
-  only if a concrete measured constraint makes Sol `medium` unsuitable.
-- **Luna `max`:** the next targeted efficiency trial, not a default route. Use
-  it only for a bounded, diagnostic task with a known failure signature,
-  repeatability contract, and explicit early progress budget. #E070 is reserved
-  for that trial when work resumes; never place a broad UX/silhouette task on
-  Luna until Fresh evidence earns that expansion.
+- **Luna `xhigh`:** the preferred economy lane for tightly bounded, mechanical,
+  or diagnostic work when the model is callable. Give it a known failure
+  signature or exact deliverable, a repeatability contract, and an explicit
+  early progress budget. Prior Fresh trials showed that Luna can spend heavily
+  on archaeology without reaching an edit, so do not assign it broad UX,
+  architecture, or silhouette judgment.
+- **Terra:** no standing routing lane. The supplied benchmark evidence prices
+  every Terra tier behind either Luna or Sol, while Fresh's successful Terra
+  work still needed Sol perimeter review. Dispatch Terra only by explicit
+  exception when a measured task constraint makes both Sol `medium` and Luna
+  `xhigh` unsuitable; record that reason in the dispatch note.
 
 Do not compensate for a vague brief by raising reasoning effort. Improve the
 task boundary and empirical proof first. Record model, effort context in the
@@ -100,6 +103,10 @@ Use these reductions by default:
   is genuinely unresolved. The orchestrator handles bounded brief refinement.
 - Sol `medium` authors and reviews bounded or substantial work. Sol `high` is
   an explicit escalation, not a routine substitute for an underspecified brief.
+- Luna `xhigh` may own cheap, tightly bounded work with an early progress gate;
+  it does not replace Sol for product judgment or broad semantic-perimeter
+  review. If Luna is unavailable in the callable roster, keep the work on Sol
+  `medium` rather than silently substituting Terra.
 - A correction re-review inspects the prior findings and regression perimeter;
   it does not repeat the full original audit unless source or rendered bytes
   changed outside that perimeter.
