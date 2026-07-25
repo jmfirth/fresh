@@ -1298,6 +1298,34 @@ fn desktop_content_backgrounds_follow_one_resolved_policy() {
             assert_ne!(expected, ratatui::style::Color::Reset);
         }
 
+        harness
+            .editor_mut()
+            .handle_plugin_command(PluginCommand::ReloadThemes {
+                apply_theme: Some(scenario.theme.as_config_name().into()),
+            })
+            .unwrap();
+        harness.render().unwrap();
+        assert!(
+            background_count_in(layout.workbench, &harness, expected) > content_cells / 3,
+            "{} theme reload must repaint the same resolved plane",
+            scenario.id
+        );
+
+        if scenario.theme == DesktopReviewTheme::Terminal
+            && scenario.scene == DesktopProofScene::IntendedComposition
+        {
+            harness
+                .send_key(KeyCode::Char('p'), KeyModifiers::CONTROL)
+                .unwrap();
+            harness.render().unwrap();
+            harness.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();
+            harness.render().unwrap();
+            assert!(
+                background_count_in(layout.workbench, &harness, expected) > content_cells / 3,
+                "overlay dismissal must restore the inherited plane without stale cells"
+            );
+        }
+
         // Repaint from a different geometry and back. A stale black seam would
         // reduce the inherited/opaque dominant plane on the restored frame.
         let original = (scenario.grid.width, scenario.grid.height);
@@ -1379,6 +1407,41 @@ fn terminal_background_publish_review_pack() {
                 "Resolved content plane with theme-owned chrome, focus, selection, status, and overlay contrast preserved.",
             )
             .unwrap();
+        if scenario.theme == DesktopReviewTheme::Terminal
+            && scenario.scene == DesktopProofScene::IntendedComposition
+        {
+            harness
+                .send_key(KeyCode::Char('p'), KeyModifiers::CONTROL)
+                .unwrap();
+            harness
+                .capture_visual_step(
+                    &mut flow,
+                    "overlay_open",
+                    "Bounded Quick Open remains legible above the simulated non-black host background.",
+                )
+                .unwrap();
+            harness.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();
+            harness
+                .capture_visual_step(
+                    &mut flow,
+                    "overlay_dismissed",
+                    "Dismissal repaints the inherited content plane without a stale opaque rectangle.",
+                )
+                .unwrap();
+            harness
+                .editor_mut()
+                .handle_plugin_command(PluginCommand::ReloadThemes {
+                    apply_theme: Some("terminal".into()),
+                })
+                .unwrap();
+            harness
+                .capture_visual_step(
+                    &mut flow,
+                    "theme_reloaded",
+                    "Theme-registry reload preserves the same resolved host-background composition.",
+                )
+                .unwrap();
+        }
         flow.try_finalize().unwrap();
     }
 }
