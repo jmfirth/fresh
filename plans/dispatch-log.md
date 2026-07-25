@@ -248,3 +248,11 @@ source: manual
 model: gpt-5.6-sol/medium
 retries: 2
 notes: Terminal-native background, true three-row baseline joints, Auto/Compact density and 19-SVG proof accepted live by Justin; exact gate 8,524 passed, 165 skipped.
+
+## HSF1
+recorded: 2026-07-25
+outcome: rework
+source: manual
+model: gpt-5.6-sol/medium
+retries: 1
+notes: Dispatch final qualification replay on accepted terminal-aware candidate; deterministic matrix, daemon/remote-shaped coverage, artifact ledger and GO-boundary packet.
