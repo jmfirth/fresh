@@ -184,3 +184,11 @@ source: manual
 model: gpt-5.6-sol/medium
 retries: 1
 notes: After Save As unblock, palette replay confirmed overlay presentation accidentally disables documented Quick Open Tab acceptance; filed P0 #A0R2.
+
+## A0R2
+recorded: 2026-07-25
+outcome: success
+source: manual
+model: gpt-5.6-sol/medium
+retries: 0
+notes: Restored prompt-semantic Quick Open Tab acceptance; exact witnesses 4/4, bounded owner/modal/daily-driver matrix 73/73, source checks and planner check passed.
