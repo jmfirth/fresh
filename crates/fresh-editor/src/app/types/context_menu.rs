@@ -1,4 +1,5 @@
 use crate::model::event::{BufferId, LeafId};
+use ratatui::layout::Rect;
 use rust_i18n::t;
 
 pub const FILE_EXPLORER_CONTEXT_MENU_WIDTH: u16 = 24;
@@ -68,16 +69,21 @@ impl ContextMenu {
 
     /// The anchor position clamped so the whole box stays on screen.
     pub fn clamped_position(&self, screen_width: u16, screen_height: u16) -> (u16, u16) {
-        let x = if self.position.0 + self.width > screen_width {
-            screen_width.saturating_sub(self.width)
+        self.clamped_position_in(Rect::new(0, 0, screen_width, screen_height))
+    }
+
+    /// Clamp the whole box to one authoritative rendered surface.
+    pub fn clamped_position_in(&self, bounds: Rect) -> (u16, u16) {
+        let x = if self.position.0.saturating_add(self.width) > bounds.right() {
+            bounds.right().saturating_sub(self.width).max(bounds.x)
         } else {
-            self.position.0
+            self.position.0.max(bounds.x)
         };
         let h = self.height();
-        let y = if self.position.1 + h > screen_height {
-            screen_height.saturating_sub(h)
+        let y = if self.position.1.saturating_add(h) > bounds.bottom() {
+            bounds.bottom().saturating_sub(h).max(bounds.y)
         } else {
-            self.position.1
+            self.position.1.max(bounds.y)
         };
         (x, y)
     }
@@ -107,7 +113,12 @@ impl ContextMenu {
     /// mouse hover and click routing consult, so the drawn box and the
     /// clickable box can never disagree.
     pub fn hit(&self, col: u16, row: u16, screen_width: u16, screen_height: u16) -> ContextMenuHit {
-        let (menu_x, menu_y) = self.clamped_position(screen_width, screen_height);
+        self.hit_in(col, row, Rect::new(0, 0, screen_width, screen_height))
+    }
+
+    /// Hit-test against the same authoritative bounds used for painting.
+    pub fn hit_in(&self, col: u16, row: u16, bounds: Rect) -> ContextMenuHit {
+        let (menu_x, menu_y) = self.clamped_position_in(bounds);
         let menu_height = self.height();
         if col < menu_x || col >= menu_x + self.width || row < menu_y || row >= menu_y + menu_height
         {
@@ -404,5 +415,20 @@ impl FileExplorerContextMenu {
     /// Get the currently highlighted item.
     pub fn highlighted_item(&self) -> FileExplorerContextMenuItem {
         self.items()[self.menu.highlighted]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn context_menu_paint_and_hit_clamp_to_offset_body_interior() {
+        let menu = ContextMenu::new(118, 32, 18, 2);
+        let body = Rect::new(1, 1, 118, 32);
+        assert_eq!(menu.clamped_position_in(body), (101, 29));
+        assert_eq!(menu.hit_in(102, 30, body), ContextMenuHit::Item(0));
+        assert_eq!(menu.hit_in(0, 30, body), ContextMenuHit::Outside);
+        assert_eq!(menu.hit_in(102, 32, body), ContextMenuHit::Border);
     }
 }

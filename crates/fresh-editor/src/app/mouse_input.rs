@@ -1034,12 +1034,21 @@ impl Editor {
         // a hover target; border rows and outside positions fall through to
         // the chrome below.
         if let Some(core) = self.active_window().context_menu_core() {
-            if let super::types::ContextMenuHit::Item(item_idx) = core.hit(
-                col,
-                row,
-                self.active_chrome().last_frame.width,
-                self.active_chrome().last_frame.height,
-            ) {
+            let bounds = self.active_layout().shell_layout.map_or_else(
+                || {
+                    Rect::new(
+                        0,
+                        0,
+                        self.active_chrome().last_frame.width,
+                        self.active_chrome().last_frame.height,
+                    )
+                },
+                |layout| match layout.presentation {
+                    crate::view::ui::ShellPresentation::Desktop => layout.body_content,
+                    crate::view::ui::ShellPresentation::Legacy => layout.shell,
+                },
+            );
+            if let super::types::ContextMenuHit::Item(item_idx) = core.hit_in(col, row, bounds) {
                 return Some(HoverTarget::ContextMenuItem(item_idx));
             }
         }
@@ -1854,12 +1863,21 @@ impl Editor {
         use super::types::ContextMenuHit;
 
         let (kind, core) = self.active_window().open_context_menu()?;
-        let hit = core.hit(
-            col,
-            row,
-            self.active_chrome().last_frame.width,
-            self.active_chrome().last_frame.height,
+        let bounds = self.active_layout().shell_layout.map_or_else(
+            || {
+                Rect::new(
+                    0,
+                    0,
+                    self.active_chrome().last_frame.width,
+                    self.active_chrome().last_frame.height,
+                )
+            },
+            |layout| match layout.presentation {
+                crate::view::ui::ShellPresentation::Desktop => layout.body_content,
+                crate::view::ui::ShellPresentation::Legacy => layout.shell,
+            },
         );
+        let hit = core.hit_in(col, row, bounds);
         match hit {
             // Click outside the box dismisses the menu.
             ContextMenuHit::Outside => {
@@ -3398,11 +3416,23 @@ impl Editor {
         // (file-explorer or tab — the "+" popup was dismissed above) is
         // swallowed so the menu stays put rather than being re-opened /
         // re-targeted. One shared hit-test covers both.
-        let frame_w = self.active_chrome().last_frame.width;
-        let frame_h = self.active_chrome().last_frame.height;
         if let Some(core) = self.active_window().context_menu_core() {
+            let bounds = self.active_layout().shell_layout.map_or_else(
+                || {
+                    Rect::new(
+                        0,
+                        0,
+                        self.active_chrome().last_frame.width,
+                        self.active_chrome().last_frame.height,
+                    )
+                },
+                |layout| match layout.presentation {
+                    crate::view::ui::ShellPresentation::Desktop => layout.body_content,
+                    crate::view::ui::ShellPresentation::Legacy => layout.shell,
+                },
+            );
             if !matches!(
-                core.hit(col, row, frame_w, frame_h),
+                core.hit_in(col, row, bounds),
                 super::types::ContextMenuHit::Outside
             ) {
                 return Ok(());

@@ -4034,7 +4034,15 @@ impl Editor {
 
         let menu_width = core.width;
         let menu_height = core.height();
-        let (menu_x, menu_y) = core.clamped_position(frame.area().width, frame.area().height);
+        let bounds = self
+            .active_layout()
+            .shell_layout
+            .map(|layout| match layout.presentation {
+                crate::view::ui::ShellPresentation::Desktop => layout.body_content,
+                crate::view::ui::ShellPresentation::Legacy => layout.shell,
+            })
+            .unwrap_or(frame.area());
+        let (menu_x, menu_y) = core.clamped_position_in(bounds);
 
         let area = ratatui::layout::Rect::new(menu_x, menu_y, menu_width, menu_height);
 
