@@ -200,3 +200,11 @@ source: manual
 model: gpt-5.6-sol/medium
 retries: 1
 notes: Painted-geometry viewport witness green; original 7/7 and owner/modal/daily-driver 99/99 pass. Exact full gate completed but exposed independent broad residual #PK53, so STGF remains blocked.
+
+## PK53
+recorded: 2026-07-25
+outcome: rework
+source: manual
+model: gpt-5.6-sol/medium
+retries: 0
+notes: Dispatched systemic full-gate classification and repair; recover machine-readable residual before rerunning exact 8,516-test gate.
