@@ -114,6 +114,13 @@
   survival grammar. Rendering, hit geometry, terminal projection, focused tab
   tests, all 63 layout-geometry tests, and the 15-test non-ignored visual suite
   pass; `target/debug/fresh` is rebuilt for live judgment.
+- Justin accepted that live candidate. Final independent Sol-medium review
+  passed the visual/provenance matrix but caught a stale fixed-row assumption in
+  the shared E2E harness: a real fold-gutter test clicked the wrong line under
+  the two-row band. The correction makes harness content/tab/status/prompt
+  queries consume cached rendered geometry and passes the original reproducer,
+  all 19 folding E2E tests, related fold/cursor scenarios, formatting, and
+  Planner validation. #56C4 awaits bounded correction re-review before closure.
 - Session-only harness caveat: this orchestrator still receives a stale
   higher-priority 60-second blocking-wait cap even though Justin removed its
   project source. This is not Fresh policy and must not be copied into

@@ -5,7 +5,7 @@
 //! be visible through the menu overlay. The dropdown menu should fully occlude
 //! the editor cursor styling.
 
-use crate::common::harness::{layout, EditorTestHarness};
+use crate::common::harness::EditorTestHarness;
 use crossterm::event::{KeyCode, KeyModifiers};
 use ratatui::style::Modifier;
 
@@ -45,7 +45,7 @@ fn test_cursor_does_not_bleed_through_dropdown_menu() {
 
     // Click on "Line two" to position the cursor there.
     // Row 0 = menu bar, row 1 = tab bar, row 2+ = content
-    let cursor_row = layout::CONTENT_START_ROW as u16 + 1; // line 2 in content area
+    let cursor_row = harness.content_area_rows().0 as u16 + 1; // line 2 in content area
     let cursor_col = 10;
     harness.mouse_click(cursor_col, cursor_row).unwrap();
 

@@ -27,7 +27,7 @@
 //!
 //! <https://github.com/sinelaw/fresh/issues/1571>
 
-use crate::common::harness::{layout, EditorTestHarness};
+use crate::common::harness::EditorTestHarness;
 use crossterm::event::{KeyCode, KeyModifiers};
 use lsp_types::FoldingRange;
 use tempfile::TempDir;
@@ -52,14 +52,14 @@ fn set_fold_range(harness: &mut EditorTestHarness, start_line: usize, end_line: 
 /// ignoring the line-number area. Indicator chars include `▾` (expanded)
 /// and `▸` (collapsed).
 fn gutter_indicator_at(harness: &EditorTestHarness, content_line: usize) -> Option<String> {
-    let row = (layout::CONTENT_START_ROW + content_line) as u16;
+    let row = (harness.content_area_rows().0 + content_line) as u16;
     let cell = harness.get_cell(0, row);
     cell.filter(|s| s == "▾" || s == "▸")
 }
 
 /// The text on a content-area row.
 fn row_text(harness: &EditorTestHarness, content_line: usize) -> String {
-    let row = (layout::CONTENT_START_ROW + content_line) as u16;
+    let row = (harness.content_area_rows().0 + content_line) as u16;
     harness.get_row_text(row)
 }
 
@@ -122,7 +122,7 @@ fn test_fold_indicator_follows_insert_before_fold() {
     //
     // After the fix: content row 1 is the fold header and clicking it
     // hides `let x = 1;` / `let y = 2;` / `let z = 3;`.
-    let fold_header_row = (layout::CONTENT_START_ROW + 1) as u16;
+    let fold_header_row = (harness.content_area_rows().0 + 1) as u16;
     harness.mouse_click(0, fold_header_row).unwrap();
     harness.render().unwrap();
 
@@ -209,7 +209,7 @@ fn test_fold_indicator_follows_delete_before_fold() {
     // collapse a "fold" whose header is a body line.
     //
     // After the fix: the fold marker has moved with the buffer content.
-    let fold_header_row = layout::CONTENT_START_ROW as u16;
+    let fold_header_row = harness.content_area_rows().0 as u16;
     harness.mouse_click(0, fold_header_row).unwrap();
     harness.render().unwrap();
 

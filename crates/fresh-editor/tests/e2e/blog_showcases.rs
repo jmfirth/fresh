@@ -1287,8 +1287,8 @@ fn blog_showcase_fresh_0_2_9_code_folding() {
     // Show the file with fold indicators in the gutter
     hold(&mut h, &mut s, 5, 100);
 
-    // Click gutter on line 2 (fn main) to fold — content row 2 + menu/tab offset
-    let fold_row = 4u16; // CONTENT_START_ROW (2) + line 2 = row 4
+    // Click gutter on line 2 (fn main) relative to the rendered content origin.
+    let fold_row = h.content_area_rows().0 as u16 + 2;
     h.mouse_click(0, fold_row).unwrap();
     snap(&mut h, &mut s, Some("Click gutter"), 200);
     hold(&mut h, &mut s, 4, 100);

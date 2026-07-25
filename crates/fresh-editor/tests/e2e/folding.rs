@@ -1,7 +1,7 @@
 // End-to-end tests for folding behavior and interactions
 
 use crate::common::fixtures::TestFixture;
-use crate::common::harness::{layout, EditorTestHarness};
+use crate::common::harness::EditorTestHarness;
 use crossterm::event::{KeyCode, KeyModifiers};
 use lsp_types::FoldingRange;
 
@@ -93,7 +93,7 @@ fn test_fold_gutter_double_click_toggles_like_single() {
     set_fold_range(&mut harness, 2, 6);
     harness.render().unwrap();
 
-    let row = (layout::CONTENT_START_ROW + 2) as u16;
+    let row = (harness.content_area_rows().0 + 2) as u16;
     let col = 0;
 
     // Two rapid clicks at the same gutter position should act like two single clicks
@@ -134,7 +134,7 @@ fn test_lsp_collapsed_text_renders_as_placeholder() {
     harness.render().unwrap();
 
     // Collapse the fold via a gutter click on the header row.
-    let header_row = (layout::CONTENT_START_ROW + header_line) as u16;
+    let header_row = (harness.content_area_rows().0 + header_line) as u16;
     harness.mouse_click(0, header_row).unwrap();
     harness.render().unwrap();
 
@@ -179,7 +179,7 @@ fn test_fold_click_moves_cursor_out_of_fold() {
         "Precondition failed: cursor not inside fold body."
     );
 
-    let row = (layout::CONTENT_START_ROW + 2) as u16;
+    let row = (harness.content_area_rows().0 + 2) as u16;
     harness.mouse_click(0, row).unwrap();
 
     let cursor_line_after = harness
@@ -211,7 +211,7 @@ fn test_mouse_scroll_skips_folded_lines() {
     let end_line = 20usize;
     set_fold_range(&mut harness, header_line, end_line);
     harness.render().unwrap();
-    let header_row = (layout::CONTENT_START_ROW + header_line) as u16;
+    let header_row = (harness.content_area_rows().0 + header_line) as u16;
     harness.mouse_click(0, header_row).unwrap();
 
     set_top_line(&mut harness, header_line);
@@ -219,7 +219,7 @@ fn test_mouse_scroll_skips_folded_lines() {
 
     // Scroll down once; top line should not land inside the folded range.
     harness
-        .mouse_scroll_down(0, layout::CONTENT_START_ROW as u16)
+        .mouse_scroll_down(0, harness.content_area_rows().0 as u16)
         .unwrap();
 
     let top_line = harness.top_line_number();
@@ -282,7 +282,7 @@ fn test_cursor_down_skips_folded_lines() {
         "Cursor should skip folded lines when moving down."
     );
 
-    let row = (layout::CONTENT_START_ROW + header_line) as u16;
+    let row = (harness.content_area_rows().0 + header_line) as u16;
     let row_text = harness.get_row_text(row + 1);
     assert!(
         row_text.contains("line 7"),
@@ -324,7 +324,7 @@ fn test_folding_preserves_syntax_highlighting_after_skip() {
     // Fold a large range above the highlighted line.
     set_fold_range(&mut harness, 10, 70);
     harness.render().unwrap();
-    let header_row = (layout::CONTENT_START_ROW + 10) as u16;
+    let header_row = (harness.content_area_rows().0 + 10) as u16;
     harness.mouse_click(0, header_row).unwrap();
     set_cursor_line(&mut harness, 80);
     harness.render().unwrap();
@@ -383,7 +383,7 @@ fn test_cursor_down_up_keeps_fold_collapsed() {
         .send_key_repeat(KeyCode::Up, KeyModifiers::NONE, 1)
         .unwrap();
 
-    let row = (layout::CONTENT_START_ROW + header_line) as u16;
+    let row = (harness.content_area_rows().0 + header_line) as u16;
     let row_text = harness.get_row_text(row + 1);
     assert!(
         row_text.contains("line 7"),
@@ -404,7 +404,7 @@ fn test_folded_viewport_inside_range_fills_lines() {
     set_fold_range(&mut harness, header_line, end_line);
     harness.render().unwrap();
 
-    let header_row = (layout::CONTENT_START_ROW + header_line) as u16;
+    let header_row = (harness.content_area_rows().0 + header_line) as u16;
     harness.mouse_click(0, header_row).unwrap();
 
     // Simulate a scroll position inside the folded range.
@@ -574,7 +574,7 @@ fn test_folded_gutter_line_numbers_match_content_during_scroll() -> anyhow::Resu
     harness.wait_for_screen_contains("▾")?;
 
     // 5. Collapse the fold by clicking the gutter indicator at line 10.
-    let fold_row = layout::CONTENT_START_ROW as u16 + 10;
+    let fold_row = harness.content_area_rows().0 as u16 + 10;
     harness.mouse_click(0, fold_row)?;
 
     // Sanity: fold indicator should now be the collapsed marker ▸.
@@ -978,8 +978,8 @@ fn test_gutter_click_folds_correct_block_in_large_file_mode() {
     harness.assert_screen_contains("g1");
 
     // Click the gutter on the row showing "fn beta() {".
-    // line 14 (0-indexed) → screen row = CONTENT_START_ROW + 14
-    let beta_row = (layout::CONTENT_START_ROW + 14) as u16;
+    // line 14 (0-indexed) → rendered content origin + 14
+    let beta_row = (harness.content_area_rows().0 + 14) as u16;
 
     // Sanity: that row should contain beta's header.
     let row_text = harness.get_row_text(beta_row);
@@ -1055,7 +1055,7 @@ fn test_indent_folding_works_in_large_file_mode() {
     harness.assert_screen_contains("▾");
 
     // Collapse the fold by clicking the gutter on the first content row.
-    let header_row = layout::CONTENT_START_ROW as u16;
+    let header_row = harness.content_area_rows().0 as u16;
     harness.mouse_click(0, header_row).unwrap();
 
     // After collapsing: the collapsed indicator (▸) should appear, body

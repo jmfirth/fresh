@@ -28,14 +28,8 @@ pub mod layout {
     /// Tab bar is at row 1 (within the main content area)
     pub const TAB_BAR_ROW: usize = 2;
 
-    /// Content starts at row 2 (after menu bar and tab bar)
-    pub const CONTENT_START_ROW: usize = 2;
-
     /// Number of rows reserved at the bottom (status bar + prompt line)
     pub const BOTTOM_RESERVED_ROWS: usize = 2;
-
-    /// Total reserved rows (menu bar at top, status bar + prompt at bottom)
-    pub const TOTAL_RESERVED_ROWS: usize = 4;
 
     /// Get the status bar row for a given terminal height
     #[inline]
@@ -53,12 +47,6 @@ pub mod layout {
     #[inline]
     pub const fn content_end_row(terminal_height: usize) -> usize {
         terminal_height - BOTTOM_RESERVED_ROWS
-    }
-
-    /// Get the number of content rows for a given terminal height
-    #[inline]
-    pub const fn content_row_count(terminal_height: usize) -> usize {
-        terminal_height.saturating_sub(TOTAL_RESERVED_ROWS)
     }
 }
 use fresh::config_io::DirectoryContext;
@@ -2386,12 +2374,16 @@ impl EditorTestHarness {
 
         // Get the buffer to read cell content
         let theme_inactive_cursor = self.editor.theme().inactive_cursor;
+        let active_buffer = self.editor.active_buffer();
+        let active_content = self
+            .editor
+            .get_split_areas()
+            .iter()
+            .find(|(_, buffer_id, _, _, _, _)| *buffer_id == active_buffer)
+            .map(|(_, _, content, _, _, _)| *content);
         let buffer = self.terminal.backend().buffer();
-        let content_start = layout::CONTENT_START_ROW as u16;
-        let content_end = buffer
-            .area
-            .height
-            .saturating_sub(layout::BOTTOM_RESERVED_ROWS as u16);
+        let content_start = active_content.map_or(0, |content| content.y);
+        let content_end = active_content.map_or(buffer.area.height, |content| content.bottom());
 
         // Scrollbar is in the rightmost column - exclude from cursor detection
         let scrollbar_col = buffer.area.width.saturating_sub(1);
@@ -2458,13 +2450,28 @@ impl EditorTestHarness {
         self.editor.active_viewport().height as usize
     }
 
-    /// Get the content area row range on screen (start_row, end_row inclusive)
-    /// This accounts for menu bar, tab bar, status bar, and prompt line
+    /// Get the active split's rendered content row range (inclusive).
+    ///
+    /// The desktop chrome band is adaptive, so this must consume the same
+    /// cached split rectangle used by painting and mouse input rather than a
+    /// fixed menu/tab offset.
     pub fn content_area_rows(&self) -> (usize, usize) {
-        let terminal_height = self.terminal.size().unwrap().height as usize;
-        let content_first_row = layout::CONTENT_START_ROW;
-        let content_last_row = layout::content_end_row(terminal_height).saturating_sub(1);
-        (content_first_row, content_last_row)
+        let active_buffer = self.editor.active_buffer();
+        self.editor
+            .get_split_areas()
+            .iter()
+            .find(|(_, buffer_id, _, _, _, _)| *buffer_id == active_buffer)
+            .map(|(_, _, content, _, _, _)| {
+                (
+                    content.y as usize,
+                    content.bottom().saturating_sub(1) as usize,
+                )
+            })
+            .unwrap_or_else(|| {
+                let terminal_height = self.terminal.size().unwrap().height as usize;
+                let content_last = layout::content_end_row(terminal_height).saturating_sub(1);
+                (layout::TAB_BAR_ROW.saturating_add(1), content_last)
+            })
     }
 
     /// Get the terminal height
@@ -2489,17 +2496,35 @@ impl EditorTestHarness {
 
     /// Get the tab bar row content
     pub fn get_tab_bar(&self) -> String {
-        self.get_screen_row(layout::TAB_BAR_ROW)
+        let row = self
+            .editor
+            .split_tab_geometry_for_tests()
+            .first()
+            .map(|geometry| geometry.bar.bottom().saturating_sub(1) as usize)
+            .unwrap_or(layout::TAB_BAR_ROW);
+        self.get_screen_row(row)
     }
 
     /// Get the status bar row content
     pub fn get_status_bar(&self) -> String {
-        self.get_screen_row(layout::status_bar_row(self.terminal_height()))
+        let row = self
+            .editor
+            .shell_layout_for_tests()
+            .and_then(|shell| shell.status_bar)
+            .map(|area| area.y as usize)
+            .unwrap_or_else(|| layout::status_bar_row(self.terminal_height()));
+        self.get_screen_row(row)
     }
 
     /// Get the prompt line content
     pub fn get_prompt_line(&self) -> String {
-        self.get_screen_row(layout::prompt_line_row(self.terminal_height()))
+        let row = self
+            .editor
+            .shell_layout_for_tests()
+            .and_then(|shell| shell.prompt_line)
+            .map(|area| area.y as usize)
+            .unwrap_or_else(|| layout::prompt_line_row(self.terminal_height()));
+        self.get_screen_row(row)
     }
 
     /// Get the primary cursor's selection range, if any

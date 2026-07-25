@@ -705,3 +705,18 @@ validation passed formatting, Explorer/tab/split layout units, rendered panel
 focus and control-rail checks, all 63 layout-geometry tests, all 15 non-ignored
 visual-regression tests single-threaded, `planner check`, and a fresh
 `cargo build -p fresh-editor --bin fresh`.
+
+### 2026-07-25 independent-review correction
+
+The final Sol-medium audit returned **REWORK** on one concrete geometry witness:
+the shared E2E harness still defined the document content origin as fixed row 2.
+At normal desktop height the adaptive band moves content to row 3, so the fold
+gutter double-click test targeted the preceding rendered line. The correction
+removes the fixed origin and derives the active content range, tab label row,
+status row, and prompt row from Fresh's cached rendered geometry. Folding,
+cursor, and click tests now consume that rectangle; the fixed 80×24 declarative
+triple-click fixture records its actual row 3 origin.
+
+Focused correction validation passes the original failing fold test, all 19
+folding E2E tests, issue #1568, both issue #1571 tests, the cursor/menu modality
+test, four migrated triple-click scenarios, formatting, and `planner check`.

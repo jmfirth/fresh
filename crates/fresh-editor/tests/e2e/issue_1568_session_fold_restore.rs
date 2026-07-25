@@ -25,7 +25,7 @@
 //!
 //! <https://github.com/sinelaw/fresh/issues/1568>
 
-use crate::common::harness::{layout, EditorTestHarness, HarnessOptions};
+use crate::common::harness::{EditorTestHarness, HarnessOptions};
 use fresh::config::Config;
 use fresh::config_io::DirectoryContext;
 use tempfile::TempDir;
@@ -187,7 +187,7 @@ fn helper() {
         // Stronger assertion: the stale line number (index 6 in the new
         // file, which is now the blank line between functions) must NOT
         // have the collapsed marker.
-        let stale_row = layout::CONTENT_START_ROW + 6;
+        let stale_row = harness.content_area_rows().0 + 6;
         let cell = harness.get_cell(0, stale_row as u16);
         assert!(
             cell.as_deref() != Some("▸"),
