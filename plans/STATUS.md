@@ -128,13 +128,16 @@
   remaining full-gate residual is isolated under #PK53; bounded owner, modal,
   and daily-driver matrices are green while the exact all-targets gate remains
   in repair.
-- #5JKR's terminal-background candidate is ready for live visual acceptance at
-  source `40350e08c`. The factory desktop now uses the terminal-native theme;
+- #5JKR's corrected terminal-background candidate is ready for live visual
+  acceptance at source `b7ad75854`. The factory desktop now uses the
+  terminal-native theme;
   the existing `use_terminal_bg` switch is an explicit content-only override,
   and opaque bundled/custom themes remain authoritative by default. Fixed
-  style witnesses and a directly inspected nine-SVG pack cover a non-black
-  host, editor/Explorer/UtilityDock PTY, dark/light/high-contrast/custom intent,
-  120x35/80x24/60x16, resize/collapse, overlay dismissal, and theme reload.
+  exact cell/perimeter witnesses and a directly inspected 16-SVG pack cover a
+  non-black host, focused/blurred Explorer selection, editor/Explorer/
+  UtilityDock PTY, dark/light/high-contrast/custom-plus-override intent,
+  120x35/80x24/60x16, resize/collapse restoration, overlay dismissal, and
+  theme reload.
   Bounded fmt/check/clippy/theme/config/render gates pass. Justin's live visual
   acceptance and root's post-integration exact locked gate remain required
   before #5JKR closes and #HSF1 proceeds.

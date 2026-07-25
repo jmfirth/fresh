@@ -30,6 +30,7 @@ started: 2026-07-25T12:33:19.820902-04:00
 source_commits:
 - bdc70d8701790cdf8c83773207ee3479a7e2bfc6
 - 40350e08c6e917ba545bf43389df44aeada8f7ed
+- b7ad75854088738bfcbcd79bb9a85f93273cae88
 proof_commit: 930063b8d
 validation:
 - cargo fmt -- --check
@@ -39,7 +40,9 @@ validation:
 - 51 config resolver tests (1 ignored)
 - 22 theme E2E tests
 - 63 layout-geometry tests
-- 16 non-ignored visual-regression tests (2 unrelated publish tests ignored)
+- 6 Explorer renderer unit tests
+- palette-independent focus test including terminal theme
+- 16 non-ignored visual-regression tests (publisher tests ignored)
 - desktop_content_backgrounds_follow_one_resolved_policy
 - generated config/theme/package schemas
 ---
@@ -50,6 +53,8 @@ The accepted desktop shell still does not compose honestly with the host termina
 
 The state is representable without a new switch. The selected theme is authoritative; the factory theme is now the existing terminal-native theme. `editor.use_terminal_bg = true` is an explicit content-only override. One theme-layer resolver supplies editor/gutter/post-EOF/compose, Explorer, and live PTY painters while leaving tab/header, status/prompt, overlay, selection, current-line, diagnostic, and search colors theme-owned.
 
-The committed nine-SVG review pack projects `Color::Reset` onto non-black `#182a3d` at 120x35, 80x24, and 60x16. It includes UtilityDock PTY, survival, overlay-open/dismissed, and theme-reload frames plus opaque dark/light/high-contrast scenes. A custom RGB theme has a fixed style witness proving its explicit backgrounds remain intact unless the override is enabled. Direct inspection is recorded in `crates/fresh-editor/docs/visual-regression/TERMINAL_BACKGROUND_5JKR_REVIEW.md`.
+The corrected 16-SVG review pack projects `Color::Reset` onto non-black `#182a3d` at 120x35, 80x24, and 60x16. It includes focused/blurred Explorer selection, UtilityDock PTY, survival, overlay-open/dismissed, theme-reload, and resize-restored frames plus opaque dark/light/high-contrast scenes. A paired rendered custom RGB witness proves explicit `#07111b` content remains intact unless the override is enabled. Exact cell-by-cell transition and bottom-perimeter assertions replace the earlier dominant-color thresholds. Direct inspection is recorded in `crates/fresh-editor/docs/visual-regression/TERMINAL_BACKGROUND_5JKR_REVIEW.md`.
+
+The independent review's four findings are corrected at `b7ad75854`: Explorer selection consumes the terminal theme's reversed modifier in focused and blurred states; reload/dismiss/resize checks use authoritative rectangles and exact perimeters; the custom theme is rendered both opaque and overridden; and the default resolver path returns a borrowed `Theme` through `Cow` rather than cloning per frame.
 
 Source and bounded gates pass. Per dispatch, the exact locked all-features/all-targets gate is deferred to root after integration and visual acceptance. Justin’s live visual acceptance is still required before this task and #HSF1 can close; there is no unresolved Tier-C product choice in the implementation.

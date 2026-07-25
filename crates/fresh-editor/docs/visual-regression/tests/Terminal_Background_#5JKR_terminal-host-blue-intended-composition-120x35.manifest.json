@@ -5,7 +5,7 @@
   "description": "Color::Reset is projected onto a non-black #182a3d host background; Ratatui cell styles remain authoritative.",
   "review_context": {
     "before_commit": "acce29b50cc504cb36eb337fe87d14586ab91960",
-    "after_commit": "40350e08c6e917ba545bf43389df44aeada8f7ed",
+    "after_commit": "b7ad75854088738bfcbcd79bb9a85f93273cae88",
     "cell_grid": {
       "width": 120,
       "height": 35
@@ -71,12 +71,44 @@
       },
       {
         "step_num": 2,
+        "name": "explorer_focused",
+        "cell_grid": {
+          "width": 120,
+          "height": 35
+        },
+        "svg": "docs/visual-regression/screenshots/Terminal_Background_#5JKR_terminal-host-blue-intended-composition-120x35_02_explorer_focused.svg",
+        "snapshot": "Terminal Background #5JKR terminal-host-blue-intended-composition-120x35__explorer_focused",
+        "snapshot_path": "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Terminal Background #5JKR terminal-host-blue-intended-composition-120x35__explorer_focused.snap",
+        "snapshot_settings": {
+          "snapshot_path": "snapshots",
+          "prepend_module_to_snapshot": true,
+          "snapshot_suffix": null
+        }
+      },
+      {
+        "step_num": 3,
+        "name": "explorer_blurred",
+        "cell_grid": {
+          "width": 120,
+          "height": 35
+        },
+        "svg": "docs/visual-regression/screenshots/Terminal_Background_#5JKR_terminal-host-blue-intended-composition-120x35_03_explorer_blurred.svg",
+        "snapshot": "Terminal Background #5JKR terminal-host-blue-intended-composition-120x35__explorer_blurred",
+        "snapshot_path": "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Terminal Background #5JKR terminal-host-blue-intended-composition-120x35__explorer_blurred.snap",
+        "snapshot_settings": {
+          "snapshot_path": "snapshots",
+          "prepend_module_to_snapshot": true,
+          "snapshot_suffix": null
+        }
+      },
+      {
+        "step_num": 4,
         "name": "overlay_open",
         "cell_grid": {
           "width": 120,
           "height": 35
         },
-        "svg": "docs/visual-regression/screenshots/Terminal_Background_#5JKR_terminal-host-blue-intended-composition-120x35_02_overlay_open.svg",
+        "svg": "docs/visual-regression/screenshots/Terminal_Background_#5JKR_terminal-host-blue-intended-composition-120x35_04_overlay_open.svg",
         "snapshot": "Terminal Background #5JKR terminal-host-blue-intended-composition-120x35__overlay_open",
         "snapshot_path": "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Terminal Background #5JKR terminal-host-blue-intended-composition-120x35__overlay_open.snap",
         "snapshot_settings": {
@@ -86,13 +118,13 @@
         }
       },
       {
-        "step_num": 3,
+        "step_num": 5,
         "name": "overlay_dismissed",
         "cell_grid": {
           "width": 120,
           "height": 35
         },
-        "svg": "docs/visual-regression/screenshots/Terminal_Background_#5JKR_terminal-host-blue-intended-composition-120x35_03_overlay_dismissed.svg",
+        "svg": "docs/visual-regression/screenshots/Terminal_Background_#5JKR_terminal-host-blue-intended-composition-120x35_05_overlay_dismissed.svg",
         "snapshot": "Terminal Background #5JKR terminal-host-blue-intended-composition-120x35__overlay_dismissed",
         "snapshot_path": "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Terminal Background #5JKR terminal-host-blue-intended-composition-120x35__overlay_dismissed.snap",
         "snapshot_settings": {
@@ -102,15 +134,31 @@
         }
       },
       {
-        "step_num": 4,
+        "step_num": 6,
         "name": "theme_reloaded",
         "cell_grid": {
           "width": 120,
           "height": 35
         },
-        "svg": "docs/visual-regression/screenshots/Terminal_Background_#5JKR_terminal-host-blue-intended-composition-120x35_04_theme_reloaded.svg",
+        "svg": "docs/visual-regression/screenshots/Terminal_Background_#5JKR_terminal-host-blue-intended-composition-120x35_06_theme_reloaded.svg",
         "snapshot": "Terminal Background #5JKR terminal-host-blue-intended-composition-120x35__theme_reloaded",
         "snapshot_path": "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Terminal Background #5JKR terminal-host-blue-intended-composition-120x35__theme_reloaded.snap",
+        "snapshot_settings": {
+          "snapshot_path": "snapshots",
+          "prepend_module_to_snapshot": true,
+          "snapshot_suffix": null
+        }
+      },
+      {
+        "step_num": 7,
+        "name": "resize_restored",
+        "cell_grid": {
+          "width": 120,
+          "height": 35
+        },
+        "svg": "docs/visual-regression/screenshots/Terminal_Background_#5JKR_terminal-host-blue-intended-composition-120x35_07_resize_restored.svg",
+        "snapshot": "Terminal Background #5JKR terminal-host-blue-intended-composition-120x35__resize_restored",
+        "snapshot_path": "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Terminal Background #5JKR terminal-host-blue-intended-composition-120x35__resize_restored.snap",
         "snapshot_settings": {
           "snapshot_path": "snapshots",
           "prepend_module_to_snapshot": true,

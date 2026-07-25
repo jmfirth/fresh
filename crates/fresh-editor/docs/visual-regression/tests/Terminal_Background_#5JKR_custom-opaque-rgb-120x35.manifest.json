@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "flow_name": "Terminal Background #5JKR custom-opaque-rgb-120x35",
+  "category": "Terminal-aware desktop background review",
+  "description": "A fixed custom RGB theme remains opaque by default and inherits the simulated host only under the explicit content override.",
+  "review_context": {
+    "before_commit": "acce29b50cc504cb36eb337fe87d14586ab91960",
+    "after_commit": "b7ad75854088738bfcbcd79bb9a85f93273cae88",
+    "cell_grid": {
+      "width": 120,
+      "height": 35
+    },
+    "scene": "#5JKR custom-opaque-rgb-120x35",
+    "focus_owner": "editor",
+    "references": [
+      {
+        "kind": "identifier",
+        "value": "#24YA:R1-current-fresh-baseline"
+      },
+      {
+        "kind": "identifier",
+        "value": "#24YA:R2-scripted-state-sequence"
+      },
+      {
+        "kind": "url",
+        "value": "https://github.com/eugenioenko/ttt/blob/afe561de0ceb6160ee49958b2b4e527155f2ca4b/docs-web/public/demo/demo.tape"
+      },
+      {
+        "kind": "identifier",
+        "value": "docs/desktop-shell/visual-language.md#canonical-proof-scenes"
+      },
+      {
+        "kind": "identifier",
+        "value": "docs/desktop-shell/visual-language.md#background-composition"
+      },
+      {
+        "kind": "identifier",
+        "value": "custom-rgb-content-background:#07111b"
+      },
+      {
+        "kind": "identifier",
+        "value": "simulated-host-background:#182a3d"
+      }
+    ],
+    "constitution_clauses": [
+      "Background composition",
+      "Hierarchy before decoration",
+      "Canonical proof scenes"
+    ]
+  },
+  "artifacts": {
+    "output_root": ".",
+    "markdown": "docs/visual-regression/tests/Terminal_Background_#5JKR_custom-opaque-rgb-120x35.md",
+    "steps": [
+      {
+        "step_num": 1,
+        "name": "opaque_custom",
+        "cell_grid": {
+          "width": 120,
+          "height": 35
+        },
+        "svg": "docs/visual-regression/screenshots/Terminal_Background_#5JKR_custom-opaque-rgb-120x35_01_opaque_custom.svg",
+        "snapshot": "Terminal Background #5JKR custom-opaque-rgb-120x35__opaque_custom",
+        "snapshot_path": "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Terminal Background #5JKR custom-opaque-rgb-120x35__opaque_custom.snap",
+        "snapshot_settings": {
+          "snapshot_path": "snapshots",
+          "prepend_module_to_snapshot": true,
+          "snapshot_suffix": null
+        }
+      },
+      {
+        "step_num": 2,
+        "name": "terminal_override",
+        "cell_grid": {
+          "width": 120,
+          "height": 35
+        },
+        "svg": "docs/visual-regression/screenshots/Terminal_Background_#5JKR_custom-opaque-rgb-120x35_02_terminal_override.svg",
+        "snapshot": "Terminal Background #5JKR custom-opaque-rgb-120x35__terminal_override",
+        "snapshot_path": "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Terminal Background #5JKR custom-opaque-rgb-120x35__terminal_override.snap",
+        "snapshot_settings": {
+          "snapshot_path": "snapshots",
+          "prepend_module_to_snapshot": true,
+          "snapshot_suffix": null
+        }
+      }
+    ]
+  }
+}

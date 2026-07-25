@@ -2,13 +2,14 @@
 
 ## Terminal-background prerequisite (#5JKR)
 
-Candidate source `40350e08c6e917ba545bf43389df44aeada8f7ed` makes the
+Corrected candidate source `b7ad75854088738bfcbcd79bb9a85f93273cae88` makes the
 terminal-native theme the factory default and resolves the existing
 `editor.use_terminal_bg` option as an explicit content-only override. The
-fixed Ratatui/style and nine-SVG review pack covers a simulated non-black host
-background, editor/Explorer/UtilityDock PTY continuity, opaque dark/light/high-
-contrast and custom intent, 120x35/80x24/60x16, resize/collapse restoration,
-overlay dismissal, and theme reload. Bounded source gates pass and direct
+fixed Ratatui/style and 16-SVG review pack covers a simulated non-black host,
+focused/blurred semantic Explorer selection, editor/Explorer/UtilityDock PTY
+continuity, opaque dark/light/high-contrast and paired custom/override intent,
+120x35/80x24/60x16, exact resize/collapse restoration, overlay dismissal, and
+theme reload. Bounded source gates pass and direct
 artifact inspection records PASS in
 `crates/fresh-editor/docs/visual-regression/TERMINAL_BACKGROUND_5JKR_REVIEW.md`.
 

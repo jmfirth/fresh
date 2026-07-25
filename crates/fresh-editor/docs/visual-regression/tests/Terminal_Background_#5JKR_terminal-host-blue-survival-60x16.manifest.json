@@ -5,7 +5,7 @@
   "description": "Color::Reset is projected onto a non-black #182a3d host background; Ratatui cell styles remain authoritative.",
   "review_context": {
     "before_commit": "acce29b50cc504cb36eb337fe87d14586ab91960",
-    "after_commit": "40350e08c6e917ba545bf43389df44aeada8f7ed",
+    "after_commit": "b7ad75854088738bfcbcd79bb9a85f93273cae88",
     "cell_grid": {
       "width": 60,
       "height": 16
@@ -63,6 +63,22 @@
         "svg": "docs/visual-regression/screenshots/Terminal_Background_#5JKR_terminal-host-blue-survival-60x16_01_resolved_background.svg",
         "snapshot": "Terminal Background #5JKR terminal-host-blue-survival-60x16__resolved_background",
         "snapshot_path": "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Terminal Background #5JKR terminal-host-blue-survival-60x16__resolved_background.snap",
+        "snapshot_settings": {
+          "snapshot_path": "snapshots",
+          "prepend_module_to_snapshot": true,
+          "snapshot_suffix": null
+        }
+      },
+      {
+        "step_num": 2,
+        "name": "resize_restored",
+        "cell_grid": {
+          "width": 60,
+          "height": 16
+        },
+        "svg": "docs/visual-regression/screenshots/Terminal_Background_#5JKR_terminal-host-blue-survival-60x16_02_resize_restored.svg",
+        "snapshot": "Terminal Background #5JKR terminal-host-blue-survival-60x16__resize_restored",
+        "snapshot_path": "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Terminal Background #5JKR terminal-host-blue-survival-60x16__resize_restored.snap",
         "snapshot_settings": {
           "snapshot_path": "snapshots",
           "prepend_module_to_snapshot": true,

@@ -1,6 +1,6 @@
 # Terminal-aware desktop background review (#5JKR)
 
-Source under review: `40350e08c6e917ba545bf43389df44aeada8f7ed`
+Source under review: `b7ad75854088738bfcbcd79bb9a85f93273cae88`
 
 TTT reference: `ttt.png`, SHA-256
 `16b21721ef5ec8fef3d82b5220e44aa3b2058378214332cf7a93a79f27414e5e`
@@ -13,27 +13,39 @@ is visible instead of being mistaken for black.
 
 ## Direct inspection
 
-All nine SVGs in the six manifest-backed flows were rendered and inspected:
+All 16 SVGs in the seven manifest-backed flows were rendered and inspected:
 
 - Terminal-native 120x35: editor, gutter, post-EOF area, and Explorer form one
   continuous host-colored content plane. Tabs remain legible; selection,
   syntax, cursor, and status accents survive.
+- Focused and blurred Explorer frames show the selected row through the
+  terminal theme's reversed semantic modifier. The cue remains visible even
+  though both selection backgrounds intentionally resolve to the host.
 - Terminal-native 80x24: both editor splits and the live UtilityDock PTY share
   the host plane without a seam at the panel or split boundaries.
 - Terminal-native 60x16: survival collapse leaves a continuous editor surface;
   the scrollbar, focused tab, cursor, and LSP warning remain distinct.
 - Overlay sequence at 120x35: the modal fade and bounded Command Palette are
   intentional transient tints. Dismissal restores the host plane with no stale
-  rectangle; theme reload preserves the same composition.
+  rectangle; theme reload and resize restoration preserve the same composition.
 - Opaque dark 120x35, light 80x24, and high-contrast 60x16 retain their explicit
   theme backgrounds. They do not inherit the simulated host blue.
+- The paired custom-RGB frames retain explicit `#07111b` content by default,
+  then show the simulated host blue only after `use_terminal_bg = true`.
 
-The source-level custom-theme witness uses explicit `[7, 17, 27]` editor,
-post-EOF, and terminal backgrounds. `use_terminal_bg = false` preserves all
-three; only the explicit `true` override resolves them to `Color::Reset`.
+The fixed source/rendered custom-theme witness uses explicit `[7, 17, 27]`
+editor, gutter, post-EOF, compose, and terminal backgrounds.
+`use_terminal_bg = false` preserves them; only the explicit `true` override
+resolves the content plane to `Color::Reset`.
+
+Transition tests compare every cell in authoritative split-content and
+Explorer-content rectangles after reload, overlay dismissal, and resize
+restoration. Exact bottom-perimeter checks additionally reject a one-cell seam;
+only declared semantic cursor/highlight backgrounds are normalized.
 
 ## Verdict
 
-PASS for source/proof handoff. The result fixes the black-slab defect without
-changing geometry or turning terminal inheritance into an implicit override of
-opaque theme intent. Final product acceptance remains Justin's live-build call.
+PASS for corrected source/proof handoff. The result fixes the black-slab defect,
+keeps Explorer selection visible without a fixed color, avoids default-path
+theme clones, and preserves opaque theme intent. Final product acceptance
+remains Justin's live-build call.

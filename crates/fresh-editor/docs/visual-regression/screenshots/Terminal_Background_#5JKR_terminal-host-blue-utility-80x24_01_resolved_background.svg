@@ -324,18 +324,41 @@
   <rect x="459" y="162" width="9" height="18" fill="#6272a4"/>
   <text x="469" y="176" fill="#44475a" class="terminal" style="">│</text>
   <rect x="711" y="162" width="9" height="18" fill="#6272a4"/>
-  <text x="55" y="194" fill="#d8dee9" class="terminal" style="">w</text>
-  <text x="64" y="194" fill="#d8dee9" class="terminal" style="">o</text>
-  <text x="73" y="194" fill="#d8dee9" class="terminal" style="">r</text>
-  <text x="82" y="194" fill="#d8dee9" class="terminal" style="">k</text>
-  <text x="91" y="194" fill="#d8dee9" class="terminal" style="">b</text>
-  <text x="100" y="194" fill="#d8dee9" class="terminal" style="">e</text>
-  <text x="109" y="194" fill="#d8dee9" class="terminal" style="">n</text>
-  <text x="118" y="194" fill="#d8dee9" class="terminal" style="">c</text>
-  <text x="127" y="194" fill="#d8dee9" class="terminal" style="">h</text>
-  <text x="136" y="194" fill="#d8dee9" class="terminal" style="">.</text>
-  <text x="145" y="194" fill="#d8dee9" class="terminal" style="">r</text>
-  <text x="154" y="194" fill="#d8dee9" class="terminal" style="">s</text>
+  <rect x="0" y="180" width="9" height="18" fill="#d8dee9"/>
+  <rect x="9" y="180" width="9" height="18" fill="#d8dee9"/>
+  <rect x="18" y="180" width="9" height="18" fill="#d8dee9"/>
+  <rect x="27" y="180" width="9" height="18" fill="#d8dee9"/>
+  <rect x="36" y="180" width="9" height="18" fill="#d8dee9"/>
+  <rect x="45" y="180" width="9" height="18" fill="#d8dee9"/>
+  <rect x="54" y="180" width="9" height="18" fill="#d8dee9"/>
+  <text x="55" y="194" fill="#182a3d" class="terminal" style="">w</text>
+  <rect x="63" y="180" width="9" height="18" fill="#d8dee9"/>
+  <text x="64" y="194" fill="#182a3d" class="terminal" style="">o</text>
+  <rect x="72" y="180" width="9" height="18" fill="#d8dee9"/>
+  <text x="73" y="194" fill="#182a3d" class="terminal" style="">r</text>
+  <rect x="81" y="180" width="9" height="18" fill="#d8dee9"/>
+  <text x="82" y="194" fill="#182a3d" class="terminal" style="">k</text>
+  <rect x="90" y="180" width="9" height="18" fill="#d8dee9"/>
+  <text x="91" y="194" fill="#182a3d" class="terminal" style="">b</text>
+  <rect x="99" y="180" width="9" height="18" fill="#d8dee9"/>
+  <text x="100" y="194" fill="#182a3d" class="terminal" style="">e</text>
+  <rect x="108" y="180" width="9" height="18" fill="#d8dee9"/>
+  <text x="109" y="194" fill="#182a3d" class="terminal" style="">n</text>
+  <rect x="117" y="180" width="9" height="18" fill="#d8dee9"/>
+  <text x="118" y="194" fill="#182a3d" class="terminal" style="">c</text>
+  <rect x="126" y="180" width="9" height="18" fill="#d8dee9"/>
+  <text x="127" y="194" fill="#182a3d" class="terminal" style="">h</text>
+  <rect x="135" y="180" width="9" height="18" fill="#d8dee9"/>
+  <text x="136" y="194" fill="#182a3d" class="terminal" style="">.</text>
+  <rect x="144" y="180" width="9" height="18" fill="#d8dee9"/>
+  <text x="145" y="194" fill="#182a3d" class="terminal" style="">r</text>
+  <rect x="153" y="180" width="9" height="18" fill="#d8dee9"/>
+  <text x="154" y="194" fill="#182a3d" class="terminal" style="">s</text>
+  <rect x="162" y="180" width="9" height="18" fill="#d8dee9"/>
+  <rect x="171" y="180" width="9" height="18" fill="#d8dee9"/>
+  <rect x="180" y="180" width="9" height="18" fill="#d8dee9"/>
+  <rect x="189" y="180" width="9" height="18" fill="#d8dee9"/>
+  <rect x="198" y="180" width="9" height="18" fill="#d8dee9"/>
   <text x="208" y="194" fill="#44475a" class="terminal" style="">│</text>
   <rect x="459" y="180" width="9" height="18" fill="#6272a4"/>
   <text x="469" y="194" fill="#44475a" class="terminal" style="">│</text>
