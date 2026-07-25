@@ -1386,11 +1386,7 @@ impl Editor {
                 }
             } else {
                 self.active_window_mut().pending_close_buffer = Some(buffer_id);
-                self.start_prompt_with_initial_text(
-                    t!("file.save_as_prompt").to_string(),
-                    PromptType::SaveFileAs,
-                    String::new(),
-                );
+                self.start_save_as_prompt(String::new());
             }
         } else if first_char == discard_first {
             // Discard and close

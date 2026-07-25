@@ -151,6 +151,19 @@ impl Editor {
         )));
     }
 
+    /// Start Save As with the file-browser state required by its renderer and input route.
+    ///
+    /// Keep prompt creation and browser initialization together so callers cannot leave
+    /// Save As active but invisible and unable to accept file-browser input.
+    pub(super) fn start_save_as_prompt(&mut self, initial_text: String) {
+        self.start_prompt_with_initial_text(
+            t!("file.save_as_prompt").to_string(),
+            PromptType::SaveFileAs,
+            initial_text,
+        );
+        self.init_file_open_state();
+    }
+
     /// Start Quick Open prompt with command palette as default
     pub fn start_quick_open(&mut self) {
         self.start_quick_open_with_prefix(">");

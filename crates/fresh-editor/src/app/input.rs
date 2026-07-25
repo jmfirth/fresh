@@ -1029,12 +1029,7 @@ impl Editor {
             Action::Save => {
                 // Check if buffer has a file path - if not, redirect to SaveAs
                 if self.active_state().buffer.file_path().is_none() {
-                    self.start_prompt_with_initial_text(
-                        t!("file.save_as_prompt").to_string(),
-                        PromptType::SaveFileAs,
-                        String::new(),
-                    );
-                    self.init_file_open_state();
+                    self.start_save_as_prompt(String::new());
                 } else if self.check_save_conflict().is_some() {
                     // Check if file was modified externally since we opened/saved it
                     self.start_prompt(
@@ -1061,12 +1056,7 @@ impl Editor {
                             .to_string()
                     })
                     .unwrap_or_default();
-                self.start_prompt_with_initial_text(
-                    t!("file.save_as_prompt").to_string(),
-                    PromptType::SaveFileAs,
-                    current_path,
-                );
-                self.init_file_open_state();
+                self.start_save_as_prompt(current_path);
             }
             Action::SaveAll => {
                 let msg = match self.save_all() {

@@ -334,10 +334,7 @@ impl Editor {
             }
 
             self.set_active_buffer(buffer_id);
-            self.start_prompt(
-                t!("file.save_as_prompt").to_string(),
-                PromptType::SaveFileAs,
-            );
+            self.start_save_as_prompt(String::new());
             return true;
         }
         false
