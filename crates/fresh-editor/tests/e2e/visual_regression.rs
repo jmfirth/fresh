@@ -920,10 +920,10 @@ fn canonical_desktop_fixture_realizes_the_representative_editor_scene() {
     assert_eq!(harness.buffer().area.height, 35);
     let screen = harness.screen_to_string();
     let shell = harness.editor().shell_layout_for_tests().unwrap();
-    assert_eq!(shell.menu_bar, Some(Rect::new(0, 0, 120, 1)));
-    assert_eq!(shell.file_explorer, Some(Rect::new(0, 1, 24, 33)));
-    assert_eq!(shell.workbench, Rect::new(24, 1, 96, 33));
-    assert_eq!(shell.status_bar, Some(Rect::new(0, 34, 120, 1)));
+    assert_eq!(shell.menu_bar, Some(Rect::new(1, 0, 118, 1)));
+    assert_eq!(shell.file_explorer, Some(Rect::new(1, 1, 24, 32)));
+    assert_eq!(shell.workbench, Rect::new(25, 1, 94, 32));
+    assert_eq!(shell.status_bar, Some(Rect::new(1, 34, 118, 1)));
     for document in ["README.md", "commands.rs", "workbench.rs"] {
         assert!(
             screen.contains(document),
@@ -982,7 +982,7 @@ fn canonical_desktop_fixture_realizes_palette_overlay_input() {
             .shell_layout_for_tests()
             .unwrap()
             .status_bar,
-        Some(Rect::new(0, 34, 120, 1)),
+        Some(Rect::new(1, 34, 118, 1)),
         "opening the palette must not move shell rows"
     );
 }
@@ -1013,13 +1013,13 @@ fn canonical_desktop_fixture_realizes_constrained_pressure_inputs() {
     assert_eq!(harness.buffer().area.height, 24);
     let screen = harness.screen_to_string();
     let shell = harness.editor().shell_layout_for_tests().unwrap();
-    assert_eq!(shell.file_explorer, Some(Rect::new(0, 1, 24, 22)));
-    assert_eq!(shell.workbench, Rect::new(24, 1, 56, 22));
+    assert_eq!(shell.file_explorer, Some(Rect::new(1, 1, 24, 21)));
+    assert_eq!(shell.workbench, Rect::new(25, 1, 54, 21));
     assert_eq!(
         shell.desktop_chrome_height, 1,
         "Auto must choose the honest one-row grammar when three rows would violate the survival budget"
     );
-    assert_eq!(shell.status_bar, Some(Rect::new(0, 23, 80, 1)));
+    assert_eq!(shell.status_bar, Some(Rect::new(1, 23, 78, 1)));
     assert!(screen.contains("workbench.rs"));
     let status = harness.get_row_text(shell.status_bar.unwrap().y);
     assert!(
@@ -1070,7 +1070,7 @@ fn canonical_desktop_fixture_realizes_existing_utility_dock_terminal() {
         terminal_content.height, 7,
         "ten-row leaf includes the normal three-row tab band"
     );
-    assert_eq!(terminal_content.bottom(), 34);
+    assert_eq!(terminal_content.bottom(), 33);
     assert!(
         assert_split_tab_targets_are_pairwise_disjoint(&harness) >= 2,
         "side-by-side utility scene must expose split controls"
@@ -1256,9 +1256,9 @@ fn canonical_desktop_survival_stages_and_restores_live_desired_regions() {
     assert_eq!(harness.buffer().area.width, 60);
     assert_eq!(harness.buffer().area.height, 16);
     let survival_shell = harness.editor().shell_layout_for_tests().unwrap();
-    assert_eq!(survival_shell.menu_bar, Some(Rect::new(0, 0, 60, 1)));
-    assert_eq!(survival_shell.workbench, Rect::new(0, 1, 60, 14));
-    assert_eq!(survival_shell.status_bar, Some(Rect::new(0, 15, 60, 1)));
+    assert_eq!(survival_shell.menu_bar, Some(Rect::new(1, 0, 58, 1)));
+    assert_eq!(survival_shell.workbench, Rect::new(1, 1, 58, 13));
+    assert_eq!(survival_shell.status_bar, Some(Rect::new(1, 15, 58, 1)));
     let target_panel_markers = canonical_terminal_marker_count(&harness);
     let target_sidebar_visible =
         find_text_in_file_explorer(&harness, scenario.selected_explorer_row).is_some();

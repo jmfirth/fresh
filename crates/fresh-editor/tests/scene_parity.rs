@@ -347,7 +347,7 @@ fn web_scene_keeps_explorer_loading_and_error_sidebar() {
     }
     let loading = scene_value(&mut ed, 80, 24);
     assert_eq!(loading["regions"]["fileExplorer"]["state"], "loading");
-    assert_rect(&loading["regions"]["fileExplorer"]["rect"], 0, 1, 24, 22);
+    assert_rect(&loading["regions"]["fileExplorer"]["rect"], 1, 1, 24, 21);
 
     {
         let window = ed.active_window_mut();
@@ -360,7 +360,7 @@ fn web_scene_keeps_explorer_loading_and_error_sidebar() {
         .as_str()
         .unwrap()
         .contains("remote directory unavailable"));
-    assert_rect(&failed["regions"]["fileExplorer"]["rect"], 0, 1, 24, 22);
+    assert_rect(&failed["regions"]["fileExplorer"]["rect"], 1, 1, 24, 21);
 }
 
 #[test]
@@ -376,28 +376,28 @@ fn web_scene_uses_the_last_rendered_shell_geometry() {
     let scene = scene_value(&mut ed, 120, 35);
     let shell = ed.shell_layout_for_tests().expect("rendered shell layout");
     assert_eq!(shell.frame, Rect::new(0, 0, 120, 35));
-    assert_eq!(shell.menu_bar, Some(Rect::new(0, 0, 120, 1)));
-    assert_eq!(shell.file_explorer, Some(Rect::new(0, 1, 24, 33)));
-    assert_eq!(shell.workbench, Rect::new(24, 1, 96, 33));
-    assert_eq!(shell.status_bar, Some(Rect::new(0, 34, 120, 1)));
-    assert_rect(&scene["regions"]["menubar"], 0, 0, 120, 1);
-    assert_rect(&scene["regions"]["fileExplorer"]["rect"], 0, 1, 24, 33);
-    assert_rect(&scene["regions"]["statusbar"]["rect"], 0, 34, 120, 1);
-    assert_rect(&scene["regions"]["panes"][0]["tabBar"], 24, 1, 96, 3);
+    assert_eq!(shell.menu_bar, Some(Rect::new(1, 0, 118, 1)));
+    assert_eq!(shell.file_explorer, Some(Rect::new(1, 1, 24, 32)));
+    assert_eq!(shell.workbench, Rect::new(25, 1, 94, 32));
+    assert_eq!(shell.status_bar, Some(Rect::new(1, 34, 118, 1)));
+    assert_rect(&scene["regions"]["menubar"], 1, 0, 118, 1);
+    assert_rect(&scene["regions"]["fileExplorer"]["rect"], 1, 1, 24, 32);
+    assert_rect(&scene["regions"]["statusbar"]["rect"], 1, 34, 118, 1);
+    assert_rect(&scene["regions"]["panes"][0]["tabBar"], 25, 1, 94, 3);
 
     // 80x24 with a right explorer: scene rectangles must reflect the new
     // rendered frame, not a prior 120x35 cache or a content-area heuristic.
     configure_shell(&mut ed, FileExplorerSide::Right, true, true);
     let scene = scene_value(&mut ed, 80, 24);
     let shell = ed.shell_layout_for_tests().expect("resized shell layout");
-    assert_eq!(shell.menu_bar, Some(Rect::new(0, 0, 80, 1)));
-    assert_eq!(shell.file_explorer, Some(Rect::new(56, 1, 24, 22)));
-    assert_eq!(shell.workbench, Rect::new(0, 1, 56, 22));
-    assert_eq!(shell.status_bar, Some(Rect::new(0, 23, 80, 1)));
-    assert_rect(&scene["regions"]["menubar"], 0, 0, 80, 1);
-    assert_rect(&scene["regions"]["fileExplorer"]["rect"], 56, 1, 24, 22);
-    assert_rect(&scene["regions"]["statusbar"]["rect"], 0, 23, 80, 1);
-    assert_rect(&scene["regions"]["panes"][0]["tabBar"], 0, 1, 56, 1);
+    assert_eq!(shell.menu_bar, Some(Rect::new(1, 0, 78, 1)));
+    assert_eq!(shell.file_explorer, Some(Rect::new(55, 1, 24, 21)));
+    assert_eq!(shell.workbench, Rect::new(1, 1, 54, 21));
+    assert_eq!(shell.status_bar, Some(Rect::new(1, 23, 78, 1)));
+    assert_rect(&scene["regions"]["menubar"], 1, 0, 78, 1);
+    assert_rect(&scene["regions"]["fileExplorer"]["rect"], 55, 1, 24, 21);
+    assert_rect(&scene["regions"]["statusbar"]["rect"], 1, 23, 78, 1);
+    assert_rect(&scene["regions"]["panes"][0]["tabBar"], 1, 1, 54, 1);
 
     // Hiding optional menu chrome must not remove the desktop's persistent
     // status anchor. The sidebar remains authoritative.
@@ -407,13 +407,13 @@ fn web_scene_uses_the_last_rendered_shell_geometry() {
         .shell_layout_for_tests()
         .expect("hidden-chrome shell layout");
     assert_eq!(shell.menu_bar, None);
-    assert_eq!(shell.status_bar, Some(Rect::new(0, 23, 80, 1)));
-    assert_eq!(shell.file_explorer, Some(Rect::new(56, 0, 24, 23)));
-    assert_eq!(shell.workbench, Rect::new(0, 0, 56, 23));
+    assert_eq!(shell.status_bar, Some(Rect::new(1, 23, 78, 1)));
+    assert_eq!(shell.file_explorer, Some(Rect::new(55, 0, 24, 22)));
+    assert_eq!(shell.workbench, Rect::new(1, 0, 54, 22));
     assert!(scene["regions"]["menubar"].is_null());
-    assert_rect(&scene["regions"]["statusbar"]["rect"], 0, 23, 80, 1);
-    assert_rect(&scene["regions"]["fileExplorer"]["rect"], 56, 0, 24, 23);
-    assert_rect(&scene["regions"]["panes"][0]["tabBar"], 0, 0, 56, 1);
+    assert_rect(&scene["regions"]["statusbar"]["rect"], 1, 23, 78, 1);
+    assert_rect(&scene["regions"]["fileExplorer"]["rect"], 55, 0, 24, 22);
+    assert_rect(&scene["regions"]["panes"][0]["tabBar"], 1, 0, 54, 1);
 
     // A 3x2 frame has no paintable main area. The shell still computes safely,
     // but the semantic scene must not export zero-area sidebar targets.
@@ -422,12 +422,12 @@ fn web_scene_uses_the_last_rendered_shell_geometry() {
     let shell = ed
         .shell_layout_for_tests()
         .expect("constrained shell layout");
-    assert_eq!(shell.menu_bar, Some(Rect::new(0, 0, 3, 1)));
+    assert_eq!(shell.menu_bar, Some(Rect::new(1, 0, 1, 1)));
     assert_eq!(shell.file_explorer, None);
-    assert_eq!(shell.workbench, Rect::new(0, 1, 3, 0));
-    assert_eq!(shell.status_bar, Some(Rect::new(0, 1, 3, 1)));
-    assert_rect(&scene["regions"]["menubar"], 0, 0, 3, 1);
-    assert_rect(&scene["regions"]["statusbar"]["rect"], 0, 1, 3, 1);
+    assert_eq!(shell.workbench, Rect::new(1, 1, 1, 0));
+    assert_eq!(shell.status_bar, Some(Rect::new(1, 1, 1, 1)));
+    assert_rect(&scene["regions"]["menubar"], 1, 0, 1, 1);
+    assert_rect(&scene["regions"]["statusbar"]["rect"], 1, 1, 1, 1);
     assert!(scene["regions"]["fileExplorer"].is_null());
 
     // Zero-sized frames are valid Ratatui inputs. They publish no semantic
@@ -648,15 +648,15 @@ fn docked_web_scene_offsets_each_shell_region_once() {
     // after the explorer. Before #70YY this would have emitted a full-width
     // menu at x=0 reconstructed from editor_content_area.
     assert_eq!(shell.dock, Some(Rect::new(0, 0, 32, 35)));
-    assert_eq!(shell.menu_bar, Some(Rect::new(32, 0, 88, 1)));
-    assert_eq!(shell.file_explorer, Some(Rect::new(32, 1, 24, 33)));
-    assert_eq!(shell.workbench, Rect::new(56, 1, 64, 33));
-    assert_eq!(shell.status_bar, Some(Rect::new(32, 34, 88, 1)));
+    assert_eq!(shell.menu_bar, Some(Rect::new(33, 0, 86, 1)));
+    assert_eq!(shell.file_explorer, Some(Rect::new(33, 1, 24, 32)));
+    assert_eq!(shell.workbench, Rect::new(57, 1, 62, 32));
+    assert_eq!(shell.status_bar, Some(Rect::new(33, 34, 86, 1)));
 
-    assert_rect(&scene["regions"]["menubar"], 32, 0, 88, 1);
-    assert_rect(&scene["regions"]["fileExplorer"]["rect"], 32, 1, 24, 33);
-    assert_rect(&scene["regions"]["statusbar"]["rect"], 32, 34, 88, 1);
-    assert_rect(&scene["regions"]["panes"][0]["tabBar"], 56, 1, 64, 3);
+    assert_rect(&scene["regions"]["menubar"], 33, 0, 86, 1);
+    assert_rect(&scene["regions"]["fileExplorer"]["rect"], 33, 1, 24, 32);
+    assert_rect(&scene["regions"]["statusbar"]["rect"], 33, 34, 86, 1);
+    assert_rect(&scene["regions"]["panes"][0]["tabBar"], 57, 1, 62, 3);
     let widgets = scene["regions"]["widgets"]
         .as_array()
         .expect("widget surface array");

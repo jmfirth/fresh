@@ -1634,9 +1634,8 @@ impl Editor {
         // fourth chrome row.
         for x in left.saturating_add(1)..right {
             if let Some(cell) = frame.buffer_mut().cell_mut((x, top)) {
-                if cell.symbol() == " " {
+                if layout.desktop_chrome_height >= 3 && cell.symbol() == " " {
                     cell.set_symbol("─");
-                    cell.set_style(style);
                 }
             }
             if let Some(cell) = frame.buffer_mut().cell_mut((x, bottom)) {
