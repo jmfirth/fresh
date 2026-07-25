@@ -232,3 +232,11 @@ source: manual
 model: gpt-5.6-sol/medium
 retries: 1
 notes: Cached geometry and OSC-safe extraction plus owning policy follow-ups now pass the complete qualification gate.
+
+## 5JKR
+recorded: 2026-07-25
+outcome: rework
+source: manual
+model: gpt-5.6-sol/medium
+retries: 0
+notes: Dispatch terminal-aware background policy, implementation, fixed rendered proof, and direct visual review candidate.
