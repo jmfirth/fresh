@@ -32,6 +32,7 @@ source_commits:
 - 40350e08c6e917ba545bf43389df44aeada8f7ed
 - b7ad75854088738bfcbcd79bb9a85f93273cae88
 - 7f75773c00a51937f881401e07cbc78cf714f1fe
+- 18f22a64e
 proof_commit: 6ad4637cc
 validation:
 - cargo fmt -- --check
@@ -61,3 +62,9 @@ The independent review's four findings are corrected at `b7ad75854`: Explorer se
 Final proof hardening at `7f75773c0` removes palette-wide normalization entirely. Each reload, dismiss, resize-restoration, opaque override, and custom-theme result is compared cell-for-cell against an independently rendered fresh oracle after both are focused onto the same deterministic regular editor leaf. Raw rectangles and background values must match exactly; there are no semantic-color or coordinate exemptions. The 16 rendered SVG/snapshot bytes remain unchanged, and only the seven manifest provenance hashes were regenerated.
 
 Source and bounded gates pass. Per dispatch, the exact locked all-features/all-targets gate is deferred to root after integration and visual acceptance. Justin’s live visual acceptance is still required before this task and #HSF1 can close; there is no unresolved Tier-C product choice in the implementation.
+
+## 2026-07-25 live-review refinement
+
+Justin ratified a three-row normal-height grammar after reviewing the live terminal build: a quiet top edge, a padded label row with vertical sides, and a true baseline whose `┘ ... └` opening connects the active label to content. Commit `18f22a64e` applies it consistently to Explorer, document tabs, and UtilityDock at workbench heights of 30 rows or more. Heights 18–29 preserve the accepted two-row constrained grammar; heights 17 or less preserve the one-row survival grammar. The thresholds derive from the shell budget: a 30-row workbench leaves at least 14 editor-content rows with the default ten-row dock and separator, while 18 rows preserves the existing eight-row editor minimum.
+
+The fixed 92x40 Mosh-like witness covers left and right Explorer placement through the production side-toggle action, one document region, the live UtilityDock, exact `┘ ... └` openings, horizontal continuation outside each active tab, and pointer clicks through the published document/panel tab geometry. The refreshed evidence pack now contains 19 directly inspected SVGs across eight manifest-backed flows. Normal, constrained, survival, theme reload, overlay dismissal, resize restoration, terminal-default, opaque bundled-theme, and explicit custom-theme compositions all remain visually coherent. Final product acceptance still requires Justin's live-build judgment.

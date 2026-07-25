@@ -5,7 +5,7 @@
   "description": "Color::Reset is projected onto a non-black #182a3d host background; Ratatui cell styles remain authoritative.",
   "review_context": {
     "before_commit": "acce29b50cc504cb36eb337fe87d14586ab91960",
-    "after_commit": "7f75773c00a51937f881401e07cbc78cf714f1fe",
+    "after_commit": "18f22a64e",
     "cell_grid": {
       "width": 60,
       "height": 16

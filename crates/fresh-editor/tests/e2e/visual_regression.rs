@@ -1419,18 +1419,30 @@ fn prepare_background_oracle_state(harness: &mut EditorTestHarness) {
     // Cursor/focus styling is itself semantic background content. Put both the
     // independent oracle and transitioned subject in the same stable editor-
     // focused state instead of treating any cursor/highlight color as globally
-    // interchangeable.
+    // interchangeable. Occurrence discovery is asynchronous and is tested by
+    // its own fixed witness; disable it through the production action so this
+    // raw-cell oracle cannot race an in-flight semantic background update.
+    if harness.editor().config().editor.highlight_occurrences {
+        harness
+            .api_mut()
+            .dispatch(Action::ToggleOccurrenceHighlight);
+    }
+
+    // Split-area traversal is a rendering detail, so choose the lowest stable
+    // leaf id rather than whichever regular leaf appears first in that
+    // traversal.
     let editor_leaf = harness
         .editor()
         .get_split_areas()
         .iter()
-        .find(|(_, buffer, _, _, _, _)| {
+        .filter(|(_, buffer, _, _, _, _)| {
             harness
                 .editor()
                 .active_window()
                 .get_terminal_id(*buffer)
                 .is_none()
         })
+        .min_by_key(|(leaf, _, _, _, _, _)| leaf.0 .0)
         .map(|(leaf, _, _, _, _, _)| leaf.0)
         .expect("background oracle requires a regular editor leaf");
     harness

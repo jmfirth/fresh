@@ -1,6 +1,6 @@
 # Terminal-aware desktop background review (#5JKR)
 
-Proof source under review: `7f75773c00a51937f881401e07cbc78cf714f1fe`
+Proof source under review: `18f22a64e`
 
 Production correction: `b7ad75854088738bfcbcd79bb9a85f93273cae88`
 
@@ -15,7 +15,7 @@ is visible instead of being mistaken for black.
 
 ## Direct inspection
 
-All 16 SVGs in the seven manifest-backed flows were rendered and inspected:
+All 19 SVGs in the eight manifest-backed flows were rendered and inspected:
 
 - Terminal-native 120x35: editor, gutter, post-EOF area, and Explorer form one
   continuous host-colored content plane. Tabs remain legible; selection,
@@ -24,9 +24,16 @@ All 16 SVGs in the seven manifest-backed flows were rendered and inspected:
   terminal theme's reversed semantic modifier. The cue remains visible even
   though both selection backgrounds intentionally resolve to the host.
 - Terminal-native 80x24: both editor splits and the live UtilityDock PTY share
-  the host plane without a seam at the panel or split boundaries.
+  the host plane without a seam at the panel or split boundaries. Its accepted
+  constrained chrome remains two rows tall.
 - Terminal-native 60x16: survival collapse leaves a continuous editor surface;
-  the scrollbar, focused tab, cursor, and LSP warning remain distinct.
+  the scrollbar, focused tab, cursor, and LSP warning remain distinct while the
+  survival chrome remains one row tall.
+- Terminal-native 92x40: Explorer, the single document region, and UtilityDock
+  use the ratified normal-height grammar: quiet top edge, padded label between
+  vertical sides, and a true baseline whose `┘ ... └` opening connects each
+  active tab to its content. A second rendered frame moves Explorer to the
+  right through the production action and preserves the same hierarchy.
 - Overlay sequence at 120x35: the modal fade and bounded Command Palette are
   intentional transient tints. Dismissal restores the host plane with no stale
   rectangle; theme reload and resize restoration preserve the same composition.
@@ -45,11 +52,14 @@ split-content and Explorer-content rectangles after reload, overlay dismissal,
 and resize restoration against a separately rendered fresh oracle with the
 same content, geometry, and deterministic editor leaf focused. No palette value
 or coordinate is exempted. Exact bottom-perimeter checks additionally reject a
-one-cell seam.
+one-cell seam. The fixed 92x40 E2E witness additionally clicks the published
+document and UtilityDock tab rectangles, proving the label-row hit geometry
+focuses the corresponding non-terminal and live-terminal leaves.
 
 ## Verdict
 
 PASS for corrected source/proof handoff. The result fixes the black-slab defect,
 keeps Explorer selection visible without a fixed color, avoids default-path
-theme clones, and preserves opaque theme intent. Final product acceptance
+theme clones, preserves opaque theme intent, and applies the accepted
+three-row normal-height shell grammar consistently. Final product acceptance
 remains Justin's live-build call.

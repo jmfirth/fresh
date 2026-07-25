@@ -97,6 +97,10 @@ fn wait_insert(harness: &mut EditorTestHarness) {
     harness
         .wait_until(|h| h.editor().editor_mode() == Some("vi-insert".to_string()))
         .unwrap();
+    // The mode string can arrive before the plugin worker has drained the
+    // operator/motion hook backlog. Wait for the async pipeline itself so the
+    // first insert key cannot race the mode transition under parallel load.
+    harness.wait_for_async_quiescence(2).unwrap();
 }
 
 /// Helper: escape to normal mode
@@ -1511,7 +1515,12 @@ fn test_vi_bug_2441_cfr_changes_through_target() {
     send_key(&mut harness, 'r');
     wait_insert(&mut harness);
     harness.type_text("X").unwrap();
-    harness.render().unwrap();
+    // The vi plugin applies insert-mode text asynchronously. Observe the
+    // semantic edit before Escape so a slow worker cannot consume Escape
+    // first and strand this witness waiting forever on an edit it cancelled.
+    harness
+        .wait_for_buffer_content("Xld foo bar baz\n")
+        .unwrap();
     escape(&mut harness);
 
     harness

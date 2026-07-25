@@ -5,6 +5,7 @@ expression: "&screen_text"
  File   Edit   View   Selection   Go   LSP   Help                                                                       
                                                        ┌──────────────┐                                                 
  File Explorer        ×  README.md ×   commands.rs● ×  │workbench.rs ×│  +                                              
+───────────────────────────────────────────────────────┘              └─────────────────────────────────────────────────
 ▾ project_root       ● │▾ 1 │ pub fn workbench_axes() -> (u16, u16) {                                                   
   ▸ docs               │  2 │     (40, 8)                                                                               
   ▸ notes              │  3 │ }                                                                                         
@@ -14,7 +15,6 @@ expression: "&screen_text"
       utility_panel_int│                                                                                                
       workbench.rs     │                                                                                                
     README.md          │                                                                                                
-                       │                                                                                                
                        │                                                                                                
                        │                                                                                                
                        │                                                                                                
