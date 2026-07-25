@@ -33,7 +33,8 @@ source_commits:
 - b7ad75854088738bfcbcd79bb9a85f93273cae88
 - 7f75773c00a51937f881401e07cbc78cf714f1fe
 - 18f22a64e
-proof_commit: 6ad4637cc
+- 72966f626
+proof_commit: pending
 validation:
 - cargo fmt -- --check
 - cargo check --all-targets
@@ -44,7 +45,7 @@ validation:
 - 63 layout-geometry tests
 - 6 Explorer renderer unit tests
 - palette-independent focus test including terminal theme
-- 16 non-ignored visual-regression tests (publisher tests ignored)
+- 17 non-ignored visual-regression tests (publisher tests ignored)
 - desktop_content_backgrounds_follow_one_resolved_policy
 - generated config/theme/package schemas
 ---

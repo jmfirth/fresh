@@ -1,6 +1,6 @@
 # Terminal-aware desktop background review (#5JKR)
 
-Proof source under review: `18f22a64e`
+Proof source under review: `72966f626`
 
 Production correction: `b7ad75854088738bfcbcd79bb9a85f93273cae88`
 
@@ -24,8 +24,9 @@ All 19 SVGs in the eight manifest-backed flows were rendered and inspected:
   terminal theme's reversed semantic modifier. The cue remains visible even
   though both selection backgrounds intentionally resolve to the host.
 - Terminal-native 80x24: both editor splits and the live UtilityDock PTY share
-  the host plane without a seam at the panel or split boundaries. Its accepted
-  constrained chrome remains two rows tall.
+  the host plane without a seam at the panel or split boundaries. `Auto`
+  selects the honest one-row compact grammar: spaced labels, semantic active
+  emphasis/actions, and a quiet underline without partial-height side glyphs.
 - Terminal-native 60x16: survival collapse leaves a continuous editor surface;
   the scrollbar, focused tab, cursor, and LSP warning remain distinct while the
   survival chrome remains one row tall.
@@ -61,5 +62,7 @@ focuses the corresponding non-terminal and live-terminal leaves.
 PASS for corrected source/proof handoff. The result fixes the black-slab defect,
 keeps Explorer selection visible without a fixed color, avoids default-path
 theme clones, preserves opaque theme intent, and applies the accepted
-three-row normal-height shell grammar consistently. Final product acceptance
-remains Justin's live-build call.
+three-row normal-height plus one-row compact shell grammars consistently. The
+session-only `Toggle Compact Chrome` palette action forces Compact and returns
+to Auto without a default shortcut or persisted setting. Final product
+acceptance remains Justin's live-build call.

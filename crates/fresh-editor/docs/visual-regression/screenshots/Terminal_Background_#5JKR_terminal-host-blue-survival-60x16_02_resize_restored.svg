@@ -57,7 +57,6 @@
   <text x="226" y="32" fill="#6272a4" class="terminal" style="text-decoration:underline;">s</text>
   <text x="235" y="32" fill="#6272a4" class="terminal" style="text-decoration:underline;">●</text>
   <text x="253" y="32" fill="#44475a" class="terminal" style="text-decoration:underline;">×</text>
-  <text x="280" y="32" fill="#44475a" class="terminal" style="">▏</text>
   <text x="289" y="32" fill="#f1fa8c" class="terminal" style="font-weight:bold;">w</text>
   <text x="298" y="32" fill="#f1fa8c" class="terminal" style="font-weight:bold;">o</text>
   <text x="307" y="32" fill="#f1fa8c" class="terminal" style="font-weight:bold;">r</text>
@@ -71,7 +70,6 @@
   <text x="379" y="32" fill="#f1fa8c" class="terminal" style="font-weight:bold;">r</text>
   <text x="388" y="32" fill="#f1fa8c" class="terminal" style="font-weight:bold;">s</text>
   <text x="406" y="32" fill="#44475a" class="terminal" style="">×</text>
-  <text x="415" y="32" fill="#44475a" class="terminal" style="">▕</text>
   <text x="442" y="32" fill="#6272a4" class="terminal" style="text-decoration:underline;">+</text>
   <text x="1" y="50" fill="#44475a" class="terminal" style="">▾</text>
   <text x="19" y="50" fill="#44475a" class="terminal" style="">1</text>

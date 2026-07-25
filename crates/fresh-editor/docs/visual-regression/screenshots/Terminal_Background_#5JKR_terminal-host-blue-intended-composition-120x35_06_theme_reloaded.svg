@@ -226,9 +226,9 @@
   <text x="217" y="86" fill="#44475a" class="terminal" style="">▾</text>
   <text x="235" y="86" fill="#44475a" class="terminal" style="">1</text>
   <text x="253" y="86" fill="#44475a" class="terminal" style="">│</text>
-  <text x="271" y="86" fill="#d8dee9" class="terminal" style="font-weight:bold;text-decoration:underline;">p</text>
-  <text x="280" y="86" fill="#d8dee9" class="terminal" style="font-weight:bold;text-decoration:underline;">u</text>
-  <text x="289" y="86" fill="#d8dee9" class="terminal" style="font-weight:bold;text-decoration:underline;">b</text>
+  <text x="271" y="86" fill="#d8dee9" class="terminal" style="">p</text>
+  <text x="280" y="86" fill="#d8dee9" class="terminal" style="">u</text>
+  <text x="289" y="86" fill="#d8dee9" class="terminal" style="">b</text>
   <text x="307" y="86" fill="#d8dee9" class="terminal" style="">f</text>
   <text x="316" y="86" fill="#d8dee9" class="terminal" style="">n</text>
   <text x="334" y="86" fill="#d8dee9" class="terminal" style="">w</text>

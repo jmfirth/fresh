@@ -12,7 +12,7 @@ expression: "&screen_text"
   ▾ src              ● │  4 │                                                                                           
       commands.rs    ● │                                                                                                
       desktop_shell_lon│      ┌ Command Palette ─────────────────────────────────────────┐                              
-      utility_panel_int│      │>command                                          1 / 272 │                              
+      utility_panel_int│      │>command                                          1 / 273 │                              
       workbench.rs     │      │──────────────────────────────────────────────────────────│                              
     README.md          │      │  Add Cursor Above        Ctrl+Alt+↑              builtin │                              
                        │      │  Add Cursor Below        Ctrl+Alt+↓              builtin │                              

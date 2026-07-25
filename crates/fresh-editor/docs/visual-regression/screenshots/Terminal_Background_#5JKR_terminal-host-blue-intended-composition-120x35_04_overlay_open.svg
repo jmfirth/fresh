@@ -617,11 +617,11 @@
   <text x="253" y="86" fill="#141414" class="terminal" style="">│</text>
   <rect x="261" y="72" width="9" height="18" fill="#1e1e1e"/>
   <rect x="270" y="72" width="9" height="18" fill="#1e1e1e"/>
-  <text x="271" y="86" fill="#1e1e1e" class="terminal" style="font-weight:bold;text-decoration:underline;">p</text>
+  <text x="271" y="86" fill="#1e1e1e" class="terminal" style="">p</text>
   <rect x="279" y="72" width="9" height="18" fill="#1e1e1e"/>
-  <text x="280" y="86" fill="#1e1e1e" class="terminal" style="font-weight:bold;text-decoration:underline;">u</text>
+  <text x="280" y="86" fill="#1e1e1e" class="terminal" style="">u</text>
   <rect x="288" y="72" width="9" height="18" fill="#1e1e1e"/>
-  <text x="289" y="86" fill="#1e1e1e" class="terminal" style="font-weight:bold;text-decoration:underline;">b</text>
+  <text x="289" y="86" fill="#1e1e1e" class="terminal" style="">b</text>
   <rect x="297" y="72" width="9" height="18" fill="#1e1e1e"/>
   <rect x="306" y="72" width="9" height="18" fill="#1e1e1e"/>
   <text x="307" y="86" fill="#1e1e1e" class="terminal" style="">f</text>
@@ -1460,7 +1460,7 @@
   <text x="748" y="194" fill="#6272a4" class="terminal" style="">/</text>
   <text x="766" y="194" fill="#6272a4" class="terminal" style="">2</text>
   <text x="775" y="194" fill="#6272a4" class="terminal" style="">7</text>
-  <text x="784" y="194" fill="#6272a4" class="terminal" style="">2</text>
+  <text x="784" y="194" fill="#6272a4" class="terminal" style="">3</text>
   <text x="802" y="194" fill="#6272a4" class="terminal" style="">│</text>
   <rect x="810" y="180" width="9" height="18" fill="#1e1e1e"/>
   <rect x="819" y="180" width="9" height="18" fill="#1e1e1e"/>
