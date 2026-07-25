@@ -136,3 +136,50 @@ replayed after #TN80; real daemon detach/reattach, real SSH/Mosh and cross-host
 platform cells remain unexercised; the Justin-ratified dogfood threshold,
 independent Sol-medium audit, and Justin/root explicit GO remain pending. Do not
 complete HSF1 or dispatch #3BDF from this slice.
+
+## 2026-07-25 final deterministic evidence pass
+
+The candidate is repinned to integrated accepted product commit
+`92c78975cf264fa3c0c4f704d8393af3570fb910`. Source and test bytes are
+identical through dispatch base `82236f45d`: `git diff --quiet
+92c78975c..82236f45d -- crates Cargo.toml Cargo.lock` exits zero, and the only
+intervening paths are Planner records. The existing exact locked result is
+therefore reused rather than rerun ceremonially: 8,524 passed, 165 skipped,
+zero failures/timeouts, nextest run
+`56273503-f83b-4f89-bdbb-896b8428b436`.
+
+The replay is green on the desktop default: three source-neutral daily-driver
+journeys; 17 non-ignored canonical visual tests (eight publishers ignored); all
+63 layout/geometry/PTY/action tests; eight shared scene/action-geometry tests;
+and a 210-test editing, LSP, terminal, panel, lifecycle, and remote-shaped owner
+matrix. The matrix positively discriminates `editor.legacy_shell`, exercises
+Auto and session-only Compact, covers 120x35/80x24/60x16 plus 92x40 Mosh-like
+composition, and includes terminal/background/theme restoration. The first
+210-test `-j=4` attempt passed 209 and missed one final predicate in
+`test_terminal_drag_select_scroll_converts_to_explicit`; that exact witness then
+passed 10/10 sequentially and in the repeated 210/210 replay, consistent with
+the exact full gate. The intermittent observation remains disclosed but is not
+currently a reproducible owning defect.
+
+A real local, shell-backed tmux journey used a unique named Fresh daemon and
+isolated XDG runtime/state/config directories. A dirty `HSF1_DAEMON_EDIT`
+buffer rendered before palette-driven Detach, the daemon remained listed with
+no client, and the dirty buffer rendered again after reattach. The daemon, tmux
+session, and temporary state were explicitly cleaned up. This proves a local
+daemon journey only, not cross-host persistence.
+
+Justin's accepted real iPhone/Mosh screenshot at
+`/var/folders/0n/dytjq2w52hq64qhln6r5_pcm0000gn/T/codex-clipboard-Acx3od.png`
+is recorded as real Mosh presentation evidence (923x2000, SHA-256
+`96132743b034ef4525a8957d8933459f9b3bd130369595de4a8b5ca9b3fe559b`).
+His judgment was **“Gorgeous!”** This is not recast as a coding-session dogfood
+pass or a real SSH filesystem/process pass. Linux, Windows/ConPTY, real SSH,
+other terminal emulators, and sustained coding remain unexercised.
+
+The current source-neutral audit packet, exact commands/results, inspected
+artifacts, platform boundaries, and open-defect ledger are in
+`docs/desktop-shell/daily-driver-qualification.md`. Verdict remains
+**CONDITIONAL / NO-GO**. Do not complete HSF1 or dispatch #3BDF: the substantive
+real coding-session threshold/allowed defect threshold and Justin/root's
+explicit cutover GO remain Tier-C. The required independent Sol-medium audit
+must review the committed packet; this authoring pass does not self-certify it.

@@ -174,3 +174,16 @@
   toggle can force it. Independent source/visual review passed, the 19-SVG pack
   was directly inspected, and the exact locked gate passed 8,524 tests with 165
   skipped. #5JKR closes and unblocks final #HSF1 qualification.
+- Final #HSF1 deterministic qualification is green on accepted integrated
+  candidate `92c78975c`: desktop-default/legacy discrimination, Auto/Compact,
+  17 canonical visual tests, 63 layout/geometry/PTY tests, eight shared scene
+  tests, and the repeated 210-test edit/LSP/terminal/panel/lifecycle/
+  remote-shaped matrix pass. The exact identical-source locked result remains
+  8,524 passed and 165 skipped (run
+  `56273503-f83b-4f89-bdbb-896b8428b436`). A real local named-daemon journey
+  preserved a dirty buffer across palette Detach/reattach and cleaned up all
+  isolated state. Justin's **“Gorgeous!”** iPhone/Mosh judgment is recorded as
+  real Mosh presentation evidence only—not a coding-session or real SSH
+  filesystem pass. #HSF1 remains active and #3BDF remains gated: the
+  substantive coding-session threshold/allowed defect threshold and explicit
+  Justin/root cutover GO are still Tier-C.
