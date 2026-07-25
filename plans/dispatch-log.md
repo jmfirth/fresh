@@ -152,3 +152,11 @@ source: manual
 model: gpt-5.6-sol/medium
 retries: 0
 notes: Replaced two fossil witnesses with current modal-capture and UtilityDock maximize-rejection journeys; focused 10-test matrix passed without product changes.
+
+## 8G72
+recorded: 2026-07-25
+outcome: success
+source: manual
+model: gpt-5.6-sol/medium
+retries: 0
+notes: Replaced model-state prompt fossil with rendered public-action modality witness across editor/sidebar/panel/status/tab; focused 4-test matrix passed.

@@ -1,7 +1,7 @@
 ---
 id: STGF
 title: Reconcile stale quit-save and palette interaction witnesses
-status: pending
+status: active
 priority: P0
 complexity: easy
 tracks:
@@ -11,6 +11,7 @@ touches:
 - crates/fresh-editor/tests/e2e/command_palette.rs
 - docs/desktop-shell/daily-driver-qualification.md
 opened: 2026-07-25
+started: 2026-07-25T04:33:53.984515-04:00
 ---
 TN80 bounded replay found seven fast rendered-contract failures after the coordinate and OSC repair. They are not hangs and the expected content is no longer the current interaction result.
 
