@@ -208,3 +208,27 @@ source: manual
 model: gpt-5.6-sol/medium
 retries: 0
 notes: Dispatched systemic full-gate classification and repair; recover machine-readable residual before rerunning exact 8,516-test gate.
+
+## PK53
+recorded: 2026-07-25
+outcome: success
+source: manual
+model: gpt-5.6-sol/medium
+retries: 2
+notes: Restored exact gate: 8,516 passed, 164 skipped, zero failures/timeouts; independent review corrections and combined-tree public-flow replay pass.
+
+## STGF
+recorded: 2026-07-25
+outcome: success
+source: manual
+model: gpt-5.6-sol/medium
+retries: 1
+notes: Seven original witnesses and 99-test owner matrix pass; PK53 supplied the required green full gate.
+
+## TN80
+recorded: 2026-07-25
+outcome: success
+source: manual
+model: gpt-5.6-sol/medium
+retries: 1
+notes: Cached geometry and OSC-safe extraction plus owning policy follow-ups now pass the complete qualification gate.

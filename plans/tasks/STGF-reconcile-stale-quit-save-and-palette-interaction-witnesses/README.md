@@ -1,7 +1,7 @@
 ---
 id: STGF
 title: Reconcile stale quit-save and palette interaction witnesses
-status: active
+status: complete
 priority: P0
 complexity: easy
 tracks:
@@ -14,6 +14,7 @@ touches:
 - docs/desktop-shell/daily-driver-qualification.md
 opened: 2026-07-25
 started: 2026-07-25T04:33:53.984515-04:00
+closed: 2026-07-25
 ---
 TN80 bounded replay found seven fast rendered-contract failures after the coordinate and OSC repair. They are not hangs and the expected content is no longer the current interaction result.
 
@@ -107,3 +108,13 @@ Validation:
 The STGF-owned witness contracts are satisfied, but the task remains active and
 blocked by #PK53 because its acceptance explicitly requires a green complete
 full gate.
+
+## 2026-07-25 closure
+
+#PK53 restored the exact locked all-features/all-targets gate: 8,516 passed,
+164 skipped, zero failures or timeouts in 543.294 seconds. Independent review
+then hardened two audit/review public-action witnesses without changing product
+or rendered bytes. The final activation-race correction passed 10/10 stress,
+the parallel audit matrix passed 42/42, and the combined-tree exact reproducer
+passed in 1.196 seconds. The seven original STGF contracts, 99-test owner
+matrix, and required full gate are therefore satisfied.

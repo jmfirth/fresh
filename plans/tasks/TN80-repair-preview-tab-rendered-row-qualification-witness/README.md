@@ -1,7 +1,7 @@
 ---
 id: TN80
 title: Repair stale desktop rendered-coordinate E2E witnesses
-status: active
+status: complete
 priority: P0
 complexity: medium
 tracks:
@@ -20,6 +20,7 @@ touches:
 - crates/fresh-editor/tests/e2e/explorer_context_menu.rs
 opened: 2026-07-25
 started: 2026-07-25T03:46:50.351245-04:00
+closed: 2026-07-25
 ---
 HSF1 qualification on candidate `d737190d2` found a cluster of stale
 rendered-coordinate/text E2E witnesses after the accepted adaptive two-row
@@ -72,3 +73,15 @@ Validation on this blocked checkpoint:
 - Harness OSC unit: PASS, 1/1. `cargo fmt --all -- --check`: PASS, wall 4.67s. `planner check`: PASS, wall 0.01s.
 
 Two HSF1 waits were misclassified as coordinate failures and remain blocking under #8JD8. The goto-line test clicks the correct painted LINE78 cell, but current floating overlays intentionally consume outside clicks. The dock test cannot create its precondition because current product policy renders `Cannot maximize the utility dock`. TN80 remains active/blocked and is not complete.
+
+## 2026-07-25 closure
+
+#8JD8 replaced both obsolete policy witnesses with rendered journeys for the
+accepted modal-capture and UtilityDock-maximize-rejection contracts. #STGF,
+#9XG2, and #A0R2 reconciled the independent quit-save, palette viewport, and
+Quick Open Tab failures. #PK53 then classified the remaining full-suite
+residual, repaired shared stale shell assumptions without sleeps or blind
+snapshot updates, and completed the exact locked all-features/all-targets gate
+with 8,516 passed, 164 skipped, and zero failures/timeouts. The original preview
+promotion reproducer, all named coordinate modules, parallel semantic waits,
+and combined full gate now satisfy TN80 acceptance.
