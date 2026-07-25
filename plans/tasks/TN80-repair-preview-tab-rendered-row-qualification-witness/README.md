@@ -6,6 +6,8 @@ priority: P0
 complexity: medium
 tracks:
 - daily-driver-cutover
+blocked_by:
+- 8JD8
 touches:
 - crates/fresh-editor/tests/common/harness.rs
 - crates/fresh-editor/tests/e2e/preview_tabs.rs
@@ -55,3 +57,17 @@ Acceptance:
 - the full locked all-features/all-targets nextest gate can complete and any
   remaining failure is classified independently rather than folded into this
   task.
+
+
+## 2026-07-25 repair findings
+
+The shared owner was `EditorTestHarness` row reconstruction. `screen_to_string` and geometry-aware tab/status/prompt accessors eventually read raw ratatui cell symbols; OSC 8 chunks and byte-wise stripping corrupted Unicode and shifted rendered text. The repair reconstructs all rows through one UTF-8-preserving OSC-safe helper, makes area text lookup cell-coordinate safe, and lets preview/Explorer/context-menu witnesses consume cached painted rectangles or locate the actual rendered action label. No production code changed.
+
+Validation on this blocked checkpoint:
+
+- Standalone `editing_preview_promotes_it_to_permanent`: PASS, 1/1 in 0.32s.
+- Repaired nextest `-j=4` witness set: PASS, 13/13 in 2.615s, wall 3.12s. This includes the preview owner, close-last-buffer lifecycle wait, crash scroll witness, four Explorer bug witnesses, and six context-menu action/root witnesses.
+- Bounded named-module replay excluding the two policy fossils: 142 passed, 7 failed, 3192 skipped in 13.321s, wall 13.83s. All preview_tabs, crash_repro, explorer_bugs, explorer_context_menu, and non-fossil dock_panel_routing tests passed. Remaining fast failures were three quit-save-chain buffer_lifecycle assertions and four command-palette keyboard/tab semantic assertions; they are recorded as independent current-contract mismatches, not coordinate hangs.
+- Harness OSC unit: PASS, 1/1. `cargo fmt --all -- --check`: PASS, wall 4.67s. `planner check`: PASS, wall 0.01s.
+
+Two HSF1 waits were misclassified as coordinate failures and remain blocking under #8JD8. The goto-line test clicks the correct painted LINE78 cell, but current floating overlays intentionally consume outside clicks. The dock test cannot create its precondition because current product policy renders `Cannot maximize the utility dock`. TN80 remains active/blocked and is not complete.

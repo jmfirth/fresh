@@ -26,11 +26,6 @@ use crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEven
 use std::fs;
 use std::time::Duration;
 
-/// The tab bar sits on screen row 1 in the default harness layout
-/// (row 0 is the menu bar, or the top border when the menu bar is
-/// hidden). See `tests/e2e/external_file_save_as_tab.rs` for precedent.
-const TAB_BAR_ROW: u16 = 2;
-
 /// Column inside the file explorer pane — safely to the right of the
 /// tree glyphs for a 120-wide layout where the explorer is ~30% width.
 const EXPLORER_CLICK_COL: u16 = 10;
@@ -68,18 +63,15 @@ fn setup_with_explorer(filenames: &[&str]) -> EditorTestHarness {
 /// width) and only rows below the tab bar, so the same filename in the
 /// tab bar or editor content can't shadow the hit.
 fn explorer_row_for(harness: &EditorTestHarness, name: &str) -> u16 {
-    let screen = harness.screen_to_string();
-    // Skip rows that belong to the menu bar and tab bar — the preview
-    // indicator feature puts the filename in the tab bar as well, and a
-    // top-down scan would otherwise return the tab row.
-    const FIRST_EXPLORER_ROW: usize = 2;
-    for (row, line) in screen.lines().enumerate().skip(FIRST_EXPLORER_ROW) {
-        let prefix: String = line.chars().take(40).collect();
-        if prefix.contains(name) {
-            return row as u16;
-        }
-    }
-    panic!("file {name} not found in file explorer;\nscreen:\n{screen}");
+    harness
+        .find_file_explorer_text(name)
+        .map(|(_, row)| row)
+        .unwrap_or_else(|| {
+            panic!(
+                "file {name} not found in file explorer;\nscreen:\n{}",
+                harness.screen_to_string()
+            )
+        })
 }
 
 /// Single-click the given file in the explorer. This goes through the
@@ -137,7 +129,7 @@ fn double_click_file(harness: &mut EditorTestHarness, name: &str) {
 
 /// Return the rendered text of the tab bar row.
 fn tab_bar(harness: &EditorTestHarness) -> String {
-    harness.screen_row_text(TAB_BAR_ROW)
+    harness.get_tab_bar()
 }
 
 /// Click once somewhere in the editor content (not on a tab and not in

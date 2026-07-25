@@ -416,9 +416,7 @@ fn test_undo_restores_non_dirty_status() {
 
     // Buffer should not show modified indicator initially
     harness.render().unwrap();
-    let screen_before = harness.screen_to_string();
-    // New buffer shouldn't have * in tab (check tab area, row 1)
-    let tab_row: String = screen_before.lines().nth(1).unwrap_or("").to_string();
+    let tab_row = harness.get_tab_bar();
     assert!(
         !tab_row.contains('●'),
         "New buffer should not show modified indicator"
@@ -444,8 +442,7 @@ fn test_undo_restores_non_dirty_status() {
     harness.render().unwrap();
 
     // Buffer should be back to non-modified state (no ● in tab)
-    let screen_after = harness.screen_to_string();
-    let tab_row_after: String = screen_after.lines().nth(1).unwrap_or("").to_string();
+    let tab_row_after = harness.get_tab_bar();
     assert!(
         !tab_row_after.contains('●'),
         "Buffer should not show modified indicator after undoing all changes"
@@ -465,8 +462,7 @@ fn test_undo_after_save_modified_status() {
 
     // Buffer should not be modified after opening
     harness.render().unwrap();
-    let screen = harness.screen_to_string();
-    let tab_row: String = screen.lines().nth(1).unwrap_or("").to_string();
+    let tab_row = harness.get_tab_bar();
     assert!(
         !tab_row.contains('●'),
         "Buffer should not be modified after opening"
@@ -487,8 +483,7 @@ fn test_undo_after_save_modified_status() {
 
     // Buffer should NOT be modified after save (check for "Saved" message too)
     harness.assert_screen_contains("Saved");
-    let screen_after_save = harness.screen_to_string();
-    let tab_row_after_save: String = screen_after_save.lines().nth(1).unwrap_or("").to_string();
+    let tab_row_after_save = harness.get_tab_bar();
     assert!(
         !tab_row_after_save.contains('●'),
         "Buffer should not be modified after save"
@@ -508,8 +503,7 @@ fn test_undo_after_save_modified_status() {
     harness.render().unwrap();
 
     // Buffer should be back to saved state (not modified)
-    let screen_after_undo = harness.screen_to_string();
-    let tab_row_after_undo: String = screen_after_undo.lines().nth(1).unwrap_or("").to_string();
+    let tab_row_after_undo = harness.get_tab_bar();
     assert!(
         !tab_row_after_undo.contains('●'),
         "Buffer should not be modified after undoing to saved state"
@@ -928,9 +922,6 @@ fn isolated_project_harness(config: Config) -> EditorTestHarness {
     .unwrap()
 }
 
-/// Row that the tab bar is rendered on (just below the menu bar).
-const TAB_BAR_ROW: u16 = 2;
-
 /// Default: closing the last buffer auto-opens the file explorer and
 /// auto-creates a fresh `[No Name]` tab. This is the baseline the two
 /// new config flags below opt out of (issue #1753).
@@ -954,9 +945,9 @@ fn test_close_last_buffer_default_opens_explorer_and_empty_tab() {
 
     // A fresh empty tab is also auto-created in the tab bar.
     assert!(
-        harness.screen_row_text(TAB_BAR_ROW).contains("[No Name]"),
+        harness.get_tab_bar().contains("[No Name]"),
         "Expected `[No Name]` tab in tab bar. Tab bar:\n{}",
-        harness.screen_row_text(TAB_BAR_ROW)
+        harness.get_tab_bar()
     );
 }
 
@@ -980,7 +971,7 @@ fn test_close_last_buffer_does_not_open_explorer_when_disabled() {
     // The `[No Name]` tab appearing is the semantic signal that the close
     // has fully propagated.
     harness
-        .wait_until(|h| h.screen_row_text(TAB_BAR_ROW).contains("[No Name]"))
+        .wait_until(|h| h.get_tab_bar().contains("[No Name]"))
         .unwrap();
 
     // Explorer panel is NOT shown.
@@ -1011,7 +1002,7 @@ fn test_close_last_buffer_hides_empty_tab_when_disabled() {
         .wait_until(|h| h.screen_to_string().contains("File Explorer"))
         .unwrap();
 
-    let tab_bar = harness.screen_row_text(TAB_BAR_ROW);
+    let tab_bar = harness.get_tab_bar();
     assert!(
         !tab_bar.contains("[No Name]"),
         "Expected no `[No Name]` tab. Tab bar:\n{}",
@@ -1043,7 +1034,7 @@ fn test_close_last_buffer_blank_workspace_when_both_disabled() {
         .unwrap();
 
     harness.assert_screen_not_contains("File Explorer");
-    let tab_bar = harness.screen_row_text(TAB_BAR_ROW);
+    let tab_bar = harness.get_tab_bar();
     assert!(
         !tab_bar.contains("[No Name]"),
         "Expected no `[No Name]` tab. Tab bar:\n{}",

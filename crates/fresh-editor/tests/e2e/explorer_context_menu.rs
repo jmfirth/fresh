@@ -26,6 +26,30 @@ fn context_menu_visible(h: &EditorTestHarness) -> bool {
     h.screen_to_string().contains(" Paste ")
 }
 
+fn explorer_text_position(h: &EditorTestHarness, text: &str) -> (u16, u16) {
+    h.find_file_explorer_text(text).unwrap_or_else(|| {
+        panic!(
+            "expected file explorer to contain '{text}'\nScreen:\n{}",
+            h.screen_to_string()
+        )
+    })
+}
+
+fn right_click_explorer_text(h: &mut EditorTestHarness, text: &str) {
+    let (col, row) = explorer_text_position(h, text);
+    h.mouse_right_click(col, row).unwrap();
+}
+
+fn click_menu_item(h: &mut EditorTestHarness, text: &str) {
+    let (col, row) = h.find_text_on_screen(text).unwrap_or_else(|| {
+        panic!(
+            "expected context menu to contain '{text}'\nScreen:\n{}",
+            h.screen_to_string()
+        )
+    });
+    h.mouse_click(col, row).unwrap();
+}
+
 // ── open helper ──────────────────────────────────────────────────────────────
 
 fn harness_with_explorer() -> EditorTestHarness {
@@ -142,9 +166,7 @@ fn test_right_click_selects_node() {
     h.wait_for_file_explorer().unwrap();
     h.wait_for_file_explorer_item("target.txt").unwrap();
 
-    // The file should appear at content row 3 (row 1 = title, row 2 = root
-    // node, row 3 = first child).  Right-click it.
-    h.mouse_right_click(EXPLORER_COL, 3).unwrap();
+    right_click_explorer_text(&mut h, "target.txt");
 
     // The context menu opens (confirming a node was found at that row).
     assert!(
@@ -166,16 +188,9 @@ fn test_context_menu_copy_action() {
     h.wait_for_file_explorer().unwrap();
     h.wait_for_file_explorer_item("file_to_copy").unwrap();
 
-    // Right-click selects the node and opens the context menu.
-    // file_to_copy.txt is at content row index 1 → screen row 3.
-    let file_row = 3u16;
-    h.mouse_right_click(EXPLORER_COL, file_row).unwrap();
-
-    // Menu opens at (EXPLORER_COL, file_row + 1) = (10, 4).
-    // Copy is item index 4: border(4) + 1 + 4 = row 9.
-    let menu_y = file_row + 1;
-    let copy_row = menu_y + 1 + 4;
-    h.mouse_click(EXPLORER_COL + 2, copy_row).unwrap();
+    // Right-click the file at its last-rendered Explorer position.
+    right_click_explorer_text(&mut h, "file_to_copy.txt");
+    click_menu_item(&mut h, "Copy");
 
     h.assert_screen_contains("Copied:");
     h.assert_screen_contains("file_to_copy.txt");
@@ -196,14 +211,8 @@ fn test_context_menu_cut_action() {
 
     h.send_key(KeyCode::Down, KeyModifiers::NONE).unwrap();
 
-    // Right-click to open context menu, then click Cut (4th item, index 3).
-    // menu opens at (EXPLORER_COL, row + 1); with border, Cut is at menu_y + 1 + 3.
-    // EXPLORER_ROW + 1 = menu_y; Cut row = menu_y + 4.
-    let menu_y = 3 + 1u16; // right-click row 3, menu at row+1
-    let cut_row = menu_y + 1 + 3; // border row + 3 items before Cut
-
-    h.mouse_right_click(EXPLORER_COL, 3).unwrap();
-    h.mouse_click(EXPLORER_COL + 2, cut_row).unwrap();
+    right_click_explorer_text(&mut h, "file_to_cut.txt");
+    click_menu_item(&mut h, "Cut");
 
     h.assert_screen_contains("Marked for cut:");
     h.assert_screen_contains("file_to_cut.txt");
@@ -218,12 +227,8 @@ fn test_context_menu_new_file_action() {
     let root = h.project_dir().unwrap();
     let initial_count = fs::read_dir(&root).unwrap().count();
 
-    // New File is the first item (index 0): menu_y + 1 + 0 = menu_y + 1.
-    let menu_y = EXPLORER_ROW + 1;
-    let new_file_row = menu_y + 1;
-
     h.mouse_right_click(EXPLORER_COL, EXPLORER_ROW).unwrap();
-    h.mouse_click(EXPLORER_COL + 2, new_file_row).unwrap();
+    click_menu_item(&mut h, "New File");
 
     // A file should have been created (the explorer creates it immediately
     // then enters rename mode).
@@ -244,12 +249,8 @@ fn test_context_menu_new_directory_action() {
         .filter(|e| e.path().is_dir())
         .count();
 
-    // New Directory is item index 1: menu_y + 1 + 1 = menu_y + 2.
-    let menu_y = EXPLORER_ROW + 1;
-    let new_dir_row = menu_y + 2;
-
     h.mouse_right_click(EXPLORER_COL, EXPLORER_ROW).unwrap();
-    h.mouse_click(EXPLORER_COL + 2, new_dir_row).unwrap();
+    click_menu_item(&mut h, "New Directory");
 
     // Wait for prompt (rename mode) then accept default name.
     h.wait_for_prompt().unwrap();
@@ -281,15 +282,11 @@ fn test_context_menu_delete_action() {
     h.wait_for_file_explorer().unwrap();
     h.wait_for_file_explorer_item("to_delete").unwrap();
 
-    // Navigate to the file (root → to_delete.txt at row 3).
+    // Navigate to the file, then use its last-rendered Explorer position.
     h.send_key(KeyCode::Down, KeyModifiers::NONE).unwrap();
 
-    // Delete is item index 6: menu_y + 1 + 6 = menu_y + 7.
-    let menu_y = 3 + 1u16;
-    let delete_row = menu_y + 1 + 6;
-
-    h.mouse_right_click(EXPLORER_COL, 3).unwrap();
-    h.mouse_click(EXPLORER_COL + 2, delete_row).unwrap();
+    right_click_explorer_text(&mut h, "to_delete.txt");
+    click_menu_item(&mut h, "Delete");
 
     // Should show delete confirmation prompt.
     h.wait_for_prompt().unwrap();
@@ -328,12 +325,8 @@ fn test_context_menu_rename_action() {
     // Navigate to the file.
     h.send_key(KeyCode::Down, KeyModifiers::NONE).unwrap();
 
-    // Rename is item index 2: menu_y + 1 + 2 = menu_y + 3.
-    let menu_y = 3 + 1u16;
-    let rename_row = menu_y + 1 + 2;
-
-    h.mouse_right_click(EXPLORER_COL, 3).unwrap();
-    h.mouse_click(EXPLORER_COL + 2, rename_row).unwrap();
+    right_click_explorer_text(&mut h, "to_rename.txt");
+    click_menu_item(&mut h, "Rename");
 
     // Should show the rename prompt with its "Rename to:" label.
     h.wait_for_prompt().unwrap();
@@ -351,12 +344,8 @@ fn test_context_menu_rename_action() {
 fn test_context_menu_paste_empty_clipboard() {
     let mut h = harness_with_explorer();
 
-    // Paste is item index 5: menu_y + 1 + 5 = menu_y + 6.
-    let menu_y = EXPLORER_ROW + 1;
-    let paste_row = menu_y + 1 + 5;
-
     h.mouse_right_click(EXPLORER_COL, EXPLORER_ROW).unwrap();
-    h.mouse_click(EXPLORER_COL + 2, paste_row).unwrap();
+    click_menu_item(&mut h, "Paste");
 
     let screen = h.screen_to_string();
     assert!(
@@ -471,7 +460,7 @@ fn test_context_menu_grabs_keyboard_printable_keys() {
     h.wait_for_file_explorer_item("alpha.txt").unwrap();
 
     // Open the context menu on a file row.
-    h.mouse_right_click(EXPLORER_COL, 3).unwrap();
+    right_click_explorer_text(&mut h, "alpha.txt");
     assert!(context_menu_visible(&h), "context menu should open");
 
     // Type printable characters while the menu is open.
@@ -508,9 +497,8 @@ fn test_context_menu_hover_stays_open() {
     assert!(context_menu_visible(&h));
 
     // Hover over the second item (New Directory).
-    let menu_y = EXPLORER_ROW + 1;
-    let new_dir_item_row = menu_y + 1 + 1; // border + index 1
-    h.mouse_move(EXPLORER_COL + 2, new_dir_item_row).unwrap();
+    let (col, row) = h.find_text_on_screen("New Directory").unwrap();
+    h.mouse_move(col, row).unwrap();
 
     assert!(
         context_menu_visible(&h),
@@ -558,7 +546,7 @@ fn test_multi_selection_hides_create_and_rename() {
     h.send_key(KeyCode::Char(' '), KeyModifiers::NONE).unwrap();
     h.render().unwrap();
 
-    h.mouse_right_click(EXPLORER_COL, 3).unwrap();
+    right_click_explorer_text(&mut h, "alpha.txt");
 
     assert!(
         context_menu_visible(&h),
@@ -641,11 +629,8 @@ fn test_select_all_triggers_multi_selection_menu() {
 fn test_new_file_prompt_wording() {
     let mut h = harness_with_explorer();
 
-    let menu_y = EXPLORER_ROW + 1;
-    let new_file_row = menu_y + 1; // item index 0
-
     h.mouse_right_click(EXPLORER_COL, EXPLORER_ROW).unwrap();
-    h.mouse_click(EXPLORER_COL + 2, new_file_row).unwrap();
+    click_menu_item(&mut h, "New File");
 
     h.wait_for_prompt().unwrap();
     let screen = h.screen_to_string();
@@ -669,11 +654,8 @@ fn test_new_file_prompt_wording() {
 fn test_new_directory_prompt_wording() {
     let mut h = harness_with_explorer();
 
-    let menu_y = EXPLORER_ROW + 1;
-    let new_dir_row = menu_y + 2; // item index 1
-
     h.mouse_right_click(EXPLORER_COL, EXPLORER_ROW).unwrap();
-    h.mouse_click(EXPLORER_COL + 2, new_dir_row).unwrap();
+    click_menu_item(&mut h, "New Directory");
 
     h.wait_for_prompt().unwrap();
     let screen = h.screen_to_string();
@@ -694,16 +676,13 @@ fn test_new_directory_prompt_wording() {
 
 // ── root node protection ──────────────────────────────────────────────────────
 
-// Root is always the first content row (row 2): title bar is row 1.
-const ROOT_ROW: u16 = 2;
-
 /// Right-clicking the project root shows only New File, New Directory, Paste —
 /// Cut, Copy, Rename, and Delete are hidden (VS Code parity).
 #[test]
 fn test_root_menu_hides_destructive_items() {
     let mut h = harness_with_explorer();
 
-    h.mouse_right_click(EXPLORER_COL, ROOT_ROW).unwrap();
+    right_click_explorer_text(&mut h, "project_root");
 
     assert!(
         context_menu_visible(&h),
@@ -756,12 +735,8 @@ fn test_root_menu_new_file_works() {
     let root = h.project_dir().unwrap();
     let initial_count = fs::read_dir(&root).unwrap().count();
 
-    // New File is item index 0: menu_y + 1 + 0.
-    let menu_y = ROOT_ROW + 1;
-    let new_file_row = menu_y + 1;
-
-    h.mouse_right_click(EXPLORER_COL, ROOT_ROW).unwrap();
-    h.mouse_click(EXPLORER_COL + 2, new_file_row).unwrap();
+    right_click_explorer_text(&mut h, "project_root");
+    click_menu_item(&mut h, "New File");
 
     h.wait_until(|_| fs::read_dir(&root).unwrap().count() > initial_count)
         .unwrap();
@@ -778,12 +753,8 @@ fn test_root_menu_new_directory_works() {
         .filter(|e| e.path().is_dir())
         .count();
 
-    // New Directory is item index 1: menu_y + 1 + 1.
-    let menu_y = ROOT_ROW + 1;
-    let new_dir_row = menu_y + 2;
-
-    h.mouse_right_click(EXPLORER_COL, ROOT_ROW).unwrap();
-    h.mouse_click(EXPLORER_COL + 2, new_dir_row).unwrap();
+    right_click_explorer_text(&mut h, "project_root");
+    click_menu_item(&mut h, "New Directory");
 
     h.wait_for_prompt().unwrap();
     h.send_key(KeyCode::Enter, KeyModifiers::NONE).unwrap();

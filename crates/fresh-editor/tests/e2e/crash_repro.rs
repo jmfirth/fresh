@@ -109,24 +109,18 @@ fn test_issue_562_delete_folder_crash_scroll_offset() {
     // now also drives the preview tab, so "file_000.txt" will appear
     // in the tab bar / status bar as the currently-previewed buffer
     // — that has nothing to do with whether the folder is collapsed.
-    let explorer_rows: String = screen_after_collapse
-        .lines()
-        .filter(|line| line.starts_with('│'))
-        .collect::<Vec<_>>()
-        .join("\n");
-
     // Verify the folder is now collapsed (explorer pane should not show file_000)
     assert!(
-        !explorer_rows.contains("file_000"),
+        harness.find_file_explorer_text("file_000").is_none(),
         "Folder should be collapsed, file_000 should not be visible in explorer pane:\n{}",
-        explorer_rows
+        screen_after_collapse
     );
 
     // Verify big_folder is still visible (just collapsed)
     assert!(
-        explorer_rows.contains("big_folder"),
+        harness.find_file_explorer_text("big_folder").is_some(),
         "big_folder should still be visible after collapse:\n{}",
-        explorer_rows
+        screen_after_collapse
     );
 
     // Continue rendering to ensure stability

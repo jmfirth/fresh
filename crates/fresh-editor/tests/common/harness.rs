@@ -409,15 +409,13 @@ impl Write for CaptureBuffer {
 pub fn strip_osc8(s: &str) -> String {
     let mut result = String::with_capacity(s.len());
     let bytes = s.as_bytes();
+    let mut copied_through = 0;
     let mut i = 0;
-    while i < bytes.len() {
+    while i + 3 < bytes.len() {
         // ESC ] 8 ; — standard OSC 8 start
-        if i + 3 < bytes.len()
-            && bytes[i] == 0x1b
-            && bytes[i + 1] == b']'
-            && bytes[i + 2] == b'8'
-            && bytes[i + 3] == b';'
+        if bytes[i] == 0x1b && bytes[i + 1] == b']' && bytes[i + 2] == b'8' && bytes[i + 3] == b';'
         {
+            result.push_str(&s[copied_through..i]);
             i += 4;
             // Skip until BEL (\x07)
             while i < bytes.len() && bytes[i] != 0x07 {
@@ -426,11 +424,12 @@ pub fn strip_osc8(s: &str) -> String {
             if i < bytes.len() {
                 i += 1; // skip BEL
             }
+            copied_through = i;
         } else {
-            result.push(bytes[i] as char);
             i += 1;
         }
     }
+    result.push_str(&s[copied_through..]);
     result
 }
 
@@ -1673,23 +1672,11 @@ impl EditorTestHarness {
 
     /// Get entire screen as string (for debugging)
     pub fn screen_to_string(&self) -> String {
-        let buffer = self.buffer();
-        let (width, height) = (buffer.area.width, buffer.area.height);
-        let mut result = String::new();
-
-        for y in 0..height {
-            for x in 0..width {
-                let pos = buffer.index_of(x, y);
-                if let Some(cell) = buffer.content.get(pos) {
-                    result.push_str(cell.symbol());
-                }
-            }
-            if y < height - 1 {
-                result.push('\n');
-            }
-        }
-
-        result
+        let height = self.buffer().area.height;
+        (0..height)
+            .map(|row| self.screen_row_text(row))
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 
     /// Read a screen row as clean text, stripping OSC 8 hyperlink sequences.
@@ -1747,22 +1734,35 @@ impl EditorTestHarness {
     /// Find the position of text on screen, returning (col, row) of the first match.
     /// Returns None if text is not found.
     pub fn find_text_on_screen(&self, text: &str) -> Option<(u16, u16)> {
-        let buffer = self.buffer();
-        let (width, height) = (buffer.area.width, buffer.area.height);
+        let area = self.buffer().area;
+        self.find_text_in_area(text, area)
+    }
 
-        for y in 0..height {
-            let symbols = (0..width).map(|x| {
-                buffer
-                    .content
-                    .get(buffer.index_of(x, y))
-                    .map(|cell| cell.symbol())
-                    .unwrap_or("")
-            });
-            if let Some(col) = find_text_in_row(symbols, text) {
-                return Some((col, y));
+    /// Find rendered text inside an authoritative painted rectangle.
+    ///
+    /// Rows are reconstructed through [`Self::screen_row_text`], so OSC 8
+    /// chunks cannot turn a visible match into mojibake or a byte offset into
+    /// an invalid mouse column.
+    pub fn find_text_in_area(&self, text: &str, area: ratatui::layout::Rect) -> Option<(u16, u16)> {
+        for y in area.y..area.bottom() {
+            let row = self.screen_row_text(y);
+            let slice: String = row
+                .chars()
+                .skip(usize::from(area.x))
+                .take(usize::from(area.width))
+                .collect();
+            if let Some(byte_offset) = slice.find(text) {
+                let cell_offset = slice[..byte_offset].chars().count();
+                return Some((area.x + u16::try_from(cell_offset).ok()?, y));
             }
         }
         None
+    }
+
+    /// Find text only within the last-rendered file-explorer rectangle.
+    pub fn find_file_explorer_text(&self, text: &str) -> Option<(u16, u16)> {
+        let area = self.editor.shell_layout_for_tests()?.file_explorer?;
+        self.find_text_in_area(text, area)
     }
 
     /// Assert that no plugin errors have occurred
@@ -2481,11 +2481,10 @@ impl EditorTestHarness {
 
     /// Get a specific row from the screen as a string
     pub fn get_screen_row(&self, row: usize) -> String {
-        let screen = self.screen_to_string();
-        screen
-            .lines()
-            .nth(row)
-            .map(|s| s.to_string())
+        u16::try_from(row)
+            .ok()
+            .filter(|row| *row < self.buffer().area.height)
+            .map(|row| self.screen_row_text(row))
             .unwrap_or_default()
     }
 
@@ -2799,11 +2798,16 @@ mod tests {
     fn test_strip_osc8() {
         // Plain text unchanged
         assert_eq!(strip_osc8("hello world"), "hello world");
+        assert_eq!(strip_osc8("▌│▾alpha.txt ×"), "▌│▾alpha.txt ×");
 
         // Standard OSC 8 link
         assert_eq!(
             strip_osc8("\x1b]8;;https://example.com\x07Click\x1b]8;;\x07"),
             "Click",
+        );
+        assert_eq!(
+            strip_osc8("\x1b]8;;https://example.com\x07▌alpha.txt ×\x1b]8;;\x07"),
+            "▌alpha.txt ×",
         );
 
         // Multiple OSC 8 links

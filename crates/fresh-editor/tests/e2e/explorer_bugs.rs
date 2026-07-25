@@ -673,12 +673,7 @@ fn test_multi_delete_prompt_names_the_items() {
     // The minibuffer (last non-empty row of the rendered screen) shows the
     // prompt text. Without the fix it reads "Delete 2 items? (y)es, (N)o"
     // with no names. With the fix it should mention the names.
-    let screen = harness.screen_to_string();
-    let prompt_row = screen
-        .lines()
-        .rev()
-        .find(|l| !l.trim().is_empty())
-        .unwrap_or("");
+    let prompt_row = harness.get_prompt_line();
     assert!(
         prompt_row.contains("Delete")
             && prompt_row.contains("tomato")
@@ -1184,7 +1179,7 @@ fn test_poll_after_cut_paste_preserves_expansion_and_cursor() {
     // Confirm `sub/` is still rendered as expanded right after the paste.
     let right_after = harness.screen_to_string();
     assert!(
-        right_after.lines().any(|l| l.contains("▼ sub")),
+        right_after.lines().any(|l| l.contains("▾ sub")),
         "sub/ should still be expanded immediately after paste. Screen:\n{}",
         right_after
     );
@@ -1208,7 +1203,7 @@ fn test_poll_after_cut_paste_preserves_expansion_and_cursor() {
     // mtime triggers refresh_node, which collapses sub/ (so the line would
     // render as "> sub" instead).
     assert!(
-        after_poll.lines().any(|l| l.contains("▼ sub")),
+        after_poll.lines().any(|l| l.contains("▾ sub")),
         "After the background poll, sub/ must remain expanded. Screen:\n{}",
         after_poll
     );
@@ -1297,8 +1292,7 @@ fn test_refresh_resets_cursor_to_root_when_path_disappears() {
     // User-facing outcome #1: the deleted file's row is gone from the
     // rendered tree.
     let screen_after = harness.screen_to_string();
-    let tree_lines_after: Vec<&str> = screen_after.lines().filter(|l| l.contains("│")).collect();
-    let still_listed = tree_lines_after.iter().any(|l| l.contains("doomed.txt"));
+    let still_listed = harness.find_file_explorer_text("doomed.txt").is_some();
     assert!(
         !still_listed,
         "refresh should have dropped the deleted file from the tree. Screen:\n{}",
@@ -1361,7 +1355,7 @@ fn test_delete_closes_open_buffer_for_deleted_file() {
         .unwrap();
 
     // Precondition: the tab bar (row 1) now shows victim.txt.
-    let tab_bar_before = harness.screen_row_text(1);
+    let tab_bar_before = harness.get_tab_bar();
     assert!(
         tab_bar_before.contains("victim.txt"),
         "precondition: victim.txt should be open in a tab. Tab bar: {:?}",
@@ -1391,7 +1385,7 @@ fn test_delete_closes_open_buffer_for_deleted_file() {
     // The deleted file's tab must be closed. Inspect only the tab bar
     // row so a leftover status line or title doesn't create a false
     // positive.
-    let tab_bar_after = harness.screen_row_text(1);
+    let tab_bar_after = harness.get_tab_bar();
     assert!(
         !tab_bar_after.contains("victim.txt"),
         "tab for deleted file must be closed. Tab bar: {:?}",
