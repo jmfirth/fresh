@@ -21,6 +21,7 @@ opened: 2026-07-25
 started: 2026-07-25T09:01:52.680410-04:00
 closed: 2026-07-25
 commit: bcd9b391c
+focus_correction_commit: 7d21ee55c
 review_correction_commit: 1991320a4
 tests:
 - cargo fmt --all -- --check
@@ -53,3 +54,12 @@ Correction evidence:
 - Complete neighboring audit/review-line-staging matrix at `-j=4`: 49/49 pass.
 - `cargo fmt --all -- --check`, `planner check`, and `git diff --check`: pass.
 - The correction changes witnesses and Planner evidence only; the previously recorded exact 8,516-test product gate remains applicable and was not rerun.
+
+## Focus correction re-review
+
+The rendered hunk click positions the diff cursor but does not guarantee group keyboard focus. The witness now cycles the public Tab focus ring until the sticky center header visibly owns `▸UNSTAGED`, asserts that rendered focus before Enter, then retains the active `OLD (HEAD)` content and rendered tab-`×` close assertions.
+
+- Exact drill-down witness, repeated sequentially: 10/10 pass.
+- Full audit matrix at `-j=4`: 42/42 pass, with the drill-down witness running in parallel.
+- `cargo fmt --all -- --check`, `planner check`, and `git diff --check`: pass.
+- This is a witness-only correction; the full gate was not rerun.
