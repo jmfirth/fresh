@@ -362,11 +362,13 @@ fn test_quick_open_goto_line_live_preview_cancel_restores() {
         .expect("Esc should restore cursor to pre-preview line 1");
 }
 
-/// Clicking in the editor while a goto-line preview is active should commit
-/// the click as the new cursor position — Esc afterwards must NOT restore
-/// the pre-preview snapshot over the user's click.
+/// The centered Quick Open card is mouse-modal: an outside click over visible
+/// editor content is consumed, leaves the goto preview active, and cannot move
+/// the buffer cursor or steal prompt focus. Esc then restores the exact
+/// pre-preview editor scene. The distinct keyboard commit remains covered at
+/// the end of the journey.
 #[test]
-fn test_quick_open_goto_line_live_preview_mouse_click_commits() {
+fn test_quick_open_goto_line_outside_click_is_consumed_and_escape_restores() {
     use crossterm::event::{KeyCode, KeyModifiers};
 
     let mut harness =
@@ -386,20 +388,8 @@ fn test_quick_open_goto_line_live_preview_mouse_click_commits() {
         .send_key(KeyCode::Backspace, KeyModifiers::NONE)
         .unwrap();
     harness.type_text(":80").unwrap();
-    // Wait for the goto-line preview to be fully in effect, gated on TWO
-    // observables that must hold simultaneously:
-    //   - " 78 │ LINE78" — viewport scrolled to expose line 78 in the gutter
-    //   - "Go to line 80" — goto-line provider has fully replaced the
-    //     transient suggestions (file finder, command palette, etc.) that
-    //     populate the popup during the intermediate `Backspace`, `:`,
-    //     `:8` keystrokes.
-    // The status bar is hidden while a suggestions popup is visible
-    // (render.rs:143), so we cannot also check "Ln 80," here. Asserting
-    // the popup label is what guarantees the popup has shrunk to its
-    // 1-item goto-line shape — important because since commit 53d5238
-    // the popup's outer rect absorbs clicks across its full chrome, so
-    // reading coordinates on a transient taller-popup frame would have
-    // the click silently no-op against the wrong layout.
+    // Gate on both the live editor preview and the final one-row goto card;
+    // intermediate file/command suggestions have different geometry.
     harness
         .wait_until(|h| {
             let s = h.screen_to_string();
@@ -407,11 +397,9 @@ fn test_quick_open_goto_line_live_preview_mouse_click_commits() {
         })
         .expect("Goto-line preview popup should be fully rendered with LINE78 visible");
 
-    // Locate the click target by the unique editor-body pattern
-    // "│ LINE78": the `│` gutter separator only appears in the editor
-    // body, never in popup chrome or hint bars. Click in the LINE78 text
-    // (skip past "│ ") so the coordinate is unambiguously over editor
-    // content rather than gutter or popup.
+    // Locate the target from the painted editor body, not assumed rows. The
+    // unique gutter/text pattern cannot occur in the modal card. Clicking its
+    // text would move the buffer cursor to line 78 if the event fell through.
     let (anchor_col, target_row) = harness
         .find_text_on_screen("│ LINE78")
         .expect("Editor row containing LINE78 should be visible");
@@ -421,16 +409,58 @@ fn test_quick_open_goto_line_live_preview_mouse_click_commits() {
     let click_col = anchor_col + 2;
     harness.mouse_click(click_col, target_row).unwrap();
 
+    // The outside click neither dismisses the modal nor steals its keyboard
+    // focus. Editing the query after the click must update the card and live
+    // preview through the prompt route, not edit/focus the buffer beneath it.
+    harness
+        .wait_until(|h| h.screen_to_string().contains("Go to line 80"))
+        .expect("Outside editor click must leave the goto-line modal open");
+    harness
+        .send_key(KeyCode::Backspace, KeyModifiers::NONE)
+        .unwrap();
+    harness.type_text("1").unwrap();
+    harness
+        .wait_until(|h| {
+            let screen = h.screen_to_string();
+            screen.contains("Go to line 81") && screen.contains(" 76 │ LINE76")
+        })
+        .expect("Quick Open should retain focus and update the preview after the outside click");
+
     harness.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();
 
-    // The pre-preview snapshot (line 1) must NOT overwrite the click target
-    // (line 78) — status bar must report line 78 after the prompt closes.
+    // A leaked editor click would invalidate the preview snapshot and leave
+    // the cursor around line 78. The accepted modal policy instead restores
+    // the original editor scene and focus when Esc closes the card.
     harness
-        .wait_until(|h| h.screen_to_string().contains("Ln 78,"))
-        .expect(
-            "Cursor should stay on the clicked line 78 — pre-preview snapshot must be \
-             dropped on editor click",
-        );
+        .wait_until(|h| {
+            let screen = h.screen_to_string();
+            screen.contains("Ln 1,")
+                && screen.contains("  1 │ LINE1")
+                && !screen.contains("Go to line")
+        })
+        .expect("Esc should restore the pre-overlay line-1 editor scene after a consumed click");
+
+    // Keyboard commit is a separate, still-supported action: reopening the
+    // modal and pressing Enter accepts the previewed line.
+    harness
+        .send_key(KeyCode::Char('p'), KeyModifiers::CONTROL)
+        .unwrap();
+    harness
+        .send_key(KeyCode::Backspace, KeyModifiers::NONE)
+        .unwrap();
+    harness.type_text(":80").unwrap();
+    harness
+        .wait_until(|h| h.screen_to_string().contains("Go to line 80"))
+        .expect("Goto-line suggestion should be ready for keyboard commit");
+    harness
+        .send_key(KeyCode::Enter, KeyModifiers::NONE)
+        .unwrap();
+    harness
+        .wait_until(|h| {
+            let screen = h.screen_to_string();
+            screen.contains("Ln 80,") && !screen.contains("Go to line 80")
+        })
+        .expect("Enter should commit the goto-line preview at line 80");
 }
 
 /// A buffer edit that shifts the cursor via `adjust_for_edit` while the

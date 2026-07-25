@@ -1,4 +1,4 @@
-//! E2E reproductions for two bugs in the Utility Dock interaction model.
+//! E2E witnesses for the Utility Dock interaction model.
 //!
 //! 1. **Quick Open routes new file into the dock.** With the Search/Replace
 //!    panel open in the bottom dock (which takes focus), pressing Ctrl+P
@@ -13,8 +13,7 @@
 //!    instead of the top split — the click handler ignores which
 //!    button was clicked and toggles the *active* split.
 //!
-//! Both tests assert only on rendered output, per CONTRIBUTING.md §2.
-//! Each fails on `master` and passes once the corresponding fix lands.
+//! The tests assert only on rendered output, per CONTRIBUTING.md §2.
 //!
 //! See repro session in tmux for the manual steps these tests automate.
 
@@ -229,47 +228,14 @@ fn test_maximize_button_click_targets_clicked_split_not_active() {
 }
 
 // ---------------------------------------------------------------------------
-// Bug 3
+// Utility-dock maximize policy
 // ---------------------------------------------------------------------------
 
-/// Maximize the focused dock via the command palette ("Toggle Maximize
-/// Split"). The dock currently holds focus, so it becomes the maximized
-/// split and the editor content is hidden.
-fn maximize_focused_dock(harness: &mut EditorTestHarness) {
-    harness
-        .send_key(KeyCode::Char('p'), KeyModifiers::CONTROL)
-        .unwrap();
-    harness.wait_for_prompt().unwrap();
-    harness.type_text("Toggle Maximize Split").unwrap();
-    harness
-        .wait_until(|h| h.screen_to_string().contains("Toggle Maximize Split"))
-        .unwrap();
-    harness
-        .send_key(KeyCode::Enter, KeyModifiers::NONE)
-        .unwrap();
-    // A maximized split shows the restore glyph "⧉" on its tab bar in
-    // place of the "□" maximize glyph. (The global status bar's "Maximized
-    // split" message is covered by the dock's own footer here, so the glyph
-    // is the reliable rendered signal.)
-    harness
-        .wait_until(|h| h.screen_to_string().contains('⧉'))
-        .unwrap();
-}
-
-/// Opening a file while a *different* split is maximized must restore the
-/// layout so the freshly-focused buffer is actually visible.
-///
-/// This is the rendered-output repro of the embedded-`fresh` hang: with the
-/// docked panel maximized, forwarding a file open from a nested process (or
-/// any Quick Open — both go through `Editor::open_file`) focuses the buffer
-/// in the editor split, but `get_visible_buffers` only draws the maximized
-/// dock. The buffer renders hidden behind the dock, so the user sees no
-/// change and a blocking `fresh <file>` forward looks like it has hung.
-///
-/// Fails on the buggy build (the opened file's content never renders) and
-/// passes once the open path un-maximizes to reveal the focused split.
+/// UtilityDock is a persistent shell region, not an ordinary maximizable
+/// editor split. Invoking Toggle Maximize Split while it owns focus must show
+/// the rejection without changing editor/panel geometry or keyboard focus.
 #[test]
-fn test_open_file_while_split_maximized_reveals_buffer() {
+fn test_utility_dock_maximize_is_rejected_without_layout_or_focus_change() {
     let (_temp_dir, project_root) = setup_dock_project();
 
     let mut harness = EditorTestHarness::with_config_and_working_dir(
@@ -282,53 +248,63 @@ fn test_open_file_while_split_maximized_reveals_buffer() {
     harness.open_file(&project_root.join("main.txt")).unwrap();
     harness.render().unwrap();
 
-    // Open Search/Replace in the bottom dock (it takes focus), then
-    // maximize it so only the dock is shown.
+    // Open Search/Replace in the bottom dock; its Search field owns input.
     open_search_replace_panel(&mut harness);
-    maximize_focused_dock(&mut harness);
+    let main_tab_row_before = row_of(&harness, "main.txt");
+    let main_content_row_before = row_of(&harness, "main file content");
+    let dock_tab_row_before = row_of(&harness, "*Search/Replace*");
+    let search_row_before = row_of(&harness, "Search:");
 
-    // Precondition: maximizing the dock hides the editor — main.txt's
-    // content is no longer on screen.
-    harness
-        .wait_until_stable(|h| !h.screen_to_string().contains("main file content"))
-        .unwrap();
-
-    // Now open another file via Quick Open. This focuses other.txt in the
-    // editor split. Under the bug the dock stays maximized and the new
-    // buffer renders behind it; the fix restores the layout.
+    // Invoke the public action through the real command palette while the
+    // dock is focused.
     harness
         .send_key(KeyCode::Char('p'), KeyModifiers::CONTROL)
         .unwrap();
     harness.wait_for_prompt().unwrap();
-    // Drop the ">" command-mode prefix the palette remembers from the
-    // previous (maximize) invocation, so the filename query runs in file mode.
+    harness.type_text("Toggle Maximize Split").unwrap();
     harness
-        .send_key(KeyCode::Backspace, KeyModifiers::NONE)
-        .unwrap();
-    harness.type_text("other").unwrap();
-    harness
-        .wait_until(|h| h.screen_to_string().contains("other.txt"))
+        .wait_until(|h| h.screen_to_string().contains("Toggle Maximize Split"))
         .unwrap();
     harness
         .send_key(KeyCode::Enter, KeyModifiers::NONE)
         .unwrap();
     harness.wait_for_prompt_closed().unwrap();
 
-    // The "Opened …/other.txt" status (full path) lands in the always-visible
-    // status bar in both the buggy and fixed builds, so this wait completes
-    // either way — it just marks "the open finished". The assertion below is
-    // what distinguishes them.
+    // The visible status is the accepted rejection contract. Both shell
+    // regions and their painted row coordinates must remain unchanged, and a
+    // restore glyph must never replace the maximize glyph.
     harness
         .wait_until_stable(|h| {
-            let s = h.screen_to_string();
-            s.contains("Opened ") && s.contains("other.txt")
+            h.screen_to_string()
+                .contains("Cannot maximize the utility dock")
         })
         .unwrap();
-
     let screen = harness.screen_to_string();
     assert!(
-        screen.contains("other file content"),
-        "Bug: the opened file is hidden behind the maximized dock — its content never \
-         rendered, so the user can't see the buffer that was opened.\nScreen:\n{screen}"
+        screen.contains("main file content")
+            && screen.contains("*Search/Replace*")
+            && screen.contains("□")
+            && !screen.contains("⧉"),
+        "Rejected dock maximize must leave both regions visible and unmaximized.\nScreen:\n{screen}"
+    );
+    assert_eq!(row_of(&harness, "main.txt"), main_tab_row_before);
+    assert_eq!(
+        row_of(&harness, "main file content"),
+        main_content_row_before
+    );
+    assert_eq!(row_of(&harness, "*Search/Replace*"), dock_tab_row_before);
+    assert_eq!(row_of(&harness, "Search:"), search_row_before);
+
+    // Keyboard focus also returns to the dock field. If rejection moved focus
+    // to the editor, this marker would alter main.txt instead of appearing in
+    // the rendered Search input.
+    harness.type_text("dock-focus-proof").unwrap();
+    harness
+        .wait_until(|h| h.screen_to_string().contains("dock-focus-proof"))
+        .expect("Rejected maximize should preserve Search field focus");
+    let focused_screen = harness.screen_to_string();
+    assert!(
+        focused_screen.contains("main file content"),
+        "Focus proof must not edit the editor buffer.\nScreen:\n{focused_screen}"
     );
 }
