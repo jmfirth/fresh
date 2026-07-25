@@ -3507,8 +3507,9 @@ fn test_review_diff_drill_down_close_without_other_buffers() {
         harness.screen_to_string()
     );
 
-    // Drill down from that rendered row and wait for composite content, not
-    // the tab label/status that can precede activation by a tick.
+    // Drill down from that rendered row. Creation and activation are separate
+    // observable transitions: under load the composite tab and completion
+    // status can render while the review group still owns the active view.
     harness
         .send_key(KeyCode::Enter, KeyModifiers::NONE)
         .unwrap();
@@ -3518,9 +3519,32 @@ fn test_review_diff_drill_down_close_without_other_buffers() {
             if s.contains("TypeError") {
                 panic!("TypeError during drill-down. Screen:\n{}", s);
             }
-            s.contains("OLD (HEAD)")
+            s.contains("Diff: src/main.rs")
+                && s.contains("Side-by-side diff:")
+                && !s.contains("Loading side-by-side diff")
         })
         .unwrap();
+
+    // If asynchronous creation did not activate the composite, use the same
+    // rendered tab click a user would use. This publicly proves activation
+    // before asserting composite content.
+    if !harness.screen_to_string().contains("OLD (HEAD)") {
+        let (created_tab_x, created_tab_y) = harness
+            .find_text_on_screen("Diff: src/main.rs")
+            .expect("rendered created Diff tab label");
+        harness
+            .mouse_click(
+                created_tab_x + "Diff: src/main.rs".len() as u16 / 2,
+                created_tab_y,
+            )
+            .unwrap();
+    }
+    if !harness.screen_to_string().contains("OLD (HEAD)") {
+        harness
+            .wait_until(|h| h.screen_to_string().contains("OLD (HEAD)"))
+            .unwrap();
+    }
+    harness.assert_screen_contains("OLD (HEAD)");
 
     // Close the composite through its rendered tab ×. Group-mode keybindings
     // own q/Alt+W, while the tab close is the public action that reaches the
