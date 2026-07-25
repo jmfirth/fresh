@@ -7,7 +7,7 @@ complexity: easy
 tracks:
 - daily-driver-cutover
 blocked_by:
-- 9XG2
+- A0R2
 touches:
 - crates/fresh-editor/tests/e2e/buffer_lifecycle.rs
 - crates/fresh-editor/tests/e2e/command_palette.rs
@@ -55,3 +55,24 @@ The existing three failing tests remain unchanged as public reproducers.
 Per the task's data-loss bail rule, no test contract or production source was
 changed, palette reconciliation and the full validation matrix were not run,
 and #STGF is blocked by P0 owning-layer defect #9XG2.
+
+## 2026-07-25 palette-resume bail finding
+
+Integrated #9XG2 is green: locked nextest replayed the three quit-save public
+journeys 3/3 in 0.548s. The four palette tests reproduced 0/4 in 0.138s.
+
+The three Tab failures expose a second production regression. The accepted
+Quick Open contract in `docs/features/command-palette.md` says Tab accepts the
+top suggestion, and `Prompt::overlay` is documented as presentation-only.
+Commit `b9de176a53` added the current `if self.overlay` no-op specifically to
+protect Live Grep from copying opaque Finder result ids into its query. Desktop
+Quick Open later adopted `overlay=true` for presentation and accidentally
+inherited that Live-Grep-only behavior. Public rendering confirms enabled
+selected `Open File`, `Save File`, and `Undo` results remain selected while Tab
+leaves their lowercase queries unchanged.
+
+Per the correctness-defect bail rule, no palette witness or production source
+was changed, the viewport witness was not reconciled, and the remaining
+validation matrix/full gate were not run. P0 #A0R2 owns restoring enabled
+Quick Open Tab acceptance, honest disabled rejection/skip, and Live Grep query
+protection; #STGF is blocked pending that correction.

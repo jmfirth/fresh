@@ -211,6 +211,27 @@ existing cancellation remains the sole cleanup authority for browser state and
 the pending quit queue. The full locked all-features/all-targets suite was
 deliberately deferred: #STGF still owns four known palette interaction
 failures, and its combined replay follows this unblock.
+
+#STGF palette resume on base `09b803085`:
+
+cargo nextest run --locked -j=4 -p fresh-editor --test e2e_tests \
+  -E '<the three exact quit-save witnesses>'
+PASS: 3 passed, 0 failed, 3338 skipped; wall 0.548s. The #9XG2 correction
+remains green.
+
+cargo nextest run --locked -j=4 -p fresh-editor --test e2e_tests \
+  -E '<the four exact STGF command-palette witnesses>'
+FAIL: 0 passed, 4 failed, 3337 skipped; wall 0.138s. The viewport witness
+retains its stale fixed-ten-row assumption. The other three visibly select
+enabled `Open File`, `Save File`, or `Undo`, but Tab leaves the lowercase query
+unchanged.
+
+The Tab failures are a production regression tracked by P0 #A0R2, not a no-op
+contract to encode. Quick Open documents Tab acceptance and overlay as
+presentation-only; the broad overlay no-op originated as a Live-Grep-specific
+guard against copying opaque Finder ids. #STGF bailed without changing source
+or witnesses; the viewport reconciliation and remaining/full gates await the
+owning correction.
 ```
 
 Plugin API/types and schemas were not changed, so plugin type generation was
@@ -240,14 +261,16 @@ tab slab.
 |---|---|---|---|
 | #TN80 | Evidence blocker, bounded | Cached-geometry/OSC-safe extraction repairs removed the preview-tab and coordinate hangs. Its bounded replay excluding the two #8JD8 policy fossils passed 142 tests and left the seven fast #STGF contract mismatches. | Close after #8JD8 and #STGF reconcile their policy witnesses and the combined gate is replayed. |
 | #8JD8 | Resolved evidence mismatch | The goto-line click witness expected an outside modal click to commit to the buffer, and the file-reveal witness attempted to maximize UtilityDock despite the accepted rejection policy. Both are replaced by discriminating rendered-output journeys for the accepted contracts; standalone, parallel, and neighboring policy matrices pass. | Complete this evidence reconciliation; no production behavior changed. |
-| #STGF | Evidence blocker | #9XG2 resolves the three quit-save-chain failures; four palette keyboard/tab witnesses remain owned here. | Reconcile the palette routes, then replay the full locked all-features/all-targets gate. |
+| #STGF | Evidence blocker | #9XG2 resolves the three quit-save-chain failures; palette replay found the Tab production regression #A0R2 plus one stale viewport-boundary witness. | Resume after #A0R2, reconcile the painted viewport boundary, then replay the full locked all-features/all-targets gate. |
 | #9XG2 | Resolved production correctness blocker | The quit-save chain created `PromptType::SaveFileAs` without the `FileOpenState` required by desktop rendering/input. One lifecycle entry point now initializes both for every Save As route; the three public data-safety reproducers and owner matrices pass. | Complete and unblock #STGF; retain the public witnesses. |
+| #A0R2 | P0 production interaction blocker | Desktop Quick Open inherited a broad overlay Tab no-op that was introduced specifically for Live Grep opaque result ids. Enabled selected commands remain painted but cannot be accepted with the documented Tab route. | Restore Quick Open enabled acceptance and disabled rejection/skip while preserving Live Grep query protection, then unblock #STGF. |
 | #8G72 | Resolved evidence mismatch | The stale witness inspected internal tab/split/sidebar/status state and panicked before modality. Its replacement creates all required regions through public keyboard/mouse actions, derives five targets from painted text, proves every click leaves Quick Open's rendered query in keyboard ownership, and requires Esc to restore the exact prior frame. Standalone and parallel neighboring modal gates pass. | Complete this evidence reconciliation; no production behavior changed. |
 
 The three new composition journeys and direct artifact inspection found no
 production correctness or visual-contract defect in their exercised scope.
-#STGF subsequently found the distinct #9XG2 Save As lifecycle defect. Neither
-statement averages away #TN80 or converts unexercised cells to pass.
+#STGF subsequently found the distinct #9XG2 Save As lifecycle defect and #A0R2
+Quick Open Tab regression. Neither statement averages away #TN80 or converts
+unexercised cells to pass.
 
 ## Known limitations and remaining gate
 
