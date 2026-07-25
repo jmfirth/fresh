@@ -3473,6 +3473,40 @@ fn test_review_diff_drill_down_close_without_other_buffers() {
         .wait_until(|h| h.screen_to_string().contains("Hunk 1 of 1"))
         .unwrap();
 
+    // A click in the diff text positions its cursor, but the group's keyboard
+    // focus can still belong to COMMENTS. Cycle focus through the public Tab
+    // action until the sticky center header visibly owns the `▸` marker; only
+    // then can Enter be asserted to dispatch to diff drill-down.
+    let focus_marker = |h: &EditorTestHarness| {
+        h.screen_to_string()
+            .lines()
+            .find(|line| {
+                line.contains("▸FILES") || line.contains("▸UNSTAGED") || line.contains("▸COMMENTS")
+            })
+            .unwrap_or("")
+            .to_string()
+    };
+    for _ in 0..3 {
+        if focus_marker(&harness).contains("▸UNSTAGED") {
+            break;
+        }
+        let before = focus_marker(&harness);
+        harness.send_key(KeyCode::Tab, KeyModifiers::NONE).unwrap();
+        harness
+            .wait_until(|h| {
+                let after = focus_marker(h);
+                !after.is_empty() && after != before
+            })
+            .unwrap();
+    }
+    let focused = focus_marker(&harness);
+    assert!(
+        focused.contains("▸UNSTAGED"),
+        "center diff panel must visibly own focus before Enter; focus marker: \
+         {focused:?}\nScreen:\n{}",
+        harness.screen_to_string()
+    );
+
     // Drill down from that rendered row and wait for composite content, not
     // the tab label/status that can precede activation by a tick.
     harness
