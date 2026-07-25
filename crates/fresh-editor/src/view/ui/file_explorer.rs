@@ -474,11 +474,8 @@ impl FileExplorerRenderer {
             Self::panel_chrome_styles(remote_connection, is_focused, theme);
 
         // Create the list widget
-        let mut list = List::new(items).highlight_style(if is_focused {
-            Style::default().bg(theme.selection_bg).fg(theme.editor_fg)
-        } else {
-            Style::default().bg(theme.current_line_bg)
-        });
+        let mut list =
+            List::new(items).highlight_style(Self::selected_row_style(theme, is_focused));
         if Self::is_desktop(layout) {
             Self::render_desktop_chrome(
                 frame,
@@ -595,12 +592,26 @@ impl FileExplorerRenderer {
             tree_indicator_collapsed,
             tree_indicator_expanded,
         );
-        let row_bg = if (is_selected || is_multi_selected) && is_focused {
-            theme.selection_bg
+        let row_style = if is_selected || is_multi_selected {
+            Self::selected_row_style(theme, is_focused)
         } else {
-            theme.editor_bg
+            Style::default().bg(theme.editor_bg)
         };
-        ListItem::new(line).style(Style::default().bg(row_bg))
+        ListItem::new(line).style(row_style)
+    }
+
+    /// Preserve Explorer selection as a semantic state even when the theme's
+    /// selection/current-line backgrounds intentionally inherit the terminal.
+    /// Opaque themes keep their existing appearance because their modifier is
+    /// empty; native-palette themes can use `Reversed` without inventing a
+    /// fixed color that may disappear against the host palette.
+    fn selected_row_style(theme: &Theme, is_focused: bool) -> Style {
+        let style = if is_focused {
+            Style::default().bg(theme.selection_bg).fg(theme.editor_fg)
+        } else {
+            Style::default().bg(theme.current_line_bg)
+        };
+        style.add_modifier(theme.selection_modifier)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -962,6 +973,25 @@ mod tests {
             ">",
             "▼",
         )
+    }
+
+    #[test]
+    fn terminal_palette_explorer_selection_keeps_non_color_cue_when_blurred() {
+        let terminal = Theme::load_builtin("terminal").unwrap();
+        for focused in [true, false] {
+            let style = FileExplorerRenderer::selected_row_style(&terminal, focused);
+            assert!(style.add_modifier.contains(Modifier::REVERSED));
+            assert_eq!(style.bg, Some(Color::Reset));
+        }
+
+        let dark = Theme::load_builtin("dark").unwrap();
+        assert!(dark.selection_modifier.is_empty());
+        assert!(
+            FileExplorerRenderer::selected_row_style(&dark, true)
+                .add_modifier
+                .is_empty(),
+            "opaque themes keep their existing background-only selection"
+        );
     }
 
     #[tokio::test]

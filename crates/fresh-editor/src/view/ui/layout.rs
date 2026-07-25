@@ -55,7 +55,8 @@ impl FileExplorerLayout {
 
     /// Desktop workspace-sidebar geometry: one adaptive header band, one shared
     /// workbench-facing divider, and content filling every remaining cell.
-    pub(crate) fn desktop(outer: Rect, side: FileExplorerSide) -> Self {
+    #[doc(hidden)]
+    pub fn desktop(outer: Rect, side: FileExplorerSide) -> Self {
         Self::for_presentation(outer, side, crate::view::ui::ShellPresentation::Desktop)
     }
 

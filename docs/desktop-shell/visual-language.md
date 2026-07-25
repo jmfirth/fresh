@@ -227,6 +227,12 @@ bounded overlays, selections, current-line emphasis, diagnostics, or search
 accents. Those theme-owned tints preserve hierarchy and contrast. Setting the
 option to `false` honors all theme background choices.
 
+Selection remains semantic when its background also inherits the host. The
+terminal theme's `selection_modifier = reversed` is consumed by editor and
+Explorer rows in both focused and blurred states, so selection never depends
+on a color delta that may be zero. Themes with an empty selection modifier keep
+their existing background-only treatment.
+
 Every clear/fill path must repaint its complete authoritative rectangle with
 the same resolved content background. Resize, sidebar/panel collapse, overlay
 dismissal, and theme reload may not expose stale opaque cells or one-cell seams.

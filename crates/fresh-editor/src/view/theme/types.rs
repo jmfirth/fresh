@@ -6,6 +6,7 @@
 use ratatui::style::{Color, Modifier};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 
 pub const THEME_DARK: &str = "dark";
 pub const THEME_LIGHT: &str = "light";
@@ -1625,9 +1626,9 @@ impl Theme {
     /// Explorer contents, compose margins, and embedded terminals defer to
     /// the host terminal while chrome and transient surfaces keep their
     /// dedicated theme colors.
-    pub fn with_terminal_content_background(&self, use_terminal_bg: bool) -> Self {
+    pub fn with_terminal_content_background(&self, use_terminal_bg: bool) -> Cow<'_, Self> {
         if !use_terminal_bg {
-            return self.clone();
+            return Cow::Borrowed(self);
         }
 
         let mut resolved = self.clone();
@@ -1636,7 +1637,7 @@ impl Theme {
         resolved.after_eof_bg = Color::Reset;
         resolved.compose_margin_bg = Color::Reset;
         resolved.terminal_bg = Color::Reset;
-        resolved
+        Cow::Owned(resolved)
     }
 }
 
@@ -2620,11 +2621,13 @@ mod tests {
     fn terminal_background_override_changes_content_planes_only() {
         let dark = Theme::load_builtin(THEME_DARK).expect("dark builtin");
         let opaque = dark.with_terminal_content_background(false);
+        assert!(matches!(opaque, Cow::Borrowed(_)));
         assert_eq!(opaque.editor_bg, dark.editor_bg);
         assert_eq!(opaque.after_eof_bg, dark.after_eof_bg);
         assert_eq!(opaque.terminal_bg, dark.terminal_bg);
 
         let inherited = dark.with_terminal_content_background(true);
+        assert!(matches!(inherited, Cow::Owned(_)));
         assert_eq!(inherited.editor_bg, Color::Reset);
         assert_eq!(inherited.line_number_bg, Color::Reset);
         assert_eq!(inherited.after_eof_bg, Color::Reset);

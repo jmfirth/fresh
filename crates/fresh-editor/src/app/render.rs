@@ -1500,10 +1500,9 @@ impl Editor {
             Some(HoverTarget::FileExplorerCloseButton)
         );
         let slot_resolver = self.file_explorer_slot_resolver();
-        let explorer_theme = self
-            .theme
-            .read()
-            .unwrap()
+        let explorer_theme_handle = Arc::clone(&self.theme);
+        let explorer_theme_guard = explorer_theme_handle.read().unwrap();
+        let explorer_theme = explorer_theme_guard
             .with_terminal_content_background(self.config.editor.use_terminal_bg);
         // Theme-key runs the explorer records as it paints; applied to the
         // chrome cell map after the window borrow is released.

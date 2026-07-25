@@ -14,6 +14,7 @@ use fresh::config::{Config, ExplorerWidth, StatusBarElement, TerminalShellConfig
 use fresh::model::event::{Event, OverlayFace, SplitDirection};
 use fresh::test_api::Action;
 use fresh::view::overlay::OverlayNamespace;
+use fresh::view::ui::FileExplorerLayout;
 use fresh_core::api::PluginCommand;
 use portable_pty::{native_pty_system, PtySize};
 use ratatui::layout::Rect;
@@ -39,6 +40,21 @@ const TRANSIENT_SURFACES_REVIEW_BEFORE_COMMIT: &str = "c5925d5f992b39a0e89fbc5d8
 const TRANSIENT_SURFACES_REVIEW_SOURCE_COMMIT: &str = "0f539345c3fbf5300a91d17192ca6678cfebd357";
 const TRANSIENT_SURFACES_REVIEW_HANDOFF_COMMIT: &str = "be8ccdcec8ab2c96afedebe3bdb1bc7d84d55b46";
 const PERSISTENT_WORKBENCH_REVIEW_BEFORE_COMMIT: &str = "acce29b50cc504cb36eb337fe87d14586ab91960";
+const CUSTOM_BACKGROUND_THEME: &str = r#"{
+  "name": "5jkr-opaque-rgb",
+  "editor": {
+    "bg": [7, 17, 27],
+    "fg": [220, 225, 230],
+    "selection_bg": [47, 67, 87],
+    "current_line_bg": [17, 27, 37],
+    "line_number_bg": [7, 17, 27],
+    "after_eof_bg": [7, 17, 27]
+  },
+  "ui": {
+    "compose_margin_bg": [7, 17, 27],
+    "terminal_bg": [7, 17, 27]
+  }
+}"#;
 
 fn persistent_workbench_review_flow(
     scenario: &CanonicalDesktopScenario,
@@ -539,6 +555,34 @@ fn realize_canonical_desktop_scenario(scenario: &CanonicalDesktopScenario) -> Ed
             .resize(scenario.grid.width, scenario.grid.height)
             .unwrap();
     }
+    harness
+}
+
+fn realize_custom_background_scenario(use_terminal_bg: bool) -> EditorTestHarness {
+    let scenario = terminal_background_review_scenarios()
+        .into_iter()
+        .find(|scenario| {
+            scenario.theme == DesktopReviewTheme::Dark
+                && scenario.scene == DesktopProofScene::IntendedComposition
+        })
+        .expect("custom witness reuses intended-composition geometry");
+    let mut harness = realize_canonical_desktop_scenario(&scenario);
+    let themes_dir = harness.editor().dir_context().themes_dir();
+    fs::create_dir_all(&themes_dir).unwrap();
+    fs::write(
+        themes_dir.join("5jkr-opaque-rgb.json"),
+        CUSTOM_BACKGROUND_THEME,
+    )
+    .unwrap();
+    harness.editor_mut().config_mut().editor.use_terminal_bg = use_terminal_bg;
+    harness
+        .editor_mut()
+        .handle_plugin_command(PluginCommand::ReloadThemes {
+            apply_theme: Some("5jkr-opaque-rgb".into()),
+        })
+        .unwrap();
+    harness.render().unwrap();
+    assert_eq!(harness.editor().theme().name, "5jkr-opaque-rgb");
     harness
 }
 
@@ -1204,19 +1248,31 @@ fn canonical_desktop_focus_and_boundaries_are_palette_independent() {
         .into_iter()
         .find(|scene| scene.focus_owner == DesktopFocusOwner::Sidebar)
         .unwrap();
+    let mut terminal = dark.clone();
+    terminal.theme = DesktopReviewTheme::Terminal;
+    terminal.id = "terminal-focus-transfer-80x24-sidebar".into();
 
-    for scenario in [dark, light] {
+    for scenario in [dark, light, terminal] {
         let mut harness = realize_canonical_desktop_scenario(&scenario);
         let focused_style = selected_explorer_row_style(&harness, scenario.selected_explorer_row);
         let focused_title_style = explorer_title_style(&harness);
-        let (selection_bg, current_line_bg) = {
+        let (selection_bg, current_line_bg, selection_modifier) = {
             let theme = harness.editor().theme();
-            (theme.selection_bg, theme.current_line_bg)
+            (
+                theme.selection_bg,
+                theme.current_line_bg,
+                theme.selection_modifier,
+            )
         };
         assert_eq!(
             focused_style.bg,
             Some(selection_bg),
             "focused selected explorer row must use the theme selection background under {}",
+            scenario.theme.as_config_name()
+        );
+        assert!(
+            focused_style.add_modifier.contains(selection_modifier),
+            "focused Explorer selection must retain its semantic modifier under {}",
             scenario.theme.as_config_name()
         );
 
@@ -1246,19 +1302,170 @@ fn canonical_desktop_focus_and_boundaries_are_palette_independent() {
             "blurred selected row must retain the theme orientation cue under {}",
             scenario.theme.as_config_name()
         );
+        assert!(
+            blurred_style.add_modifier.contains(selection_modifier),
+            "blurred Explorer selection must retain its semantic modifier under {}",
+            scenario.theme.as_config_name()
+        );
     }
 }
 
-fn background_count_in(
-    area: Rect,
-    harness: &EditorTestHarness,
-    color: ratatui::style::Color,
-) -> usize {
+fn rect_backgrounds(area: Rect, harness: &EditorTestHarness) -> Vec<Option<ratatui::style::Color>> {
     let buffer = harness.buffer();
     (area.y..area.bottom())
         .flat_map(|y| (area.x..area.right()).map(move |x| (x, y)))
-        .filter(|&(x, y)| buffer[(x, y)].style().bg == Some(color))
-        .count()
+        .map(|(x, y)| buffer[(x, y)].style().bg)
+        .collect()
+}
+
+fn authoritative_content_backgrounds(
+    harness: &EditorTestHarness,
+) -> Vec<(String, Rect, Vec<Option<ratatui::style::Color>>)> {
+    let mut planes = harness
+        .editor()
+        .get_split_areas()
+        .iter()
+        .map(|(leaf, buffer, content, _, _, _)| {
+            (
+                format!("split-{leaf:?}-buffer-{buffer:?}"),
+                *content,
+                rect_backgrounds(*content, harness),
+            )
+        })
+        .collect::<Vec<_>>();
+    let shell = harness
+        .editor()
+        .shell_layout_for_tests()
+        .expect("rendered shell geometry");
+    if let Some(outer) = shell.file_explorer {
+        let layout =
+            FileExplorerLayout::desktop(outer, harness.editor().active_window().file_explorer_side);
+        planes.push((
+            "explorer-content".into(),
+            layout.content,
+            rect_backgrounds(layout.content, harness),
+        ));
+    }
+    planes
+}
+
+fn resolved_content_palette(theme: &fresh::view::theme::Theme) -> [ratatui::style::Color; 19] {
+    [
+        theme.editor_bg,
+        theme.line_number_bg,
+        theme.after_eof_bg,
+        theme.compose_margin_bg,
+        theme.terminal_bg,
+        theme.current_line_bg,
+        theme.selection_bg,
+        theme.inactive_cursor,
+        theme.ruler_bg,
+        theme.search_match_bg,
+        theme.diagnostic_error_bg,
+        theme.diagnostic_warning_bg,
+        theme.diagnostic_info_bg,
+        theme.diagnostic_hint_bg,
+        theme.diff_add_bg,
+        theme.diff_remove_bg,
+        theme.diff_modify_bg,
+        theme.diff_add_highlight_bg,
+        theme.diff_remove_highlight_bg,
+    ]
+}
+
+fn normalized_authoritative_content_backgrounds(
+    harness: &EditorTestHarness,
+    theme: &fresh::view::theme::Theme,
+) -> Vec<(String, Rect, Vec<Option<ratatui::style::Color>>)> {
+    let allowed = resolved_content_palette(theme);
+    authoritative_content_backgrounds(harness)
+        .into_iter()
+        .map(|(name, rect, cells)| {
+            let cells = cells
+                .into_iter()
+                .map(|bg| {
+                    if bg.is_some_and(|color| allowed.contains(&color)) {
+                        Some(theme.editor_bg)
+                    } else {
+                        bg
+                    }
+                })
+                .collect();
+            (name, rect, cells)
+        })
+        .collect()
+}
+
+fn assert_authoritative_backgrounds_equal(
+    expected: &[(String, Rect, Vec<Option<ratatui::style::Color>>)],
+    harness: &EditorTestHarness,
+    theme: &fresh::view::theme::Theme,
+    transition: &str,
+) {
+    let actual = normalized_authoritative_content_backgrounds(harness, theme);
+    assert_eq!(
+        actual.len(),
+        expected.len(),
+        "{transition} changed the number of authoritative content planes"
+    );
+    for ((expected_name, expected_rect, expected_cells), (name, rect, cells)) in
+        expected.iter().zip(&actual)
+    {
+        assert_eq!((name, rect), (expected_name, expected_rect), "{transition}");
+        if let Some(index) = cells
+            .iter()
+            .zip(expected_cells)
+            .position(|(actual, expected)| actual != expected)
+        {
+            let x = rect.x + index as u16 % rect.width;
+            let y = rect.y + index as u16 / rect.width;
+            panic!(
+                "{transition} changed {name} background at ({x}, {y}) from {:?} to {:?}",
+                expected_cells[index], cells[index]
+            );
+        }
+    }
+}
+
+fn assert_authoritative_content_uses_resolved_palette(
+    harness: &EditorTestHarness,
+    theme: &fresh::view::theme::Theme,
+    label: &str,
+) {
+    let allowed = resolved_content_palette(theme);
+    for (name, rect, cells) in authoritative_content_backgrounds(harness) {
+        if let Some(index) = cells
+            .iter()
+            .position(|bg| !bg.is_some_and(|color| allowed.contains(&color)))
+        {
+            let x = rect.x + index as u16 % rect.width;
+            let y = rect.y + index as u16 / rect.width;
+            panic!(
+                "{label} left a cell outside the resolved semantic palette in {name} at ({x}, {y}): {:?}",
+                cells[index]
+            );
+        }
+    }
+}
+
+fn assert_content_bottom_perimeters_use(
+    harness: &EditorTestHarness,
+    expected: ratatui::style::Color,
+    label: &str,
+) {
+    for (name, rect, _) in authoritative_content_backgrounds(harness) {
+        if rect.width == 0 || rect.height == 0 {
+            continue;
+        }
+        let y = rect.bottom() - 1;
+        for x in rect.x..rect.right() {
+            assert_eq!(
+                harness.buffer()[(x, y)].style().bg,
+                Some(expected),
+                "{label} content perimeter mismatch in {name} at ({x}, {y})"
+            );
+        }
+    }
 }
 
 #[test]
@@ -1267,33 +1474,14 @@ fn desktop_content_backgrounds_follow_one_resolved_policy() {
     require_legacy_migration_terminal_support();
     for scenario in terminal_background_review_scenarios() {
         let mut harness = realize_canonical_desktop_scenario(&scenario);
-        let layout = harness
-            .editor()
-            .shell_layout_for_tests()
-            .expect("background witness has rendered shell geometry");
         let theme = harness.editor().theme().clone();
         let expected = theme.editor_bg;
-        let content_cells =
-            usize::from(layout.workbench.width) * usize::from(layout.workbench.height);
-        let matching = background_count_in(layout.workbench, &harness, expected);
-        assert!(
-            matching > content_cells / 3,
-            "{} must paint one dominant resolved workbench content plane: {matching}/{content_cells} cells use {expected:?}",
-            scenario.id
-        );
+        let initial_backgrounds = normalized_authoritative_content_backgrounds(&harness, &theme);
 
         if scenario.theme == DesktopReviewTheme::Terminal {
             assert_eq!(expected, ratatui::style::Color::Reset);
-            if let Some(explorer) = layout.file_explorer {
-                let explorer_cells = usize::from(explorer.width) * usize::from(explorer.height);
-                let inherited =
-                    background_count_in(explorer, &harness, ratatui::style::Color::Reset);
-                assert!(
-                    inherited > explorer_cells / 2,
-                    "{} Explorer must inherit the same host plane: {inherited}/{explorer_cells}",
-                    scenario.id
-                );
-            }
+            assert_authoritative_content_uses_resolved_palette(&harness, &theme, &scenario.id);
+            assert_content_bottom_perimeters_use(&harness, expected, &scenario.id);
         } else {
             assert_ne!(expected, ratatui::style::Color::Reset);
         }
@@ -1305,11 +1493,19 @@ fn desktop_content_backgrounds_follow_one_resolved_policy() {
             })
             .unwrap();
         harness.render().unwrap();
-        assert!(
-            background_count_in(layout.workbench, &harness, expected) > content_cells / 3,
-            "{} theme reload must repaint the same resolved plane",
-            scenario.id
+        assert_authoritative_backgrounds_equal(
+            &initial_backgrounds,
+            &harness,
+            &theme,
+            &format!("{} theme reload", scenario.id),
         );
+        if scenario.theme == DesktopReviewTheme::Terminal {
+            assert_content_bottom_perimeters_use(
+                &harness,
+                expected,
+                &format!("{} theme reload", scenario.id),
+            );
+        }
 
         if scenario.theme == DesktopReviewTheme::Terminal
             && scenario.scene == DesktopProofScene::IntendedComposition
@@ -1320,28 +1516,40 @@ fn desktop_content_backgrounds_follow_one_resolved_policy() {
             harness.render().unwrap();
             harness.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();
             harness.render().unwrap();
-            assert!(
-                background_count_in(layout.workbench, &harness, expected) > content_cells / 3,
-                "overlay dismissal must restore the inherited plane without stale cells"
+            assert_authoritative_backgrounds_equal(
+                &initial_backgrounds,
+                &harness,
+                &theme,
+                "overlay dismissal",
             );
+            assert_content_bottom_perimeters_use(&harness, expected, "overlay dismissal");
         }
 
-        // Repaint from a different geometry and back. A stale black seam would
-        // reduce the inherited/opaque dominant plane on the restored frame.
+        // Repaint from a different geometry and back, then compare every cell
+        // in every authoritative content rectangle. This catches even a
+        // one-cell seam or stale slab instead of relying on a dominant-color
+        // threshold.
         let original = (scenario.grid.width, scenario.grid.height);
-        harness.resize(60, 16).unwrap();
+        let intermediate = if original == (60, 16) {
+            (120, 35)
+        } else {
+            (60, 16)
+        };
+        harness.resize(intermediate.0, intermediate.1).unwrap();
         harness.resize(original.0, original.1).unwrap();
-        let restored = harness
-            .editor()
-            .shell_layout_for_tests()
-            .expect("restored frame publishes geometry")
-            .workbench;
-        assert!(
-            background_count_in(restored, &harness, expected)
-                > (usize::from(restored.width) * usize::from(restored.height)) / 3,
-            "{} must repaint its resolved content background after collapse/resize restoration",
-            scenario.id
+        assert_authoritative_backgrounds_equal(
+            &initial_backgrounds,
+            &harness,
+            &theme,
+            &format!("{} collapse/resize restoration", scenario.id),
         );
+        if scenario.theme == DesktopReviewTheme::Terminal {
+            assert_content_bottom_perimeters_use(
+                &harness,
+                expected,
+                &format!("{} collapse/resize restoration", scenario.id),
+            );
+        }
     }
 
     // The opt-in switch overrides an opaque theme without mutating its chrome.
@@ -1353,12 +1561,28 @@ fn desktop_content_backgrounds_follow_one_resolved_policy() {
     let tab_bg = harness.editor().theme().tab_separator_bg;
     harness.editor_mut().config_mut().editor.use_terminal_bg = true;
     harness.render().unwrap();
-    let layout = harness.editor().shell_layout_for_tests().unwrap();
-    let inherited = background_count_in(layout.workbench, &harness, ratatui::style::Color::Reset);
-    assert!(
-        inherited > usize::from(layout.workbench.width) * usize::from(layout.workbench.height) / 3
+    let theme_guard = harness.editor().theme();
+    let resolved = theme_guard.with_terminal_content_background(true);
+    assert_authoritative_content_uses_resolved_palette(
+        &harness,
+        &resolved,
+        "explicit terminal-background override",
     );
     assert_eq!(harness.editor().theme().tab_separator_bg, tab_bg);
+
+    let opaque_rgb = ratatui::style::Color::Rgb(7, 17, 27);
+    let opaque = realize_custom_background_scenario(false);
+    assert_eq!(opaque.editor().theme().editor_bg, opaque_rgb);
+    assert_eq!(opaque.editor().theme().terminal_bg, opaque_rgb);
+    assert_content_bottom_perimeters_use(&opaque, opaque_rgb, "custom opaque theme");
+
+    let inherited = realize_custom_background_scenario(true);
+    assert_eq!(inherited.editor().theme().editor_bg, opaque_rgb);
+    assert_content_bottom_perimeters_use(
+        &inherited,
+        ratatui::style::Color::Reset,
+        "custom explicit terminal-background override",
+    );
 }
 
 #[test]
@@ -1410,6 +1634,24 @@ fn terminal_background_publish_review_pack() {
         if scenario.theme == DesktopReviewTheme::Terminal
             && scenario.scene == DesktopProofScene::IntendedComposition
         {
+            harness.api_mut().dispatch(Action::FocusFileExplorer);
+            harness.render().unwrap();
+            harness
+                .capture_visual_step(
+                    &mut flow,
+                    "explorer_focused",
+                    "Terminal-native Explorer selection remains visible through the theme's semantic reversed modifier while the sidebar owns focus.",
+                )
+                .unwrap();
+            harness.api_mut().dispatch(Action::FocusEditor);
+            harness.render().unwrap();
+            harness
+                .capture_visual_step(
+                    &mut flow,
+                    "explorer_blurred",
+                    "The selected Explorer row retains its non-color orientation cue after focus returns to the editor.",
+                )
+                .unwrap();
             harness
                 .send_key(KeyCode::Char('p'), KeyModifiers::CONTROL)
                 .unwrap();
@@ -1442,8 +1684,74 @@ fn terminal_background_publish_review_pack() {
                 )
                 .unwrap();
         }
+        if scenario.theme == DesktopReviewTheme::Terminal {
+            let original = (scenario.grid.width, scenario.grid.height);
+            let intermediate = if original == (60, 16) {
+                (120, 35)
+            } else {
+                (60, 16)
+            };
+            harness.resize(intermediate.0, intermediate.1).unwrap();
+            harness.resize(original.0, original.1).unwrap();
+            harness
+                .capture_visual_step(
+                    &mut flow,
+                    "resize_restored",
+                    "Exact geometry restoration repaints every authoritative content perimeter without a seam or stale slab.",
+                )
+                .unwrap();
+        }
         flow.try_finalize().unwrap();
     }
+
+    let scenario = terminal_background_review_scenarios()
+        .into_iter()
+        .find(|scenario| {
+            scenario.theme == DesktopReviewTheme::Dark
+                && scenario.scene == DesktopProofScene::IntendedComposition
+        })
+        .unwrap();
+    let mut context = scenario.review_context(
+        PERSISTENT_WORKBENCH_REVIEW_BEFORE_COMMIT,
+        after_commit.as_str(),
+    );
+    context.scene = "#5JKR custom-opaque-rgb-120x35".into();
+    context.references.extend([
+        ReviewReference::identifier("docs/desktop-shell/visual-language.md#background-composition"),
+        ReviewReference::identifier("custom-rgb-content-background:#07111b"),
+        ReviewReference::identifier("simulated-host-background:#182a3d"),
+    ]);
+    context.constitution_clauses = vec![
+        "Background composition".into(),
+        "Hierarchy before decoration".into(),
+        "Canonical proof scenes".into(),
+    ];
+    let mut flow = VisualFlow::new(
+        "Terminal Background #5JKR custom-opaque-rgb-120x35",
+        "Terminal-aware desktop background review",
+        "A fixed custom RGB theme remains opaque by default and inherits the simulated host only under the explicit content override.",
+    )
+    .with_host_background(host_background)
+    .with_review_context(context)
+    .unwrap();
+    let mut harness = realize_custom_background_scenario(false);
+    harness
+        .capture_visual_step(
+            &mut flow,
+            "opaque_custom",
+            "Explicit custom #07111b content backgrounds remain authoritative by default.",
+        )
+        .unwrap();
+    harness.editor_mut().config_mut().editor.use_terminal_bg = true;
+    harness.render().unwrap();
+    harness
+        .capture_visual_step(
+            &mut flow,
+            "terminal_override",
+            "The explicit use_terminal_bg override replaces only custom content backgrounds with the simulated host plane.",
+        )
+        .unwrap();
+    flow.try_finalize().unwrap();
 }
 
 /// Publish the complete permanent desktop-shell evidence pack. This is
