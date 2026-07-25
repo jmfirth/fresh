@@ -32,7 +32,7 @@ use std::fs;
 use std::time::Duration;
 
 /// Same row constants as `preview_tabs.rs` — the harness layout is shared.
-const TAB_BAR_ROW: u16 = 1;
+const TAB_BAR_ROW: u16 = 2;
 const EXPLORER_CLICK_COL: u16 = 10;
 const FIRST_EXPLORER_ROW: usize = 2;
 

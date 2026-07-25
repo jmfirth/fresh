@@ -22,7 +22,6 @@ use crossterm::event::{KeyCode, KeyModifiers};
 use std::fs;
 use std::time::Duration;
 
-const TAB_BAR_ROW: u16 = 1;
 const EXPLORER_CLICK_COL: u16 = 10;
 
 fn explorer_row_for(harness: &EditorTestHarness, name: &str) -> u16 {
@@ -81,12 +80,12 @@ fn clicking_tab_after_explorer_click_moves_focus_to_editor() {
 
     // Resolve directly from rendered cells; tab and Explorer ownership edges
     // are Unicode and must never be treated as byte offsets.
-    let (tab_col, _) = harness
+    let (tab_col, tab_row) = harness
         .find_text_on_screen("alpha.txt")
         .expect("alpha.txt preview tab");
 
     advance_past_double_click(&mut harness);
-    harness.mouse_click(tab_col, TAB_BAR_ROW).unwrap();
+    harness.mouse_click(tab_col, tab_row).unwrap();
 
     // Focus must move to the editor — this is the core fix for #1540.
     assert_eq!(

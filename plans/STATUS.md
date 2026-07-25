@@ -7,7 +7,7 @@
   deterministic legacy terminal/split and rendered-coordinate witnesses protect
   migration; the pinned TTT evidence dossier and independently reviewed visual
   constitution are complete.
-- The visual constitution fixes the destination silhouette: compact one-row
+- The visual constitution fixes the destination silhouette: compact adaptive
   desktop tabs, a workbench-width bottom panel backed by the existing
   `UtilityDock` leaf, editor-first axis-aware auto-collapse, and explicit
   120x35/80x24/60x16 proof scenes.
@@ -105,6 +105,15 @@
   utility grammar. The next #56C4 pass treats that screenshot state as primary
   evidence and adds default-theme constrained proof; the accepted sidebar and
   one-surface palette remain fixed.
+- The current #56C4 candidate replaces the cramped one-row normal-height strip
+  with one aligned two-row chrome band across Explorer, editor splits, and the
+  UtilityDock: quiet air plus a selected-tab top edge above, then titles,
+  actions, tab sides, and a continuous baseline below. The active side cells
+  share the baseline style so the frame visibly joins instead of stopping one
+  cell short. Workbenches at 17 rows or fewer retain a deterministic one-row
+  survival grammar. Rendering, hit geometry, terminal projection, focused tab
+  tests, all 63 layout-geometry tests, and the 15-test non-ignored visual suite
+  pass; `target/debug/fresh` is rebuilt for live judgment.
 - Session-only harness caveat: this orchestrator still receives a stale
   higher-priority 60-second blocking-wait cap even though Justin removed its
   project source. This is not Fresh policy and must not be copied into

@@ -59,12 +59,11 @@ fn test_split_focus_via_tab_click_cursor_position() {
 
     // Step 5: Click the first tab ([No Name]) in the LEFT pane to switch
     // focus from right pane to left pane AND switch to buffer 1 ("Hello").
-    // The left pane's tab bar is at row 1. The first tab starts near col 1.
-    // We need to find the first tab in the left pane.
-    // The left pane occupies roughly cols 0..59. Its tab bar has two tabs.
-    // The first tab "[No Name]" starts around col 1-2.
-    let left_tab_col = 5;
-    let tab_row = 1;
+    // Resolve the label row from rendered cells: desktop tabs may use a top
+    // edge row above it, while the compact survival layout remains one row.
+    let (left_tab_col, tab_row) = harness
+        .find_text_on_screen("[No Name] 1")
+        .expect("first tab in the left pane");
     harness.mouse_click(left_tab_col, tab_row).unwrap();
 
     // The left pane should now show "Hello"

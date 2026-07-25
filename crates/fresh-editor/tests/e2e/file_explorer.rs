@@ -3,6 +3,7 @@ use crate::common::harness::EditorTestHarness;
 use crossterm::event::{KeyCode, KeyModifiers};
 use fresh::config::Config;
 use ratatui::layout::Rect;
+use ratatui::style::Modifier;
 use std::fs;
 
 /// Test file explorer toggle
@@ -3286,14 +3287,24 @@ fn test_file_explorer_rendered_close_button_click_closes_panel() {
         .lines()
         .find(|line| line.contains("File Explorer"))
         .expect("the desktop explorer has a rendered title row");
-    assert!(
-        header.contains("File Explorer ") && header.contains('─') && header.contains("×┐"),
-        "the title, quiet ownership rule, centered action, and square junction share one row: {header}"
-    );
+    assert!(header.contains("File Explorer") && !header.contains('─') && !header.contains('┐'));
 
     let (close_col, close_row) = harness
         .find_text_on_screen("×")
         .expect("the rendered explorer header should contain a close glyph");
+    let (title_col, title_row) = harness
+        .find_text_on_screen("File Explorer")
+        .expect("the rendered explorer header should contain its title");
+    assert_eq!(title_row, close_row);
+    for col in [title_col, close_col.saturating_sub(1), close_col] {
+        let style = harness
+            .get_cell_style(col, close_row)
+            .expect("header baseline cell");
+        assert!(
+            style.add_modifier.contains(Modifier::UNDERLINED),
+            "the Explorer title, spacing, and action must share the tab-strip baseline at ({col}, {close_row})"
+        );
+    }
     harness.mouse_click(close_col, close_row).unwrap();
     harness.render().unwrap();
 

@@ -753,8 +753,16 @@ fn test_tab_click_works_with_menu_bar_hidden() {
     harness.render().unwrap();
 
     // Verify we have 2 tabs visible (two × symbols in tab bar)
+    let (_, initial_tab_row) = harness
+        .find_text_on_screen("[No Name] 2")
+        .expect("second tab label before hiding menu");
     let screen = harness.screen_to_string();
-    let close_button_count = screen.lines().nth(1).unwrap_or("").matches('×').count();
+    let close_button_count = screen
+        .lines()
+        .nth(initial_tab_row as usize)
+        .unwrap_or("")
+        .matches('×')
+        .count();
     assert_eq!(
         close_button_count, 2,
         "Should have 2 tabs (2 close buttons) before hiding menu bar"
@@ -777,17 +785,8 @@ fn test_tab_click_works_with_menu_bar_hidden() {
         first_line
     );
 
-    // Now the tab bar is at row 0 (where menu bar used to be)
-    // Find the × position for the second tab
-    let tab_row = harness
-        .screen_to_string()
-        .lines()
-        .next()
-        .unwrap_or("")
-        .to_string();
-    println!("Tab row (now at row 0): '{}'", tab_row);
-
-    let (second_label_x, _) = harness
+    // Resolve the expanded or compact label row from the rendered tab.
+    let (second_label_x, tab_row) = harness
         .find_text_on_screen("[No Name] 2")
         .expect("second tab label");
 
@@ -799,17 +798,20 @@ fn test_tab_click_works_with_menu_bar_hidden() {
     // Click on the second tab's close button (the active tab)
     // This should close the tab, leaving only 1 tab
     let second_close_x = second_label_x + "[No Name] 2".len() as u16 + 1;
-    println!("Clicking close button at column {}, row 0", second_close_x);
+    println!(
+        "Clicking close button at column {}, row {}",
+        second_close_x, tab_row
+    );
 
-    harness.mouse_click(second_close_x, 0).unwrap();
+    harness.mouse_click(second_close_x, tab_row).unwrap();
     harness.render().unwrap();
 
     // Verify we now have only 1 tab
     let screen_after = harness.screen_to_string();
-    let first_line_after = screen_after.lines().next().unwrap_or("");
-    let close_button_count_after = first_line_after.matches('×').count();
+    let tab_line_after = screen_after.lines().nth(tab_row as usize).unwrap_or("");
+    let close_button_count_after = tab_line_after.matches('×').count();
 
-    println!("After click - first line: '{}'", first_line_after);
+    println!("After click - tab line: '{}'", tab_line_after);
     println!("Close button count after: {}", close_button_count_after);
 
     assert_eq!(
@@ -847,23 +849,10 @@ fn test_tab_selection_click_works_with_menu_bar_hidden() {
     harness.render().unwrap();
 
     // Find the first tab's position (should contain "first.txt")
-    let tab_row = harness
-        .screen_to_string()
-        .lines()
-        .next()
-        .unwrap_or("")
-        .to_string();
-    println!("Tab row at row 0: '{}'", tab_row);
-
-    // Find "first" in the tab row to click on it
-    let first_tab_pos = tab_row.find("first");
-    assert!(
-        first_tab_pos.is_some(),
-        "Should find 'first' in tab row. Tab row: {}",
-        tab_row
-    );
-
-    let click_col = first_tab_pos.unwrap() as u16 + 2; // Click in middle of tab name
+    let (first_tab_col, tab_row) = harness
+        .find_text_on_screen("first.txt")
+        .expect("first tab label after hiding menu");
+    let click_col = first_tab_col + 2;
 
     // Get double click delay to avoid issues
     let double_click_delay =
@@ -872,10 +861,10 @@ fn test_tab_selection_click_works_with_menu_bar_hidden() {
 
     // Click on the first tab to select it
     println!(
-        "Clicking at column {}, row 0 to select first tab",
-        click_col
+        "Clicking at column {}, row {} to select first tab",
+        click_col, tab_row
     );
-    harness.mouse_click(click_col, 0).unwrap();
+    harness.mouse_click(click_col, tab_row).unwrap();
     harness.render().unwrap();
 
     // Verify we switched to first.txt

@@ -129,9 +129,11 @@ painting inside those rectangles:
 - Do not draw a rule merely because a rectangle exists.
 - Align sidebar header/tree, tab/document, panel header/body, and status groups
   on stable axes.
-- Preserve one-row content-bearing Fresh tabs when they can express convincing
-  document depth; a baseline or contour is useful only if it makes the tab
-  belong to the content rather than adding ornament.
+- At normal workbench heights, use a compact two-row chrome band: quiet air and
+  the selected tab's top edge above, then the Explorer identity, tab label,
+  actions, and shared baseline below. Compact deterministically to the one-row
+  grammar at survival heights. A baseline or contour is useful only when it
+  makes the tab belong to the content rather than adding ornament.
 - Preserve the Explorer's rich content behavior. Explorer-only is enough for
   cutover; a quiet local header may suggest extensibility without fake modes.
 - Use the matched disclosure caret pair by default and account for Unicode

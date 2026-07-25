@@ -30,15 +30,15 @@ fn plus_button_opens_menu_and_new_file_creates_buffer() {
     let mut harness = EditorTestHarness::new(120, 30).unwrap();
     harness.render().unwrap();
 
-    // The "+" button is rendered as a trailing tab on the tab row (row 1:
-    // row 0 = menu bar, row 1 = tab bar).
+    // The expanded desktop strip uses row 1 for the tab top edge and row 2
+    // for labels/actions (row 0 is the menu bar).
     let screen = harness.screen_to_string();
-    let plus_col = col_of_char_on_row(&screen, 1, '+').unwrap_or_else(|| {
+    let plus_col = col_of_char_on_row(&screen, 2, '+').unwrap_or_else(|| {
         panic!("expected a '+' new-tab button on the tab row. Screen:\n{screen}")
     });
 
     // Click the "+" button — the popup should appear.
-    harness.mouse_click(plus_col, 1).unwrap();
+    harness.mouse_click(plus_col, 2).unwrap();
     harness.assert_screen_contains("New Terminal");
     harness.assert_screen_contains("New File");
 
@@ -69,7 +69,7 @@ fn plus_button_pins_to_right_edge_on_overflow() {
     harness.render().unwrap();
 
     let screen = harness.screen_to_string();
-    let plus_col = col_of_char_on_row(&screen, 1, '+').unwrap_or_else(|| {
+    let plus_col = col_of_char_on_row(&screen, 2, '+').unwrap_or_else(|| {
         panic!("expected a pinned '+' button on the tab row. Screen:\n{screen}")
     });
 
@@ -82,7 +82,7 @@ fn plus_button_pins_to_right_edge_on_overflow() {
     );
 
     // It is still interactive: clicking the pinned button opens the popup.
-    harness.mouse_click(plus_col, 1).unwrap();
+    harness.mouse_click(plus_col, 2).unwrap();
     harness.assert_screen_contains("New Terminal");
     harness.assert_screen_contains("New File");
 }
@@ -106,7 +106,7 @@ fn plus_button_menu_near_right_edge_clicks_land_on_drawn_items() {
     harness.render().unwrap();
 
     let screen = harness.screen_to_string();
-    let plus_col = col_of_char_on_row(&screen, 1, '+').unwrap_or_else(|| {
+    let plus_col = col_of_char_on_row(&screen, 2, '+').unwrap_or_else(|| {
         panic!("expected a pinned '+' button on the tab row. Screen:\n{screen}")
     });
     assert!(
@@ -114,7 +114,7 @@ fn plus_button_menu_near_right_edge_clicks_land_on_drawn_items() {
         "precondition: '+' pinned near the right edge, got {plus_col}. Screen:\n{screen}"
     );
 
-    harness.mouse_click(plus_col, 1).unwrap();
+    harness.mouse_click(plus_col, 2).unwrap();
     harness.assert_screen_contains("New File");
 
     let buffers_before = harness.editor().active_window().buffers.len();
@@ -146,10 +146,10 @@ fn plus_button_menu_captures_keyboard_and_filters_keys() {
     harness.render().unwrap();
 
     let screen = harness.screen_to_string();
-    let plus_col = col_of_char_on_row(&screen, 1, '+').unwrap_or_else(|| {
+    let plus_col = col_of_char_on_row(&screen, 2, '+').unwrap_or_else(|| {
         panic!("expected a '+' new-tab button on the tab row. Screen:\n{screen}")
     });
-    harness.mouse_click(plus_col, 1).unwrap();
+    harness.mouse_click(plus_col, 2).unwrap();
     harness.assert_screen_contains("New Terminal");
 
     // The popup is modal: typing while it's open must be swallowed, not
@@ -182,10 +182,10 @@ fn plus_button_menu_dismisses_on_escape() {
     harness.render().unwrap();
 
     let screen = harness.screen_to_string();
-    let plus_col = col_of_char_on_row(&screen, 1, '+').unwrap_or_else(|| {
+    let plus_col = col_of_char_on_row(&screen, 2, '+').unwrap_or_else(|| {
         panic!("expected a '+' new-tab button on the tab row. Screen:\n{screen}")
     });
-    harness.mouse_click(plus_col, 1).unwrap();
+    harness.mouse_click(plus_col, 2).unwrap();
     harness.assert_screen_contains("New Terminal");
 
     harness.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();
@@ -206,7 +206,7 @@ fn tab_context_menu_captures_keyboard_and_filters_keys() {
     harness.render().unwrap();
 
     // Right-click the (only) tab to open its context menu.
-    harness.mouse_right_click(2, 1).unwrap();
+    harness.mouse_right_click(2, 2).unwrap();
     harness.assert_screen_contains("Close Others");
 
     // Modal: typing must not leak into the buffer underneath. The menu
@@ -232,11 +232,11 @@ fn plus_button_menu_dismisses_on_outside_click() {
     harness.render().unwrap();
 
     let screen = harness.screen_to_string();
-    let plus_col = col_of_char_on_row(&screen, 1, '+').unwrap_or_else(|| {
+    let plus_col = col_of_char_on_row(&screen, 2, '+').unwrap_or_else(|| {
         panic!("expected a '+' new-tab button on the tab row. Screen:\n{screen}")
     });
 
-    harness.mouse_click(plus_col, 1).unwrap();
+    harness.mouse_click(plus_col, 2).unwrap();
     harness.assert_screen_contains("New Terminal");
 
     // Click far away in the editor content area — the popup should close

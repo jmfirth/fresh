@@ -626,6 +626,11 @@ fn canonical_utility_boundary(harness: &EditorTestHarness, terminal_content: Rec
         .shell_layout_for_tests()
         .expect("canonical shell layout")
         .workbench;
+    let chrome_height = match workbench.height {
+        0 => 0,
+        1..=17 => 1,
+        _ => 2,
+    };
     harness
         .editor()
         .get_separator_areas()
@@ -634,7 +639,7 @@ fn canonical_utility_boundary(harness: &EditorTestHarness, terminal_content: Rec
             *direction == fresh::model::event::SplitDirection::Horizontal
                 && *x == workbench.x
                 && *length == workbench.width
-                && y.saturating_add(2) == terminal_content.y
+                && y.saturating_add(1 + chrome_height) == terminal_content.y
         })
         .map(|(_, _, x, y, length)| Rect::new(*x, *y, *length, 1))
         .expect("UtilityDock must share one workbench-width boundary")
@@ -847,8 +852,8 @@ fn canonical_desktop_fixture_realizes_existing_utility_dock_terminal() {
     assert!(harness.screen_to_string().contains("workbench.rs"));
     let terminal_content = canonical_terminal_content_rect(&harness);
     assert_eq!(
-        terminal_content.height, 9,
-        "ten-row leaf includes one tab row"
+        terminal_content.height, 8,
+        "ten-row leaf includes the expanded two-row tab band"
     );
     assert_eq!(terminal_content.bottom(), 34);
     assert!(
@@ -881,16 +886,18 @@ fn light_desktop_split_control_rail_owns_its_complete_surface() {
             continue;
         };
         document_rails += 1;
-        let rail = Rect::new(geometry.bar.right(), geometry.bar.y, 5, 1);
-        assert_eq!(maximize, Rect::new(rail.x + 1, rail.y, 1, 1));
-        assert_eq!(close, Rect::new(rail.x + 3, rail.y, 1, 1));
-        for x in rail.x..rail.right() {
-            assert_eq!(
-                harness.get_cell_style(x, rail.y).and_then(|style| style.bg),
-                Some(expected_bg),
-                "every reserved control-rail cell must own the light tab surface at ({x}, {})",
-                rail.y
-            );
+        let rail = Rect::new(geometry.bar.right(), geometry.bar.y, 5, geometry.bar.height);
+        let label_y = rail.bottom() - 1;
+        assert_eq!(maximize, Rect::new(rail.x + 1, label_y, 1, 1));
+        assert_eq!(close, Rect::new(rail.x + 3, label_y, 1, 1));
+        for y in rail.y..rail.bottom() {
+            for x in rail.x..rail.right() {
+                assert_eq!(
+                    harness.get_cell_style(x, y).and_then(|style| style.bg),
+                    Some(expected_bg),
+                    "every reserved control-rail cell must own the light tab surface at ({x}, {y})"
+                );
+            }
         }
     }
 
@@ -969,15 +976,16 @@ fn canonical_desktop_panel_focus_uses_surface_depth_and_local_cursor() {
         .tabs
         .first()
         .expect("panel has a terminal tab");
+    let active_label_x = active_tab.x.saturating_add(1);
     assert!(
-        !panel.buffer()[(active_tab.x, active_tab.y)]
+        !panel.buffer()[(active_label_x, active_tab.y)]
             .modifier
             .contains(ratatui::style::Modifier::UNDERLINED),
-        "panel focus must not reintroduce a decorative underline in its local header\n{}",
+        "panel focus must not underline the tab label; only its frame edge joins the baseline\n{}",
         panel.screen_to_string()
     );
     assert_eq!(
-        panel.buffer()[(active_tab.x, active_tab.y)].bg,
+        panel.buffer()[(active_label_x, active_tab.y)].bg,
         panel.editor().theme().editor_bg,
         "the focused panel tab must connect to its content through surface depth"
     );

@@ -69,12 +69,25 @@ impl FileExplorerRenderer {
             Block::default().style(Style::default().bg(theme.editor_bg)),
             layout.outer,
         );
-        let header_style = Style::default()
-            .fg(theme.split_separator_fg)
-            .bg(theme.tab_separator_bg);
+        // Expanded desktop chrome spends its first row on breathing room; the
+        // sibling active tab paints its top edge there. The Explorer identity
+        // lives on the shared lower label/baseline row.
         frame.render_widget(
-            Paragraph::new("─".repeat(layout.header.width as usize)).style(header_style),
+            Block::default().style(Style::default().bg(theme.tab_separator_bg)),
             layout.header,
+        );
+        let header_style =
+            crate::view::ui::tabs::tab_strip_baseline_style(theme).fg(theme.split_separator_fg);
+        let label_row = layout.header.bottom().saturating_sub(1);
+        let baseline = ratatui::layout::Rect::new(
+            layout.header.x,
+            label_row,
+            layout.header.width,
+            u16::from(layout.header.height > 0),
+        );
+        frame.render_widget(
+            Paragraph::new(" ".repeat(baseline.width as usize)).style(header_style),
+            baseline,
         );
 
         // The trailing action rail owns its cells exclusively. Prefer the
@@ -107,8 +120,13 @@ impl FileExplorerRenderer {
             .collect::<String>();
         let clipped_width = str_width(&clipped).min(label_width as usize) as u16;
         frame.render_widget(
-            Paragraph::new(clipped).style(title_style.bg(theme.tab_separator_bg)),
-            ratatui::layout::Rect::new(label_x, layout.header.y, clipped_width, 1),
+            Paragraph::new(clipped).style(
+                title_style
+                    .bg(theme.tab_separator_bg)
+                    .underline_color(theme.split_separator_fg)
+                    .add_modifier(Modifier::UNDERLINED),
+            ),
+            ratatui::layout::Rect::new(label_x, label_row, clipped_width, 1),
         );
 
         // Paint the complete three-cell action group before the glyph-specific
@@ -117,23 +135,8 @@ impl FileExplorerRenderer {
         if layout.actions.width > 0 {
             frame.render_widget(
                 Paragraph::new(" ".repeat(layout.actions.width as usize))
-                    .style(Style::default().bg(theme.tab_separator_bg)),
+                    .style(crate::view::ui::tabs::tab_strip_baseline_style(theme)),
                 layout.actions,
-            );
-        }
-
-        // Join the titled rule to the shared workbench-facing divider. This
-        // is the only corner the sidebar needs: no independent outer box.
-        let junction = match layout.side {
-            crate::config::FileExplorerSide::Left => {
-                Some((layout.header.right().saturating_sub(1), "┐"))
-            }
-            crate::config::FileExplorerSide::Right => Some((layout.header.x, "┌")),
-        };
-        if let Some((x, glyph)) = junction.filter(|_| layout.header.width > 0) {
-            frame.render_widget(
-                Paragraph::new(glyph).style(header_style),
-                ratatui::layout::Rect::new(x, layout.header.y, 1, 1),
             );
         }
 
@@ -238,8 +241,11 @@ impl FileExplorerRenderer {
         } else {
             theme.tab_separator_bg
         };
-        let close_button =
-            ratatui::widgets::Paragraph::new("×").style(Style::default().fg(close_fg).bg(close_bg));
+        let close_button = ratatui::widgets::Paragraph::new("×").style(
+            crate::view::ui::tabs::tab_strip_baseline_style(theme)
+                .fg(close_fg)
+                .bg(close_bg),
+        );
         frame.render_widget(close_button, layout.close_button);
     }
 

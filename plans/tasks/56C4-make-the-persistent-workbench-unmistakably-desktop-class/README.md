@@ -634,3 +634,74 @@ recede; utility tabs must use the same grammar at lower visual priority; and
 overflow must prefer whole semantic tabs or a clear affordance over clipped
 fragments. The phone screenshot is not copied into repository assets, but its
 state must be represented by a deterministic constrained fixture.
+
+### 2026-07-24 working-tree candidate
+
+The screenshot-driven rework now treats document and utility tabs as one
+semantic component. Active tabs use the document surface, bold label, and a
+quiet trailing ownership edge; a first tab borrows its pane's existing frame
+instead of producing a double rule. Inactive peers use one-cell breathing room
+instead of visible pipe separators. Modified buffers use a compact `●`, virtual
+terminal labels no longer expose metadata asterisks, close actions remain
+subordinate, and overflow normalizes to whole tab ranges instead of revealing
+label or close-button debris.
+
+The default `high-contrast` theme is now an explicit 80x24 panel-focused proof
+theme. Its passive menu strip, status palette hint, and scrollbars use a neutral
+grayscale hierarchy; yellow and cyan remain available for semantic and
+interactive states rather than dominating the ordinary editor frame. The
+active tab uses the black document surface instead of the former yellow slab.
+
+Focused validation on the working-tree candidate: all 12 tab unit tests pass;
+the high-contrast loading assertion and both themed scrollbar tests pass; the
+non-ignored visual-regression suite passes 15/15 with seven publisher tests
+intentionally ignored; and the 14-scene #56C4 publisher passes. The constrained
+high-contrast SVG was rasterized and directly compared with Justin's live-build
+screenshot and the supplied TTT reference. Keep the task active for another
+live-build product judgment.
+
+### 2026-07-24 shared header/tab baseline follow-up
+
+Justin's next live-build screenshot accepted the palette and semantic-tab
+improvement, then identified the remaining composition defect: the Explorer
+header and document tabs still looked like unrelated decorations. TTT's useful
+lesson is a single aligned baseline—the sidebar header closes onto it, inactive
+tab space continues it, and the selected tab interrupts it to open into the
+document.
+
+The working-tree follow-up implements that relationship within the existing
+one-row and hit-rectangle budgets. A shared underline-colored strip style now
+paints the Explorer header, inactive tabs, overflow/action cells, and remaining
+tab-bar space. Active tab spans explicitly remove the inherited baseline. The
+Explorer's old mid-cell `────` title rule and `┐` junction are removed, leaving
+one padded title/action row whose bottom rule meets the pane divider and tab
+strip. This is presentation-only: header height, tab widths, close targets,
+overflow targets, split geometry, and content rectangles are unchanged.
+
+### 2026-07-25 tab depth and spacing follow-up
+
+Justin accepted the shared baseline and identified the next precise defect:
+the selected tabs still had no visible top edge and the menu-to-workspace stack
+was vertically cramped. The candidate now uses a two-row desktop chrome band at
+workbench heights of 18 rows or more. The first row is quiet breathing room in
+the Explorer and carries a selected tab's `┌───┐` top edge; the second row owns
+the aligned Explorer identity, tab label/sides, actions, and shared baseline.
+At 17 rows or fewer the same component deterministically compacts to the
+one-row grammar, preserving the 60x16 survival budget.
+
+The height decision is computed once from complete workbench height and fed to
+every split, buffer-group layout, terminal PTY projection, bottom-panel
+geometry, and Explorer layout. Label-row hit targets moved with their painted
+cells; tab widths and horizontal hit ranges remain unchanged. The first raster
+review at dark 120x35 and default high-contrast 80x24 shows a real open document
+tab, aligned Explorer/header baseline, and deliberate air below the menu rather
+than another filled toolbar slab.
+
+The selected tab's vertical edge now carries the shared underline style on its
+label row, forming a real side-to-baseline joint without substituting a corner
+glyph whose horizontal stroke would sit at the cell midline. The label itself
+remains un-underlined and visually open to the document surface. Final focused
+validation passed formatting, Explorer/tab/split layout units, rendered panel
+focus and control-rail checks, all 63 layout-geometry tests, all 15 non-ignored
+visual-regression tests single-threaded, `planner check`, and a fresh
+`cargo build -p fresh-editor --bin fresh`.

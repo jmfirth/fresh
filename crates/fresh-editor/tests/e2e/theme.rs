@@ -77,8 +77,11 @@ fn test_theme_loading_from_config_high_contrast() {
     assert_eq!(theme.editor_bg, Color::Rgb(0, 0, 0));
     assert_eq!(theme.editor_fg, Color::Rgb(255, 255, 255));
     assert_eq!(theme.cursor, Color::Rgb(255, 255, 255));
-    assert_eq!(theme.tab_active_fg, Color::Rgb(0, 0, 0));
-    assert_eq!(theme.tab_active_bg, Color::Rgb(255, 255, 0));
+    assert_eq!(theme.tab_active_fg, Color::Rgb(255, 255, 255));
+    assert_eq!(theme.tab_active_bg, Color::Rgb(0, 0, 0));
+    assert_eq!(theme.menu_bg, Color::Rgb(18, 18, 20));
+    assert_eq!(theme.status_palette_bg, Color::Rgb(35, 35, 38));
+    assert_eq!(theme.scrollbar_thumb_fg, Color::Rgb(170, 170, 175));
 }
 
 #[test]

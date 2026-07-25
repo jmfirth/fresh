@@ -2808,6 +2808,9 @@ impl Window {
                         crate::view::ui::split_rendering::SplitContentLayoutInputs {
                             split_area: *split_area,
                             tab_bar_visible: self.tab_bar_visible,
+                            tab_bar_height: crate::view::ui::layout::desktop_chrome_height(
+                                workbench.height,
+                            ),
                             suppress_chrome: view_states
                                 .get(split_id)
                                 .is_some_and(|view| view.suppress_chrome),

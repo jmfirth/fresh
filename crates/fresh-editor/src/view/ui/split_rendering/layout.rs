@@ -49,6 +49,9 @@ pub(crate) struct SplitLayout {
 pub(crate) struct SplitContentLayoutInputs {
     pub(crate) split_area: Rect,
     pub(crate) tab_bar_visible: bool,
+    /// Shared desktop header height computed from the complete workbench, not
+    /// this individual leaf, so sibling panes and the Explorer stay aligned.
+    pub(crate) tab_bar_height: u16,
     pub(crate) suppress_chrome: bool,
     pub(crate) scrollable: bool,
     pub(crate) terminal_showing_live_grid: bool,
@@ -68,6 +71,7 @@ pub(crate) fn split_content_layout(inputs: SplitContentLayoutInputs) -> SplitLay
     split_layout(
         inputs.split_area,
         tab_bar_visible,
+        inputs.tab_bar_height,
         vertical_scrollbar_visible,
         horizontal_scrollbar_visible,
     )
@@ -91,10 +95,15 @@ pub(super) struct ViewPreferences {
 pub(super) fn split_layout(
     split_area: Rect,
     tab_bar_visible: bool,
+    requested_tab_height: u16,
     show_vertical_scrollbar: bool,
     show_horizontal_scrollbar: bool,
 ) -> SplitLayout {
-    let tabs_height = if tab_bar_visible { 1u16 } else { 0u16 };
+    let tabs_height = if tab_bar_visible {
+        requested_tab_height.min(split_area.height)
+    } else {
+        0
+    };
     let scrollbar_width = if show_vertical_scrollbar { 1u16 } else { 0u16 };
     let hscrollbar_height = if show_horizontal_scrollbar {
         1u16
@@ -412,6 +421,7 @@ mod tests {
         SplitContentLayoutInputs {
             split_area: Rect::new(24, 1, 96, 33),
             tab_bar_visible: true,
+            tab_bar_height: 2,
             suppress_chrome: false,
             scrollable: true,
             terminal_showing_live_grid: true,
@@ -424,8 +434,8 @@ mod tests {
     fn live_terminal_content_reclaims_vertical_scrollbar_column() {
         let layout = split_content_layout(terminal_inputs());
 
-        assert_eq!(layout.tabs_rect, Rect::new(24, 1, 96, 1));
-        assert_eq!(layout.content_rect, Rect::new(24, 2, 96, 32));
+        assert_eq!(layout.tabs_rect, Rect::new(24, 1, 96, 2));
+        assert_eq!(layout.content_rect, Rect::new(24, 3, 96, 31));
         assert_eq!(layout.scrollbar_rect.width, 0);
     }
 
@@ -437,8 +447,8 @@ mod tests {
             ..terminal_inputs()
         });
 
-        assert_eq!(layout.content_rect, Rect::new(24, 2, 95, 31));
-        assert_eq!(layout.scrollbar_rect, Rect::new(119, 2, 1, 31));
+        assert_eq!(layout.content_rect, Rect::new(24, 3, 95, 30));
+        assert_eq!(layout.scrollbar_rect, Rect::new(119, 3, 1, 30));
         assert_eq!(layout.horizontal_scrollbar_rect, Rect::new(24, 33, 95, 1));
     }
 

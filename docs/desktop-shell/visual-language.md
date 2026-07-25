@@ -169,10 +169,19 @@ is a peer editor surface inside the workbench; focus is distinguishable without
 giving every leaf a heavy frame. Split separators and tab/content edges align,
 and all pointer targets consume the geometry that was actually rendered.
 
+At normal workbench heights, the sidebar identity and every document or utility
+tab strip share one compact two-row chrome band. Its upper row supplies quiet
+breathing room and the selected tab's top edge; its lower row owns labels,
+actions, vertical tab edges, and one continuous baseline. The selected tab's
+side edges visibly join that baseline and open into its content surface. At
+survival heights the same semantic component compacts to one row rather than
+stealing an editor row or exposing half a frame.
+
 ### Bottom panel
 
 A utility leaf has exactly one local tab/mode surface. Desktop presentation
-adapts the existing utility leaf's tab strip into the compact panel header; it
+adapts the existing utility leaf's tab strip into the shared adaptive chrome
+band; it
 does not stack a shell mode bar over normal split tabs. Terminal, Problems,
 References, Output, and later utilities remain existing buffers/views attached
 to the `UtilityDock` leaf. Collapse, resize, and trailing actions share that

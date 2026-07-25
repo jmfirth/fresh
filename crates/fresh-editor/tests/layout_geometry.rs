@@ -102,11 +102,11 @@ fn bottom_panel_header_actions_share_cached_geometry_and_collapse_is_nondestruct
     let collapse = panel.collapse_panel.expect("fixed panel collapse action");
     assert_eq!(
         new_terminal,
-        Rect::new(panel.bar.right() - 4, panel.bar.y, 1, 1)
+        Rect::new(panel.bar.right() - 4, panel.bar.bottom() - 1, 1, 1)
     );
     assert_eq!(
         collapse,
-        Rect::new(panel.bar.right() - 2, panel.bar.y, 1, 1)
+        Rect::new(panel.bar.right() - 2, panel.bar.bottom() - 1, 1, 1)
     );
     assert_eq!(
         panel.new_tab, None,
@@ -347,9 +347,9 @@ fn terminal_panel_separator_drag_to_minimum_matches_painted_content_and_pty_grid
         .expect("minimum-height panel still publishes its terminal content rect");
     assert_eq!(painted_buffer, dock_buffer);
     assert_eq!(
-        content_rect.height + 1,
+        content_rect.height + 2,
         preferred_total_rows,
-        "the single header row plus painted terminal content must equal persisted panel rows"
+        "the expanded header band plus painted terminal content must equal persisted panel rows"
     );
     assert_eq!(
         harness

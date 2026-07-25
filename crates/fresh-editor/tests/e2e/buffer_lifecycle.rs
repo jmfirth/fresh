@@ -535,8 +535,6 @@ fn test_tabs_show_close_button() {
 /// Test clicking the X button on a tab closes the buffer
 #[test]
 fn test_click_tab_close_button() {
-    use crate::common::harness::layout;
-
     let mut harness = EditorTestHarness::new(100, 24).unwrap();
 
     // Create two temp files
@@ -557,10 +555,13 @@ fn test_click_tab_close_button() {
     // Verify the content is visible before closing
     harness.assert_screen_contains("UNIQUE_CONTENT_TO_CLOSE");
 
+    let (label_x, tab_y) = harness
+        .find_text_on_screen("to_close.txt")
+        .expect("active tab label");
     let tab_row = harness
         .screen_to_string()
         .lines()
-        .nth(layout::TAB_BAR_ROW)
+        .nth(tab_y as usize)
         .unwrap_or("")
         .to_string();
 
@@ -570,15 +571,10 @@ fn test_click_tab_close_button() {
 
     // Resolve the close cell from the rendered label in terminal columns. Byte
     // offsets are invalid once the active-tab silhouette contains Unicode.
-    let (label_x, _) = harness
-        .find_text_on_screen("to_close.txt")
-        .expect("active tab label");
     let x_pos = label_x + "to_close.txt".len() as u16 + 1;
 
     // Click on the × button
-    harness
-        .mouse_click(x_pos, layout::TAB_BAR_ROW as u16)
-        .unwrap();
+    harness.mouse_click(x_pos, tab_y).unwrap();
     harness.render().unwrap();
 
     // Verify the content is no longer visible
@@ -591,7 +587,7 @@ fn test_click_tab_close_button() {
     // Verify there's only one tab now
     let tab_row_after: String = screen_after
         .lines()
-        .nth(layout::TAB_BAR_ROW)
+        .nth(tab_y as usize)
         .unwrap_or("")
         .to_string();
     let tabs_after = tab_row_after.matches('×').count();
@@ -601,8 +597,6 @@ fn test_click_tab_close_button() {
 /// Test clicking X on modified buffer shows confirmation prompt
 #[test]
 fn test_click_tab_close_button_modified_buffer() {
-    use crate::common::harness::layout;
-
     let mut harness = EditorTestHarness::new(100, 24).unwrap();
 
     // Create a second buffer
@@ -616,22 +610,19 @@ fn test_click_tab_close_button_modified_buffer() {
     harness.assert_screen_contains("●");
 
     // Find the × character position in the tab bar for the active (modified) tab
-    let screen = harness.screen_to_string();
-    let tab_row: String = screen
-        .lines()
-        .nth(layout::TAB_BAR_ROW)
-        .unwrap_or("")
-        .to_string();
-
     // The active tab should have ● before ×. Locate it in cell columns rather
     // than byte offsets because its ownership edges are Unicode glyphs.
-    if let Some((modified_x, _)) = harness.find_text_on_screen("●") {
+    if let Some((modified_x, tab_y)) = harness.find_text_on_screen("●") {
+        let tab_row = harness
+            .screen_to_string()
+            .lines()
+            .nth(tab_y as usize)
+            .unwrap_or("")
+            .to_string();
         let actual_x_pos = modified_x + 2;
         if tab_row.contains('×') {
             // Click on the × button
-            harness
-                .mouse_click(actual_x_pos, layout::TAB_BAR_ROW as u16)
-                .unwrap();
+            harness.mouse_click(actual_x_pos, tab_y).unwrap();
             harness.render().unwrap();
 
             // Should show confirmation prompt for modified buffer
@@ -647,8 +638,6 @@ fn test_click_tab_close_button_modified_buffer() {
 /// Test clicking X on modified buffer and choosing discard
 #[test]
 fn test_click_tab_close_modified_discard() {
-    use crate::common::harness::layout;
-
     let mut harness = EditorTestHarness::new(100, 24).unwrap();
 
     // Create a second buffer
@@ -659,19 +648,16 @@ fn test_click_tab_close_modified_discard() {
     harness.render().unwrap();
 
     // Find and click the × button for the modified tab
-    let screen = harness.screen_to_string();
-    let tab_row: String = screen
-        .lines()
-        .nth(layout::TAB_BAR_ROW)
-        .unwrap_or("")
-        .to_string();
-
-    if let Some((modified_x, _)) = harness.find_text_on_screen("●") {
+    if let Some((modified_x, tab_y)) = harness.find_text_on_screen("●") {
+        let tab_row = harness
+            .screen_to_string()
+            .lines()
+            .nth(tab_y as usize)
+            .unwrap_or("")
+            .to_string();
         let actual_x_pos = modified_x + 2;
         if tab_row.contains('×') {
-            harness
-                .mouse_click(actual_x_pos, layout::TAB_BAR_ROW as u16)
-                .unwrap();
+            harness.mouse_click(actual_x_pos, tab_y).unwrap();
             harness.render().unwrap();
 
             // Should show prompt
@@ -699,8 +685,6 @@ fn test_click_tab_close_modified_discard() {
 /// Test clicking X on modified buffer and choosing cancel
 #[test]
 fn test_click_tab_close_modified_cancel() {
-    use crate::common::harness::layout;
-
     let mut harness = EditorTestHarness::new(100, 24).unwrap();
 
     // Create a second buffer
@@ -711,19 +695,16 @@ fn test_click_tab_close_modified_cancel() {
     harness.render().unwrap();
 
     // Find and click the × button for the modified tab
-    let screen = harness.screen_to_string();
-    let tab_row: String = screen
-        .lines()
-        .nth(layout::TAB_BAR_ROW)
-        .unwrap_or("")
-        .to_string();
-
-    if let Some((modified_x, _)) = harness.find_text_on_screen("●") {
+    if let Some((modified_x, tab_y)) = harness.find_text_on_screen("●") {
+        let tab_row = harness
+            .screen_to_string()
+            .lines()
+            .nth(tab_y as usize)
+            .unwrap_or("")
+            .to_string();
         let actual_x_pos = modified_x + 2;
         if tab_row.contains('×') {
-            harness
-                .mouse_click(actual_x_pos, layout::TAB_BAR_ROW as u16)
-                .unwrap();
+            harness.mouse_click(actual_x_pos, tab_y).unwrap();
             harness.render().unwrap();
 
             // Should show prompt
@@ -948,7 +929,7 @@ fn isolated_project_harness(config: Config) -> EditorTestHarness {
 }
 
 /// Row that the tab bar is rendered on (just below the menu bar).
-const TAB_BAR_ROW: u16 = 1;
+const TAB_BAR_ROW: u16 = 2;
 
 /// Default: closing the last buffer auto-opens the file explorer and
 /// auto-creates a fresh `[No Name]` tab. This is the baseline the two

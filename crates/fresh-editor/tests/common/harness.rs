@@ -26,7 +26,7 @@ pub mod layout {
     pub const MENU_BAR_ROW: usize = 0;
 
     /// Tab bar is at row 1 (within the main content area)
-    pub const TAB_BAR_ROW: usize = 1;
+    pub const TAB_BAR_ROW: usize = 2;
 
     /// Content starts at row 2 (after menu bar and tab bar)
     pub const CONTENT_START_ROW: usize = 2;

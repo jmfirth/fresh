@@ -53,7 +53,7 @@ impl FileExplorerLayout {
         Self::for_presentation(outer, side, crate::view::ui::ShellPresentation::Legacy)
     }
 
-    /// Desktop workspace-sidebar geometry: one local header row, one shared
+    /// Desktop workspace-sidebar geometry: one adaptive header band, one shared
     /// workbench-facing divider, and content filling every remaining cell.
     pub(crate) fn desktop(outer: Rect, side: FileExplorerSide) -> Self {
         Self::for_presentation(outer, side, crate::view::ui::ShellPresentation::Desktop)
@@ -64,8 +64,13 @@ impl FileExplorerLayout {
         side: FileExplorerSide,
         presentation: crate::view::ui::ShellPresentation,
     ) -> Self {
-        let header = Rect::new(outer.x, outer.y, outer.width, u16::from(outer.height > 0));
         let desktop = presentation == crate::view::ui::ShellPresentation::Desktop;
+        let header_height = if desktop {
+            desktop_chrome_height(outer.height)
+        } else {
+            u16::from(outer.height > 0)
+        };
+        let header = Rect::new(outer.x, outer.y, outer.width, header_height);
         let content = if desktop {
             let divider = u16::from(outer.width > 0);
             let x = outer.x.saturating_add(u16::from(
@@ -73,9 +78,9 @@ impl FileExplorerLayout {
             ));
             Rect::new(
                 x,
-                outer.y.saturating_add(u16::from(outer.height > 0)),
+                outer.y.saturating_add(header_height),
                 outer.width.saturating_sub(divider),
-                outer.height.saturating_sub(u16::from(outer.height > 0)),
+                outer.height.saturating_sub(header_height),
             )
         } else {
             Rect::new(
@@ -109,7 +114,7 @@ impl FileExplorerLayout {
         let actions = if outer.width >= 3 && outer.height > 0 {
             Rect::new(
                 outer.x.saturating_add(outer.width.saturating_sub(3)),
-                outer.y,
+                header.bottom().saturating_sub(1),
                 3,
                 1,
             )
@@ -125,7 +130,7 @@ impl FileExplorerLayout {
         // Header actions exclusively own the top row. Starting the resize
         // boundary below it keeps even a three-column right sidebar's close
         // action and resize handle disjoint.
-        let resize_boundary = if outer.width == 0 || outer.height <= 1 {
+        let resize_boundary = if outer.width == 0 || outer.height <= header_height {
             Rect::new(outer.x, outer.y, 0, 0)
         } else {
             let x = match side {
@@ -134,9 +139,9 @@ impl FileExplorerLayout {
             };
             Rect::new(
                 x,
-                outer.y.saturating_add(1),
+                outer.y.saturating_add(header_height),
                 1,
-                outer.height.saturating_sub(1),
+                outer.height.saturating_sub(header_height),
             )
         };
 
@@ -199,6 +204,19 @@ impl FileExplorerLayout {
             FileExplorerSide::Left => current_col as i32 - start_col as i32,
             FileExplorerSide::Right => start_col as i32 - current_col as i32,
         }
+    }
+}
+
+/// Height of the desktop header/tab band for a complete workbench.
+///
+/// Normal workspaces spend two rows on real tab depth: a top edge plus the
+/// label/baseline row. Genuinely short terminals retain the compact one-row
+/// grammar so chrome never consumes the survival layout.
+pub(crate) fn desktop_chrome_height(workspace_height: u16) -> u16 {
+    match workspace_height {
+        0 => 0,
+        1..=17 => 1,
+        _ => 2,
     }
 }
 
@@ -277,18 +295,26 @@ mod tests {
     }
 
     #[test]
-    fn desktop_sidebar_spends_one_shared_divider_and_no_outer_box_rows() {
+    fn desktop_sidebar_aligns_its_two_row_header_with_expanded_tabs() {
         let left = FileExplorerLayout::desktop(Rect::new(0, 1, 24, 33), FileExplorerSide::Left);
-        assert_eq!(left.header, Rect::new(0, 1, 24, 1));
-        assert_eq!(left.content, Rect::new(0, 2, 23, 32));
-        assert_eq!(left.resize_boundary, Rect::new(23, 2, 1, 32));
-        assert_eq!(left.content_origin, (1, 2));
-        assert_eq!(left.scrollbar, Rect::new(22, 2, 1, 32));
+        assert_eq!(left.header, Rect::new(0, 1, 24, 2));
+        assert_eq!(left.actions, Rect::new(21, 2, 3, 1));
+        assert_eq!(left.content, Rect::new(0, 3, 23, 31));
+        assert_eq!(left.resize_boundary, Rect::new(23, 3, 1, 31));
+        assert_eq!(left.content_origin, (1, 3));
+        assert_eq!(left.scrollbar, Rect::new(22, 3, 1, 31));
 
         let right = FileExplorerLayout::desktop(Rect::new(56, 1, 24, 22), FileExplorerSide::Right);
-        assert_eq!(right.content, Rect::new(57, 2, 23, 21));
-        assert_eq!(right.resize_boundary, Rect::new(56, 2, 1, 21));
-        assert_eq!(right.content_origin, (58, 2));
+        assert_eq!(right.content, Rect::new(57, 3, 23, 20));
+        assert_eq!(right.resize_boundary, Rect::new(56, 3, 1, 20));
+        assert_eq!(right.content_origin, (58, 3));
+    }
+
+    #[test]
+    fn desktop_header_compacts_only_for_short_workspaces() {
+        assert_eq!(desktop_chrome_height(0), 0);
+        assert_eq!(desktop_chrome_height(17), 1);
+        assert_eq!(desktop_chrome_height(18), 2);
     }
 
     #[test]

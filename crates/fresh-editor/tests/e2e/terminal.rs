@@ -85,7 +85,7 @@ fn plus_button_menu_grabs_keyboard_from_active_terminal() {
     let plus_col = tab_row_col_of(&screen, '+').unwrap_or_else(|| {
         panic!("expected a '+' new-tab button on the tab row. Screen:\n{screen}")
     });
-    harness.mouse_click(plus_col, 1).unwrap();
+    harness.mouse_click(plus_col, 2).unwrap();
     harness.assert_screen_contains("New Terminal");
     harness.assert_screen_contains("New File");
 

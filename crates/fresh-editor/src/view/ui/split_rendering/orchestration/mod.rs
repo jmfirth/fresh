@@ -43,8 +43,8 @@ use crate::view::ui::tabs::{
 };
 use ratatui::layout::Rect;
 use ratatui::style::Style;
-use ratatui::widgets::Paragraph;
 use ratatui::widgets::Widget;
+use ratatui::widgets::{Block, Paragraph};
 use render_buffer::compute_buffer_layout;
 // Re-exported one level up (split_rendering::SplitRenderer) so the
 // `render_phantom_leaf` façade can forward into the per-leaf
@@ -159,6 +159,7 @@ pub(crate) fn render_content(
         .get_visible_buffers_with_utility_dock_presentation(area, utility_dock_presentation);
     let active_split_id = split_manager.active_split();
     let has_multiple_splits = base_visible.len() > 1;
+    let tab_bar_height = crate::view::ui::layout::desktop_chrome_height(area.height);
 
     // Expand any active buffer-group tabs into their inner panels.
     let visible_buffers = expand_visible_buffers(
@@ -166,6 +167,7 @@ pub(crate) fn render_content(
         split_view_states.as_deref_mut(),
         grouped_subtrees,
         tab_bar_visible,
+        tab_bar_height,
         show_vertical_scrollbar,
         show_horizontal_scrollbar,
     );
@@ -267,6 +269,7 @@ pub(crate) fn render_content(
             split_content_layout(SplitContentLayoutInputs {
                 split_area,
                 tab_bar_visible,
+                tab_bar_height,
                 suppress_chrome: split_view_states
                     .as_deref()
                     .and_then(|svs| svs.get(&split_id))
@@ -648,6 +651,7 @@ pub(crate) fn render_content(
         grouped_subtrees,
         theme,
         tab_bar_visible,
+        tab_bar_height,
         show_vertical_scrollbar,
         show_horizontal_scrollbar,
     );
@@ -677,6 +681,7 @@ fn expand_visible_buffers(
     mut split_view_states: Option<&mut HashMap<LeafId, crate::view::split::SplitViewState>>,
     grouped_subtrees: &HashMap<LeafId, crate::view::split::SplitNode>,
     tab_bar_visible: bool,
+    tab_bar_height: u16,
     show_vertical_scrollbar: bool,
     show_horizontal_scrollbar: bool,
 ) -> Vec<VisibleBuffer> {
@@ -709,6 +714,7 @@ fn expand_visible_buffers(
         let main_layout = split_layout(
             *split_area,
             split_tab_bar_visible,
+            tab_bar_height,
             show_vertical_scrollbar,
             show_horizontal_scrollbar,
         );
@@ -857,7 +863,7 @@ fn render_split_tab_bar(
             draw_tab_bar,
         );
         // `TabsRenderer` laid out only the tab portion; the published bar
-        // owns the full single header row including the fixed action rail.
+        // owns the full adaptive header band including the fixed action rail.
         tab_layout.bar_area = layout.tabs_rect;
     } else if trailing_width > 0 {
         // Tabs deliberately exclude the complete split-control rail so their
@@ -873,24 +879,35 @@ fn render_split_tab_bar(
             layout.tabs_rect.height,
         );
         if draw_tab_bar {
-            Paragraph::new(" ".repeat(rail.width as usize))
+            Block::default()
                 .style(Style::default().bg(theme.tab_separator_bg))
                 .render(rail, buf);
+            let label_row = Rect::new(
+                rail.x,
+                rail.bottom().saturating_sub(1),
+                rail.width,
+                u16::from(rail.height > 0),
+            );
+            Paragraph::new(" ".repeat(label_row.width as usize))
+                .style(crate::view::ui::tabs::tab_strip_baseline_style(theme))
+                .render(label_row, buf);
         }
         let mut rec = crate::app::types::CellThemeRecorder::new(&mut tab_runs);
-        rec.run(
-            rail.x,
-            rail.y,
-            rail.width,
-            None,
-            Some("ui.tab_separator_bg"),
-            "Split Controls",
-        );
+        for row in rail.y..rail.bottom() {
+            rec.run(
+                rail.x,
+                row,
+                rail.width,
+                None,
+                Some("ui.tab_separator_bg"),
+                "Split Controls",
+            );
+        }
     }
     crate::app::types::apply_theme_runs(cell_theme_map, screen_width, &tab_runs);
 
     tab_layouts.insert(split_id, tab_layout);
-    let tab_row = layout.tabs_rect.y;
+    let tab_row = layout.tabs_rect.bottom().saturating_sub(1);
 
     // Split control buttons at the right side of the tabs row.
     //   Maximize/unmaximize: shown when multiple splits exist OR maximized.
@@ -908,8 +925,8 @@ fn render_split_tab_bar(
         } else {
             theme.line_number_fg
         };
-        let close_button =
-            Paragraph::new("×").style(Style::default().fg(close_fg).bg(theme.tab_separator_bg));
+        let close_button = Paragraph::new("×")
+            .style(crate::view::ui::tabs::tab_strip_baseline_style(theme).fg(close_fg));
         close_button.render(Rect::new(btn_x, tab_row, 1, 1), buf);
         close_split_areas.push((split_id, tab_row, btn_x, btn_x + 1));
         btn_x = btn_x.saturating_sub(2); // 1 space before the next button
@@ -923,8 +940,8 @@ fn render_split_tab_bar(
         };
         // □ = maximize, ⧉ = unmaximize (restore).
         let icon = if is_maximized { "⧉" } else { "□" };
-        let max_button =
-            Paragraph::new(icon).style(Style::default().fg(max_fg).bg(theme.tab_separator_bg));
+        let max_button = Paragraph::new(icon)
+            .style(crate::view::ui::tabs::tab_strip_baseline_style(theme).fg(max_fg));
         max_button.render(Rect::new(btn_x, tab_row, 1, 1), buf);
         maximize_split_areas.push((split_id, tab_row, btn_x, btn_x + 1));
     }
@@ -1069,6 +1086,7 @@ fn render_grouped_separators(
     grouped_subtrees: &HashMap<LeafId, crate::view::split::SplitNode>,
     theme: &crate::view::theme::Theme,
     tab_bar_visible: bool,
+    tab_bar_height: u16,
     show_vertical_scrollbar: bool,
     show_horizontal_scrollbar: bool,
 ) -> Vec<(
@@ -1093,6 +1111,7 @@ fn render_grouped_separators(
         let main_layout = split_layout(
             *split_area,
             split_tab_bar_visible,
+            tab_bar_height,
             show_vertical_scrollbar,
             show_horizontal_scrollbar,
         );
@@ -1175,6 +1194,7 @@ pub(crate) fn compute_content_layout(
     let visible_buffers = split_manager
         .get_visible_buffers_with_utility_dock_presentation(area, utility_dock_presentation);
     let active_split_id = split_manager.active_split();
+    let tab_bar_height = crate::view::ui::layout::desktop_chrome_height(area.height);
     let mut view_line_mappings: HashMap<LeafId, Vec<ViewLineMapping>> = HashMap::new();
 
     for (split_id, buffer_id, split_area) in visible_buffers {
@@ -1189,6 +1209,7 @@ pub(crate) fn compute_content_layout(
         let layout = split_layout(
             split_area,
             split_tab_bar_visible,
+            tab_bar_height,
             show_vertical_scrollbar,
             show_horizontal_scrollbar,
         );

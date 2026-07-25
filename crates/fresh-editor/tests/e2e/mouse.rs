@@ -1010,7 +1010,6 @@ fn test_split_separator_drag_respects_limits() {
 /// Test that hovering over a tab close button changes its color
 #[test]
 fn test_tab_close_button_hover_changes_color() {
-    use crate::common::harness::layout;
     use ratatui::style::Color;
 
     let mut harness = EditorTestHarness::new(80, 24).unwrap();
@@ -1019,11 +1018,13 @@ fn test_tab_close_button_hover_changes_color() {
     harness.new_buffer().unwrap();
     harness.render().unwrap();
 
-    // Get the tab row content to find the × position
-    let screen = harness.screen_to_string();
-    let tab_row: String = screen
+    let (x_pos, tab_y) = harness
+        .find_text_on_screen("×")
+        .expect("Could not find × close button in tab bar");
+    let tab_row = harness
+        .screen_to_string()
         .lines()
-        .nth(layout::TAB_BAR_ROW)
+        .nth(tab_y as usize)
         .unwrap_or("")
         .to_string();
 
@@ -1031,23 +1032,18 @@ fn test_tab_close_button_hover_changes_color() {
     println!("Tab row length: {}", tab_row.len());
 
     // Find the position of the first × in the tab bar
-    let x_pos = tab_row
-        .find('×')
-        .expect("Could not find × close button in tab bar");
     println!("Found × at position: {}", x_pos);
 
     // Get the color of the × before hovering
-    let style_before = harness.get_cell_style(x_pos as u16, layout::TAB_BAR_ROW as u16);
+    let style_before = harness.get_cell_style(x_pos, tab_y);
     let fg_before = style_before.and_then(|s| s.fg);
     println!("Color before hover: {:?}", fg_before);
 
     // Now hover over the × position
-    harness
-        .mouse_move(x_pos as u16, layout::TAB_BAR_ROW as u16)
-        .unwrap();
+    harness.mouse_move(x_pos, tab_y).unwrap();
 
     // Get the color after hovering
-    let style_after = harness.get_cell_style(x_pos as u16, layout::TAB_BAR_ROW as u16);
+    let style_after = harness.get_cell_style(x_pos, tab_y);
     let fg_after = style_after.and_then(|s| s.fg);
     println!("Color after hover: {:?}", fg_after);
 
