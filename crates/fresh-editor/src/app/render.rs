@@ -1,6 +1,68 @@
 use super::lsp_status::compose_lsp_status;
 use super::*;
 
+const FRAME_UP: u8 = 1 << 0;
+const FRAME_RIGHT: u8 = 1 << 1;
+const FRAME_DOWN: u8 = 1 << 2;
+const FRAME_LEFT: u8 = 1 << 3;
+
+#[derive(Default)]
+struct FrameConnections {
+    cells: std::collections::BTreeMap<(u16, u16), u8>,
+}
+
+impl FrameConnections {
+    fn connect(&mut self, from: (u16, u16), to: (u16, u16)) {
+        let (from_direction, to_direction) =
+            match (to.0 as i32 - from.0 as i32, to.1 as i32 - from.1 as i32) {
+                (1, 0) => (FRAME_RIGHT, FRAME_LEFT),
+                (-1, 0) => (FRAME_LEFT, FRAME_RIGHT),
+                (0, 1) => (FRAME_DOWN, FRAME_UP),
+                (0, -1) => (FRAME_UP, FRAME_DOWN),
+                delta => panic!("frame connections must be adjacent, got {delta:?}"),
+            };
+        *self.cells.entry(from).or_default() |= from_direction;
+        *self.cells.entry(to).or_default() |= to_direction;
+    }
+
+    fn horizontal(&mut self, y: u16, start: u16, end: u16) {
+        for x in start..end {
+            self.connect((x, y), (x.saturating_add(1), y));
+        }
+    }
+
+    fn vertical(&mut self, x: u16, start: u16, end: u16) {
+        for y in start..end {
+            self.connect((x, y), (x, y.saturating_add(1)));
+        }
+    }
+
+    fn junctions(&self) -> impl Iterator<Item = ((u16, u16), &'static str)> + '_ {
+        self.cells.iter().filter_map(|(&position, &directions)| {
+            (directions.count_ones() >= 3)
+                .then(|| frame_symbol(directions).map(|symbol| (position, symbol)))
+                .flatten()
+        })
+    }
+}
+
+fn frame_symbol(directions: u8) -> Option<&'static str> {
+    match directions {
+        directions if directions == (FRAME_RIGHT | FRAME_DOWN) => Some("┌"),
+        directions if directions == (FRAME_DOWN | FRAME_LEFT) => Some("┐"),
+        directions if directions == (FRAME_UP | FRAME_RIGHT) => Some("└"),
+        directions if directions == (FRAME_UP | FRAME_LEFT) => Some("┘"),
+        directions if directions == (FRAME_LEFT | FRAME_RIGHT) => Some("─"),
+        directions if directions == (FRAME_UP | FRAME_DOWN) => Some("│"),
+        directions if directions == (FRAME_RIGHT | FRAME_DOWN | FRAME_LEFT) => Some("┬"),
+        directions if directions == (FRAME_UP | FRAME_RIGHT | FRAME_LEFT) => Some("┴"),
+        directions if directions == (FRAME_UP | FRAME_RIGHT | FRAME_DOWN) => Some("├"),
+        directions if directions == (FRAME_UP | FRAME_DOWN | FRAME_LEFT) => Some("┤"),
+        directions if directions == (FRAME_UP | FRAME_RIGHT | FRAME_DOWN | FRAME_LEFT) => Some("┼"),
+        _ => None,
+    }
+}
+
 impl Editor {
     /// Render the topmost global popup at its computed area and register its
     /// click region in `global_popup_areas`. Shared by the generic
@@ -1674,49 +1736,55 @@ impl Editor {
             for y in inner.y..inner.bottom() {
                 put(axis, y, "│");
             }
-            put(axis, top, "┬");
-            put(axis, bottom, "┴");
-            if layout.desktop_chrome_height > 0 {
-                let baseline = inner
-                    .y
-                    .saturating_add(layout.desktop_chrome_height.saturating_sub(1));
-                if baseline < inner.bottom() {
-                    put(axis, baseline, "┼");
-                }
-            }
         }
 
-        // Split axes already own their interior cells. Upgrade only their
-        // meetings with the perimeter/sidebar so the geometry reads as one
-        // joined frame rather than rules ending a cell early.
+        // Resolve junction glyphs from the directions that actually reach each
+        // structural cell. Separator spans include their adjacent ownership
+        // boundaries here (the split renderer paints only the gap cells), so a
+        // vertical editor split ending at a horizontal UtilityDock boundary is
+        // `┴`, while the same split crossing another axis is `┼`. This also
+        // prevents compact chrome from inventing an upward arm at the shared
+        // top perimeter/Explorer divider.
+        let mut connections = FrameConnections::default();
+        connections.horizontal(top, left, right);
+        connections.horizontal(bottom, left, right);
+        connections.vertical(left, top, bottom);
+        connections.vertical(right, top, bottom);
+        if let Some(axis) = explorer_axis {
+            connections.vertical(axis, top, bottom);
+        }
+        if layout.desktop_chrome_height > 0 {
+            let baseline = inner
+                .y
+                .saturating_add(layout.desktop_chrome_height.saturating_sub(1));
+            if baseline < inner.bottom() {
+                connections.horizontal(baseline, left, right);
+            }
+        }
         for (_, direction, x, y, length) in separators {
             match direction {
                 crate::model::event::SplitDirection::Vertical => {
-                    if y == inner.y {
-                        put(x, top, "┬");
-                    }
-                    if y.saturating_add(length) == inner.bottom() {
-                        put(x, bottom, "┴");
-                    }
+                    let start = if y <= inner.y {
+                        top
+                    } else {
+                        y.saturating_sub(1).max(top)
+                    };
+                    let end = y.saturating_add(length).min(bottom);
+                    connections.vertical(x, start, end);
                 }
                 crate::model::event::SplitDirection::Horizontal => {
-                    if x == inner.x {
-                        put(left, y, "├");
-                    }
-                    if x.saturating_add(length) == inner.right() {
-                        put(right, y, "┤");
-                    }
-                    if let Some(axis) = explorer_axis {
-                        let joins_from_right = x == axis.saturating_add(1);
-                        let joins_from_left = x.saturating_add(length) == axis;
-                        if joins_from_right {
-                            put(axis, y, "├");
-                        } else if joins_from_left {
-                            put(axis, y, "┤");
-                        }
-                    }
+                    let start = if x <= inner.x {
+                        left
+                    } else {
+                        x.saturating_sub(1).max(left)
+                    };
+                    let end = x.saturating_add(length).min(right);
+                    connections.horizontal(y, start, end);
                 }
             }
+        }
+        for ((x, y), symbol) in connections.junctions() {
+            put(x, y, symbol);
         }
     }
 
@@ -5423,7 +5491,7 @@ fn byte_to_screen_col(text: &str, target_byte: usize) -> usize {
 
 #[cfg(test)]
 mod desktop_geometry_tests {
-    use super::Editor;
+    use super::{Editor, FrameConnections};
     use ratatui::layout::Rect;
 
     #[test]
@@ -5436,5 +5504,24 @@ mod desktop_geometry_tests {
             assert_eq!(palette.height, height);
             assert!(palette.width <= 60);
         }
+    }
+
+    #[test]
+    fn frame_junctions_encode_only_connected_directions() {
+        let mut connections = FrameConnections::default();
+        connections.horizontal(1, 0, 2);
+        connections.horizontal(2, 0, 2);
+        connections.vertical(1, 1, 2);
+        let junctions = connections.junctions().collect::<Vec<_>>();
+
+        assert_eq!(junctions, vec![((1, 1), "┬"), ((1, 2), "┴")]);
+
+        let mut crossing = FrameConnections::default();
+        crossing.horizontal(1, 0, 2);
+        crossing.vertical(1, 0, 2);
+        assert_eq!(
+            crossing.junctions().collect::<Vec<_>>(),
+            vec![((1, 1), "┼")]
+        );
     }
 }

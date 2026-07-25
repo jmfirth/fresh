@@ -48,7 +48,7 @@
   <text x="118" y="32" fill="#6272a4" class="terminal" style="text-decoration:underline;">e</text>
   <text x="127" y="32" fill="#6272a4" class="terminal" style="text-decoration:underline;">r</text>
   <text x="253" y="32" fill="#44475a" class="terminal" style="text-decoration:underline;">×</text>
-  <text x="262" y="32" fill="#44475a" class="terminal" style="text-decoration:underline;">┼</text>
+  <text x="262" y="32" fill="#44475a" class="terminal" style="text-decoration:underline;">┬</text>
   <text x="280" y="32" fill="#f1fa8c" class="terminal" style="font-weight:bold;">m</text>
   <text x="289" y="32" fill="#f1fa8c" class="terminal" style="font-weight:bold;">a</text>
   <text x="298" y="32" fill="#f1fa8c" class="terminal" style="font-weight:bold;">i</text>

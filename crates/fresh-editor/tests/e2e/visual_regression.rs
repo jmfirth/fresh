@@ -10,7 +10,9 @@ use crate::common::visual_testing::{
     DesktopProofScene, DesktopReviewTheme, ReviewReference, VisualFlow,
 };
 use crossterm::event::{KeyCode, KeyModifiers};
-use fresh::config::{Config, ExplorerWidth, StatusBarElement, TerminalShellConfig};
+use fresh::config::{
+    Config, ExplorerWidth, FileExplorerSide, StatusBarElement, TerminalShellConfig,
+};
 use fresh::model::event::{Event, OverlayFace, SplitDirection};
 use fresh::test_api::Action;
 use fresh::view::overlay::OverlayNamespace;
@@ -688,6 +690,76 @@ fn desktop_application_frame_shares_the_adaptive_chrome_top_axis() {
     assert_eq!(harness.get_cell(119, 34).as_deref(), Some(" "));
 }
 
+fn rendered_explorer_axis(harness: &EditorTestHarness) -> (u16, u16) {
+    let shell = harness
+        .editor()
+        .shell_layout_for_tests()
+        .expect("rendered desktop shell");
+    let explorer = shell.file_explorer.expect("visible Explorer geometry");
+    let axis = match harness.editor().active_window().file_explorer_side {
+        FileExplorerSide::Left => explorer.right().saturating_sub(1),
+        FileExplorerSide::Right => explorer.x,
+    };
+    (axis, shell.main.y)
+}
+
+#[test]
+#[cfg_attr(windows, ignore)]
+fn desktop_frame_uses_actual_arms_at_split_to_utility_boundary() {
+    let scenario = application_frame_review_scenarios()
+        .into_iter()
+        .find(|scenario| scenario.id == "terminal-host-blue-utility-120x35-editor")
+        .expect("120x35 side-by-side UtilityDock fixture");
+    let mut harness = realize_canonical_desktop_scenario(&scenario);
+
+    for expected_side in [FileExplorerSide::Left, FileExplorerSide::Right] {
+        if harness.editor().active_window().file_explorer_side != expected_side {
+            harness.api_mut().dispatch(Action::ToggleFileExplorerSide);
+            harness.render().unwrap();
+        }
+        let terminal = canonical_terminal_content_rect(&harness);
+        let utility = canonical_utility_boundary(&harness, terminal);
+        let split_x = harness
+            .editor()
+            .get_separator_areas()
+            .iter()
+            .find(|(_, direction, _, y, length)| {
+                *direction == SplitDirection::Vertical && y.saturating_add(*length) == utility.y
+            })
+            .map(|(_, _, x, _, _)| *x)
+            .expect("editor vertical split must terminate at UtilityDock boundary");
+
+        assert_eq!(
+            harness.get_cell(split_x, utility.y).as_deref(),
+            Some("┴"),
+            "vertical editor split must contribute only an upward arm where it terminates at the horizontal UtilityDock boundary on the {expected_side:?} Explorer layout"
+        );
+    }
+}
+
+#[test]
+#[cfg_attr(windows, ignore)]
+fn compact_frame_explorer_top_divider_has_no_upward_arm() {
+    let scenario = application_frame_review_scenarios()
+        .into_iter()
+        .find(|scenario| scenario.id == "opaque-dark-status-pressure-80x24")
+        .expect("compact 80x24 Explorer fixture");
+    let mut harness = realize_canonical_desktop_scenario(&scenario);
+
+    for expected_side in [FileExplorerSide::Left, FileExplorerSide::Right] {
+        if harness.editor().active_window().file_explorer_side != expected_side {
+            harness.api_mut().dispatch(Action::ToggleFileExplorerSide);
+            harness.render().unwrap();
+        }
+        let (axis, top) = rendered_explorer_axis(&harness);
+        assert_eq!(
+            harness.get_cell(axis, top).as_deref(),
+            Some("┬"),
+            "the compact top perimeter has left/right/down arms but no upward arm on the {expected_side:?} Explorer layout"
+        );
+    }
+}
+
 fn find_ascii_text_in_rect(
     harness: &EditorTestHarness,
     text: &str,
@@ -1163,10 +1235,33 @@ fn canonical_desktop_panel_focus_uses_surface_depth_and_local_cursor() {
         "focus must not move the shared boundary"
     );
 
-    assert!((editor_boundary.x..editor_boundary.right())
-        .all(|x| editor.buffer()[(x, editor_boundary.y)].symbol() == "─"));
-    assert!((panel_boundary.x..panel_boundary.right())
-        .all(|x| panel.buffer()[(x, panel_boundary.y)].symbol() == "─"));
+    let assert_utility_boundary = |harness: &EditorTestHarness, boundary: Rect| {
+        let terminating_verticals = harness
+            .editor()
+            .get_separator_areas()
+            .iter()
+            .filter(|(_, direction, _, y, length)| {
+                *direction == SplitDirection::Vertical && y.saturating_add(*length) == boundary.y
+            })
+            .map(|(_, _, x, _, _)| *x)
+            .collect::<Vec<_>>();
+        assert!(!terminating_verticals.is_empty());
+        for x in boundary.x..boundary.right() {
+            let expected = if terminating_verticals.contains(&x) {
+                "┴"
+            } else {
+                "─"
+            };
+            assert_eq!(
+                harness.buffer()[(x, boundary.y)].symbol(),
+                expected,
+                "UtilityDock boundary glyph at ({x}, {}) must reflect its actual connected arms",
+                boundary.y
+            );
+        }
+    };
+    assert_utility_boundary(&editor, editor_boundary);
+    assert_utility_boundary(&panel, panel_boundary);
     assert!((editor_boundary.x..editor_boundary.right()).all(|x| {
         editor.buffer()[(x, editor_boundary.y)].fg == editor.editor().theme().split_separator_fg
     }));
