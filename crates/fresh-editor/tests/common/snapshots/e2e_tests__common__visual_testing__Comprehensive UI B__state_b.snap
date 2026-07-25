@@ -3,14 +3,14 @@ source: crates/fresh-editor/tests/common/visual_testing.rs
 expression: "&screen_text"
 ---
  File   Edit   View   Selection   Go   LSP   Help                                                                       
- file1.rs ×   +                                                                                                     □ × 
+┌──────────┐                                                                                                            
+│file1.rs ×│  +                                                                                                     □ × 
   1 │ // File 1 - Contains a very long line that will require horizontal scrolling to see the end of it completely when 
 ▾ 2 │ fn main() {                                                                                                       
   3 │     let very_long_variable_name_that_extends_beyond_normal_view = "This is a string with a lot of content that go 
   4 │     println!("{}", very_long_variable_name_that_extends_beyond_normal_view);                                      
-  5 │ }                                                                                                                 
-  6 │                         ┌ Command Palette ─────────────────────────────────────────┐                              
-                              │>help                                              1 / 42 │                              
+  5 │ }                       ┌ Command Palette ─────────────────────────────────────────┐                              
+  6 │                         │>help                                              1 / 42 │                              
                               │──────────────────────────────────────────────────────────│                              
                               │  Plugin Demo: Open Help                          welcome │                              
                               │  Show Signature Help                             builtin │                              
@@ -18,15 +18,15 @@ expression: "&screen_text"
                               │  Search and Replace in…  Alt+A            search_replace │                              
                               │  Show Manual             F1                      builtin │                              
 ──────────────────────────────│  Git Log: Close                                  git_log │──────────────────────────────
- file1.rs × │ file2.rs* ×   + │  Toggle Inlay Hints                              builtin │                          □ × 
-  1 │                         │  Start/Restart LSP Ser…                          builtin │                              
-▾ 2 │ fn helper() {           │  Copy File Path                                  builtin │                              
-  3 │     let x = 42;         │  Git Blame: Close                              git_blame │                              
-  4 │     let y = x * 2;      │  Next Split              Alt+]                   builtin │                              
-  5 │     println!("Result: {}└──────────────────────────────────────────────────────────┘                              
+             ┌───────────┐    │  Toggle Inlay Hints                              builtin │                              
+ file1.rs ×  │file2.rs● ×│  + │  Start/Restart LSP Ser…                          builtin │                          □ × 
+  1 │                         │  Copy File Path                                  builtin │                              
+▾ 2 │ fn helper() {           │  Git Blame: Close                              git_blame │                              
+  3 │     let x = 42;         │  Next Split              Alt+]                   builtin │                              
+  4 │     let y = x * 2;      └──────────────────────────────────────────────────────────┘                              
+  5 │     println!("Result: {}", y);                                                                                    
   6 │ }                                                                                                                 
   7 │                                                                                                                   
-                                                                                                                        
                                                                                                                         
                                                                                                                         
                                                                                                                         
