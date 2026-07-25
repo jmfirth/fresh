@@ -27,6 +27,24 @@ touches:
 - plans/STATUS.md
 opened: 2026-07-25
 started: 2026-07-25T19:08:44.417417-04:00
+active_form: Reviewing the continuous application-frame candidate
+commits:
+- 23cd8de49
+- 4d3184009
+- ef57fc015
+- 474f05ffa
+tests:
+- shell_layout unit tests (8 passed)
+- desktop_application_frame_shares_the_adaptive_chrome_top_axis (1 passed)
+- layout_geometry (63 passed)
+- context_menu_paint_and_hit_clamp_to_offset_body_interior (1 passed)
+- explorer_context_menu (28 passed)
+- visual_regression (18 passed, 9 ignored)
+- scene_parity --features web (8 passed)
+- application_frame_publish_review_pack (1 passed; ignored publisher run explicitly)
+- cargo fmt -- --check
+- cargo check -p fresh-editor --all-targets
+- cargo clippy -p fresh-editor --all-features --all-targets (pre-existing warnings only)
 ---
 Make the terminal viewport read as one framed desktop application. Add one
 quiet square perimeter around the workspace body; join sidebar, editor,
@@ -88,3 +106,43 @@ keeps the status wholly below it, and joins the sidebar/editor divider into the
 frame at square top/bottom tees. Video samples at 2s (editing), 6s
 (multicursor), 10s (Changes/diff), 14s (panel), 18s (terminal), and 22s
 (modal/theme) retain that outer relationship while internal surfaces change.
+
+## Candidate outcome and evidence (2026-07-25)
+
+The candidate implements the checkpoint without adding a shell mode or a
+second layout authority. `ShellLayout.body_content` is the shared inset for the
+Explorer/workbench split and for native overlay clamps. The frame painter adds
+one square side/bottom perimeter, joins the Explorer divider and split/panel
+axes into it, and shares the first adaptive-chrome row as the top axis. The menu
+and open status footer align to the same interior x-axis. Context-menu paint,
+hover, click, and right-click placement all consume the cached body rectangle.
+
+The permanent review pack contains 14 SVGs across 10 flows under
+`crates/fresh-editor/docs/visual-regression/screenshots/Application_Frame_#7KVH_*`,
+with matching Markdown transcripts and provenance manifests under
+`crates/fresh-editor/docs/visual-regression/tests/` and text snapshots under
+`crates/fresh-editor/tests/common/snapshots/`. It covers 120x35, 92x40,
+80x24, and 60x16; Explorer left/right; UtilityDock open/closed and editor/panel
+focus; prompt and modal states; terminal-host-blue and opaque dark/light/high
+contrast themes; and pressured status content. The manifests identify source
+commit `474f05ffa3d84110901079098c7641a2235d064a` and the pinned TTT still/video
+samples.
+
+Direct inspection against the TTT references accepts the expanded composition:
+the global menu remains above one quiet body, the unboxed footer remains below,
+and internal axes read as subdivisions rather than independently boxed widgets.
+Compact scenes intentionally express the shared top perimeter through its
+corners, joins, and the accepted spaced/underlined one-row chrome instead of
+filling every blank header cell with `─`; filling those cells was rejected
+because it fused labels such as `File Explorer` and overwrote local tab styles.
+
+The Comprehensive UI A/B baseline deltas are classified as intentional frame
+geometry. Both add the side/bottom rails and inset the usable viewport; A joins
+the Explorer axis into the perimeter, while B joins the split separator and
+keeps the command palette centered and clamped within the body. The small A
+status-tail text change is the expected two-column viewport-pressure result.
+No unrelated content, theme, or interaction-state delta was observed.
+
+The implementation and deterministic evidence gates are green. The task stays
+active for independent/root review and Justin's live terminal judgment; those
+Tier-C judgments are not claimed by the producing agent.

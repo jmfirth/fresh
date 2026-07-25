@@ -1,0 +1,39 @@
+---
+source: crates/fresh-editor/tests/common/visual_testing.rs
+expression: "&screen_text"
+---
+  File   Edit   View   Selection   Go   LSP   Help                                                                      
+┌───────────────────────┬───────────────────────────────┌──────────────┐───────────────────────────────────────────────┐
+│ File Explorer        ×│ README.md ×   commands.rs● ×  │workbench.rs ×│  +                                            │
+│───────────────────────┼───────────────────────────────┘              └───────────────────────────────────────────────│
+│▾ project_root       ● │▾ 1 │ pub fn workbench_axes() -> (u16, u16) {                                                 │
+│  ▸ docs               │  2 │     (40, 8)                                                                             │
+│  ▸ notes              │  3 │ }                                                                                       │
+│  ▾ src              ● │  4 │                                                                                         │
+│      commands.rs    ● │                                                                                              │
+│      desktop_shell_lon│     ┌ Command Palette ─────────────────────────────────────────┐                             │
+│      utility_panel_int│     │>command                                          1 / 273 │                             │
+│      workbench.rs     │     │──────────────────────────────────────────────────────────│                             │
+│    README.md          │     │  Add Cursor Above        Ctrl+Alt+↑              builtin │                             │
+│                       │     │  Add Cursor Below        Ctrl+Alt+↓              builtin │                             │
+│                       │     │  Add Cursor at Next Ma…  Ctrl+D                  builtin │                             │
+│                       │     │  Add Cursors to Line E…  Alt+Shift+I             builtin │                             │
+│                       │     │  Add Ruler                                       builtin │                             │
+│                       │     │  Calibrate Keyboard                              builtin │                             │
+│                       │     │  Cancel Mark                                     builtin │                             │
+│                       │     │  Clangd: Open Project …                   clangd_support │                             │
+│                       │     │  Clangd: Project Setup                    clangd_support │                             │
+│                       │     │  Clangd: Switch Source…                   clangd_support │                             │
+│                       │     │  Clear Mark                                      builtin │                             │
+│                       │     │  Clear Search Highligh…                          builtin │                             │
+│                       │     └──────────────────────────────────────────────────────────┘                             │
+│                       │                                                                                              │
+│                       │                                                                                              │
+│                       │                                                                                              │
+│                       │                                                                                              │
+│                       │                                                                                              │
+│                       │                                                                                              │
+│                       │                                                                                              │
+│                       │                                                                                              │
+└───────────────────────┴──────────────────────────────────────────────────────────────────────────────────────────────┘
+  Trusted  Local  Ln 1, Col 1                                            LF  ASCII  Rust   LSP (off)   Palette: Ctrl+P

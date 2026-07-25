@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "flow_name": "Application Frame #7KVH opaque-dark-intended-composition-120x35",
+  "category": "Continuous desktop application frame review",
+  "description": "One quiet square workspace-body perimeter shares the adaptive-chrome top axis, with open aligned global menu/status surfaces.",
+  "review_context": {
+    "before_commit": "24831ecf4",
+    "after_commit": "474f05ffa3d84110901079098c7641a2235d064a",
+    "cell_grid": {
+      "width": 120,
+      "height": 35
+    },
+    "scene": "#7KVH opaque-dark-intended-composition-120x35",
+    "focus_owner": "editor",
+    "references": [
+      {
+        "kind": "identifier",
+        "value": "#24YA:R1-current-fresh-baseline"
+      },
+      {
+        "kind": "identifier",
+        "value": "#24YA:R2-scripted-state-sequence"
+      },
+      {
+        "kind": "url",
+        "value": "https://github.com/eugenioenko/ttt/blob/afe561de0ceb6160ee49958b2b4e527155f2ca4b/docs-web/public/demo/demo.tape"
+      },
+      {
+        "kind": "identifier",
+        "value": "docs/desktop-shell/visual-language.md#canonical-proof-scenes"
+      },
+      {
+        "kind": "identifier",
+        "value": "ttt.png sha256:16b21721ef5ec8fef3d82b5220e44aa3b2058378214332cf7a93a79f27414e5e"
+      },
+      {
+        "kind": "identifier",
+        "value": "ttt.mp4 sha256:fe09fd0f2315bad5e16cb79034647b2e11337a984b911a9b0d8ef383f1b4ec72 timestamps:02.000,06.000,10.000,14.000,18.000,22.000"
+      },
+      {
+        "kind": "identifier",
+        "value": "docs/desktop-shell/visual-language.md#the-product-silhouette"
+      },
+      {
+        "kind": "identifier",
+        "value": "#7KVH:fixed-cell-target-checkpoint"
+      }
+    ],
+    "constitution_clauses": [
+      "Product silhouette",
+      "Border budget",
+      "Spacing and alignment",
+      "Document tabs and splits",
+      "Bottom panel",
+      "Status and command surfaces",
+      "Overlays",
+      "Editor-first survival policy"
+    ]
+  },
+  "artifacts": {
+    "output_root": ".",
+    "markdown": "docs/visual-regression/tests/Application_Frame_#7KVH_opaque-dark-intended-composition-120x35.md",
+    "steps": [
+      {
+        "step_num": 1,
+        "name": "framed_body",
+        "cell_grid": {
+          "width": 120,
+          "height": 35
+        },
+        "svg": "docs/visual-regression/screenshots/Application_Frame_#7KVH_opaque-dark-intended-composition-120x35_01_framed_body.svg",
+        "snapshot": "Application Frame #7KVH opaque-dark-intended-composition-120x35__framed_body",
+        "snapshot_path": "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Application Frame #7KVH opaque-dark-intended-composition-120x35__framed_body.snap",
+        "snapshot_settings": {
+          "snapshot_path": "snapshots",
+          "prepend_module_to_snapshot": true,
+          "snapshot_suffix": null
+        }
+      }
+    ]
+  }
+}
