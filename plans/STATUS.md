@@ -128,12 +128,16 @@
   remaining full-gate residual is isolated under #PK53; bounded owner, modal,
   and daily-driver matrices are green while the exact all-targets gate remains
   in repair.
-- Justin identified terminal-aware background composition as a required visual
-  refinement before cutover. #5JKR now owns the contract among the host
-  terminal default, bundled/custom themes, `use_terminal_bg`, editor/Explorer/
-  panel content, and embedded terminals. Qualification must prove that the
-  desktop does not force an unwanted black content slab or leave seams while
-  still honoring deliberately opaque palettes.
+- #5JKR's terminal-background candidate is ready for live visual acceptance at
+  source `40350e08c`. The factory desktop now uses the terminal-native theme;
+  the existing `use_terminal_bg` switch is an explicit content-only override,
+  and opaque bundled/custom themes remain authoritative by default. Fixed
+  style witnesses and a directly inspected nine-SVG pack cover a non-black
+  host, editor/Explorer/UtilityDock PTY, dark/light/high-contrast/custom intent,
+  120x35/80x24/60x16, resize/collapse, overlay dismissal, and theme reload.
+  Bounded fmt/check/clippy/theme/config/render gates pass. Justin's live visual
+  acceptance and root's post-integration exact locked gate remain required
+  before #5JKR closes and #HSF1 proceeds.
 - Session-only harness caveat: this orchestrator still receives a stale
   higher-priority 60-second blocking-wait cap even though Justin removed its
   project source. This is not Fresh policy and must not be copied into

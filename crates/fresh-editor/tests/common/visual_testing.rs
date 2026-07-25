@@ -1930,14 +1930,14 @@ mod tests {
     .terminal { font-family: 'Courier New', 'Consolas', monospace; font-size: 14px; white-space: pre; }
 </style>
 <rect width="100%" height="100%" fill="#000000"/>
-  <text x="1" y="14" fill="#cccccc" class="terminal" style="">A</text>
-  <text x="10" y="14" fill="#cccccc" class="terminal" style="">B</text>
-  <text x="19" y="14" fill="#cccccc" class="terminal" style="">C</text>
-  <text x="28" y="14" fill="#cccccc" class="terminal" style="">D</text>
-  <text x="1" y="32" fill="#cccccc" class="terminal" style="">E</text>
-  <text x="10" y="32" fill="#cccccc" class="terminal" style="">F</text>
-  <text x="19" y="32" fill="#cccccc" class="terminal" style="">G</text>
-  <text x="28" y="32" fill="#cccccc" class="terminal" style="">H</text>
+  <text x="1" y="14" fill="#d8dee9" class="terminal" style="">A</text>
+  <text x="10" y="14" fill="#d8dee9" class="terminal" style="">B</text>
+  <text x="19" y="14" fill="#d8dee9" class="terminal" style="">C</text>
+  <text x="28" y="14" fill="#d8dee9" class="terminal" style="">D</text>
+  <text x="1" y="32" fill="#d8dee9" class="terminal" style="">E</text>
+  <text x="10" y="32" fill="#d8dee9" class="terminal" style="">F</text>
+  <text x="19" y="32" fill="#d8dee9" class="terminal" style="">G</text>
+  <text x="28" y="32" fill="#d8dee9" class="terminal" style="">H</text>
   <!-- Cursor indicator -->
   <rect x="0" y="0" width="9" height="18" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.8"/>
 </svg>"##

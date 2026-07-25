@@ -1,5 +1,21 @@
 # Desktop daily-driver qualification
 
+## Terminal-background prerequisite (#5JKR)
+
+Candidate source `40350e08c6e917ba545bf43389df44aeada8f7ed` makes the
+terminal-native theme the factory default and resolves the existing
+`editor.use_terminal_bg` option as an explicit content-only override. The
+fixed Ratatui/style and nine-SVG review pack covers a simulated non-black host
+background, editor/Explorer/UtilityDock PTY continuity, opaque dark/light/high-
+contrast and custom intent, 120x35/80x24/60x16, resize/collapse restoration,
+overlay dismissal, and theme reload. Bounded source gates pass and direct
+artifact inspection records PASS in
+`crates/fresh-editor/docs/visual-regression/TERMINAL_BACKGROUND_5JKR_REVIEW.md`.
+
+This remains a qualification prerequisite, not a GO: Justin must accept the
+live visual result and root must replay the exact locked all-features/all-targets
+gate after integration before #5JKR or #HSF1 closes.
+
 ## Verdict
 
 **CONDITIONAL / NO-GO for legacy-shell deletion.** Candidate

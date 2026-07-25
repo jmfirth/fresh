@@ -1,0 +1,28 @@
+---
+source: crates/fresh-editor/tests/common/visual_testing.rs
+expression: "&screen_text"
+---
+ File   Edit   View   Selection   Go   LSP   Explorer   Help                    
+                         ┌──────────────┐           │┌──────────────┐           
+ File Explorer        × ‹│workbench.rs ×│    +  □ × ││workbench.rs ×│  +    □ × 
+▾ project_root       ● │  1 │ pub fn                │  1 │ pub fn               
+  ▸ docs               │    │ workbench_axes() ->   │    │ workbench_axes()     
+  ▸ notes              │    │ (u16, u16) {          │    │ -> (u16, u16) {      
+  ▾ src              ● │  2 │     (40, 8)           │  2 │     (40, 8)          
+      commands.rs    ● │  3 │ }                     │  3 │ }                    
+      desktop_shell_lon│  4 │                       │  4 │                      
+      utility_panel_int│                            │                           
+▌     workbench.rs     │                            │                           
+    README.md          │                            │                           
+                       │────────────────────────────────────────────────────────
+                       │┌────────────┐                                          
+                       ││Terminal 0 ×│                                      + ▾ 
+                       │CANONICAL_DESKTOP_TERMINAL_READY                        
+                       │CANONICAL_DESKTOP_TERMINAL_READY                        
+                       │                                                        
+                       │                                                        
+                       │                                                        
+                       │                                                        
+                       │                                                        
+                       │                                                        
+ Trusted  Local  Ln 1, Col 1      LF  ASCII  Rust   LSP (off)   Palette: Ctrl+P

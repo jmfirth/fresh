@@ -19,7 +19,36 @@ touches:
 - docs/desktop-shell/visual-language.md
 - docs/desktop-shell/daily-driver-qualification.md
 - docs/configuration/index.md
+- crates/fresh-editor/src/app/editor_init.rs
+- crates/fresh-editor/src/app/terminal.rs
+- crates/fresh-editor/src/config_io.rs
+- crates/fresh-editor/src/view/settings/**
+- crates/fresh-editor/plugins/config-schema.json
+- docs/internal/config-themes-settings.md
 opened: 2026-07-25
 started: 2026-07-25T12:33:19.820902-04:00
+source_commits:
+- bdc70d8701790cdf8c83773207ee3479a7e2bfc6
+- 40350e08c6e917ba545bf43389df44aeada8f7ed
+validation:
+- cargo fmt -- --check
+- cargo check --all-targets
+- cargo clippy --all-features --all-targets
+- 49 theme unit tests
+- 51 config resolver tests (1 ignored)
+- 22 theme E2E tests
+- 63 layout-geometry tests
+- 16 non-ignored visual-regression tests (2 unrelated publish tests ignored)
+- desktop_content_backgrounds_follow_one_resolved_policy
+- generated config/theme/package schemas
 ---
 The accepted desktop shell still does not compose honestly with the host terminal palette. In normal use, editor and utility content can paint an opaque black background even when the terminal's configured background or transparency should remain visible, breaking the intended continuous workbench look. Fresh already exposes editor.use_terminal_bg, a terminal-inheriting built-in theme, theme.editor_bg, and theme.terminal_bg, but those controls and surface-specific render paths do not yet form one deliberate product contract.\n\nTrace background resolution through the desktop shell, editor buffers/gutters/after-EOF, Explorer/tree empty space, tab/header bands, UtilityDock and embedded terminals, status/prompt rows, overlays, selections, syntax spans, and clearing/fill operations. Define the intended interaction among the host terminal default, bundled dark/light/high-contrast themes, the terminal theme, custom themes, and use_terminal_bg. Preserve readable hierarchy: inheriting the host background must not erase restrained chrome separation, focus, selection, diagnostics, or accessibility contrast.\n\nAcceptance:\n- Publish a concise background-composition policy in the visual language docs, including which surfaces inherit, which intentionally tint, and what the existing theme/config controls mean. Avoid overlapping or contradictory switches.\n- Make the default desktop experience avoid an unwanted full-black content slab when the host terminal background is different, while keeping explicit opaque custom-theme backgrounds honored.\n- Editor, after-EOF, Explorer, UtilityDock/embedded terminal, tabs, prompt/status, and overlay behavior must be internally consistent at 120x35, 80x24, and 60x16.\n- Add fixed rendered witnesses for terminal-default inheritance and explicit opaque dark/light/high-contrast/custom palettes. Exercise at least one non-black host background and ensure selections/focus remain legible.\n- Rendering and clearing paths must not leave black seams or stale cells during resize, panel/sidebar collapse, overlay dismissal, or theme reload.\n- Inspect SVG/screenshot artifacts directly and obtain Justin's visual acceptance before qualification GO. TUI only; web-ui is outside scope.\n- Run focused theme/render/geometry tests, cargo fmt/check/clippy, and the exact locked all-features/all-targets gate before completion.\n\nBail rather than silently changing semantics if terminal transparency cannot be represented consistently by Ratatui/Color::Reset or if a custom theme's explicit background cannot be distinguished from a defaulted value; record the product choice needed.
+
+
+## 2026-07-25 implementation handoff
+
+The state is representable without a new switch. The selected theme is authoritative; the factory theme is now the existing terminal-native theme. `editor.use_terminal_bg = true` is an explicit content-only override. One theme-layer resolver supplies editor/gutter/post-EOF/compose, Explorer, and live PTY painters while leaving tab/header, status/prompt, overlay, selection, current-line, diagnostic, and search colors theme-owned.
+
+The committed nine-SVG review pack projects `Color::Reset` onto non-black `#182a3d` at 120x35, 80x24, and 60x16. It includes UtilityDock PTY, survival, overlay-open/dismissed, and theme-reload frames plus opaque dark/light/high-contrast scenes. A custom RGB theme has a fixed style witness proving its explicit backgrounds remain intact unless the override is enabled. Direct inspection is recorded in `crates/fresh-editor/docs/visual-regression/TERMINAL_BACKGROUND_5JKR_REVIEW.md`.
+
+Source and bounded gates pass. Per dispatch, the exact locked all-features/all-targets gate is deferred to root after integration and visual acceptance. Justin’s live visual acceptance is still required before this task and #HSF1 can close; there is no unresolved Tier-C product choice in the implementation.
