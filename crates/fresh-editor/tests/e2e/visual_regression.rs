@@ -1349,60 +1349,12 @@ fn authoritative_content_backgrounds(
     planes
 }
 
-fn resolved_content_palette(theme: &fresh::view::theme::Theme) -> [ratatui::style::Color; 19] {
-    [
-        theme.editor_bg,
-        theme.line_number_bg,
-        theme.after_eof_bg,
-        theme.compose_margin_bg,
-        theme.terminal_bg,
-        theme.current_line_bg,
-        theme.selection_bg,
-        theme.inactive_cursor,
-        theme.ruler_bg,
-        theme.search_match_bg,
-        theme.diagnostic_error_bg,
-        theme.diagnostic_warning_bg,
-        theme.diagnostic_info_bg,
-        theme.diagnostic_hint_bg,
-        theme.diff_add_bg,
-        theme.diff_remove_bg,
-        theme.diff_modify_bg,
-        theme.diff_add_highlight_bg,
-        theme.diff_remove_highlight_bg,
-    ]
-}
-
-fn normalized_authoritative_content_backgrounds(
-    harness: &EditorTestHarness,
-    theme: &fresh::view::theme::Theme,
-) -> Vec<(String, Rect, Vec<Option<ratatui::style::Color>>)> {
-    let allowed = resolved_content_palette(theme);
-    authoritative_content_backgrounds(harness)
-        .into_iter()
-        .map(|(name, rect, cells)| {
-            let cells = cells
-                .into_iter()
-                .map(|bg| {
-                    if bg.is_some_and(|color| allowed.contains(&color)) {
-                        Some(theme.editor_bg)
-                    } else {
-                        bg
-                    }
-                })
-                .collect();
-            (name, rect, cells)
-        })
-        .collect()
-}
-
 fn assert_authoritative_backgrounds_equal(
     expected: &[(String, Rect, Vec<Option<ratatui::style::Color>>)],
     harness: &EditorTestHarness,
-    theme: &fresh::view::theme::Theme,
     transition: &str,
 ) {
-    let actual = normalized_authoritative_content_backgrounds(harness, theme);
+    let actual = authoritative_content_backgrounds(harness);
     assert_eq!(
         actual.len(),
         expected.len(),
@@ -1422,27 +1374,6 @@ fn assert_authoritative_backgrounds_equal(
             panic!(
                 "{transition} changed {name} background at ({x}, {y}) from {:?} to {:?}",
                 expected_cells[index], cells[index]
-            );
-        }
-    }
-}
-
-fn assert_authoritative_content_uses_resolved_palette(
-    harness: &EditorTestHarness,
-    theme: &fresh::view::theme::Theme,
-    label: &str,
-) {
-    let allowed = resolved_content_palette(theme);
-    for (name, rect, cells) in authoritative_content_backgrounds(harness) {
-        if let Some(index) = cells
-            .iter()
-            .position(|bg| !bg.is_some_and(|color| allowed.contains(&color)))
-        {
-            let x = rect.x + index as u16 % rect.width;
-            let y = rect.y + index as u16 / rect.width;
-            panic!(
-                "{label} left a cell outside the resolved semantic palette in {name} at ({x}, {y}): {:?}",
-                cells[index]
             );
         }
     }
@@ -1468,19 +1399,57 @@ fn assert_content_bottom_perimeters_use(
     }
 }
 
+fn prepare_background_oracle_state(harness: &mut EditorTestHarness) {
+    // Cursor/focus styling is itself semantic background content. Put both the
+    // independent oracle and transitioned subject in the same stable editor-
+    // focused state instead of treating any cursor/highlight color as globally
+    // interchangeable.
+    let editor_leaf = harness
+        .editor()
+        .get_split_areas()
+        .iter()
+        .find(|(_, buffer, _, _, _, _)| {
+            harness
+                .editor()
+                .active_window()
+                .get_terminal_id(*buffer)
+                .is_none()
+        })
+        .map(|(leaf, _, _, _, _, _)| leaf.0)
+        .expect("background oracle requires a regular editor leaf");
+    harness
+        .editor_mut()
+        .handle_plugin_command(PluginCommand::FocusSplit {
+            split_id: editor_leaf,
+        })
+        .unwrap();
+    harness.api_mut().dispatch(Action::FocusEditor);
+    harness.render().unwrap();
+}
+
 #[test]
 #[cfg_attr(windows, ignore)]
 fn desktop_content_backgrounds_follow_one_resolved_policy() {
     require_legacy_migration_terminal_support();
     for scenario in terminal_background_review_scenarios() {
+        // The oracle is independently constructed at the final geometry and
+        // semantic focus state. Transition output is compared against its raw
+        // cell backgrounds; no color value is globally normalized or exempted.
+        let mut expected_harness = realize_canonical_desktop_scenario(&scenario);
+        prepare_background_oracle_state(&mut expected_harness);
+        let expected_backgrounds = authoritative_content_backgrounds(&expected_harness);
         let mut harness = realize_canonical_desktop_scenario(&scenario);
+        prepare_background_oracle_state(&mut harness);
         let theme = harness.editor().theme().clone();
         let expected = theme.editor_bg;
-        let initial_backgrounds = normalized_authoritative_content_backgrounds(&harness, &theme);
+        assert_authoritative_backgrounds_equal(
+            &expected_backgrounds,
+            &harness,
+            &format!("{} independent initial oracle", scenario.id),
+        );
 
         if scenario.theme == DesktopReviewTheme::Terminal {
             assert_eq!(expected, ratatui::style::Color::Reset);
-            assert_authoritative_content_uses_resolved_palette(&harness, &theme, &scenario.id);
             assert_content_bottom_perimeters_use(&harness, expected, &scenario.id);
         } else {
             assert_ne!(expected, ratatui::style::Color::Reset);
@@ -1493,10 +1462,10 @@ fn desktop_content_backgrounds_follow_one_resolved_policy() {
             })
             .unwrap();
         harness.render().unwrap();
+        prepare_background_oracle_state(&mut harness);
         assert_authoritative_backgrounds_equal(
-            &initial_backgrounds,
+            &expected_backgrounds,
             &harness,
-            &theme,
             &format!("{} theme reload", scenario.id),
         );
         if scenario.theme == DesktopReviewTheme::Terminal {
@@ -1517,9 +1486,8 @@ fn desktop_content_backgrounds_follow_one_resolved_policy() {
             harness.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();
             harness.render().unwrap();
             assert_authoritative_backgrounds_equal(
-                &initial_backgrounds,
+                &expected_backgrounds,
                 &harness,
-                &theme,
                 "overlay dismissal",
             );
             assert_content_bottom_perimeters_use(&harness, expected, "overlay dismissal");
@@ -1537,10 +1505,10 @@ fn desktop_content_backgrounds_follow_one_resolved_policy() {
         };
         harness.resize(intermediate.0, intermediate.1).unwrap();
         harness.resize(original.0, original.1).unwrap();
+        prepare_background_oracle_state(&mut harness);
         assert_authoritative_backgrounds_equal(
-            &initial_backgrounds,
+            &expected_backgrounds,
             &harness,
-            &theme,
             &format!("{} collapse/resize restoration", scenario.id),
         );
         if scenario.theme == DesktopReviewTheme::Terminal {
@@ -1561,27 +1529,50 @@ fn desktop_content_backgrounds_follow_one_resolved_policy() {
     let tab_bg = harness.editor().theme().tab_separator_bg;
     harness.editor_mut().config_mut().editor.use_terminal_bg = true;
     harness.render().unwrap();
-    let theme_guard = harness.editor().theme();
-    let resolved = theme_guard.with_terminal_content_background(true);
-    assert_authoritative_content_uses_resolved_palette(
+    let mut expected_override = realize_canonical_desktop_scenario(&scenario);
+    expected_override
+        .editor_mut()
+        .config_mut()
+        .editor
+        .use_terminal_bg = true;
+    expected_override.render().unwrap();
+    let expected_override_backgrounds = authoritative_content_backgrounds(&expected_override);
+    assert_authoritative_backgrounds_equal(
+        &expected_override_backgrounds,
         &harness,
-        &resolved,
+        "explicit terminal-background override independent oracle",
+    );
+    assert_content_bottom_perimeters_use(
+        &harness,
+        ratatui::style::Color::Reset,
         "explicit terminal-background override",
     );
     assert_eq!(harness.editor().theme().tab_separator_bg, tab_bg);
 
     let opaque_rgb = ratatui::style::Color::Rgb(7, 17, 27);
     let opaque = realize_custom_background_scenario(false);
+    let expected_opaque = realize_custom_background_scenario(false);
     assert_eq!(opaque.editor().theme().editor_bg, opaque_rgb);
     assert_eq!(opaque.editor().theme().terminal_bg, opaque_rgb);
     assert_content_bottom_perimeters_use(&opaque, opaque_rgb, "custom opaque theme");
+    assert_authoritative_backgrounds_equal(
+        &authoritative_content_backgrounds(&expected_opaque),
+        &opaque,
+        "custom opaque independent oracle",
+    );
 
     let inherited = realize_custom_background_scenario(true);
+    let expected_inherited = realize_custom_background_scenario(true);
     assert_eq!(inherited.editor().theme().editor_bg, opaque_rgb);
     assert_content_bottom_perimeters_use(
         &inherited,
         ratatui::style::Color::Reset,
         "custom explicit terminal-background override",
+    );
+    assert_authoritative_backgrounds_equal(
+        &authoritative_content_backgrounds(&expected_inherited),
+        &inherited,
+        "custom override independent oracle",
     );
 }
 
