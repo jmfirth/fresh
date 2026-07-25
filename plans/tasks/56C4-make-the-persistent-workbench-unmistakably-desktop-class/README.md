@@ -1,7 +1,7 @@
 ---
 id: 56C4
 title: Make the persistent workbench feel like one real desktop editor
-status: active
+status: complete
 priority: P0
 complexity: hard
 tracks:
@@ -30,14 +30,19 @@ touches:
 - crates/fresh-editor/docs/visual-regression
 opened: 2026-07-23
 started: 2026-07-23T17:59:53.730559-04:00
+closed: 2026-07-25
 active_form: Unifying Fresh into one quiet desktop editor
-source_commit: 2ba6b04fa92e571c1b09e842dfa6247322475492
-proof_commit: 7ea29537c390cfd748705e633a11932513aa606d
-correction_source_commit: ed09688fa7b3844172aeb0068addcf02c230b75c
-review_handoff: 658e232df44f20a9b8285fc61dd77326192d46ee
-chrome_refinement_source_commit: 90fd738367d4c7ae32e25b5ae2b671c28acd1e57
 chrome_refinement_proof_commit: cc828eb87c6750073970a19164a97a763f288496
 chrome_refinement_review_handoff: 11e52024bb9d77297805002cbf9c64a3228c2782
+chrome_refinement_source_commit: 90fd738367d4c7ae32e25b5ae2b671c28acd1e57
+correction_source_commit: ed09688fa7b3844172aeb0068addcf02c230b75c
+proof_commit: 7ea29537c390cfd748705e633a11932513aa606d
+review_handoff: 658e232df44f20a9b8285fc61dd77326192d46ee
+source_commit: 2ba6b04fa92e571c1b09e842dfa6247322475492
+tab_depth_correction_source_commit: f034a51c8157f9e446b8659c3aaad7e38b7c0b86
+tab_depth_proof_commit: 5b66128b91a6434a252bbac98b3139960758b668
+tab_depth_review_handoff: 0fca70c0f91cd46d0e8596bfabf39f6774a834c1
+tab_depth_source_commit: 92e8e5ffd19db40fa3aea65fcd3b25e5cd9dca74
 ---
 Justin's direct comparison of TTT's real desktop behavior with Fresh rejects
 the geometry-first #56C4 implementation. The palette and transient surfaces
@@ -720,3 +725,9 @@ triple-click fixture records its actual row 3 origin.
 Focused correction validation passes the original failing fold test, all 19
 folding E2E tests, issue #1568, both issue #1571 tests, the cursor/menu modality
 test, four migrated triple-click scenarios, formatting, and `planner check`.
+The bounded independent Sol-medium re-review returned **PASS** at handoff
+`0fca70c0f`: it also exercised 60×16 survival/restoration, verified that no
+stale fixed content-origin consumers remain, confirmed all 15 manifests pin the
+exact correction source `f034a51c8`, and proved SVG/snapshot bytes were unchanged
+by the test-harness correction. Justin accepted the live candidate; #56C4 is
+ready to close and unblock daily-driver qualification.

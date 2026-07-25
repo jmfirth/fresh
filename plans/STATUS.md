@@ -120,7 +120,9 @@
   the two-row band. The correction makes harness content/tab/status/prompt
   queries consume cached rendered geometry and passes the original reproducer,
   all 19 folding E2E tests, related fold/cursor scenarios, formatting, and
-  Planner validation. #56C4 awaits bounded correction re-review before closure.
+  Planner validation. Bounded correction re-review returned PASS, including
+  60×16 survival and pixel-identical provenance. Justin accepted the live
+  candidate; #56C4 closes and unblocks #HSF1 daily-driver qualification.
 - Session-only harness caveat: this orchestrator still receives a stale
   higher-priority 60-second blocking-wait cap even though Justin removed its
   project source. This is not Fresh policy and must not be copied into
