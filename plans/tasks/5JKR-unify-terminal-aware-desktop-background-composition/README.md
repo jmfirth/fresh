@@ -30,6 +30,7 @@ started: 2026-07-25T12:33:19.820902-04:00
 source_commits:
 - bdc70d8701790cdf8c83773207ee3479a7e2bfc6
 - 40350e08c6e917ba545bf43389df44aeada8f7ed
+proof_commit: 930063b8d
 validation:
 - cargo fmt -- --check
 - cargo check --all-targets
