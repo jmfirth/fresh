@@ -8,6 +8,7 @@ tracks:
 - daily-driver-cutover
 blocked_by:
 - 8JD8
+- STGF
 touches:
 - crates/fresh-editor/tests/common/harness.rs
 - crates/fresh-editor/tests/e2e/preview_tabs.rs
