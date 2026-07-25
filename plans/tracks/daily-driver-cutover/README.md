@@ -12,12 +12,16 @@ Make the desktop shell the sole product, delete migration gates and legacy witne
 
 ## Value order and P4 exit
 
-1. #HSF1 pins and qualifies a desktop-default candidate through deterministic
+1. #5JKR resolves terminal-aware background composition across the complete
+   desktop workbench and obtains direct visual acceptance. The host terminal's
+   palette must not be accidentally replaced by opaque black, while explicit
+   custom and accessibility palettes remain authoritative.
+2. #HSF1 pins and qualifies a desktop-default candidate through deterministic
    editing, navigation, LSP, split, terminal, utility, lifecycle,
    constrained-size, pointer, and visual journeys plus the
    Justin-ratified real-use window. It publishes reproducible evidence and an
    explicit GO/NO-GO; failures create owning-layer work and keep the gate shut.
-2. #3BDF is dispatchable only after GO. It removes `editor.legacy_shell`, the
+3. #3BDF is dispatchable only after GO. It removes `editor.legacy_shell`, the
    old composition branch, rollback-only witnesses, and dishonest migration
    configuration, then replays the qualification matrix on the desktop-only
    tree.

@@ -9,6 +9,7 @@ tracks:
 blocked_by:
 - 56C4
 - TN80
+- 5JKR
 touches:
 - docs/desktop-shell/daily-driver-qualification.md
 - crates/fresh-editor/tests/e2e/daily_driver.rs

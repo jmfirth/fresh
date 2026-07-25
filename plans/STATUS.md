@@ -123,6 +123,17 @@
   Planner validation. Bounded correction re-review returned PASS, including
   60×16 survival and pixel-identical provenance. Justin accepted the live
   candidate; #56C4 closes and unblocks #HSF1 daily-driver qualification.
+- Daily-driver qualification exposed and repaired real unnamed Save As and
+  Quick Open Tab regressions plus stale rendered-coordinate witnesses. The
+  remaining full-gate residual is isolated under #PK53; bounded owner, modal,
+  and daily-driver matrices are green while the exact all-targets gate remains
+  in repair.
+- Justin identified terminal-aware background composition as a required visual
+  refinement before cutover. #5JKR now owns the contract among the host
+  terminal default, bundled/custom themes, `use_terminal_bg`, editor/Explorer/
+  panel content, and embedded terminals. Qualification must prove that the
+  desktop does not force an unwanted black content slab or leave seams while
+  still honoring deliberately opaque palettes.
 - Session-only harness caveat: this orchestrator still receives a stale
   higher-priority 60-second blocking-wait cap even though Justin removed its
   project source. This is not Fresh policy and must not be copied into
