@@ -6,6 +6,8 @@ priority: P0
 complexity: easy
 tracks:
 - daily-driver-cutover
+blocked_by:
+- 9XG2
 touches:
 - crates/fresh-editor/tests/e2e/buffer_lifecycle.rs
 - crates/fresh-editor/tests/e2e/command_palette.rs
@@ -34,3 +36,22 @@ Acceptance:
 - Palette navigation derives its boundary from the rendered palette viewport or otherwise proves scrolling exactly when selection leaves the painted list; no fixed old row count.
 - Preserve semantic waits and rendered-output assertions, add no sleeps or model-state inspection, and change no production behavior without an explicit product decision.
 - Replay all seven under nextest -j=4 and the full locked all-features/all-targets gate; update the HSF1 qualification ledger with results.
+
+## 2026-07-25 bail finding
+
+Public-action reproduction on base `a29b744514c02e9d19c2acd09ac9454baef888ec`
+confirmed an owning-layer defect, not a stale quit witness. With
+`editor.hot_exit=false`, a dirty unnamed buffer renders the quit confirmation;
+`Ctrl+Q`, `s`, `Enter` consumes it, leaves `should_quit=false`, and visibly
+retains the dirty tab/content, but paints no Save As surface. There is therefore
+no supported continuation for the requested save-and-quit chain.
+
+Source tracing found that ordinary `Action::Save` / `Action::SaveAs` initialize
+`FileOpenState` after creating `PromptType::SaveFileAs`, while
+`start_next_quit_save_as` creates the prompt without that required state. The
+desktop renderer returns early for Save As when `file_open_state` is absent.
+The existing three failing tests remain unchanged as public reproducers.
+
+Per the task's data-loss bail rule, no test contract or production source was
+changed, palette reconciliation and the full validation matrix were not run,
+and #STGF is blocked by P0 owning-layer defect #9XG2.

@@ -157,6 +157,22 @@ No product source or visual baseline changed. The full locked
 all-features/all-targets gate remains deliberately deferred until #STGF, which
 owns the remaining known policy-witness reconciliation before #TN80's combined
 replay.
+
+#STGF data-safety triage on base
+`a29b744514c02e9d19c2acd09ac9454baef888ec`:
+
+cargo test -p fresh-editor --test e2e_tests \
+  test_quit_save_chains_save_as_for_unnamed_buffer -- --nocapture
+FAIL: 0 passed, 1 failed, 3340 filtered out; test 0.31s. `Ctrl+Q`, `s`,
+`Enter` consumes the visible quit confirmation, leaves the editor running and
+the dirty unnamed content visible, but paints no Save As surface.
+
+Source tracing identifies a production lifecycle defect: the quit-save chain
+creates `PromptType::SaveFileAs` without the `FileOpenState` required by the
+desktop Save As renderer and input route. P0 #9XG2 owns the correction and the
+existing three quit-save witnesses preserve the public reproducer. #STGF
+bailed and is blocked; its palette reconciliation and validation matrix were
+not run, and no production source or witness was changed.
 ```
 
 Plugin API/types and schemas were not changed, so plugin type generation was
@@ -187,11 +203,13 @@ tab slab.
 | #TN80 | Evidence blocker, bounded | Cached-geometry/OSC-safe extraction repairs removed the preview-tab and coordinate hangs. Its bounded replay excluding the two #8JD8 policy fossils passed 142 tests and left the seven fast #STGF contract mismatches. | Close after #8JD8 and #STGF reconcile their policy witnesses and the combined gate is replayed. |
 | #8JD8 | Resolved evidence mismatch | The goto-line click witness expected an outside modal click to commit to the buffer, and the file-reveal witness attempted to maximize UtilityDock despite the accepted rejection policy. Both are replaced by discriminating rendered-output journeys for the accepted contracts; standalone, parallel, and neighboring policy matrices pass. | Complete this evidence reconciliation; no production behavior changed. |
 | #STGF | Evidence blocker | The post-coordinate bounded replay retains seven fast current-contract failures: three quit-save-chain witnesses and four palette keyboard/tab witnesses. | Reconcile the intended routes, then replay the full locked all-features/all-targets gate. |
+| #9XG2 | P0 production correctness blocker | `Ctrl+Q`, `s`, `Enter` on a dirty unnamed buffer leaves the editor running and content visible but exposes no Save As continuation because the chained prompt lacks desktop `FileOpenState`. | Repair the owning Save As lifecycle, retain the three public data-safety witnesses, then unblock #STGF. |
 | #8G72 | Resolved evidence mismatch | The stale witness inspected internal tab/split/sidebar/status state and panicked before modality. Its replacement creates all required regions through public keyboard/mouse actions, derives five targets from painted text, proves every click leaves Quick Open's rendered query in keyboard ownership, and requires Esc to restore the exact prior frame. Standalone and parallel neighboring modal gates pass. | Complete this evidence reconciliation; no production behavior changed. |
 
-No production correctness or visual-contract defect was found by the three new
-composition journeys or direct artifact inspection. This statement does not
-average away #TN80 and does not convert unexercised cells to pass.
+The three new composition journeys and direct artifact inspection found no
+production correctness or visual-contract defect in their exercised scope.
+#STGF subsequently found the distinct #9XG2 Save As lifecycle defect. Neither
+statement averages away #TN80 or converts unexercised cells to pass.
 
 ## Known limitations and remaining gate
 
