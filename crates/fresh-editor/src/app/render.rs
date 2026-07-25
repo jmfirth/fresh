@@ -484,8 +484,10 @@ impl Editor {
                 // Built here so the `self.theme` read-guard lives only for the
                 // render call, not the later `&mut self` chrome updates.
                 let theme_guard = self.theme.read().unwrap();
+                let resolved_theme = theme_guard
+                    .with_terminal_content_background(self.config.editor.use_terminal_bg);
                 let style = crate::view::ui::RenderStyle {
-                    theme: &theme_guard,
+                    theme: &resolved_theme,
                     ansi_background: self.ansi_background.as_ref(),
                     cfg,
                 };
@@ -1498,6 +1500,11 @@ impl Editor {
             Some(HoverTarget::FileExplorerCloseButton)
         );
         let slot_resolver = self.file_explorer_slot_resolver();
+        let explorer_theme = self
+            .theme
+            .read()
+            .unwrap()
+            .with_terminal_content_background(self.config.editor.use_terminal_bg);
         // Theme-key runs the explorer records as it paints; applied to the
         // chrome cell map after the window borrow is released.
         let mut fe_runs: Vec<crate::app::types::ThemeRun> = Vec::new();
@@ -1546,7 +1553,7 @@ impl Editor {
                 &files_with_unsaved_changes,
                 &keybindings,
                 key_context_clone,
-                &self.theme.read().unwrap(),
+                &explorer_theme,
                 close_button_hovered,
                 remote_connection.as_deref(),
                 cut_paths,
@@ -1571,7 +1578,7 @@ impl Editor {
                 is_focused,
                 &keybindings,
                 key_context_clone,
-                &self.theme.read().unwrap(),
+                &explorer_theme,
                 close_button_hovered,
                 remote_connection.as_deref(),
                 __win.file_explorer_init_error.as_deref(),

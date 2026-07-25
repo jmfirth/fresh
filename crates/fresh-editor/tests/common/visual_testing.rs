@@ -238,6 +238,7 @@ pub fn write_canonical_desktop_project(root: &Path) -> io::Result<()> {
 /// Palette variant used for a canonical proof scene.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DesktopReviewTheme {
+    Terminal,
     Dark,
     Light,
     HighContrast,
@@ -246,6 +247,7 @@ pub enum DesktopReviewTheme {
 impl DesktopReviewTheme {
     pub const fn as_config_name(self) -> &'static str {
         match self {
+            Self::Terminal => "terminal",
             Self::Dark => "dark",
             Self::Light => "light",
             Self::HighContrast => "high-contrast",
@@ -858,6 +860,7 @@ pub struct VisualFlow {
     auto_write: bool, // Whether to auto-write on drop
     review_context: Option<ReviewContext>,
     output_root: PathBuf,
+    host_background: Color,
 }
 
 impl VisualFlow {
@@ -877,6 +880,7 @@ impl VisualFlow {
             auto_write: true,
             review_context: None,
             output_root: PathBuf::from("."),
+            host_background: Color::Black,
         }
     }
 
@@ -889,6 +893,14 @@ impl VisualFlow {
     /// Change the filesystem root for Markdown, SVG, and manifest output.
     pub fn set_output_root(&mut self, output_root: impl AsRef<Path>) {
         self.output_root = output_root.as_ref().to_path_buf();
+    }
+
+    /// Set the terminal emulator background used only by SVG review output.
+    /// Ratatui snapshots retain `Color::Reset` as the authoritative semantic
+    /// witness; this projection makes inheritance visible to a human reviewer.
+    pub fn with_host_background(mut self, host_background: Color) -> Self {
+        self.host_background = host_background;
+        self
     }
 
     /// Attach validated provenance and enable review-manifest emission.
@@ -966,7 +978,12 @@ impl VisualFlow {
 
         // Only update image if needed
         if should_update_image(&image_path)? {
-            render_buffer_to_svg_with_optional_cursor(buffer, cursor_pos, &image_path)?;
+            render_buffer_to_svg_with_optional_cursor(
+                buffer,
+                cursor_pos,
+                &image_path,
+                self.host_background,
+            )?;
         }
 
         // Track metadata only after all capture output succeeds.
@@ -1219,13 +1236,14 @@ pub fn render_buffer_to_svg(
     cursor_pos: (u16, u16),
     path: &Path,
 ) -> io::Result<()> {
-    render_buffer_to_svg_with_optional_cursor(buffer, Some(cursor_pos), path)
+    render_buffer_to_svg_with_optional_cursor(buffer, Some(cursor_pos), path, Color::Black)
 }
 
 fn render_buffer_to_svg_with_optional_cursor(
     buffer: &Buffer,
     cursor_pos: Option<(u16, u16)>,
     path: &Path,
+    host_background: Color,
 ) -> io::Result<()> {
     const CHAR_WIDTH: u16 = 9;
     const CHAR_HEIGHT: u16 = 18;
@@ -1242,8 +1260,9 @@ fn render_buffer_to_svg_with_optional_cursor(
 <style>
     .terminal {{ font-family: 'Courier New', 'Consolas', monospace; font-size: {FONT_SIZE}px; white-space: pre; }}
 </style>
-<rect width="100%" height="100%" fill="#000000"/>
-"##
+<rect width="100%" height="100%" fill="{}"/>
+"##,
+        color_to_hex(host_background)
     );
 
     // Render cells
@@ -1256,8 +1275,14 @@ fn render_buffer_to_svg_with_optional_cursor(
             // Ratatui represents the live terminal cursor by reversing its
             // cell. Resolve that modifier into concrete SVG colors so a PTY
             // cursor remains visible even when no hardware cursor is exposed.
-            let mut foreground = style.fg.unwrap_or(Color::White);
-            let mut background = style.bg.unwrap_or(Color::Black);
+            let mut foreground = match style.fg.unwrap_or(Color::Reset) {
+                Color::Reset => Color::Rgb(216, 222, 233),
+                color => color,
+            };
+            let mut background = match style.bg.unwrap_or(Color::Reset) {
+                Color::Reset => host_background,
+                color => color,
+            };
             if style
                 .add_modifier
                 .contains(ratatui::style::Modifier::REVERSED)
@@ -1265,8 +1290,9 @@ fn render_buffer_to_svg_with_optional_cursor(
                 std::mem::swap(&mut foreground, &mut background);
             }
 
-            // Draw background if not default/black (skip black since SVG base is black)
-            if !matches!(background, Color::Black | Color::Reset) {
+            // Skip only the simulated host background; every intentional tint
+            // remains visible even when the host default is non-black.
+            if background != host_background {
                 let bg_hex = color_to_hex(background);
                 svg.push_str(&format!(
                     r#"  <rect x="{}" y="{}" width="{}" height="{}" fill="{}"/>"#,
@@ -1462,7 +1488,7 @@ mod tests {
                 .add_modifier(ratatui::style::Modifier::REVERSED),
         );
 
-        render_buffer_to_svg_with_optional_cursor(&buffer, None, &svg_path).unwrap();
+        render_buffer_to_svg_with_optional_cursor(&buffer, None, &svg_path, Color::Black).unwrap();
         let svg = fs::read_to_string(svg_path).unwrap();
         assert!(
             svg.contains(r##"<rect x="9" y="0" width="9" height="18" fill="#ffffff"/>"##),

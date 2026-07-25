@@ -387,13 +387,10 @@ fn test_live_diff_highlights_empty_removed_line() {
 
     repo.modify_file("src/utils.rs", "head\ntail\n");
 
-    let mut harness = EditorTestHarness::with_config_and_working_dir(
-        120,
-        20,
-        Config::default(),
-        repo.path.clone(),
-    )
-    .unwrap();
+    let mut config = Config::default();
+    config.theme = fresh::config::ThemeName::from("high-contrast");
+    let mut harness =
+        EditorTestHarness::with_config_and_working_dir(120, 20, config, repo.path.clone()).unwrap();
 
     enable_live_diff_globally(&mut harness);
     open_file(&mut harness, &repo.path, "src/utils.rs");
@@ -433,7 +430,7 @@ fn test_live_diff_highlights_empty_removed_line() {
 
     // The empty deletion row should be filled with the red
     // diff_remove_bg out to the viewport edge — sample at col 40.
-    // `Config::default()` selects the `high-contrast` theme, whose
+    // This witness explicitly selects `high-contrast`, whose
     // `diff_remove_bg` is `[100, 0, 0]` (see `themes/high-contrast.json`).
     let bg = buf[(40, empty_del_row)].style().bg;
     assert_eq!(

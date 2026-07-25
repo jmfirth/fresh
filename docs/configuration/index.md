@@ -8,6 +8,15 @@
 
 Fresh uses layered configuration.
 
+The factory theme is `terminal`, which inherits the terminal emulator's
+foreground and background (including transparency). Selecting an opaque theme
+such as `dark`, `light`, or `high-contrast` paints that theme deliberately.
+`editor.use_terminal_bg` is an explicit content-only override: when `true`,
+editor, Explorer, compose, and embedded-terminal content use the host default
+background while tabs, status/prompt chrome, and overlays keep their selected
+theme colors. Leave it `false` to honor every background in a bundled or custom
+theme.
+
 ## Config File Format
 
 Config files are **JSONC** — standard JSON plus two conveniences:

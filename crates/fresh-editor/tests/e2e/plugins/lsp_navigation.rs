@@ -86,6 +86,9 @@ fn setup_lsp_test() -> anyhow::Result<(EditorTestHarness, tempfile::TempDir)> {
     fs::write(&test_file, TEST_FILE_CONTENT)?;
 
     let mut config = fresh::config::Config::default();
+    // These style-specific witnesses intentionally exercise the opaque
+    // high-contrast palette rather than the terminal-native factory theme.
+    config.theme = fresh::config::ThemeName::from("high-contrast");
     config.lsp.insert(
         "typescript".to_string(),
         fresh::types::LspLanguageConfig::Multi(vec![fresh::services::lsp::LspServerConfig {
@@ -340,7 +343,7 @@ fn test_lsp_navigation_highlights_symbol_overlay() -> anyhow::Result<()> {
     })?;
     harness.process_async_and_render()?;
 
-    // The high-contrast theme (Config default) paints search matches — which
+    // The explicitly selected high-contrast theme paints search matches — which
     // the overlay reuses — with bg [255, 255, 0].
     let match_bg = Color::Rgb(255, 255, 0);
     let row = buffer_overlay_row_text(&harness, match_bg)
@@ -381,7 +384,7 @@ fn buffer_overlay_row_text(harness: &EditorTestHarness, match_bg: Color) -> Opti
 fn selected_suggestion_text(harness: &EditorTestHarness) -> Option<String> {
     let screen = harness.screen_to_string();
     let height = screen.lines().count();
-    // The high-contrast theme (Config default) uses suggestion_selected_bg = [0, 100, 200]
+    // The explicitly selected high-contrast theme uses suggestion_selected_bg = [0, 100, 200]
     let selected_bg = Color::Rgb(0, 100, 200);
 
     for y in 0..height {

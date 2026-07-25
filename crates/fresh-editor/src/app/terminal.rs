@@ -1971,14 +1971,16 @@ impl Window {
                 .and_then(|h| (h.buffer_id == *buffer_id).then(|| (h.row, h.cols.clone())));
             frame.render_widget(ratatui::widgets::Clear, *content_rect);
             let theme = self.resources.theme.read().unwrap();
+            let resolved_theme = theme
+                .with_terminal_content_background(self.resources.config.editor.use_terminal_bg);
             render::render_terminal_content(
                 &content,
                 cursor_pos,
                 cursor_visible,
                 *content_rect,
                 frame.buffer_mut(),
-                theme.terminal_fg,
-                theme.terminal_bg,
+                resolved_theme.terminal_fg,
+                resolved_theme.terminal_bg,
                 link_highlight,
             );
         }

@@ -120,6 +120,71 @@ fn persistent_workbench_review_scenarios() -> Vec<CanonicalDesktopScenario> {
     scenarios
 }
 
+fn terminal_background_review_scenarios() -> Vec<CanonicalDesktopScenario> {
+    let canonical = persistent_workbench_review_scenarios();
+    let clone_scene = |theme: DesktopReviewTheme,
+                       scene: DesktopProofScene,
+                       focus: DesktopFocusOwner,
+                       grid: crate::common::visual_testing::CellGrid,
+                       id: &str| {
+        let mut scenario = canonical
+            .iter()
+            .find(|candidate| {
+                candidate.scene == scene && candidate.focus_owner == focus && candidate.grid == grid
+            })
+            .expect("background proof reuses an accepted canonical geometry")
+            .clone();
+        scenario.theme = theme;
+        scenario.id = id.into();
+        scenario
+    };
+
+    vec![
+        clone_scene(
+            DesktopReviewTheme::Terminal,
+            DesktopProofScene::IntendedComposition,
+            DesktopFocusOwner::Editor,
+            crate::common::visual_testing::CellGrid::new(120, 35),
+            "terminal-host-blue-intended-composition-120x35",
+        ),
+        clone_scene(
+            DesktopReviewTheme::Terminal,
+            DesktopProofScene::FocusTransfer,
+            DesktopFocusOwner::Panel,
+            crate::common::visual_testing::CellGrid::new(80, 24),
+            "terminal-host-blue-utility-80x24",
+        ),
+        clone_scene(
+            DesktopReviewTheme::Terminal,
+            DesktopProofScene::Survival,
+            DesktopFocusOwner::Editor,
+            crate::common::visual_testing::CellGrid::new(60, 16),
+            "terminal-host-blue-survival-60x16",
+        ),
+        clone_scene(
+            DesktopReviewTheme::Dark,
+            DesktopProofScene::IntendedComposition,
+            DesktopFocusOwner::Editor,
+            crate::common::visual_testing::CellGrid::new(120, 35),
+            "opaque-dark-intended-composition-120x35",
+        ),
+        clone_scene(
+            DesktopReviewTheme::Light,
+            DesktopProofScene::FocusTransfer,
+            DesktopFocusOwner::Sidebar,
+            crate::common::visual_testing::CellGrid::new(80, 24),
+            "opaque-light-focus-80x24",
+        ),
+        clone_scene(
+            DesktopReviewTheme::HighContrast,
+            DesktopProofScene::Survival,
+            DesktopFocusOwner::Editor,
+            crate::common::visual_testing::CellGrid::new(60, 16),
+            "opaque-high-contrast-survival-60x16",
+        ),
+    ]
+}
+
 fn transient_surfaces_review_flow(
     scenario: &CanonicalDesktopScenario,
     suffix: &str,
@@ -1181,6 +1246,140 @@ fn canonical_desktop_focus_and_boundaries_are_palette_independent() {
             "blurred selected row must retain the theme orientation cue under {}",
             scenario.theme.as_config_name()
         );
+    }
+}
+
+fn background_count_in(
+    area: Rect,
+    harness: &EditorTestHarness,
+    color: ratatui::style::Color,
+) -> usize {
+    let buffer = harness.buffer();
+    (area.y..area.bottom())
+        .flat_map(|y| (area.x..area.right()).map(move |x| (x, y)))
+        .filter(|&(x, y)| buffer[(x, y)].style().bg == Some(color))
+        .count()
+}
+
+#[test]
+#[cfg_attr(windows, ignore)]
+fn desktop_content_backgrounds_follow_one_resolved_policy() {
+    require_legacy_migration_terminal_support();
+    for scenario in terminal_background_review_scenarios() {
+        let mut harness = realize_canonical_desktop_scenario(&scenario);
+        let layout = harness
+            .editor()
+            .shell_layout_for_tests()
+            .expect("background witness has rendered shell geometry");
+        let theme = harness.editor().theme().clone();
+        let expected = theme.editor_bg;
+        let content_cells =
+            usize::from(layout.workbench.width) * usize::from(layout.workbench.height);
+        let matching = background_count_in(layout.workbench, &harness, expected);
+        assert!(
+            matching > content_cells / 3,
+            "{} must paint one dominant resolved workbench content plane: {matching}/{content_cells} cells use {expected:?}",
+            scenario.id
+        );
+
+        if scenario.theme == DesktopReviewTheme::Terminal {
+            assert_eq!(expected, ratatui::style::Color::Reset);
+            if let Some(explorer) = layout.file_explorer {
+                let explorer_cells = usize::from(explorer.width) * usize::from(explorer.height);
+                let inherited =
+                    background_count_in(explorer, &harness, ratatui::style::Color::Reset);
+                assert!(
+                    inherited > explorer_cells / 2,
+                    "{} Explorer must inherit the same host plane: {inherited}/{explorer_cells}",
+                    scenario.id
+                );
+            }
+        } else {
+            assert_ne!(expected, ratatui::style::Color::Reset);
+        }
+
+        // Repaint from a different geometry and back. A stale black seam would
+        // reduce the inherited/opaque dominant plane on the restored frame.
+        let original = (scenario.grid.width, scenario.grid.height);
+        harness.resize(60, 16).unwrap();
+        harness.resize(original.0, original.1).unwrap();
+        let restored = harness
+            .editor()
+            .shell_layout_for_tests()
+            .expect("restored frame publishes geometry")
+            .workbench;
+        assert!(
+            background_count_in(restored, &harness, expected)
+                > (usize::from(restored.width) * usize::from(restored.height)) / 3,
+            "{} must repaint its resolved content background after collapse/resize restoration",
+            scenario.id
+        );
+    }
+
+    // The opt-in switch overrides an opaque theme without mutating its chrome.
+    let scenario = terminal_background_review_scenarios()
+        .into_iter()
+        .find(|scene| scene.theme == DesktopReviewTheme::Dark)
+        .unwrap();
+    let mut harness = realize_canonical_desktop_scenario(&scenario);
+    let tab_bg = harness.editor().theme().tab_separator_bg;
+    harness.editor_mut().config_mut().editor.use_terminal_bg = true;
+    harness.render().unwrap();
+    let layout = harness.editor().shell_layout_for_tests().unwrap();
+    let inherited = background_count_in(layout.workbench, &harness, ratatui::style::Color::Reset);
+    assert!(
+        inherited > usize::from(layout.workbench.width) * usize::from(layout.workbench.height) / 3
+    );
+    assert_eq!(harness.editor().theme().tab_separator_bg, tab_bg);
+}
+
+#[test]
+#[ignore = "writes the #5JKR terminal-background review pack"]
+#[cfg_attr(windows, ignore)]
+fn terminal_background_publish_review_pack() {
+    require_legacy_migration_terminal_support();
+    let after_commit = std::env::var("FRESH_5JKR_REVIEW_AFTER_COMMIT")
+        .expect("set FRESH_5JKR_REVIEW_AFTER_COMMIT to the source commit");
+    let host_background = ratatui::style::Color::Rgb(24, 42, 61);
+
+    for scenario in terminal_background_review_scenarios() {
+        let mut context = scenario.review_context(
+            PERSISTENT_WORKBENCH_REVIEW_BEFORE_COMMIT,
+            after_commit.as_str(),
+        );
+        context.scene = format!("#5JKR {}", scenario.id);
+        context.references.extend([
+            ReviewReference::identifier(
+                "ttt.png sha256:16b21721ef5ec8fef3d82b5220e44aa3b2058378214332cf7a93a79f27414e5e",
+            ),
+            ReviewReference::identifier(
+                "docs/desktop-shell/visual-language.md#background-composition",
+            ),
+            ReviewReference::identifier("simulated-host-background:#182a3d"),
+        ]);
+        context.constitution_clauses = vec![
+            "Background composition".into(),
+            "Hierarchy before decoration".into(),
+            "Canonical proof scenes".into(),
+            "Editor-first survival policy".into(),
+        ];
+        let mut flow = VisualFlow::new(
+            &format!("Terminal Background #5JKR {}", scenario.id),
+            "Terminal-aware desktop background review",
+            "Color::Reset is projected onto a non-black #182a3d host background; Ratatui cell styles remain authoritative.",
+        )
+        .with_host_background(host_background)
+        .with_review_context(context)
+        .unwrap();
+        let mut harness = realize_canonical_desktop_scenario(&scenario);
+        harness
+            .capture_visual_step(
+                &mut flow,
+                "resolved_background",
+                "Resolved content plane with theme-owned chrome, focus, selection, status, and overlay contrast preserved.",
+            )
+            .unwrap();
+        flow.try_finalize().unwrap();
     }
 }
 

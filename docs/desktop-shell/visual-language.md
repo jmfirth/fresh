@@ -210,6 +210,27 @@ retain a clear selected row/action, and respect the same spacing and focus
 grammar. Nested decorative boxes are prohibited. Modality and input ordering
 must match the painted z-order.
 
+### Background composition
+
+Fresh's factory desktop uses the `terminal` theme: the editor, gutter,
+post-EOF rows, Explorer tree and empty space, UtilityDock content, and embedded
+terminal defer to the host terminal default with `Color::Reset`. This preserves
+the emulator's palette and transparency as one continuous workbench content
+plane instead of painting an accidental black slab.
+
+Themes remain authoritative. Bundled `dark`, `light`, and `high-contrast`
+themes, and custom themes with explicit backgrounds, remain opaque when
+selected. `editor.use_terminal_bg = true` is the one explicit override: it
+makes content planes inherit the host background even under an opaque theme.
+It does not rewrite restrained chrome (tab/header bands and status/prompt rows),
+bounded overlays, selections, current-line emphasis, diagnostics, or search
+accents. Those theme-owned tints preserve hierarchy and contrast. Setting the
+option to `false` honors all theme background choices.
+
+Every clear/fill path must repaint its complete authoritative rectangle with
+the same resolved content background. Resize, sidebar/panel collapse, overlay
+dismissal, and theme reload may not expose stale opaque cells or one-cell seams.
+
 ## Terminal-native constraints
 
 - Correct cell geometry outranks pixel mimicry.

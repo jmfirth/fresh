@@ -936,7 +936,7 @@ impl Editor {
             );
             theme_registry
                 .get_cloned(&crate::config::ThemeName(
-                    crate::view::theme::THEME_HIGH_CONTRAST.to_string(),
+                    crate::view::theme::THEME_TERMINAL.to_string(),
                 ))
                 .expect("Default theme must exist")
         });

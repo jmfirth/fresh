@@ -353,7 +353,7 @@ Two parallel representations exist:
 Conversion runs both directions between the file and runtime forms. Colors are an
 untagged enum: an RGB triple serialized as `[r,g,b]`, or a named string
 (`"Default"`/`"Reset"` map to terminal transparency). The theme name is a config
-newtype, not part of the theme module, defaulting to a high-contrast theme.
+newtype, not part of the theme module, defaulting to the terminal-native theme.
 
 ### 5.2 Loading and built-ins (consolidation — IMPLEMENTED)
 

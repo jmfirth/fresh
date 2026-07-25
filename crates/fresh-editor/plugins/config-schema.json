@@ -14,7 +14,7 @@
     "theme": {
       "description": "Color theme name",
       "$ref": "#/$defs/ThemeOptions",
-      "default": "high-contrast"
+      "default": "terminal"
     },
     "locale": {
       "description": "UI locale (language) for translations\nIf not set, auto-detected from environment (LC_ALL, LC_MESSAGES, LANG)",
@@ -565,7 +565,7 @@
           "x-section": "Display"
         },
         "use_terminal_bg": {
-          "description": "Use the terminal's default background color instead of the theme's editor background.\nWhen enabled, the editor background inherits from the terminal emulator,\nallowing transparency or custom terminal backgrounds to show through.\nDefault: false",
+          "description": "Override content backgrounds with the terminal's default background.\nThe selected theme remains authoritative when disabled. When enabled,\neditor, Explorer, compose, and embedded-terminal content inherit the\nterminal emulator background; chrome and overlays keep theme colors.\nDefault: false",
           "type": "boolean",
           "default": false,
           "x-section": "Display"

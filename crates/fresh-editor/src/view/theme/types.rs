@@ -1617,6 +1617,29 @@ pub struct Theme {
     pub syntax_punctuation_delimiter_modifier: Modifier,
 }
 
+impl Theme {
+    /// Resolve the backgrounds of the desktop's content plane.
+    ///
+    /// Themes remain authoritative by default. `use_terminal_bg` is an
+    /// explicit content-only override: editor rows, gutters, post-EOF space,
+    /// Explorer contents, compose margins, and embedded terminals defer to
+    /// the host terminal while chrome and transient surfaces keep their
+    /// dedicated theme colors.
+    pub fn with_terminal_content_background(&self, use_terminal_bg: bool) -> Self {
+        if !use_terminal_bg {
+            return self.clone();
+        }
+
+        let mut resolved = self.clone();
+        resolved.editor_bg = Color::Reset;
+        resolved.line_number_bg = Color::Reset;
+        resolved.after_eof_bg = Color::Reset;
+        resolved.compose_margin_bg = Color::Reset;
+        resolved.terminal_bg = Color::Reset;
+        resolved
+    }
+}
+
 impl From<ThemeFile> for Theme {
     fn from(file: ThemeFile) -> Self {
         Self {
@@ -2591,6 +2614,45 @@ mod tests {
         assert!(terminal
             .semantic_highlight_modifier
             .contains(Modifier::BOLD));
+    }
+
+    #[test]
+    fn terminal_background_override_changes_content_planes_only() {
+        let dark = Theme::load_builtin(THEME_DARK).expect("dark builtin");
+        let opaque = dark.with_terminal_content_background(false);
+        assert_eq!(opaque.editor_bg, dark.editor_bg);
+        assert_eq!(opaque.after_eof_bg, dark.after_eof_bg);
+        assert_eq!(opaque.terminal_bg, dark.terminal_bg);
+
+        let inherited = dark.with_terminal_content_background(true);
+        assert_eq!(inherited.editor_bg, Color::Reset);
+        assert_eq!(inherited.line_number_bg, Color::Reset);
+        assert_eq!(inherited.after_eof_bg, Color::Reset);
+        assert_eq!(inherited.compose_margin_bg, Color::Reset);
+        assert_eq!(inherited.terminal_bg, Color::Reset);
+        assert_eq!(inherited.tab_separator_bg, dark.tab_separator_bg);
+        assert_eq!(inherited.status_bar_bg, dark.status_bar_bg);
+        assert_eq!(inherited.popup_bg, dark.popup_bg);
+        assert_eq!(inherited.selection_bg, dark.selection_bg);
+        assert_eq!(inherited.current_line_bg, dark.current_line_bg);
+
+        let custom = Theme::from_json(
+            r#"{
+                "name": "opaque-custom",
+                "editor": { "bg": [7, 17, 27], "after_eof_bg": [7, 17, 27] },
+                "ui": { "terminal_bg": [7, 17, 27] }
+            }"#,
+        )
+        .expect("minimal custom themes use schema defaults for omitted fields");
+        let custom_opaque = custom.with_terminal_content_background(false);
+        assert_eq!(custom_opaque.editor_bg, Color::Rgb(7, 17, 27));
+        assert_eq!(custom_opaque.after_eof_bg, Color::Rgb(7, 17, 27));
+        assert_eq!(custom_opaque.terminal_bg, Color::Rgb(7, 17, 27));
+        assert_eq!(
+            custom.with_terminal_content_background(true).editor_bg,
+            Color::Reset,
+            "only an explicit use_terminal_bg override may replace custom intent"
+        );
     }
 
     #[test]

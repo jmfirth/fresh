@@ -3635,8 +3635,8 @@ mod tests {
   "properties": {
     "theme": {
       "type": "string",
-      "enum": ["dark", "light", "high-contrast"],
-      "default": "high-contrast"
+      "enum": ["dark", "light", "high-contrast", "terminal"],
+      "default": "terminal"
     }
   },
   "$defs": {}
@@ -3763,7 +3763,7 @@ mod tests {
         assert!(state.has_changes());
         assert!(state.current_item().unwrap().modified);
 
-        state.dropdown_select(2); // high-contrast, matching Config::default()
+        state.dropdown_select(3); // terminal, matching Config::default()
         assert!(!state.has_changes());
         let item = state.current_item().unwrap();
         assert!(!item.modified);

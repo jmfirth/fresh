@@ -650,7 +650,7 @@ fn default_keybinding_map_schema() -> KeybindingMapName {
 }
 
 fn default_theme_name() -> ThemeName {
-    ThemeName("high-contrast".to_string())
+    ThemeName("terminal".to_string())
 }
 
 /// Resolved whitespace indicator visibility for a buffer.
@@ -1227,9 +1227,10 @@ pub struct EditorConfig {
     #[schemars(extend("x-section" = "Display"))]
     pub nerd_font_icons: bool,
 
-    /// Use the terminal's default background color instead of the theme's editor background.
-    /// When enabled, the editor background inherits from the terminal emulator,
-    /// allowing transparency or custom terminal backgrounds to show through.
+    /// Override content backgrounds with the terminal's default background.
+    /// The selected theme remains authoritative when disabled. When enabled,
+    /// editor, Explorer, compose, and embedded-terminal content inherit the
+    /// terminal emulator background; chrome and overlays keep theme colors.
     /// Default: false
     #[serde(default = "default_false")]
     #[schemars(extend("x-section" = "Display"))]

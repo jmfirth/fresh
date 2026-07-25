@@ -977,10 +977,10 @@ fn test_settings_theme_dropdown_cycle() {
         .unwrap();
     harness.render().unwrap();
 
-    // Should be on Theme setting with current value (high-contrast is default)
+    // Should be on Theme setting with the terminal-native default.
     harness.assert_screen_contains("Theme");
     let initial_screen = harness.screen_to_string();
-    let has_high_contrast = initial_screen.contains("high-contrast");
+    let has_terminal = initial_screen.contains("terminal");
 
     // Press Enter to cycle to next theme option
     harness
@@ -993,11 +993,11 @@ fn test_settings_theme_dropdown_cycle() {
     // Actual: theme stays on high-contrast
     let after_enter = harness.screen_to_string();
 
-    if has_high_contrast {
+    if has_terminal {
         // After pressing Enter, it should cycle to a different theme
         // This assertion will fail with the current bug
         assert!(
-            !after_enter.contains("high-contrast") || after_enter.contains("modified"),
+            !after_enter.contains("terminal") || after_enter.contains("modified"),
             "Theme should change after pressing Enter, but it stayed the same"
         );
     }

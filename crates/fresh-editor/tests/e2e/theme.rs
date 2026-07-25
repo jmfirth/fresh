@@ -9,12 +9,13 @@ use std::fs;
 use tempfile::TempDir;
 
 #[test]
-fn test_default_theme_is_dark() {
+fn test_default_theme_is_terminal_native() {
     let harness = EditorTestHarness::new(80, 24).unwrap();
 
-    // Default theme should be "high-contrast"
+    // Factory desktop should inherit the host terminal palette.
     let theme = harness.editor().theme();
-    assert_eq!(theme.name, "high-contrast");
+    assert_eq!(theme.name, "terminal");
+    assert_eq!(theme.editor_bg, Color::Reset);
 }
 
 #[test]
@@ -93,9 +94,9 @@ fn test_invalid_theme_falls_back_to_default() {
 
     let harness = EditorTestHarness::with_config(80, 24, config).unwrap();
 
-    // Should fall back to default theme (high-contrast)
+    // Should fall back to the terminal-native factory theme.
     let theme = harness.editor().theme();
-    assert_eq!(theme.name, "high-contrast");
+    assert_eq!(theme.name, "terminal");
 }
 
 #[test]
@@ -465,7 +466,7 @@ fn custom_catppuccin_theme_json() -> &'static str {
 ///   - apply_theme() saves "Catppuccin Mocha" (the JSON name) to config.json
 ///   - On restart, the lookup normalizes "Catppuccin Mocha" → "catppuccin mocha"
 ///     (spaces NOT converted to hyphens) which doesn't match the key "catppuccin-mocha"
-///   - Falls back to default "high-contrast" theme
+///   - Falls back to default `terminal` theme
 ///
 /// With the fix:
 ///   - apply_theme() saves "catppuccin-mocha" (the normalized registry key) to config
@@ -502,14 +503,14 @@ fn test_issue_1001_theme_persists_after_restart_with_name_mismatch() {
     .unwrap();
     harness.render().unwrap();
 
-    // Verify default theme is high-contrast (the fallback).
+    // Verify the default theme defers its content plane to the terminal.
     let (content_row, _) = harness.content_area_rows();
     let default_style = harness.get_cell_style(5, content_row as u16);
     let default_bg = default_style.and_then(|s| s.bg);
     assert_eq!(
         default_bg,
-        Some(Color::Rgb(0, 0, 0)),
-        "Editor should start with high-contrast theme (black background)"
+        Some(Color::Reset),
+        "Editor should start with the terminal-native background"
     );
 
     // Open command palette (Ctrl+P)
@@ -678,7 +679,7 @@ fn test_issue_1001_config_with_spaces_in_theme_name_loads_correctly() {
         Some(catppuccin_bg),
         "BUG #1001: Config has 'Catppuccin Mocha' (with spaces). Normalization should \
          convert this to 'catppuccin-mocha' and find the theme file. Instead got bg={:?}, \
-         which suggests fallback to high-contrast (black).",
+         which suggests fallback to the terminal-native default.",
         bg
     );
 
