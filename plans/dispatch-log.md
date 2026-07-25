@@ -136,3 +136,11 @@ source: manual
 model: gpt-5.6-sol/medium
 retries: 0
 notes: Deterministic qualification slice integrated; 3/3 journeys pass, full gate exposed stale rendered-coordinate witnesses and correctly filed #TN80 while retaining NO-GO.
+
+## TN80
+recorded: 2026-07-25
+outcome: rework
+source: manual
+model: gpt-5.6-sol/medium
+retries: 0
+notes: Shared OSC/painted-geometry repair integrated; bounded replay exposed two policy fossils and seven separate semantic witness mismatches, filed as #8JD8 and #STGF.
