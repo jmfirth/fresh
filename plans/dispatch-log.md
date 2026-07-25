@@ -192,3 +192,11 @@ source: manual
 model: gpt-5.6-sol/medium
 retries: 0
 notes: Restored prompt-semantic Quick Open Tab acceptance; exact witnesses 4/4, bounded owner/modal/daily-driver matrix 73/73, source checks and planner check passed.
+
+## STGF
+recorded: 2026-07-25
+outcome: rework
+source: manual
+model: gpt-5.6-sol/medium
+retries: 1
+notes: Painted-geometry viewport witness green; original 7/7 and owner/modal/daily-driver 99/99 pass. Exact full gate completed but exposed independent broad residual #PK53, so STGF remains blocked.
