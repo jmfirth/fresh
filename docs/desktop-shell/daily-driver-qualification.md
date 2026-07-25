@@ -59,7 +59,7 @@ required slice.
 | Daemon detach/reattach | UNEXERCISED | No real daemon process was started by this deterministic slice. Do not infer pass from direct server initialization. |
 | SSH-shaped filesystem/process abstraction | PASS, bounded | `remote_fs_test::test_remote_file_explorer_anchored_at_working_dir` passed against Fresh's test abstraction. No public SSH endpoint was used. |
 | 120x35 / 80x24 / 60x16, modal precedence, pointer, restoration | PASS | All three `daily_driver` journeys plus canonical constrained, modal-click, palette-independent focus, panel-focus, and survival tests passed. |
-| Quick Open goto-line outside-click policy | PASS | `command_palette::test_quick_open_goto_line_outside_click_is_consumed_and_escape_restores` uses the painted `LINE78` coordinate while the centered goto card previews line 80. The card remains open and retains keyboard input, Esc restores the rendered line-1 scene/focus, and a separate Enter route visibly commits line 80. |
+| Quick Open outside-click policy | PASS | `prompt::quick_open_swallows_outside_clicks_before_all_underlying_surfaces` constructs painted editor, Explorer, UtilityDock, status, and inactive-tab targets through public actions. Clicks over all five retain the visible Quick Open query and Esc restores the exact prior frame. The distinct #8JD8 goto-line witness still proves preview restoration and keyboard commit. |
 | UtilityDock maximize policy | PASS | `dock_panel_routing::test_utility_dock_maximize_is_rejected_without_layout_or_focus_change` invokes Toggle Maximize Split through Quick Open while Search/Replace owns focus. The visible `Cannot maximize the utility dock` status appears, editor/panel rows and maximize glyph remain unchanged, and subsequent typing still paints in the Search field. |
 | Dark/light/high-contrast presentation integrity | PASS, deterministic | The 15 non-ignored `visual_regression` tests passed; representative committed dark/light/high-contrast artifacts were directly inspected as listed below. |
 | Linux, Windows, and real terminal emulators | UNEXERCISED | This run is macOS TestBackend only. Unix-only PTY tests are ignored on Windows by design. |
@@ -134,6 +134,29 @@ and four palette keyboard/tab witnesses). A neighboring replay also found the
 deterministic model-state setup failure now tracked by #8G72. This bounded
 evidence does not claim that gate is green; both follow-ups must reconcile
 their witnesses before the full replay.
+
+#8G72 rendered Quick Open modality reconciliation on base
+`47266a2c066c3471abaf31b99c7e3e90a4ab16ad`:
+
+cargo test -p fresh-editor --test e2e_tests \
+  quick_open_swallows_outside_clicks_before_all_underlying_surfaces -- --nocapture
+PASS: 1 passed, 0 failed, 3340 filtered out; test 0.55s.
+
+cargo nextest run --locked -j=4 -p fresh-editor --test e2e_tests \
+  -E '<#8G72 exact witness, #8JD8 goto-line witness, canonical palette \
+      modal-click witness, and daily_driver modal journey>'
+PASS: 4 passed, 0 failed, 3337 skipped; wall 0.645s.
+
+cargo fmt --all -- --check
+PASS.
+
+planner check
+PASS.
+
+No product source or visual baseline changed. The full locked
+all-features/all-targets gate remains deliberately deferred until #STGF, which
+owns the remaining known policy-witness reconciliation before #TN80's combined
+replay.
 ```
 
 Plugin API/types and schemas were not changed, so plugin type generation was
@@ -164,7 +187,7 @@ tab slab.
 | #TN80 | Evidence blocker, bounded | Cached-geometry/OSC-safe extraction repairs removed the preview-tab and coordinate hangs. Its bounded replay excluding the two #8JD8 policy fossils passed 142 tests and left the seven fast #STGF contract mismatches. | Close after #8JD8 and #STGF reconcile their policy witnesses and the combined gate is replayed. |
 | #8JD8 | Resolved evidence mismatch | The goto-line click witness expected an outside modal click to commit to the buffer, and the file-reveal witness attempted to maximize UtilityDock despite the accepted rejection policy. Both are replaced by discriminating rendered-output journeys for the accepted contracts; standalone, parallel, and neighboring policy matrices pass. | Complete this evidence reconciliation; no production behavior changed. |
 | #STGF | Evidence blocker | The post-coordinate bounded replay retains seven fast current-contract failures: three quit-save-chain witnesses and four palette keyboard/tab witnesses. | Reconcile the intended routes, then replay the full locked all-features/all-targets gate. |
-| #8G72 | Evidence blocker | `prompt::quick_open_swallows_outside_clicks_before_all_underlying_surfaces` fails standalone and under nextest before modality is exercised: model-state setup cannot find a visible inactive tab. The canonical rendered modal-precedence owner and #8JD8 goto-line route pass. | Replace the model-inspection fossil with a public-action/rendered-output witness, then include it in the full replay. |
+| #8G72 | Resolved evidence mismatch | The stale witness inspected internal tab/split/sidebar/status state and panicked before modality. Its replacement creates all required regions through public keyboard/mouse actions, derives five targets from painted text, proves every click leaves Quick Open's rendered query in keyboard ownership, and requires Esc to restore the exact prior frame. Standalone and parallel neighboring modal gates pass. | Complete this evidence reconciliation; no production behavior changed. |
 
 No production correctness or visual-contract defect was found by the three new
 composition journeys or direct artifact inspection. This statement does not

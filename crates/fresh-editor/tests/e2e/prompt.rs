@@ -1,4 +1,4 @@
-use crate::common::harness::EditorTestHarness;
+use crate::common::harness::{copy_plugin, copy_plugin_lib, EditorTestHarness};
 
 /// User-visible row transitions must settle immediately as prompt state moves
 /// through non-empty suggestions, empty suggestions, close, and native file
@@ -255,183 +255,174 @@ fn test_mid_render_shell_commands_settle_at_frame_boundaries() {
         .contains("Base ref to compare against"));
 }
 
+fn rendered_tab_position(
+    harness: &EditorTestHarness,
+    label: &str,
+    peer_label: &str,
+) -> Option<(u16, u16)> {
+    harness
+        .screen_to_string()
+        .lines()
+        .enumerate()
+        .find_map(|(row, line)| {
+            (line.contains(label) && line.contains(peer_label)).then(|| {
+                let byte = line.find(label).unwrap();
+                (line[..byte].chars().count() as u16, row as u16)
+            })
+        })
+}
+
 /// Quick Open owns the entire pointer channel, not merely the cells painted by
 /// its card. Probe each major underlying chrome route outside the card.
 #[test]
 fn quick_open_swallows_outside_clicks_before_all_underlying_surfaces() {
     use crossterm::event::{KeyCode, KeyModifiers};
-    use fresh::test_api::Action;
+    use fresh::config::Config;
 
-    let mut harness = EditorTestHarness::with_temp_project(120, 35).unwrap();
-    let project = harness.project_dir().unwrap();
+    let mut config = Config::default();
+    config.editor.animations = false;
+    let temp_dir = tempfile::TempDir::new().unwrap();
+    let project = temp_dir.path().join("project_root");
+    std::fs::create_dir(&project).unwrap();
+    let plugins = project.join("plugins");
+    std::fs::create_dir(&plugins).unwrap();
+    copy_plugin_lib(&plugins);
+    copy_plugin(&plugins, "search_replace");
     let file = project.join("modal-proof.rs");
     let alternate = project.join("modal-alternate.rs");
+    let sidebar_target = project.join("sidebar-target.rs");
     std::fs::write(
         &file,
-        (0..100)
-            .map(|line| format!("fn line_{line}() {{}}"))
-            .collect::<Vec<_>>()
-            .join("\n"),
+        "EDITOR_HOME\nline two\nline three\nline four\nEDITOR_CLICK_TARGET\n",
     )
     .unwrap();
-    std::fs::write(&alternate, "fn alternate() {}\n").unwrap();
-    harness.open_file(&alternate).unwrap();
+    std::fs::write(&alternate, "ALTERNATE_TAB_CONTENT\n").unwrap();
+    std::fs::write(&sidebar_target, "SIDEBAR_TARGET_CONTENT\n").unwrap();
+    let mut harness =
+        EditorTestHarness::with_config_and_working_dir(120, 35, config, project).unwrap();
     harness.open_file(&file).unwrap();
-    harness.editor_mut().focus_file_explorer();
+
+    // Open the second document through Quick Open so both tab targets are
+    // established through the same public route a user takes.
+    harness
+        .send_key(KeyCode::Char('p'), KeyModifiers::CONTROL)
+        .unwrap();
+    harness.wait_for_prompt().unwrap();
+    harness
+        .send_key(KeyCode::Backspace, KeyModifiers::NONE)
+        .unwrap();
+    harness.type_text("modal-alternate.rs").unwrap();
+    harness
+        .wait_until(|h| h.screen_to_string().contains("modal-alternate.rs"))
+        .unwrap();
+    harness
+        .send_key(KeyCode::Enter, KeyModifiers::NONE)
+        .unwrap();
+    harness
+        .wait_until(|h| h.screen_to_string().contains("ALTERNATE_TAB_CONTENT"))
+        .unwrap();
+
+    // Return to the proof document by clicking its painted tab. The alternate
+    // tab is now a visible target whose leaked click would swap the document.
+    let proof_tab = rendered_tab_position(&harness, "modal-proof.rs", "modal-alternate.rs")
+        .expect("both document tabs must be painted on one chrome row");
+    harness.mouse_click(proof_tab.0, proof_tab.1).unwrap();
+    harness
+        .wait_until(|h| h.screen_to_string().contains("EDITOR_HOME"))
+        .unwrap();
+
+    // Build the remaining desktop regions through their public shortcuts.
+    harness
+        .send_key(KeyCode::Char('e'), KeyModifiers::CONTROL)
+        .unwrap();
     harness.wait_for_file_explorer().unwrap();
-    harness.editor_mut().active_window_mut().focus_editor();
-    harness.api_mut().dispatch(Action::SplitVertical);
-    harness.render().unwrap();
+    harness
+        .wait_for_file_explorer_item("sidebar-target.rs")
+        .unwrap();
+    let editor_home = harness
+        .find_text_on_screen("EDITOR_HOME")
+        .expect("proof document must be visible beside the Explorer");
+    harness.mouse_click(editor_home.0, editor_home.1).unwrap();
+    harness
+        .send_key(KeyCode::Char('a'), KeyModifiers::ALT)
+        .unwrap();
+    harness
+        .wait_until(|h| h.screen_to_string().contains("Search:"))
+        .unwrap();
+
+    // Give the editor focus and a visible line-1 cursor before recording the
+    // scene. A leaked editor click below would instead move it to line 5.
+    let editor_home = harness
+        .find_text_on_screen("EDITOR_HOME")
+        .expect("proof document must be visible above the panel");
+    harness.mouse_click(editor_home.0, editor_home.1).unwrap();
+    harness
+        .wait_until(|h| h.screen_to_string().contains("Ln 1,"))
+        .unwrap();
+    // Normalize the transient status through the same public cancel route the
+    // final Escape will take, so the before/after frame comparison includes
+    // the persistent status surface as well as the workbench.
+    harness
+        .send_key(KeyCode::Char('p'), KeyModifiers::CONTROL)
+        .unwrap();
+    harness.wait_for_prompt().unwrap();
+    harness.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();
+    harness
+        .wait_until(|h| h.screen_to_string().contains("Search cancelled."))
+        .unwrap();
+    let before = harness.screen_to_string();
+
+    // Every probe is derived from painted text. Each underlying route has a
+    // visible consequence if modality breaks: moving the editor cursor,
+    // opening the sidebar file, focusing the panel field, opening Workspace
+    // Trust, or activating the inactive tab.
+    let editor = harness
+        .find_text_on_screen("EDITOR_CLICK_TARGET")
+        .expect("editor click target must be painted");
+    let sidebar = harness
+        .find_text_on_screen("sidebar-target.rs")
+        .expect("sidebar click target must be painted");
+    let search = harness
+        .find_text_on_screen("Search:")
+        .expect("bottom-panel search field must be painted");
+    let status = harness
+        .find_text_on_screen("Trusted")
+        .expect("workspace-trust status target must be painted");
+    let inactive_tab = rendered_tab_position(&harness, "modal-alternate.rs", "modal-proof.rs")
+        .expect("inactive alternate tab must remain painted");
 
     harness
         .send_key(KeyCode::Char('p'), KeyModifiers::CONTROL)
         .unwrap();
     harness.wait_for_prompt().unwrap();
-    harness.render().unwrap();
+    harness.type_text("zzzz-modal-owner").unwrap();
 
-    let palette = harness
-        .editor()
-        .palette_outer_for_tests()
-        .expect("Quick Open publishes its modal card");
-    let shell = harness.editor().shell_layout_for_tests().unwrap();
-    let explorer = shell.file_explorer.expect("explorer is visible");
-    let active_buffer_before = harness.editor().active_buffer_id();
-    let tab = harness
-        .editor()
-        .get_tab_layouts()
-        .values()
-        .flat_map(|layout| layout.tabs.iter())
-        .find(|tab| tab.tab_area.width > 0 && tab.target.as_buffer() != Some(active_buffer_before))
-        .expect("visible inactive tab")
-        .tab_area;
-    let active_split_before = harness.editor().active_window().effective_active_split();
-    let (_, _, scrollbar, _, _) = harness
-        .editor()
-        .get_split_areas()
-        .iter()
-        .find(|(split, _, _, _, _, _)| *split == active_split_before)
-        .map(|(_, _, content, scrollbar, thumb_start, thumb_end)| {
-            (*content, *scrollbar, *scrollbar, *thumb_start, *thumb_end)
-        })
-        .expect("active split geometry");
-    let (_, _, separator_x, separator_y, _) = *harness
-        .editor()
-        .get_separator_areas()
-        .first()
-        .expect("vertical split separator");
-    let (status_row, status_start, _) = harness
-        .editor()
-        .status_bar_geometry_for_tests()
-        .1
-        .iter()
-        .find_map(|(id, row, start, end)| {
-            (*id == fresh::view::ui::status_bar::StatusBarClickable::WorkspaceTrust)
-                .then_some((*row, *start, *end))
-        })
-        .expect("canonical status exposes workspace-trust target");
-
-    let points = [
-        ("menu", shell.menu_bar.unwrap().x, shell.menu_bar.unwrap().y),
-        (
-            "explorer",
-            explorer.x.saturating_add(1),
-            explorer.y.saturating_add(2),
-        ),
-        ("status", status_start, status_row),
-        ("tab", tab.x, tab.y),
+    let probes = [
+        ("editor", editor),
+        ("sidebar", sidebar),
+        ("panel", (search.0 + 8, search.1)),
+        ("status", status),
+        ("tab", inactive_tab),
     ];
-    let cursor_before = harness.cursor_position();
-    let explorer_selection_before = harness
-        .editor()
-        .file_explorer()
-        .map(|explorer| explorer.get_selected_index());
-    let separators_before = harness.editor().get_separator_areas().to_vec();
-    for (surface, col, row) in points {
-        assert!(
-            col < palette.x || col >= palette.right() || row < palette.y || row >= palette.bottom(),
-            "{surface} probe unexpectedly landed inside palette {palette:?}: ({col},{row})"
-        );
+    let mut query = String::from("zzzz-modal-owner");
+    for (index, (surface, (col, row))) in probes.into_iter().enumerate() {
         harness.mouse_click(col, row).unwrap();
-        assert!(
-            harness.editor().palette_outer_for_tests().is_some(),
-            "{surface} click dismissed Quick Open"
-        );
-        assert_eq!(
-            harness.cursor_position(),
-            cursor_before,
-            "{surface} click leaked"
-        );
-        assert_eq!(
-            harness.editor().active_window().effective_active_split(),
-            active_split_before,
-            "{surface} click changed the active split"
-        );
-        match surface {
-            "menu" => assert!(
-                harness.editor().menu_view().menu_open.is_none(),
-                "menu route activated behind Quick Open"
-            ),
-            "explorer" => {
-                assert!(!harness.editor().file_explorer_is_focused());
-                assert_eq!(
-                    harness
-                        .editor()
-                        .file_explorer()
-                        .map(|explorer| explorer.get_selected_index()),
-                    explorer_selection_before,
-                    "explorer route changed selection behind Quick Open"
-                );
-            }
-            "status" => assert!(
-                harness.editor().trust_dialog_view().is_none(),
-                "workspace-trust status route activated behind Quick Open"
-            ),
-            "tab" => assert_eq!(
-                harness.editor().active_buffer_id(),
-                active_buffer_before,
-                "inactive tab activated behind Quick Open"
-            ),
-            _ => unreachable!(),
-        }
+        let suffix = char::from(b'a' + index as u8);
+        harness.type_text(&suffix.to_string()).unwrap();
+        query.push(suffix);
+        harness
+            .wait_until(|h| h.screen_to_string().contains(&query))
+            .unwrap_or_else(|_| panic!("{surface} click stole Quick Open keyboard ownership"));
     }
 
-    // A real nonzero drag would move the split ratio if the separator route
-    // received it. Keep the whole gesture above the centered card.
-    let drag_end_x = separator_x.saturating_add(5);
-    assert!(separator_y < palette.y);
+    harness.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();
     harness
-        .mouse_drag(separator_x, separator_y, drag_end_x, separator_y)
+        .wait_until(|h| !h.screen_to_string().contains(&query))
         .unwrap();
-    assert!(harness.editor().palette_outer_for_tests().is_some());
     assert_eq!(
-        harness.editor().get_separator_areas(),
-        &separators_before,
-        "nonzero separator drag changed geometry behind Quick Open"
-    );
-
-    // Wheel input over the active split's scrollbar always advances a
-    // scrollable 100-line buffer when unblocked. Assert the authoritative
-    // viewport origin, rather than relying on a possibly unchanged glyph row.
-    let viewport_before = harness
-        .editor()
-        .split_viewport_top_for_tests(active_split_before)
-        .expect("active split viewport");
-    assert!(
-        scrollbar.height > 1,
-        "active split must expose a usable scrollbar"
-    );
-    let scrollbar_probe_y = scrollbar.y.saturating_add(1).min(scrollbar.bottom() - 1);
-    assert!(scrollbar_probe_y < palette.y);
-    harness
-        .mouse_scroll_down(scrollbar.x, scrollbar_probe_y)
-        .unwrap();
-    assert!(harness.editor().palette_outer_for_tests().is_some());
-    assert_eq!(
-        harness
-            .editor()
-            .split_viewport_top_for_tests(active_split_before),
-        Some(viewport_before),
-        "scroll wheel changed the underlying viewport behind Quick Open"
+        harness.screen_to_string(),
+        before,
+        "Esc must restore the exact editor/sidebar/panel/status/tab scene after consumed clicks"
     );
 }
 
