@@ -1,7 +1,7 @@
 ---
 id: HSF1
 title: Qualify the desktop shell on real daily-driver journeys
-status: pending
+status: active
 priority: P0
 complexity: hard
 tracks:
@@ -17,6 +17,7 @@ touches:
 - crates/fresh-editor/docs/visual-regression
 - plans/STATUS.md
 opened: 2026-07-23
+started: 2026-07-25T03:25:14.544960-04:00
 active_form: Qualifying the desktop daily-driver candidate
 ---
 Prove the default desktop shell can carry representative editing, navigation,
