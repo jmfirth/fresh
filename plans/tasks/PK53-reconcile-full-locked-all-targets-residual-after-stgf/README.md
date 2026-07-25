@@ -21,6 +21,7 @@ opened: 2026-07-25
 started: 2026-07-25T09:01:52.680410-04:00
 closed: 2026-07-25
 commit: bcd9b391c
+review_correction_commit: 1991320a4
 tests:
 - cargo fmt --all -- --check
 - cargo nextest run -j=4 --no-fail-fast --locked --all-features --all-targets
@@ -41,3 +42,14 @@ Qualification evidence:
 - Bounded diagnostic full matrix — 8,516 passed, 164 skipped, 0 failed/timeouts (532.391s).
 - Exact required gate, `cargo nextest run -j=4 --no-fail-fast --locked --all-features --all-targets` — 8,516 passed, 164 skipped, 0 failed/timeouts (543.294s).
 - `planner check` — pass before completion.
+
+## Independent-review correction
+
+Replaced the two weakened review witnesses without changing product or rendered bytes. The no-other-buffers drill-down now closes the ordinary file tab through its rendered `×`, selects the exact rendered changed hunk row by mouse, waits for active composite content, and closes that composite through its rendered tab `×`; it no longer relies on async `n` timing or direct editor buffer-close calls. The line-discard localization witness now clicks the rendered diff row, waits until visual mode is visibly active, sends the immediate line-level `d` action without the stale hunk/file confirmation sequence, and semantically waits for rendered `Lines discarded`; fixed polling, sleeps, and the internal status accessor are gone.
+
+Correction evidence:
+
+- Exact pair run together at `-j=2`, repeated five times: 10/10 pass.
+- Complete neighboring audit/review-line-staging matrix at `-j=4`: 49/49 pass.
+- `cargo fmt --all -- --check`, `planner check`, and `git diff --check`: pass.
+- The correction changes witnesses and Planner evidence only; the previously recorded exact 8,516-test product gate remains applicable and was not rerun.
