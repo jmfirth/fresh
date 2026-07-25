@@ -48,3 +48,43 @@ left/right, utility open/closed, editor/sidebar/panel focus, terminal-native and
 explicit opaque themes, status pressure, prompt open, and modal overlay. Direct
 visual review must compare against `/Users/jfirth/Desktop/ttt.png` and reject a
 result whose only visible change is more border glyphs.
+
+## Fixed-cell target checkpoint (2026-07-25)
+
+Pinned against `ttt.png`, the 0–24s TTT video contact sheet, and Fresh's
+accepted terminal-host-blue 120x35/92x40 captures before production edits:
+
+- At 120x35 with menu and status visible and no prompt, row 0 is the global
+  menu, rows 1–33 are the square body perimeter, and row 34 is the open status
+  footer. The perimeter content plane is `Rect(1, 1, 118, 32)`: its top row is
+  intentionally shared with the existing selected-tab top-edge/air row, so
+  the frame does not add a fourth stacked chrome row. With a one-row
+  prompt, the perimeter becomes rows 1–32, prompt row 33, and status row 34;
+  its content plane is `Rect(1, 1, 118, 31)`.
+- At 92x40 the same relationship is menu row 0, perimeter rows 1–38, status
+  row 39, with content `Rect(1, 1, 90, 37)`. At 80x24 it is menu row 0,
+  perimeter rows 1–22, status row 23, with content `Rect(1, 1, 78, 21)`.
+  At 60x16 it is menu row 0, perimeter rows 1–14, status row 15, with interior
+  `Rect(1, 1, 58, 13)`; editor-first collapse still decides which optional
+  regions inhabit that interior.
+- `ShellLayout.main` is the body perimeter and `body_content` reserves its
+  left/right/bottom cells while sharing the top adaptive-chrome axis.
+  Explorer/workbench splitting happens only inside that plane. Status, prompt,
+  and menu align to its left/right axes rather
+  than spanning the terminal canvas. Zero/narrow geometry saturates safely.
+- Painting uses exactly one `┌─┐ / │ │ / └─┘` boundary. The Explorer divider,
+  editor split separators, and UtilityDock boundary terminate into it with
+  square tees/corners where their axes meet. Existing tab baselines may replace
+  perimeter cells only at deliberate joins; no nested region receives another
+  full box.
+- The body border consumes cells rather than overlaying content. Therefore
+  split content, scrollbars, Explorer rows/actions/resize, overlay clamps,
+  terminal mouse projection, and PTY rows/columns all derive from the inset
+  workbench/explorer rectangles. The status remains unboxed and keeps its
+  current left/right collision priority.
+
+Reference observations: the TTT still places its menu wholly above the frame,
+keeps the status wholly below it, and joins the sidebar/editor divider into the
+frame at square top/bottom tees. Video samples at 2s (editing), 6s
+(multicursor), 10s (Changes/diff), 14s (panel), 18s (terminal), and 22s
+(modal/theme) retain that outer relationship while internal surfaces change.

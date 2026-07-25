@@ -143,7 +143,12 @@ impl Editor {
         // coherent geometry value.
         let shell_layout = self.current_shell_layout(size);
         let dock_area = shell_layout.dock;
-        let chrome_area = shell_layout.shell;
+        // Desktop overlays and popups clamp to the framed body interior. The
+        // legacy shell retains its historical full-shell clamp.
+        let chrome_area = match shell_layout.presentation {
+            crate::view::ui::ShellPresentation::Desktop => shell_layout.body_content,
+            crate::view::ui::ShellPresentation::Legacy => shell_layout.shell,
+        };
         let editor_content_area = shell_layout.workbench;
         let file_explorer_layout =
             shell_layout
@@ -693,6 +698,7 @@ impl Editor {
         // drew them at) — merge so clicks on those rendered columns register.
         separator_areas.extend(grouped_separator_areas);
         self.active_layout_mut().separator_areas = separator_areas;
+        self.render_desktop_body_frame(frame, painted_shell_layout);
         // Render hover highlights for separators and scrollbars
         self.render_hover_highlights(frame);
 
@@ -1587,6 +1593,132 @@ impl Editor {
             );
         }
         self.active_chrome_mut().apply_theme_runs(&fe_runs);
+    }
+
+    /// Paint the desktop shell's one square ownership boundary and join every
+    /// major internal axis into it. Nested components keep painting their
+    /// existing continuous surfaces; this is the only new full perimeter.
+    fn render_desktop_body_frame(
+        &mut self,
+        frame: &mut Frame,
+        layout: crate::view::ui::ShellLayout,
+    ) {
+        use crate::config::FileExplorerSide;
+        use ratatui::style::Style;
+
+        if self.suppress_chrome_cells
+            || layout.presentation != crate::view::ui::ShellPresentation::Desktop
+            || layout.main.width < 2
+            || layout.main.height < 2
+        {
+            return;
+        }
+
+        let outer = layout.main;
+        let inner = layout.body_content;
+        let left = outer.x;
+        let right = outer.right().saturating_sub(1);
+        let top = outer.y;
+        let bottom = outer.bottom().saturating_sub(1);
+        let theme_guard = self.theme.read().unwrap();
+        let resolved_theme =
+            theme_guard.with_terminal_content_background(self.config.editor.use_terminal_bg);
+        let style = Style::default()
+            .fg(resolved_theme.split_separator_fg)
+            .bg(resolved_theme.editor_bg);
+        let separators = self.active_layout().separator_areas.clone();
+
+        // The top perimeter shares the first adaptive-chrome row. Preserve
+        // selected-tab contour cells already painted there and fill only the
+        // quiet gaps; this is the discriminating guard against a stacked
+        // fourth chrome row.
+        for x in left.saturating_add(1)..right {
+            if let Some(cell) = frame.buffer_mut().cell_mut((x, top)) {
+                if cell.symbol() == " " {
+                    cell.set_symbol("─");
+                    cell.set_style(style);
+                }
+            }
+            if let Some(cell) = frame.buffer_mut().cell_mut((x, bottom)) {
+                cell.set_symbol("─");
+                cell.set_style(style);
+            }
+        }
+
+        let mut put = |x: u16, y: u16, symbol: &str| {
+            if let Some(cell) = frame.buffer_mut().cell_mut((x, y)) {
+                cell.set_symbol(symbol);
+                cell.set_style(style);
+            }
+        };
+        for y in top.saturating_add(1)..bottom {
+            put(left, y, "│");
+            put(right, y, "│");
+        }
+        put(left, top, "┌");
+        put(right, top, "┐");
+        put(left, bottom, "└");
+        put(right, bottom, "┘");
+
+        let explorer_axis =
+            layout
+                .file_explorer
+                .map(|explorer| match self.active_window().file_explorer_side {
+                    FileExplorerSide::Left => explorer.right().saturating_sub(1),
+                    FileExplorerSide::Right => explorer.x,
+                });
+
+        // A workspace-sidebar divider is one full structural axis shared by
+        // its local header and tree. This keeps the header from floating away
+        // from the body perimeter while preserving the existing action cells.
+        if let Some(axis) = explorer_axis {
+            for y in inner.y..inner.bottom() {
+                put(axis, y, "│");
+            }
+            put(axis, top, "┬");
+            put(axis, bottom, "┴");
+            if layout.desktop_chrome_height > 0 {
+                let baseline = inner
+                    .y
+                    .saturating_add(layout.desktop_chrome_height.saturating_sub(1));
+                if baseline < inner.bottom() {
+                    put(axis, baseline, "┼");
+                }
+            }
+        }
+
+        // Split axes already own their interior cells. Upgrade only their
+        // meetings with the perimeter/sidebar so the geometry reads as one
+        // joined frame rather than rules ending a cell early.
+        for (_, direction, x, y, length) in separators {
+            match direction {
+                crate::model::event::SplitDirection::Vertical => {
+                    if y == inner.y {
+                        put(x, top, "┬");
+                    }
+                    if y.saturating_add(length) == inner.bottom() {
+                        put(x, bottom, "┴");
+                    }
+                }
+                crate::model::event::SplitDirection::Horizontal => {
+                    if x == inner.x {
+                        put(left, y, "├");
+                    }
+                    if x.saturating_add(length) == inner.right() {
+                        put(right, y, "┤");
+                    }
+                    if let Some(axis) = explorer_axis {
+                        let joins_from_right = x == axis.saturating_add(1);
+                        let joins_from_left = x.saturating_add(length) == axis;
+                        if joins_from_right {
+                            put(axis, y, "├");
+                        } else if joins_from_left {
+                            put(axis, y, "┤");
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /// Render the status bar into `area`, unless it's toggled off or a

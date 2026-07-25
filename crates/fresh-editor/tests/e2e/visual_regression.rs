@@ -40,6 +40,7 @@ const TRANSIENT_SURFACES_REVIEW_BEFORE_COMMIT: &str = "c5925d5f992b39a0e89fbc5d8
 const TRANSIENT_SURFACES_REVIEW_SOURCE_COMMIT: &str = "0f539345c3fbf5300a91d17192ca6678cfebd357";
 const TRANSIENT_SURFACES_REVIEW_HANDOFF_COMMIT: &str = "be8ccdcec8ab2c96afedebe3bdb1bc7d84d55b46";
 const PERSISTENT_WORKBENCH_REVIEW_BEFORE_COMMIT: &str = "acce29b50cc504cb36eb337fe87d14586ab91960";
+const APPLICATION_FRAME_REVIEW_BEFORE_COMMIT: &str = "24831ecf4";
 const CUSTOM_BACKGROUND_THEME: &str = r#"{
   "name": "5jkr-opaque-rgb",
   "editor": {
@@ -600,6 +601,47 @@ fn realize_custom_background_scenario(use_terminal_bg: bool) -> EditorTestHarnes
     harness.render().unwrap();
     assert_eq!(harness.editor().theme().name, "5jkr-opaque-rgb");
     harness
+}
+
+#[test]
+#[cfg_attr(windows, ignore)]
+fn desktop_application_frame_shares_the_adaptive_chrome_top_axis() {
+    let scenario = canonical_dark_desktop_scenarios()
+        .into_iter()
+        .find(|scenario| {
+            scenario.grid == crate::common::visual_testing::CellGrid::new(120, 35)
+                && scenario.scene == DesktopProofScene::IntendedComposition
+                && scenario.focus_owner == DesktopFocusOwner::Editor
+        })
+        .expect("canonical 120x35 composition fixture");
+    let harness = realize_canonical_desktop_scenario(&scenario);
+
+    assert_eq!(harness.get_cell(0, 1).as_deref(), Some("┌"));
+    assert_eq!(harness.get_cell(119, 1).as_deref(), Some("┐"));
+    assert_eq!(harness.get_cell(0, 33).as_deref(), Some("└"));
+    assert_eq!(harness.get_cell(119, 33).as_deref(), Some("┘"));
+
+    // The frame top and selected-tab top treatment are one structural row.
+    // Row 2 is already the padded identity/label row; an added perimeter row
+    // would push this text down and create the rejected four-row/double-rule
+    // silhouette.
+    let top_axis = (0..120)
+        .map(|x| harness.get_cell(x, 1).unwrap_or_default())
+        .collect::<String>();
+    assert!(top_axis.starts_with('┌') && top_axis.ends_with('┐'));
+    assert!(
+        harness
+            .screen_to_string()
+            .lines()
+            .nth(2)
+            .is_some_and(|row| row.contains("File Explorer") && row.contains("workbench.rs")),
+        "the padded Explorer/document identities must remain on the row immediately below the shared top axis"
+    );
+
+    // Global chrome aligns to the body interior instead of receiving another
+    // box. The terminal edge cells on the open status footer stay empty.
+    assert_eq!(harness.get_cell(0, 34).as_deref(), Some(" "));
+    assert_eq!(harness.get_cell(119, 34).as_deref(), Some(" "));
 }
 
 fn find_ascii_text_in_rect(
@@ -1965,6 +2007,104 @@ fn terminal_background_publish_review_pack() {
         )
         .unwrap();
     flow.try_finalize().unwrap();
+}
+
+#[test]
+#[ignore = "writes the #7KVH continuous-application-frame review pack"]
+#[cfg_attr(windows, ignore)]
+fn application_frame_publish_review_pack() {
+    require_legacy_migration_terminal_support();
+    let after_commit = std::env::var("FRESH_7KVH_REVIEW_AFTER_COMMIT")
+        .expect("set FRESH_7KVH_REVIEW_AFTER_COMMIT to the source commit");
+    let host_background = ratatui::style::Color::Rgb(24, 42, 61);
+
+    for scenario in terminal_background_review_scenarios() {
+        let mut context = scenario.review_context(
+            APPLICATION_FRAME_REVIEW_BEFORE_COMMIT,
+            after_commit.as_str(),
+        );
+        context.scene = format!("#7KVH {}", scenario.id);
+        context.references.extend([
+            ReviewReference::identifier("ttt.png sha256:16b21721ef5ec8fef3d82b5220e44aa3b2058378214332cf7a93a79f27414e5e"),
+            ReviewReference::identifier("ttt.mp4 sha256:fe09fd0f2315bad5e16cb79034647b2e11337a984b911a9b0d8ef383f1b4ec72 timestamps:02.000,06.000,10.000,14.000,18.000,22.000"),
+            ReviewReference::identifier("docs/desktop-shell/visual-language.md#the-product-silhouette"),
+            ReviewReference::identifier("#7KVH:fixed-cell-target-checkpoint"),
+        ]);
+        context.constitution_clauses = vec![
+            "Product silhouette".into(),
+            "Border budget".into(),
+            "Spacing and alignment".into(),
+            "Document tabs and splits".into(),
+            "Bottom panel".into(),
+            "Status and command surfaces".into(),
+            "Overlays".into(),
+            "Editor-first survival policy".into(),
+        ];
+        let mut flow = VisualFlow::new(
+            &format!("Application Frame #7KVH {}", scenario.id),
+            "Continuous desktop application frame review",
+            "One quiet square workspace-body perimeter shares the adaptive-chrome top axis, with open aligned global menu/status surfaces.",
+        )
+        .with_host_background(host_background)
+        .with_review_context(context)
+        .unwrap();
+        let mut harness = realize_canonical_desktop_scenario(&scenario);
+        harness
+            .capture_visual_step(
+                &mut flow,
+                "framed_body",
+                "Menu above, one joined sidebar/editor/UtilityDock body, and open status footer below.",
+            )
+            .unwrap();
+
+        if scenario.theme == DesktopReviewTheme::Terminal
+            && scenario.scene == DesktopProofScene::IntendedComposition
+        {
+            harness.api_mut().dispatch(Action::FocusFileExplorer);
+            harness.render().unwrap();
+            harness
+                .capture_visual_step(
+                    &mut flow,
+                    "sidebar_focus",
+                    "Explorer focus remains restrained inside the shared perimeter.",
+                )
+                .unwrap();
+            harness.api_mut().dispatch(Action::FocusEditor);
+            harness.api_mut().dispatch(Action::Search);
+            harness.render().unwrap();
+            harness
+                .capture_visual_step(
+                    &mut flow,
+                    "inline_prompt",
+                    "The transient command row sits between the body and open status footer without breaking the silhouette.",
+                )
+                .unwrap();
+            harness.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();
+            harness.api_mut().dispatch(Action::CommandPalette);
+            harness.render().unwrap();
+            harness
+                .capture_visual_step(
+                    &mut flow,
+                    "modal_overlay",
+                    "The centered modal clamps inside the framed body and preserves the surrounding axes.",
+                )
+                .unwrap();
+        }
+
+        if scenario.id == "terminal-host-blue-mosh-composition-92x40" {
+            harness.api_mut().dispatch(Action::ToggleFileExplorerSide);
+            harness.render().unwrap();
+            harness
+                .capture_visual_step(
+                    &mut flow,
+                    "sidebar_right",
+                    "Right-side Explorer mirrors the same joined perimeter and workbench-owned UtilityDock.",
+                )
+                .unwrap();
+        }
+
+        flow.try_finalize().unwrap();
+    }
 }
 
 /// Publish the complete permanent desktop-shell evidence pack. This is

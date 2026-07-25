@@ -81,7 +81,13 @@ pub(crate) struct ShellLayout {
     /// The full-height region remaining after the optional left dock.
     pub shell: Rect,
     pub menu_bar: Option<Rect>,
+    /// Square application-body perimeter. Desktop painting owns these cells;
+    /// nested regions never draw over them.
     pub main: Rect,
+    /// Content plane inside the desktop body perimeter. It reserves the side
+    /// and bottom cells and shares the top adaptive-chrome axis. In legacy
+    /// presentation this is identical to `main`.
+    pub body_content: Rect,
     pub file_explorer: Option<Rect>,
     /// Arbitrary rectangle handed unchanged to `SplitRenderer`.
     pub workbench: Rect,
@@ -135,7 +141,8 @@ pub(crate) fn compute_shell_layout(inputs: ShellLayoutInputs) -> ShellLayout {
                     Constraint::Length(1),
                 ])
                 .split(shell);
-            let command = rows[2];
+            let body_content = desktop_body_content(rows[1]);
+            let command = align_to_body_interior(rows[2], body_content);
             let options_width = if inputs.search_options_visible {
                 command.width.min(48).min(command.width / 2)
             } else {
@@ -143,9 +150,11 @@ pub(crate) fn compute_shell_layout(inputs: ShellLayoutInputs) -> ShellLayout {
             };
             let prompt_width = command.width.saturating_sub(options_width);
             (
-                inputs.menu_bar_visible.then_some(rows[0]),
+                inputs
+                    .menu_bar_visible
+                    .then_some(align_to_body_interior(rows[0], body_content)),
                 rows[1],
-                Some(rows[3]),
+                Some(align_to_body_interior(rows[3], body_content)),
                 inputs.search_options_visible.then_some(Rect::new(
                     command.x.saturating_add(prompt_width),
                     command.y,
@@ -162,14 +171,20 @@ pub(crate) fn compute_shell_layout(inputs: ShellLayoutInputs) -> ShellLayout {
         }
     };
 
+    let body_content = match inputs.presentation {
+        ShellPresentation::Desktop => desktop_body_content(main),
+        ShellPresentation::Legacy => main,
+    };
+
     let explorer = match (inputs.presentation, inputs.file_explorer) {
         (ShellPresentation::Desktop, Some(explorer)) => {
-            let requested = explorer.width.to_cols(main.width);
-            (main.width.saturating_sub(requested) >= DESKTOP_EDITOR_MIN_COLS).then_some(explorer)
+            let requested = explorer.width.to_cols(body_content.width);
+            (body_content.width.saturating_sub(requested) >= DESKTOP_EDITOR_MIN_COLS)
+                .then_some(explorer)
         }
         (_, explorer) => explorer,
     };
-    let (file_explorer, workbench) = split_file_explorer(main, explorer);
+    let (file_explorer, workbench) = split_file_explorer(body_content, explorer);
     let desktop_chrome_height = inputs.chrome_density.height_for(workbench.height);
 
     ShellLayout {
@@ -178,6 +193,7 @@ pub(crate) fn compute_shell_layout(inputs: ShellLayoutInputs) -> ShellLayout {
         shell,
         menu_bar,
         main,
+        body_content,
         file_explorer,
         workbench,
         status_bar,
@@ -186,6 +202,23 @@ pub(crate) fn compute_shell_layout(inputs: ShellLayoutInputs) -> ShellLayout {
         presentation: inputs.presentation,
         desktop_chrome_height,
     }
+}
+
+/// Interior plane of the square body frame. The top edge is deliberately
+/// shared with the first adaptive-chrome row: document-tab top contours and
+/// the quiet perimeter occupy one axis instead of creating a fourth stacked
+/// chrome row. Left, right, and bottom perimeter cells remain reserved.
+fn desktop_body_content(rect: Rect) -> Rect {
+    Rect::new(
+        rect.x.saturating_add(u16::from(rect.width > 0)),
+        rect.y,
+        rect.width.saturating_sub(2),
+        rect.height.saturating_sub(1),
+    )
+}
+
+fn align_to_body_interior(row: Rect, body_content: Rect) -> Rect {
+    Rect::new(body_content.x, row.y, body_content.width, row.height)
 }
 
 /// Split just the optional plugin dock from the shell frame.
@@ -381,11 +414,13 @@ mod tests {
             ..inputs(Rect::new(0, 0, 120, 35))
         });
 
-        assert_eq!(layout.menu_bar, Some(Rect::new(0, 0, 120, 1)));
+        assert_eq!(layout.menu_bar, Some(Rect::new(1, 0, 118, 1)));
         assert_eq!(layout.main, Rect::new(0, 1, 120, 32));
-        assert_eq!(layout.prompt_line, Some(Rect::new(0, 33, 72, 1)));
-        assert_eq!(layout.search_options, Some(Rect::new(72, 33, 48, 1)));
-        assert_eq!(layout.status_bar, Some(Rect::new(0, 34, 120, 1)));
+        assert_eq!(layout.body_content, Rect::new(1, 1, 118, 31));
+        assert_eq!(layout.workbench.y, layout.main.y);
+        assert_eq!(layout.prompt_line, Some(Rect::new(1, 33, 70, 1)));
+        assert_eq!(layout.search_options, Some(Rect::new(71, 33, 48, 1)));
+        assert_eq!(layout.status_bar, Some(Rect::new(1, 34, 118, 1)));
     }
 
     #[test]
@@ -399,8 +434,8 @@ mod tests {
             file_explorer: explorer,
             ..inputs(Rect::new(0, 0, 80, 24))
         });
-        assert_eq!(roomy.file_explorer, Some(Rect::new(0, 0, 24, 23)));
-        assert_eq!(roomy.workbench.width, 56);
+        assert_eq!(roomy.file_explorer, Some(Rect::new(1, 0, 24, 22)));
+        assert_eq!(roomy.workbench.width, 54);
 
         let survival = compute_shell_layout(ShellLayoutInputs {
             frame: Rect::new(0, 0, 60, 16),
@@ -408,14 +443,15 @@ mod tests {
             ..inputs(Rect::new(0, 0, 60, 16))
         });
         assert_eq!(survival.file_explorer, None);
-        assert_eq!(survival.workbench, Rect::new(0, 0, 60, 15));
+        assert_eq!(survival.workbench, Rect::new(1, 0, 58, 14));
     }
 
     #[test]
     fn desktop_density_resolves_to_exact_normal_or_compact_geometry() {
-        let normal = compute_shell_layout(inputs(Rect::new(0, 0, 80, 31)));
+        let normal = compute_shell_layout(inputs(Rect::new(0, 0, 80, 32)));
         assert_eq!(normal.workbench.height, 30);
         assert_eq!(normal.desktop_chrome_height, 3);
+        assert_eq!(normal.workbench.y, normal.main.y);
 
         let constrained = compute_shell_layout(inputs(Rect::new(0, 0, 80, 24)));
         assert_eq!(constrained.desktop_chrome_height, 1);
@@ -425,5 +461,50 @@ mod tests {
             ..inputs(Rect::new(0, 0, 80, 40))
         });
         assert_eq!(forced.desktop_chrome_height, 1);
+    }
+
+    #[test]
+    fn desktop_fixed_cell_perimeter_checkpoint_is_authoritative() {
+        for (width, height, expected_main, expected_body, expected_status) in [
+            (
+                120,
+                35,
+                Rect::new(0, 1, 120, 33),
+                Rect::new(1, 1, 118, 32),
+                Rect::new(1, 34, 118, 1),
+            ),
+            (
+                92,
+                40,
+                Rect::new(0, 1, 92, 38),
+                Rect::new(1, 1, 90, 37),
+                Rect::new(1, 39, 90, 1),
+            ),
+            (
+                80,
+                24,
+                Rect::new(0, 1, 80, 22),
+                Rect::new(1, 1, 78, 21),
+                Rect::new(1, 23, 78, 1),
+            ),
+            (
+                60,
+                16,
+                Rect::new(0, 1, 60, 14),
+                Rect::new(1, 1, 58, 13),
+                Rect::new(1, 15, 58, 1),
+            ),
+        ] {
+            let layout = compute_shell_layout(ShellLayoutInputs {
+                menu_bar_visible: true,
+                ..inputs(Rect::new(0, 0, width, height))
+            });
+            assert_eq!(layout.main, expected_main);
+            assert_eq!(layout.body_content, expected_body);
+            assert_eq!(layout.menu_bar, Some(Rect::new(1, 0, width - 2, 1)));
+            assert_eq!(layout.status_bar, Some(expected_status));
+            assert_eq!(layout.workbench, expected_body);
+            assert_eq!(layout.workbench.y, layout.main.y);
+        }
     }
 }
