@@ -153,6 +153,7 @@ impl Editor {
                         crate::view::ui::FileExplorerLayout::desktop(
                             outer,
                             self.active_window().file_explorer_side,
+                            shell_layout.desktop_chrome_height,
                         )
                     }
                     crate::view::ui::ShellPresentation::Legacy => {
@@ -469,6 +470,7 @@ impl Editor {
         let __composite_view_states_mut = &mut __win.composite_view_states;
         let __cell_theme_map_mut = &mut __win.chrome_layout.cell_theme_map;
         let __tab_bar_visible = __win.tab_bar_visible;
+        let __desktop_chrome_height = shell_layout.desktop_chrome_height;
         let __editor_focused = __win.key_context != KeyContext::FileExplorer;
         let (
             split_areas,
@@ -512,6 +514,7 @@ impl Editor {
                     hovered_maximize_split,
                     is_maximized,
                     __editor_focused,
+                    __desktop_chrome_height,
                     __tab_bar_visible,
                     self.session_mode || !self.software_cursor_only,
                     &__scrollback_view_splits,
@@ -2574,6 +2577,9 @@ impl Editor {
         // rendering the split's underlying pre-group buffer.
         let __preview_grouped_subtrees = &__win_for_preview.grouped_subtrees;
         let preview_tab_bar_visible = __win_for_preview.tab_bar_visible;
+        let preview_desktop_chrome_height = __win_for_preview
+            .desktop_chrome_density
+            .height_for(inner.height);
 
         // Per-call scratch — keeps the preview pass from
         // clobbering the active editor area's hit-testing /
@@ -2614,6 +2620,7 @@ impl Editor {
                     None,
                     false, // not maximized
                     false, // preview chrome never owns global editor focus
+                    preview_desktop_chrome_height,
                     preview_tab_bar_visible,
                     self.session_mode || !self.software_cursor_only,
                     &__preview_scrollback_splits,
@@ -4102,7 +4109,8 @@ impl Editor {
         // macro-only reconstruction's omissions (dock, right explorer,
         // active prompt/search rows) without replacing the last-rendered
         // shell cache: mouse input must continue targeting the painted frame.
-        let editor_content_area = self.current_shell_layout(size).workbench;
+        let shell_layout = self.current_shell_layout(size);
+        let editor_content_area = shell_layout.workbench;
 
         // Compute layout for all visible splits and update cached view_line_mappings.
         // Take one &mut borrow on the active window's splits; destructure into
@@ -4133,6 +4141,7 @@ impl Editor {
                     self.config.editor.use_terminal_bg,
                     self.session_mode || !self.software_cursor_only,
                     self.software_cursor_only,
+                    shell_layout.desktop_chrome_height,
                     tab_bar_visible,
                     self.config.editor.show_vertical_scrollbar,
                     self.config.editor.show_horizontal_scrollbar,

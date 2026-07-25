@@ -65,8 +65,8 @@ pub use scroll_panel::{
 };
 pub use scrollbar::{render_scrollbar, ScrollbarColors, ScrollbarState};
 pub(crate) use shell_layout::{
-    compute_shell_layout, FileExplorerLayoutInput, ShellLayout, ShellLayoutInputs,
-    ShellPresentation,
+    compute_shell_layout, DesktopChromeDensity, FileExplorerLayoutInput, ShellLayout,
+    ShellLayoutInputs, ShellPresentation,
 };
 #[cfg(feature = "runtime")]
 pub use split_rendering::{EditorRenderConfig, RenderStyle, SplitRenderer};

@@ -20,6 +20,7 @@ pub struct ShellLayoutSnapshot {
     pub status_bar: Option<Rect>,
     pub search_options: Option<Rect>,
     pub prompt_line: Option<Rect>,
+    pub desktop_chrome_height: u16,
 }
 
 /// Test-facing copy of one split's complete adaptive tab/control geometry.
@@ -50,6 +51,7 @@ impl From<crate::view::ui::ShellLayout> for ShellLayoutSnapshot {
             status_bar: layout.status_bar,
             search_options: layout.search_options,
             prompt_line: layout.prompt_line,
+            desktop_chrome_height: layout.desktop_chrome_height,
         }
     }
 }

@@ -23,8 +23,13 @@ fn menu_region(h: &EditorTestHarness) -> Vec<String> {
         }
     }
     if let (Some(t), Some(b)) = (top, bot) {
+        let right = h
+            .get_row_text(b)
+            .chars()
+            .position(|c| c == '┘')
+            .expect("menu bottom border has a right corner");
         for r in t..=b {
-            rows.push(h.get_row_text(r).trim_end().to_string());
+            rows.push(h.get_row_text(r).chars().take(right + 1).collect());
         }
     }
     rows

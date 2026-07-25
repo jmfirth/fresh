@@ -50,24 +50,30 @@ impl FileExplorerLayout {
     /// will be painted this frame. All arithmetic is saturating so a narrow
     /// terminal still produces a valid, safely non-hittable snapshot.
     pub fn new(outer: Rect, side: FileExplorerSide) -> Self {
-        Self::for_presentation(outer, side, crate::view::ui::ShellPresentation::Legacy)
+        Self::for_presentation(outer, side, crate::view::ui::ShellPresentation::Legacy, 1)
     }
 
     /// Desktop workspace-sidebar geometry: one adaptive header band, one shared
     /// workbench-facing divider, and content filling every remaining cell.
     #[doc(hidden)]
-    pub fn desktop(outer: Rect, side: FileExplorerSide) -> Self {
-        Self::for_presentation(outer, side, crate::view::ui::ShellPresentation::Desktop)
+    pub fn desktop(outer: Rect, side: FileExplorerSide, chrome_height: u16) -> Self {
+        Self::for_presentation(
+            outer,
+            side,
+            crate::view::ui::ShellPresentation::Desktop,
+            chrome_height,
+        )
     }
 
     fn for_presentation(
         outer: Rect,
         side: FileExplorerSide,
         presentation: crate::view::ui::ShellPresentation,
+        desktop_chrome_height: u16,
     ) -> Self {
         let desktop = presentation == crate::view::ui::ShellPresentation::Desktop;
         let header_height = if desktop {
-            desktop_chrome_height(outer.height)
+            desktop_chrome_height.min(outer.height)
         } else {
             u16::from(outer.height > 0)
         };
@@ -208,25 +214,6 @@ impl FileExplorerLayout {
     }
 }
 
-/// Height of the desktop header/tab band for a complete workbench.
-///
-/// Normal workspaces spend three rows on real tab depth: a top edge, a padded
-/// label row, and a true baseline/opening row. Constrained workspaces retain
-/// the accepted two-row top-edge + label/baseline grammar; genuinely short
-/// terminals compact to one row so chrome never consumes the survival layout.
-///
-/// The 30-row normal threshold leaves at least 14 editor-content rows when the
-/// default ten-row UtilityDock and its separator are visible. The 18-row
-/// constrained threshold preserves the established eight-row editor minimum.
-pub(crate) fn desktop_chrome_height(workspace_height: u16) -> u16 {
-    match workspace_height {
-        0 => 0,
-        1..=17 => 1,
-        18..=29 => 2,
-        _ => 3,
-    }
-}
-
 pub(crate) fn desktop_chrome_label_y(area: Rect) -> u16 {
     if area.height >= 3 {
         area.bottom().saturating_sub(2)
@@ -315,7 +302,7 @@ mod tests {
 
     #[test]
     fn desktop_sidebar_aligns_its_adaptive_header_with_expanded_tabs() {
-        let left = FileExplorerLayout::desktop(Rect::new(0, 1, 24, 33), FileExplorerSide::Left);
+        let left = FileExplorerLayout::desktop(Rect::new(0, 1, 24, 33), FileExplorerSide::Left, 3);
         assert_eq!(left.header, Rect::new(0, 1, 24, 3));
         assert_eq!(left.actions, Rect::new(21, 2, 3, 1));
         assert_eq!(left.content, Rect::new(0, 4, 23, 30));
@@ -323,21 +310,19 @@ mod tests {
         assert_eq!(left.content_origin, (1, 4));
         assert_eq!(left.scrollbar, Rect::new(22, 4, 1, 30));
 
-        let right = FileExplorerLayout::desktop(Rect::new(56, 1, 24, 22), FileExplorerSide::Right);
-        assert_eq!(right.content, Rect::new(57, 3, 23, 20));
-        assert_eq!(right.resize_boundary, Rect::new(56, 3, 1, 20));
-        assert_eq!(right.content_origin, (58, 3));
+        let right =
+            FileExplorerLayout::desktop(Rect::new(56, 1, 24, 22), FileExplorerSide::Right, 1);
+        assert_eq!(right.content, Rect::new(57, 2, 23, 21));
+        assert_eq!(right.resize_boundary, Rect::new(56, 2, 1, 21));
+        assert_eq!(right.content_origin, (58, 2));
     }
 
     #[test]
-    fn desktop_header_compacts_only_for_short_workspaces() {
-        assert_eq!(desktop_chrome_height(0), 0);
-        assert_eq!(desktop_chrome_height(17), 1);
-        assert_eq!(desktop_chrome_height(18), 2);
-        assert_eq!(desktop_chrome_height(29), 2);
-        assert_eq!(desktop_chrome_height(30), 3);
+    fn desktop_header_rows_have_stable_label_and_baseline_coordinates() {
         assert_eq!(desktop_chrome_label_y(Rect::new(4, 8, 20, 3)), 9);
         assert_eq!(desktop_chrome_baseline_y(Rect::new(4, 8, 20, 3)), 10);
+        assert_eq!(desktop_chrome_label_y(Rect::new(4, 8, 20, 1)), 8);
+        assert_eq!(desktop_chrome_baseline_y(Rect::new(4, 8, 20, 1)), 8);
     }
 
     #[test]

@@ -1802,6 +1802,7 @@ impl Editor {
             Action::ToggleFileExplorer => self.toggle_file_explorer(),
             Action::ToggleFileExplorerSide => self.toggle_file_explorer_side(),
             Action::ToggleMenuBar => self.toggle_menu_bar(),
+            Action::ToggleCompactChrome => self.toggle_compact_chrome(),
             Action::ToggleTabBar => {
                 self.active_window_mut().toggle_tab_bar();
                 self.relayout();

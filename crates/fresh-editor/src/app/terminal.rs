@@ -1674,15 +1674,13 @@ impl Window {
     pub(crate) fn visible_split_content_rects(
         &self,
     ) -> Vec<(LeafId, BufferId, ratatui::layout::Rect)> {
-        let workbench = self
-            .effective_shell_layout
-            .unwrap_or_else(|| {
-                self.compute_effective_shell_layout(
-                    ratatui::layout::Rect::new(0, 0, self.terminal_width, self.terminal_height),
-                    None,
-                )
-            })
-            .workbench;
+        let shell_layout = self.effective_shell_layout.unwrap_or_else(|| {
+            self.compute_effective_shell_layout(
+                ratatui::layout::Rect::new(0, 0, self.terminal_width, self.terminal_height),
+                None,
+            )
+        });
+        let workbench = shell_layout.workbench;
         let show_vertical_scrollbar = self.config().editor.show_vertical_scrollbar;
         let show_horizontal_scrollbar = self.config().editor.show_horizontal_scrollbar;
         let tab_bar_visible = self.tab_bar_visible;
@@ -1698,9 +1696,7 @@ impl Window {
                     crate::view::ui::split_rendering::SplitContentLayoutInputs {
                         split_area,
                         tab_bar_visible,
-                        tab_bar_height: crate::view::ui::layout::desktop_chrome_height(
-                            workbench.height,
-                        ),
+                        tab_bar_height: shell_layout.desktop_chrome_height,
                         suppress_chrome: view_states
                             .get(&split_id)
                             .is_some_and(|view| view.suppress_chrome),

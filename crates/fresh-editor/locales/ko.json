@@ -818,6 +818,8 @@
   "cmd.toggle_maximize_split_desc": "현재 분할 최대화 또는 복원",
   "cmd.toggle_menu_bar": "메뉴 바 전환",
   "cmd.toggle_menu_bar_desc": "메뉴 바 표시/숨기기",
+  "cmd.toggle_compact_chrome": "컴팩트 화면 전환",
+  "cmd.toggle_compact_chrome_desc": "워크벤치의 자동 화면과 컴팩트 화면을 전환합니다",
   "cmd.toggle_mouse_hover": "마우스 호버 전환",
   "cmd.toggle_mouse_hover_desc": "마우스 호버 시 LSP 호버 정보 전환",
   "cmd.toggle_mouse_support": "마우스 지원 전환",

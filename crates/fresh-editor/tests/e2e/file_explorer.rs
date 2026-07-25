@@ -3270,9 +3270,10 @@ fn test_file_explorer_border_drag_resizes() {
     );
 }
 
-/// The composed desktop header and its action must use the same cached
-/// ownership geometry. This is intentionally driven from the rendered ×,
-/// which witnesses paint/input agreement without inspecting editor state.
+/// The composed desktop header and its action must use the same cached label
+/// geometry above the normal-height baseline. This is intentionally driven
+/// from the rendered ×, which witnesses paint/input agreement without
+/// inspecting editor state.
 #[test]
 fn test_file_explorer_rendered_close_button_click_closes_panel() {
     let mut harness = EditorTestHarness::with_temp_project(120, 40).unwrap();
@@ -3299,10 +3300,16 @@ fn test_file_explorer_rendered_close_button_click_closes_panel() {
     for col in [title_col, close_col.saturating_sub(1), close_col] {
         let style = harness
             .get_cell_style(col, close_row)
-            .expect("header baseline cell");
+            .expect("header label cell");
         assert!(
-            style.add_modifier.contains(Modifier::UNDERLINED),
-            "the Explorer title, spacing, and action must share the tab-strip baseline at ({col}, {close_row})"
+            !style.add_modifier.contains(Modifier::UNDERLINED),
+            "normal-height Explorer labels must sit above the true baseline at ({col}, {close_row})"
+        );
+        assert_eq!(
+            harness.get_cell(col, close_row + 1).as_deref(),
+            Some("─"),
+            "the true Explorer baseline must continue below its label at ({col}, {})",
+            close_row + 1
         );
     }
     harness.mouse_click(close_col, close_row).unwrap();

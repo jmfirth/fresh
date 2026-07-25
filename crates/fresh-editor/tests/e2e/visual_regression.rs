@@ -408,6 +408,11 @@ fn realize_utility_policy_scenario(scenario: &CanonicalDesktopScenario) -> Edito
 fn realize_canonical_desktop_scenario(scenario: &CanonicalDesktopScenario) -> EditorTestHarness {
     let mut config = Config::default();
     config.editor.animations = false;
+    // Occurrence highlighting has its own focused witnesses. Keeping it off
+    // from construction makes canonical visual scenes deterministic: no
+    // debounce started during file-open can later repaint an unrelated raw
+    // background-oracle cell.
+    config.editor.highlight_occurrences = false;
     config.theme = scenario.theme.as_config_name().into();
     config.file_explorer.width = ExplorerWidth::Columns(scenario.surfaces.sidebar_width);
     if scenario.scene == DesktopProofScene::ConstrainedDailyUse {
@@ -741,17 +746,12 @@ fn canonical_terminal_content_rect(harness: &EditorTestHarness) -> Rect {
 }
 
 fn canonical_utility_boundary(harness: &EditorTestHarness, terminal_content: Rect) -> Rect {
-    let workbench = harness
+    let shell = harness
         .editor()
         .shell_layout_for_tests()
-        .expect("canonical shell layout")
-        .workbench;
-    let chrome_height = match workbench.height {
-        0 => 0,
-        1..=17 => 1,
-        18..=29 => 2,
-        _ => 3,
-    };
+        .expect("canonical shell layout");
+    let workbench = shell.workbench;
+    let chrome_height = shell.desktop_chrome_height;
     harness
         .editor()
         .get_separator_areas()
@@ -929,6 +929,10 @@ fn canonical_desktop_fixture_realizes_constrained_pressure_inputs() {
     let shell = harness.editor().shell_layout_for_tests().unwrap();
     assert_eq!(shell.file_explorer, Some(Rect::new(0, 1, 24, 22)));
     assert_eq!(shell.workbench, Rect::new(24, 1, 56, 22));
+    assert_eq!(
+        shell.desktop_chrome_height, 1,
+        "Auto must choose the honest one-row grammar when three rows would violate the survival budget"
+    );
     assert_eq!(shell.status_bar, Some(Rect::new(0, 23, 80, 1)));
     assert!(screen.contains("workbench.rs"));
     let status = harness.get_row_text(shell.status_bar.unwrap().y);
@@ -945,6 +949,10 @@ fn canonical_desktop_fixture_realizes_constrained_pressure_inputs() {
         "the deliberately long seven-document set must pressure the current tab strip enough to expose its overflow affordance\n{screen}"
     );
     assert_split_tab_targets_are_pairwise_disjoint(&harness);
+    assert!(
+        !screen.contains('▏') && !screen.contains('▕'),
+        "compact tabs must not fake a framed joint with half-height side glyphs\n{screen}"
+    );
 }
 
 #[test]
@@ -1354,8 +1362,11 @@ fn authoritative_content_backgrounds(
         .shell_layout_for_tests()
         .expect("rendered shell geometry");
     if let Some(outer) = shell.file_explorer {
-        let layout =
-            FileExplorerLayout::desktop(outer, harness.editor().active_window().file_explorer_side);
+        let layout = FileExplorerLayout::desktop(
+            outer,
+            harness.editor().active_window().file_explorer_side,
+            shell.desktop_chrome_height,
+        );
         planes.push((
             "explorer-content".into(),
             layout.content,
@@ -1419,15 +1430,10 @@ fn prepare_background_oracle_state(harness: &mut EditorTestHarness) {
     // Cursor/focus styling is itself semantic background content. Put both the
     // independent oracle and transitioned subject in the same stable editor-
     // focused state instead of treating any cursor/highlight color as globally
-    // interchangeable. Occurrence discovery is asynchronous and is tested by
-    // its own fixed witness; disable it through the production action so this
-    // raw-cell oracle cannot race an in-flight semantic background update.
-    if harness.editor().config().editor.highlight_occurrences {
-        harness
-            .api_mut()
-            .dispatch(Action::ToggleOccurrenceHighlight);
-    }
-
+    // interchangeable. Occurrence discovery is asynchronous and current-line
+    // paint depends on the exact cursor leaf; both have dedicated witnesses.
+    // Disable them through production actions so this raw-cell oracle isolates
+    // the background resolver rather than racing unrelated semantic overlays.
     // Split-area traversal is a rendering detail, so choose the lowest stable
     // leaf id rather than whichever regular leaf appears first in that
     // traversal.
@@ -1452,6 +1458,28 @@ fn prepare_background_oracle_state(harness: &mut EditorTestHarness) {
         })
         .unwrap();
     harness.api_mut().dispatch(Action::FocusEditor);
+
+    if harness.editor().config().editor.highlight_occurrences {
+        harness
+            .api_mut()
+            .dispatch(Action::ToggleOccurrenceHighlight);
+    }
+    harness.wait_for_async_quiescence(2).unwrap();
+    // An occurrence response already in flight when the first toggle cleared
+    // overlays may land during the quiescence wait. Cycle the production
+    // switch once more to clear that late result while preserving disabled
+    // final state.
+    harness
+        .api_mut()
+        .dispatch(Action::ToggleOccurrenceHighlight);
+    harness
+        .api_mut()
+        .dispatch(Action::ToggleOccurrenceHighlight);
+    if harness.editor().config().editor.highlight_current_line {
+        harness
+            .api_mut()
+            .dispatch(Action::ToggleCurrentLineHighlight);
+    }
     harness.render().unwrap();
 }
 

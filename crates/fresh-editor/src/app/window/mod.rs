@@ -866,6 +866,10 @@ pub struct Window {
     pub menu_bar_visible: bool,
     /// Temporary old-shell rollback switch; desktop is the default product.
     pub(crate) legacy_shell: bool,
+    /// Session-only workbench chrome policy. Auto is the product default;
+    /// Compact can be requested from the command palette without creating a
+    /// second persisted shell preference.
+    pub(crate) desktop_chrome_density: crate::view::ui::DesktopChromeDensity,
     pub menu_bar_auto_shown: bool,
     pub tab_bar_visible: bool,
     pub status_bar_visible: bool,
@@ -2122,6 +2126,7 @@ impl Window {
             gpm_active: false,
             menu_bar_visible: resources.config.editor.show_menu_bar,
             legacy_shell: resources.config.editor.legacy_shell,
+            desktop_chrome_density: crate::view::ui::DesktopChromeDensity::Auto,
             menu_bar_auto_shown: false,
             tab_bar_visible: resources.config.editor.show_tab_bar,
             status_bar_visible: resources.config.editor.show_status_bar,
@@ -2808,9 +2813,9 @@ impl Window {
                         crate::view::ui::split_rendering::SplitContentLayoutInputs {
                             split_area: *split_area,
                             tab_bar_visible: self.tab_bar_visible,
-                            tab_bar_height: crate::view::ui::layout::desktop_chrome_height(
-                                workbench.height,
-                            ),
+                            tab_bar_height: self
+                                .desktop_chrome_density
+                                .height_for(workbench.height),
                             suppress_chrome: view_states
                                 .get(split_id)
                                 .is_some_and(|view| view.suppress_chrome),

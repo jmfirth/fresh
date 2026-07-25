@@ -818,6 +818,8 @@
   "cmd.toggle_maximize_split_desc": "Das aktuelle Split maximieren oder wiederherstellen",
   "cmd.toggle_menu_bar": "Menüleiste umschalten",
   "cmd.toggle_menu_bar_desc": "Die Menüleiste ein-/ausblenden",
+  "cmd.toggle_compact_chrome": "Kompakte Oberfläche umschalten",
+  "cmd.toggle_compact_chrome_desc": "Zwischen automatischer und kompakter Arbeitsbereichsoberfläche wechseln",
   "cmd.toggle_mouse_hover": "Maus-Hover umschalten",
   "cmd.toggle_mouse_hover_desc": "LSP-Hover-Info bei Maus-Hover umschalten",
   "cmd.toggle_mouse_support": "Mausunterstützung umschalten",

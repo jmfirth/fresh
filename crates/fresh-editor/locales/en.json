@@ -859,6 +859,8 @@
   "cmd.toggle_maximize_split_desc": "Maximize or restore the current split",
   "cmd.toggle_menu_bar": "Toggle Menu Bar",
   "cmd.toggle_menu_bar_desc": "Show or hide the menu bar",
+  "cmd.toggle_compact_chrome": "Toggle Compact Chrome",
+  "cmd.toggle_compact_chrome_desc": "Switch between automatic and compact workbench chrome",
   "cmd.toggle_mouse_hover": "Toggle Mouse Hover",
   "cmd.toggle_mouse_hover_desc": "Toggle LSP hover info on mouse hover",
   "cmd.toggle_mouse_support": "Toggle Mouse Support",

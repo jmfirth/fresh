@@ -2501,7 +2501,8 @@ impl EditorTestHarness {
             .editor
             .split_tab_geometry_for_tests()
             .first()
-            .map(|geometry| geometry.bar.bottom().saturating_sub(1) as usize)
+            .and_then(|geometry| geometry.tabs.first())
+            .map(|(tab, _)| tab.y as usize)
             .unwrap_or(layout::TAB_BAR_ROW);
         self.get_screen_row(row)
     }

@@ -818,6 +818,8 @@
   "cmd.toggle_maximize_split_desc": "現在の分割を最大化または復元します",
   "cmd.toggle_menu_bar": "メニューバーを切り替え",
   "cmd.toggle_menu_bar_desc": "メニューバーを表示または非表示にします",
+  "cmd.toggle_compact_chrome": "コンパクト表示を切り替え",
+  "cmd.toggle_compact_chrome_desc": "ワークベンチの自動表示とコンパクト表示を切り替えます",
   "cmd.toggle_mouse_hover": "マウスホバーを切り替え",
   "cmd.toggle_mouse_hover_desc": "マウスホバー時のLSPホバー情報を切り替えます",
   "cmd.toggle_mouse_support": "マウスサポートを切り替え",

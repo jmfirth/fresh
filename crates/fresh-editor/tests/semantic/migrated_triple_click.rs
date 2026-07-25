@@ -17,10 +17,10 @@ use crate::common::scenario::context::{MouseButton, MouseEvent};
 use crate::common::scenario::input_event::InputEvent;
 
 /// Row of the first content line in BufferScenario's fixed 80×24 desktop
-/// fixture: menu row, two-row adaptive chrome band, then content. Spelling it
+/// fixture: menu row, one-row compact chrome band, then content. Spelling it
 /// out keeps this declarative scenario self-contained; variable-size E2E tests
 /// consume the rendered split rectangle through `content_area_rows()`.
-const CONTENT_FIRST_ROW: u16 = 3;
+const CONTENT_FIRST_ROW: u16 = 2;
 
 fn click(row: u16, col: u16) -> InputEvent {
     InputEvent::Mouse(MouseEvent::Click {

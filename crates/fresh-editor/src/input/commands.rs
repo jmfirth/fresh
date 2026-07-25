@@ -831,6 +831,13 @@ static COMMAND_DEFS: &[CommandDef] = &[
         custom_contexts: &[],
     },
     CommandDef {
+        name_key: "cmd.toggle_compact_chrome",
+        desc_key: "cmd.toggle_compact_chrome_desc",
+        action: || Action::ToggleCompactChrome,
+        contexts: &[Normal, FileExplorer, Terminal],
+        custom_contexts: &[],
+    },
+    CommandDef {
         name_key: "cmd.toggle_tab_bar",
         desc_key: "cmd.toggle_tab_bar_desc",
         action: || Action::ToggleTabBar,

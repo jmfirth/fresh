@@ -23,6 +23,31 @@ pub(crate) enum ShellPresentation {
     Legacy,
 }
 
+/// Runtime density policy for the desktop workbench chrome.
+///
+/// This is intentionally session state rather than configuration. `Auto`
+/// preserves editor content at constrained heights; `Compact` is an explicit
+/// user request for the one-row grammar regardless of available space.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum DesktopChromeDensity {
+    #[default]
+    Auto,
+    Compact,
+}
+
+impl DesktopChromeDensity {
+    /// Resolve policy into the exact header height shared by Explorer, tabs,
+    /// hit testing, and terminal viewport sizing for this workbench.
+    pub(crate) fn height_for(self, usable_height: u16) -> u16 {
+        match (self, usable_height) {
+            (_, 0) => 0,
+            (Self::Compact, _) => 1,
+            (Self::Auto, 1..=29) => 1,
+            (Self::Auto, _) => 3,
+        }
+    }
+}
+
 /// Effective file-explorer presentation for one shell computation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct FileExplorerLayoutInput {
@@ -45,6 +70,7 @@ pub(crate) struct ShellLayoutInputs {
     pub prompt_line_visible: bool,
     pub file_explorer: Option<FileExplorerLayoutInput>,
     pub presentation: ShellPresentation,
+    pub chrome_density: DesktopChromeDensity,
 }
 
 /// Named rectangles composing one rendered outer shell.
@@ -63,6 +89,8 @@ pub(crate) struct ShellLayout {
     pub search_options: Option<Rect>,
     pub prompt_line: Option<Rect>,
     pub presentation: ShellPresentation,
+    /// Authoritative height of every persistent workbench header this frame.
+    pub desktop_chrome_height: u16,
 }
 
 /// Compute all outer-shell rectangles without reading or mutating editor state.
@@ -142,6 +170,7 @@ pub(crate) fn compute_shell_layout(inputs: ShellLayoutInputs) -> ShellLayout {
         (_, explorer) => explorer,
     };
     let (file_explorer, workbench) = split_file_explorer(main, explorer);
+    let desktop_chrome_height = inputs.chrome_density.height_for(workbench.height);
 
     ShellLayout {
         frame: inputs.frame,
@@ -155,6 +184,7 @@ pub(crate) fn compute_shell_layout(inputs: ShellLayoutInputs) -> ShellLayout {
         search_options,
         prompt_line,
         presentation: inputs.presentation,
+        desktop_chrome_height,
     }
 }
 
@@ -230,6 +260,7 @@ mod tests {
             prompt_line_visible: false,
             file_explorer: None,
             presentation: ShellPresentation::Desktop,
+            chrome_density: DesktopChromeDensity::Auto,
         }
     }
 
@@ -247,6 +278,7 @@ mod tests {
                 width: ExplorerWidth::Columns(24),
             }),
             presentation: ShellPresentation::Legacy,
+            chrome_density: DesktopChromeDensity::Auto,
         });
 
         assert_eq!(layout.dock, Some(Rect::new(0, 0, 30, 35)));
@@ -377,5 +409,21 @@ mod tests {
         });
         assert_eq!(survival.file_explorer, None);
         assert_eq!(survival.workbench, Rect::new(0, 0, 60, 15));
+    }
+
+    #[test]
+    fn desktop_density_resolves_to_exact_normal_or_compact_geometry() {
+        let normal = compute_shell_layout(inputs(Rect::new(0, 0, 80, 31)));
+        assert_eq!(normal.workbench.height, 30);
+        assert_eq!(normal.desktop_chrome_height, 3);
+
+        let constrained = compute_shell_layout(inputs(Rect::new(0, 0, 80, 24)));
+        assert_eq!(constrained.desktop_chrome_height, 1);
+
+        let forced = compute_shell_layout(ShellLayoutInputs {
+            chrome_density: DesktopChromeDensity::Compact,
+            ..inputs(Rect::new(0, 0, 80, 40))
+        });
+        assert_eq!(forced.desktop_chrome_height, 1);
     }
 }

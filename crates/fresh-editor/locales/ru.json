@@ -818,6 +818,8 @@
   "cmd.toggle_maximize_split_desc": "Развернуть или восстановить текущее разделение",
   "cmd.toggle_menu_bar": "Переключить строку меню",
   "cmd.toggle_menu_bar_desc": "Показать или скрыть строку меню",
+  "cmd.toggle_compact_chrome": "Переключить компактный интерфейс",
+  "cmd.toggle_compact_chrome_desc": "Переключить автоматический и компактный интерфейс рабочей области",
   "cmd.toggle_mouse_hover": "Переключить наведение мыши",
   "cmd.toggle_mouse_hover_desc": "Переключить информацию LSP при наведении мыши",
   "cmd.toggle_mouse_support": "Переключить поддержку мыши",

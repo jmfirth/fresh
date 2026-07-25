@@ -2598,18 +2598,22 @@ fn test_review_diff_focus_switch_preserves_scroll() {
     );
 }
 
-/// Slice the top ~10 rows of the diff content pane out of a rendered
-/// screen string. Used by the scroll-position regression test above.
-/// The layout in tests is: menu bar, tab bar, two toolbar hint rows,
-/// separator, sticky file header, separator, then the diff stream. The
-/// first ~7 rows are chrome that never shifts on a scroll, so we skip
-/// them and compare the first 10 rows of actual diff content.
+/// Slice the top ~10 rows of the diff content pane out of a rendered screen.
+/// Find the composite's own header instead of counting outer-shell chrome
+/// rows, then discard both the header and its separator. Extracting only the
+/// middle pane also excludes the intentional focus marker that moves between
+/// FILES and the diff header when Tab changes focus.
 fn diff_top_anchor(screen: &str) -> String {
-    screen
-        .lines()
-        .skip(7)
+    let lines = screen.lines().collect::<Vec<_>>();
+    let header = lines
+        .iter()
+        .position(|line| line.contains("FILES") && line.contains("COMMENTS"))
+        .expect("Review Diff composite header");
+    lines
+        .into_iter()
+        .skip(header + 2)
         .take(10)
-        .map(|l| l.trim_end().to_string())
+        .map(|line| line.split('│').nth(1).unwrap_or(line).trim_end())
         .collect::<Vec<_>>()
         .join("\n")
 }

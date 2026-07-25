@@ -818,6 +818,8 @@
   "cmd.toggle_maximize_split_desc": "Phóng to hoặc khôi phục chia màn hình hiện tại",
   "cmd.toggle_menu_bar": "Bật/tắt thanh menu",
   "cmd.toggle_menu_bar_desc": "Hiển thị hoặc ẩn thanh menu",
+  "cmd.toggle_compact_chrome": "Chuyển giao diện thu gọn",
+  "cmd.toggle_compact_chrome_desc": "Chuyển giữa giao diện vùng làm việc tự động và thu gọn",
   "cmd.toggle_mouse_hover": "Bật/tắt hover chuột",
   "cmd.toggle_mouse_hover_desc": "Bật/tắt thông tin hover LSP khi di chuột",
   "cmd.toggle_mouse_support": "Bật/tắt hỗ trợ chuột",

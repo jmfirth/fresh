@@ -818,6 +818,8 @@
   "cmd.toggle_maximize_split_desc": "Розгорнути або відновити поточне розділення",
   "cmd.toggle_menu_bar": "Перемкнути меню",
   "cmd.toggle_menu_bar_desc": "Показати або приховати меню",
+  "cmd.toggle_compact_chrome": "Перемкнути компактний інтерфейс",
+  "cmd.toggle_compact_chrome_desc": "Перемкнути автоматичний і компактний інтерфейс робочої області",
   "cmd.toggle_mouse_hover": "Перемкнути наведення миші",
   "cmd.toggle_mouse_hover_desc": "Перемкнути інформацію LSP при наведенні миші",
   "cmd.toggle_mouse_support": "Перемкнути підтримку миші",

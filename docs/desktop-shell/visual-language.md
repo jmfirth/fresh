@@ -45,9 +45,12 @@ opening. This connection and the added air make the active document legible as
 part of its content instead of as text laid over a rule. Preserve stable
 close/overflow/action zones and consume the same computed rectangles for input.
 
-Constrained workbenches retain a two-row form, and survival workbenches retain
-one row. The contour is therefore depth Fresh can afford when useful, not a
-fixed tax on every terminal.
+There are only two honest grammars. `Auto` uses the three-row form when the
+usable-height survival budget permits it and otherwise selects a flat one-row
+compact form. `Compact`, toggled for the current session from the command
+palette, forces that one-row form at any size. It uses spaced labels, semantic
+active emphasis and actions, plus a quiet shared underline; it does not fake a
+framed joint with partial-height side glyphs.
 
 ### Workbench-width bottom panel
 
@@ -175,9 +178,10 @@ quiet breathing room and the selected tab's top edge; its middle row owns
 padded labels, actions, and vertical tab sides; its lower row is a true
 horizontal baseline with `┘` at the selected left edge, `└` at the selected
 right edge, and spaces beneath the selected tab so it opens cleanly into
-content. At 18–29 rows this component uses the accepted two-row label/baseline
-form. At 17 rows or fewer it compacts to one row rather than stealing the
-editor-first survival budget.
+content. Below 30 usable workbench rows, `Auto` selects the one-row compact
+grammar rather than stealing the editor-first survival budget. The session-only
+`Toggle Compact Chrome` command switches between `Auto` and forced `Compact`;
+it has no default shortcut or persisted configuration setting.
 
 ### Bottom panel
 

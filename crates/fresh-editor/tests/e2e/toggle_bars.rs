@@ -2,6 +2,7 @@ use crate::common::harness::{layout, EditorTestHarness, HarnessOptions};
 use crossterm::event::{KeyCode, KeyModifiers};
 use fresh::config::Config;
 use fresh::config_io::DirectoryContext;
+use fresh::input::keybindings::KeyContext;
 use tempfile::TempDir;
 
 /// Test that the tab bar is visible by default
@@ -19,6 +20,60 @@ fn test_tab_bar_visible_by_default() {
         layout::TAB_BAR_ROW,
         tab_bar_row
     );
+}
+
+#[test]
+fn toggle_compact_chrome_is_palette_only_and_round_trips_to_auto() {
+    let mut harness = EditorTestHarness::new(92, 40).unwrap();
+    harness.render().unwrap();
+    assert_eq!(
+        harness
+            .editor()
+            .shell_layout_for_tests()
+            .unwrap()
+            .desktop_chrome_height,
+        3
+    );
+
+    let keybindings = harness.editor().keybindings_for_tests();
+    let keybindings = keybindings.read().unwrap();
+    for context in [
+        KeyContext::Normal,
+        KeyContext::FileExplorer,
+        KeyContext::Terminal,
+    ] {
+        assert_eq!(
+            keybindings.find_keybinding_for_action("toggle_compact_chrome", context),
+            None,
+            "Toggle Compact Chrome must ship without a default shortcut"
+        );
+    }
+    drop(keybindings);
+
+    for expected_height in [1, 3] {
+        harness
+            .send_key(KeyCode::Char('p'), KeyModifiers::CONTROL)
+            .unwrap();
+        harness.type_text("Toggle Compact Chrome").unwrap();
+        harness
+            .send_key(KeyCode::Enter, KeyModifiers::NONE)
+            .unwrap();
+        harness.render().unwrap();
+
+        assert_eq!(
+            harness
+                .editor()
+                .shell_layout_for_tests()
+                .unwrap()
+                .desktop_chrome_height,
+            expected_height
+        );
+        assert!(harness
+            .editor()
+            .split_tab_geometry_for_tests()
+            .iter()
+            .all(|geometry| geometry.bar.height == expected_height));
+    }
 }
 
 /// Test that the menu bar is visible by default

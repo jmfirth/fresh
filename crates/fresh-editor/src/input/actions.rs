@@ -3269,6 +3269,7 @@ pub fn action_to_events(
         | Action::ToggleFileExplorer
         | Action::ToggleFileExplorerSide
         | Action::ToggleMenuBar
+        | Action::ToggleCompactChrome
         | Action::ToggleTabBar
         | Action::ToggleStatusBar
         | Action::TogglePromptLine

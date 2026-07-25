@@ -818,6 +818,8 @@
   "cmd.toggle_maximize_split_desc": "最大化或恢复当前分割",
   "cmd.toggle_menu_bar": "切换菜单栏",
   "cmd.toggle_menu_bar_desc": "显示或隐藏菜单栏",
+  "cmd.toggle_compact_chrome": "切换紧凑界面",
+  "cmd.toggle_compact_chrome_desc": "在自动和紧凑工作台界面之间切换",
   "cmd.toggle_mouse_hover": "切换鼠标悬停",
   "cmd.toggle_mouse_hover_desc": "切换鼠标悬停时的 LSP 悬停信息",
   "cmd.toggle_mouse_support": "切换鼠标支持",

@@ -1207,7 +1207,7 @@ fn test_large_file_gutter_indicators_byte_offset_mode() {
 
     fn get_content_lines(screen: &str) -> Vec<&str> {
         let lines: Vec<&str> = screen.lines().collect();
-        let content_start = 3;
+        let content_start = 2;
         let content_end = lines.len().saturating_sub(2);
         if content_end > content_start {
             lines[content_start..content_end].to_vec()
@@ -1402,7 +1402,7 @@ fn test_large_file_gutter_indicators_after_line_scan() {
     /// Get content lines from screen (skip menu bar, tab bar, and bottom UI)
     fn get_content_lines(screen: &str) -> Vec<&str> {
         let lines: Vec<&str> = screen.lines().collect();
-        let content_start = 3; // after menu bar + two-row desktop tab chrome
+        let content_start = 2; // after menu bar + compact desktop tab chrome
         let content_end = lines.len().saturating_sub(2); // before status bar + prompt
         if content_end > content_start {
             lines[content_start..content_end].to_vec()
@@ -1701,7 +1701,7 @@ fn test_large_file_gutter_indicators_viewport_filtering() {
     /// Get content lines from screen (skip menu bar, tab bar, and bottom UI)
     fn get_content_lines(screen: &str) -> Vec<&str> {
         let lines: Vec<&str> = screen.lines().collect();
-        let content_start = 3; // after menu bar + two-row desktop tab chrome
+        let content_start = 2; // after menu bar + compact desktop tab chrome
         let content_end = lines.len().saturating_sub(2); // before status bar + prompt
         if content_end > content_start {
             lines[content_start..content_end].to_vec()

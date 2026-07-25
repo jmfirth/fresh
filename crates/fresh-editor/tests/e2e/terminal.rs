@@ -45,8 +45,8 @@ macro_rules! harness_or_return {
 }
 
 /// Locate `needle` in the rendered tab chrome. The desktop tab strip owns a
-/// two-row outline, so callers must consume both coordinates rather than pin a
-/// legacy row.
+/// adaptive normal/compact band, so callers consume both coordinates rather
+/// than pinning a legacy row.
 fn tab_position_of(screen: &str, needle: char) -> Option<(u16, u16)> {
     screen.lines().enumerate().find_map(|(row, line)| {
         line.chars()

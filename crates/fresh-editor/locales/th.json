@@ -818,6 +818,8 @@
   "cmd.toggle_maximize_split_desc": "ขยายหรือคืนขนาดการแบ่งส่วนปัจจุบัน",
   "cmd.toggle_menu_bar": "สลับแถบเมนู",
   "cmd.toggle_menu_bar_desc": "แสดงหรือซ่อนแถบเมนู",
+  "cmd.toggle_compact_chrome": "สลับหน้าตาแบบกะทัดรัด",
+  "cmd.toggle_compact_chrome_desc": "สลับระหว่างหน้าตาพื้นที่ทำงานแบบอัตโนมัติและแบบกะทัดรัด",
   "cmd.toggle_mouse_hover": "สลับเมาส์โฮเวอร์",
   "cmd.toggle_mouse_hover_desc": "สลับการแสดงข้อมูลโฮเวอร์ของ LSP เมื่อเอาเมาส์ไปวาง",
   "cmd.toggle_mouse_support": "สลับการสนับสนุนเมาส์",

@@ -257,23 +257,21 @@ pub(crate) fn tab_strip_label_style(
 fn active_tab_edge_style(
     theme: &crate::view::theme::Theme,
     background: ratatui::style::Color,
-    chrome_height: u16,
+    _chrome_height: u16,
 ) -> Style {
-    let style = Style::default().fg(theme.split_separator_fg).bg(background);
-    if chrome_height == 2 {
-        style
-            .underline_color(theme.split_separator_fg)
-            .add_modifier(Modifier::UNDERLINED)
-    } else {
-        style.remove_modifier(Modifier::UNDERLINED)
-    }
+    Style::default()
+        .fg(theme.split_separator_fg)
+        .bg(background)
+        .remove_modifier(Modifier::UNDERLINED)
 }
 
-fn active_tab_label_edge_glyph(chrome_height: u16, leading: bool) -> &'static str {
-    match (chrome_height, leading) {
-        (2.., _) => "│",
-        (0..=1, true) => "▏",
-        (0..=1, false) => "▕",
+fn active_tab_label_edge_glyph(chrome_height: u16, _leading: bool) -> &'static str {
+    match chrome_height {
+        3.. => "│",
+        // Compact chrome is intentionally flat: padding, bold/active color,
+        // actions, and the shared underline carry its semantics. Half-height
+        // side glyphs implied a framed joint that a one-row band cannot own.
+        _ => " ",
     }
 }
 
@@ -642,7 +640,6 @@ fn build_tab_spans(
             continue;
         };
         let name = name_owned.as_str();
-        let rendered_index = rendered_targets.len();
         rendered_targets.push(*t);
 
         // Composite buffers and groups never show as modified.
@@ -704,7 +701,7 @@ fn build_tab_spans(
         } else {
             tab_strip_label_style(theme, chrome_height >= 3).bg(edge_bg)
         };
-        let leading_edge = if is_active && (chrome_height > 1 || rendered_index > 0) {
+        let leading_edge = if is_active && chrome_height >= 3 {
             active_tab_label_edge_glyph(chrome_height, true)
         } else {
             " "
@@ -1464,21 +1461,20 @@ mod tests {
     }
 
     #[test]
-    fn adaptive_active_tab_edges_keep_their_distinct_grammars() {
+    fn normal_and_compact_active_tabs_keep_their_distinct_grammars() {
         let theme = crate::view::theme::Theme::load_builtin(crate::view::theme::THEME_TERMINAL)
             .expect("terminal theme");
         let normal = active_tab_edge_style(&theme, theme.tab_active_bg, 3);
-        let constrained = active_tab_edge_style(&theme, theme.tab_active_bg, 2);
+        let compact = active_tab_edge_style(&theme, theme.tab_active_bg, 1);
 
         assert_eq!(active_tab_label_edge_glyph(3, true), "│");
         assert_eq!(active_tab_label_edge_glyph(3, false), "│");
-        assert_eq!(active_tab_label_edge_glyph(2, true), "│");
-        assert_eq!(active_tab_label_edge_glyph(2, false), "│");
-        assert_eq!(active_tab_label_edge_glyph(1, true), "▏");
-        assert_eq!(active_tab_label_edge_glyph(1, false), "▕");
+        assert_eq!(active_tab_label_edge_glyph(1, true), " ");
+        assert_eq!(active_tab_label_edge_glyph(1, false), " ");
         assert!(!normal.add_modifier.contains(Modifier::UNDERLINED));
         assert!(normal.sub_modifier.contains(Modifier::UNDERLINED));
-        assert!(constrained.add_modifier.contains(Modifier::UNDERLINED));
+        assert!(!compact.add_modifier.contains(Modifier::UNDERLINED));
+        assert!(compact.sub_modifier.contains(Modifier::UNDERLINED));
         assert_eq!(normal.fg, Some(theme.split_separator_fg));
         assert_eq!(normal.bg, Some(theme.tab_active_bg));
     }

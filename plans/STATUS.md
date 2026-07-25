@@ -130,6 +130,14 @@
   baseline. The accepted two-row form remains at 18–29 rows and one-row
   survival at 17 or fewer. The same adaptive height feeds content layout,
   action hit rows, UtilityDock geometry, and PTY sizing.
+- Justin superseded the intermediate density rule after direct live review:
+  desktop chrome now has two honest grammars only. `Auto` selects three rows at
+  30+ usable workbench rows and the best-effort one-row grammar below that;
+  session-only `Compact` forces one row at every size through the unbound
+  `Toggle Compact Chrome` palette action. The compact form uses spacing,
+  semantic active emphasis/actions, and a quiet underline without half-height
+  side glyphs or a fake framed joint. Shell layout publishes the resolved row
+  height to Explorer, split paint/hit geometry, UtilityDock, and PTY projection.
 - Daily-driver qualification exposed and repaired real unnamed Save As and
   Quick Open Tab regressions plus stale rendered-coordinate witnesses. The
   remaining full-gate residual is isolated under #PK53; bounded owner, modal,

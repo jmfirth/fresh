@@ -310,6 +310,21 @@ impl Editor {
         self.relayout();
     }
 
+    /// Toggle the session-only desktop chrome policy between automatic and
+    /// forced compact density. This deliberately does not persist config: the
+    /// next editor session starts in Auto and can reclaim the normal three-row
+    /// grammar whenever its workbench budget allows it.
+    pub fn toggle_compact_chrome(&mut self) {
+        use crate::view::ui::DesktopChromeDensity;
+
+        self.active_window_mut().desktop_chrome_density =
+            match self.active_window().desktop_chrome_density {
+                DesktopChromeDensity::Auto => DesktopChromeDensity::Compact,
+                DesktopChromeDensity::Compact => DesktopChromeDensity::Auto,
+            };
+        self.relayout();
+    }
+
     // `toggle_tab_bar` / `toggle_status_bar` / `toggle_prompt_line` and
     // their `*_visible` getters live on `impl Window` — call them via
     // `self.active_window_mut().toggle_tab_bar()` etc. (or read

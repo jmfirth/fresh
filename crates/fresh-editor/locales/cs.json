@@ -818,6 +818,8 @@
   "cmd.toggle_maximize_split_desc": "Maximalizovat nebo obnovit aktuální rozdělení",
   "cmd.toggle_menu_bar": "Přepnout lištu nabídky",
   "cmd.toggle_menu_bar_desc": "Zobrazit nebo skrýt lištu nabídky",
+  "cmd.toggle_compact_chrome": "Přepnout kompaktní rozhraní",
+  "cmd.toggle_compact_chrome_desc": "Přepnout mezi automatickým a kompaktním rozhraním pracovní plochy",
   "cmd.toggle_mouse_hover": "Přepnout najetí myší",
   "cmd.toggle_mouse_hover_desc": "Přepnout informace LSP při najetí myší",
   "cmd.toggle_mouse_support": "Přepnout podporu myši",

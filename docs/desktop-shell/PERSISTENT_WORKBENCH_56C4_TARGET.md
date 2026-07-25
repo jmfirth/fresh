@@ -132,10 +132,12 @@ painting inside those rectangles:
 - At normal workbench heights, use a three-row chrome band: selected-tab top
   edge and quiet air, a padded Explorer/title/action row with vertical tab
   sides, then a true baseline whose `┘ … └` opening joins the active tab to its
-  content. Workbenches from 18 through 29 rows retain the accepted two-row
-  constrained form; 17 rows or fewer compact deterministically to the one-row
-  survival grammar. A baseline or contour is useful only when it makes the tab
-  belong to the content rather than adding ornament.
+  content. There is no intermediate two-row grammar: `Auto` uses the flat
+  one-row compact form below the normal-height budget, and the session-only
+  `Compact` policy forces it at any size. Compact chrome uses spaced labels,
+  semantic active emphasis/actions, and a quiet divider without pretending to
+  own a framed joint. A baseline or contour is useful only when it makes the
+  tab belong to the content rather than adding ornament.
 - Preserve the Explorer's rich content behavior. Explorer-only is enough for
   cutover; a quiet local header may suggest extensibility without fake modes.
 - Use the matched disclosure caret pair by default and account for Unicode

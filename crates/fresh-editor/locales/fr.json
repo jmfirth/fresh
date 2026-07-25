@@ -818,6 +818,8 @@
   "cmd.toggle_maximize_split_desc": "Agrandir ou restaurer la division actuelle",
   "cmd.toggle_menu_bar": "Basculer la barre de menus",
   "cmd.toggle_menu_bar_desc": "Afficher ou masquer la barre de menus",
+  "cmd.toggle_compact_chrome": "Basculer l’interface compacte",
+  "cmd.toggle_compact_chrome_desc": "Basculer entre l’interface automatique et compacte de l’espace de travail",
   "cmd.toggle_mouse_hover": "Basculer le survol de la souris",
   "cmd.toggle_mouse_hover_desc": "Basculer les informations de survol du LSP au survol de la souris",
   "cmd.toggle_mouse_support": "Basculer le support de la souris",

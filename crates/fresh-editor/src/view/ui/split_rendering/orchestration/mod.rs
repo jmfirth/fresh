@@ -106,6 +106,7 @@ pub(crate) fn render_content(
     hovered_maximize_split: Option<LeafId>,
     is_maximized: bool,
     editor_focused: bool,
+    desktop_chrome_height: u16,
     tab_bar_visible: bool,
     session_mode: bool,
     // The splits whose active buffer is a terminal being shown in read-only
@@ -159,7 +160,7 @@ pub(crate) fn render_content(
         .get_visible_buffers_with_utility_dock_presentation(area, utility_dock_presentation);
     let active_split_id = split_manager.active_split();
     let has_multiple_splits = base_visible.len() > 1;
-    let tab_bar_height = crate::view::ui::layout::desktop_chrome_height(area.height);
+    let tab_bar_height = desktop_chrome_height.min(area.height);
 
     // Expand any active buffer-group tabs into their inner panels.
     let visible_buffers = expand_visible_buffers(
@@ -1201,6 +1202,7 @@ pub(crate) fn compute_content_layout(
     use_terminal_bg: bool,
     session_mode: bool,
     software_cursor_only: bool,
+    desktop_chrome_height: u16,
     tab_bar_visible: bool,
     show_vertical_scrollbar: bool,
     show_horizontal_scrollbar: bool,
@@ -1211,7 +1213,7 @@ pub(crate) fn compute_content_layout(
     let visible_buffers = split_manager
         .get_visible_buffers_with_utility_dock_presentation(area, utility_dock_presentation);
     let active_split_id = split_manager.active_split();
-    let tab_bar_height = crate::view::ui::layout::desktop_chrome_height(area.height);
+    let tab_bar_height = desktop_chrome_height.min(area.height);
     let mut view_line_mappings: HashMap<LeafId, Vec<ViewLineMapping>> = HashMap::new();
 
     for (split_id, buffer_id, split_area) in visible_buffers {

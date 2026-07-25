@@ -531,6 +531,7 @@ impl crate::app::window::Window {
             } else {
                 crate::view::ui::ShellPresentation::Desktop
             },
+            chrome_density: self.desktop_chrome_density,
         })
     }
 

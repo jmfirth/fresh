@@ -818,6 +818,8 @@
   "cmd.toggle_maximize_split_desc": "Maximizar ou restaurar a divisão atual",
   "cmd.toggle_menu_bar": "Alternar Barra de Menu",
   "cmd.toggle_menu_bar_desc": "Mostrar ou ocultar a barra de menu",
+  "cmd.toggle_compact_chrome": "Alternar interface compacta",
+  "cmd.toggle_compact_chrome_desc": "Alternar entre a interface automática e compacta da área de trabalho",
   "cmd.toggle_mouse_hover": "Alternar Hover do Mouse",
   "cmd.toggle_mouse_hover_desc": "Alternar informações de hover LSP ao passar o mouse",
   "cmd.toggle_mouse_support": "Alternar Suporte a Mouse",

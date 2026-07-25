@@ -673,6 +673,8 @@ pub enum Action {
     ToggleFileExplorerSide,
     // Menu bar visibility
     ToggleMenuBar,
+    // Session-only Auto ↔ Compact desktop chrome policy
+    ToggleCompactChrome,
     // Tab bar visibility
     ToggleTabBar,
     // Status bar visibility
@@ -1169,6 +1171,7 @@ impl Action {
             "toggle_file_explorer" => ToggleFileExplorer,
             "toggle_file_explorer_side" => ToggleFileExplorerSide,
             "toggle_menu_bar" => ToggleMenuBar,
+            "toggle_compact_chrome" => ToggleCompactChrome,
             "toggle_tab_bar" => ToggleTabBar,
             "toggle_status_bar" => ToggleStatusBar,
             "toggle_prompt_line" => TogglePromptLine,
@@ -1914,6 +1917,7 @@ impl KeybindingResolver {
                 | Action::ToggleFileExplorerSide
                 // Menu bar
                 | Action::ToggleMenuBar
+                | Action::ToggleCompactChrome
         )
     }
 
@@ -2693,6 +2697,7 @@ impl KeybindingResolver {
             Action::ToggleFileExplorer => t!("action.toggle_file_explorer"),
             Action::ToggleFileExplorerSide => t!("action.toggle_file_explorer_side"),
             Action::ToggleMenuBar => t!("action.toggle_menu_bar"),
+            Action::ToggleCompactChrome => t!("cmd.toggle_compact_chrome"),
             Action::ToggleTabBar => t!("action.toggle_tab_bar"),
             Action::ToggleStatusBar => t!("action.toggle_status_bar"),
             Action::TogglePromptLine => t!("action.toggle_prompt_line"),
