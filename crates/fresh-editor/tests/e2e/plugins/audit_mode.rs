@@ -3432,16 +3432,11 @@ fn test_review_diff_drill_down_close_without_other_buffers() {
         repo.path.clone(),
     )
     .unwrap();
-    // Remember main.rs's buffer id *before* any group setup runs. After
-    // `open_file`, the active buffer is main.rs, so `active_buffer()`
-    // gives us its id.
     harness.open_file(&main_rs_path).unwrap();
     harness.render().unwrap();
     harness
         .wait_until(|h| h.screen_to_string().contains("changed"))
         .unwrap();
-    let main_buffer_id = harness.editor().active_buffer();
-
     let _ = open_review_diff(&mut harness);
     harness
         .wait_until(|h| {
@@ -3450,14 +3445,36 @@ fn test_review_diff_drill_down_close_without_other_buffers() {
         })
         .unwrap();
 
-    // In the unified-stream layout Enter only drills down from a hunk
-    // content row; navigate to the first hunk with `n` before pressing Enter.
+    // Close the only ordinary file tab through its rendered × while leaving
+    // the review group active. This establishes the no-other-buffers case via
+    // the same public pointer path a user takes.
+    let (main_tab_x, main_tab_y) = harness
+        .find_text_on_screen("main.rs")
+        .expect("rendered main.rs tab label");
     harness
-        .send_key(KeyCode::Char('n'), KeyModifiers::NONE)
+        .mouse_click(main_tab_x + "main.rs".len() as u16 + 1, main_tab_y)
         .unwrap();
-    harness.render().unwrap();
+    harness
+        .wait_until(|h| {
+            let screen = h.screen_to_string();
+            let tab_row = screen.lines().nth(main_tab_y as usize).unwrap_or("");
+            !tab_row.contains("main.rs") && tab_row.contains("*Review Diff*")
+        })
+        .unwrap();
 
-    // Drill down — wait for composite CONTENT (see comment in variant 1).
+    // Select the added hunk row by its rendered marker. `n` is intentionally
+    // avoided here: under load its async hunk jump can race Enter and leave
+    // the group tab active while a hidden Diff tab is merely being created.
+    let (changed_x, changed_y) = harness
+        .find_text_on_screen("/* changed */")
+        .expect("rendered added hunk row");
+    harness.mouse_click(changed_x, changed_y).unwrap();
+    harness
+        .wait_until(|h| h.screen_to_string().contains("Hunk 1 of 1"))
+        .unwrap();
+
+    // Drill down from that rendered row and wait for composite content, not
+    // the tab label/status that can precede activation by a tick.
     harness
         .send_key(KeyCode::Enter, KeyModifiers::NONE)
         .unwrap();
@@ -3470,28 +3487,19 @@ fn test_review_diff_drill_down_close_without_other_buffers() {
             s.contains("OLD (HEAD)")
         })
         .unwrap();
-    let composite_buffer_id = harness.editor().active_buffer();
 
-    // Close the only other visible buffer (main.rs) while the composite
-    // is active. The composite is a valid replacement for main.rs's leaf,
-    // so no [No Name] fallback is created at this step. The subsequent
-    // close of the composite is what exercises the "no other visible
-    // buffers" branch in close_buffer_internal.
+    // Close the composite through its rendered tab ×. Group-mode keybindings
+    // own q/Alt+W, while the tab close is the public action that reaches the
+    // editor's close/replacement path.
+    let (diff_tab_x, diff_tab_y) = harness
+        .find_text_on_screen("Diff: src/main.rs")
+        .expect("rendered Diff tab label");
     harness
-        .editor_mut()
-        .close_buffer(main_buffer_id)
-        .expect("closing main.rs while composite is active");
-    harness.render().unwrap();
-
-    // Close the composite through the editor's close path. Group-mode key
-    // bindings intentionally own both `q` and Alt+W, so driving either here
-    // would stop the whole review session instead of isolating the
-    // close/replacement behavior under test.
-    harness
-        .editor_mut()
-        .close_buffer(composite_buffer_id)
-        .expect("closing the drill-down composite");
-    harness.render().unwrap();
+        .mouse_click(
+            diff_tab_x + "Diff: src/main.rs".len() as u16 + 1,
+            diff_tab_y,
+        )
+        .unwrap();
 
     // The review-diff group should reappear as the active target.
     harness

@@ -297,65 +297,33 @@ fn test_review_visual_discard_status_is_localized() {
     // state behind an unbounded wait).
     harness.wait_for_screen_contains("+extra line").unwrap();
     harness.wait_for_async_quiescence(6).unwrap();
-    let target = diff_line_of(&mut harness, "+extra line");
-    move_cursor_to_line(&mut harness, target);
+    click_diff_line(&mut harness, "+extra line");
     harness
         .send_key(KeyCode::Char('v'), KeyModifiers::NONE)
         .unwrap();
-    harness.render().unwrap();
+    harness
+        .wait_for_screen_contains("Visual: j/k extend")
+        .unwrap();
     harness
         .send_key(KeyCode::Char('d'), KeyModifiers::NONE)
         .unwrap();
-    harness.wait_for_prompt().unwrap();
+    // Line-level discard applies directly; unlike hunk/file discard it does
+    // not open a confirmation prompt. Observe the localized result before any
+    // unrelated Enter action can replace it.
+    harness.wait_for_screen_contains("Lines discarded").unwrap();
+
     harness
-        .send_key(KeyCode::Enter, KeyModifiers::NONE)
+        .wait_until(|_| {
+            let content = fs::read_to_string(repo.path.join("README.md")).unwrap_or_default();
+            !content.contains("extra line")
+        })
         .unwrap();
-    let confirmation_status = harness
-        .editor()
-        .get_status_message()
-        .cloned()
-        .unwrap_or_default();
-    harness.wait_for_prompt_closed().unwrap();
-
-    // The desktop review group owns the durable status-bar summary, so its
-    // async cursor/status events may replace the action confirmation before a
-    // rendered frame. The regression contract is that the raw translation key
-    // never leaks while the discard itself succeeds.
-    let mut saw_raw_key = confirmation_status.contains("status.lines_");
-    let mut reverted = false;
-    for _ in 0..120 {
-        harness.tick_and_render().unwrap();
-        let s = harness.screen_to_string();
-        let status = harness
-            .editor()
-            .get_status_message()
-            .cloned()
-            .unwrap_or_default();
-        // The buggy emitter leaked `status.lines_discardd` verbatim; guard
-        // against any untranslated `status.lines_*` key reaching the screen.
-        if s.contains("status.lines_") || status.contains("status.lines_") {
-            saw_raw_key = true;
-        }
-        let content = fs::read_to_string(repo.path.join("README.md")).unwrap_or_default();
-        if !content.contains("extra line") {
-            reverted = true;
-        }
-        if reverted {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
-        harness.advance_time(std::time::Duration::from_millis(20));
-    }
-
+    let rendered = harness.screen_to_string();
     assert!(
-        reverted,
-        "line-level discard never reverted the working tree"
-    );
-    assert!(
-        !saw_raw_key,
+        !rendered.contains("status.lines_"),
         "line-level discard must not leak a raw i18n key (e.g. \
          `status.lines_discardd`) into the status bar; last screen:\n{}",
-        harness.screen_to_string()
+        rendered
     );
 }
 
