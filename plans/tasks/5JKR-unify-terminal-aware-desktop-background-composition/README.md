@@ -31,6 +31,7 @@ source_commits:
 - bdc70d8701790cdf8c83773207ee3479a7e2bfc6
 - 40350e08c6e917ba545bf43389df44aeada8f7ed
 - b7ad75854088738bfcbcd79bb9a85f93273cae88
+- 7f75773c00a51937f881401e07cbc78cf714f1fe
 proof_commit: 673f8dad6
 validation:
 - cargo fmt -- --check
@@ -56,5 +57,7 @@ The state is representable without a new switch. The selected theme is authorita
 The corrected 16-SVG review pack projects `Color::Reset` onto non-black `#182a3d` at 120x35, 80x24, and 60x16. It includes focused/blurred Explorer selection, UtilityDock PTY, survival, overlay-open/dismissed, theme-reload, and resize-restored frames plus opaque dark/light/high-contrast scenes. A paired rendered custom RGB witness proves explicit `#07111b` content remains intact unless the override is enabled. Exact cell-by-cell transition and bottom-perimeter assertions replace the earlier dominant-color thresholds. Direct inspection is recorded in `crates/fresh-editor/docs/visual-regression/TERMINAL_BACKGROUND_5JKR_REVIEW.md`.
 
 The independent review's four findings are corrected at `b7ad75854`: Explorer selection consumes the terminal theme's reversed modifier in focused and blurred states; reload/dismiss/resize checks use authoritative rectangles and exact perimeters; the custom theme is rendered both opaque and overridden; and the default resolver path returns a borrowed `Theme` through `Cow` rather than cloning per frame.
+
+Final proof hardening at `7f75773c0` removes palette-wide normalization entirely. Each reload, dismiss, resize-restoration, opaque override, and custom-theme result is compared cell-for-cell against an independently rendered fresh oracle after both are focused onto the same deterministic regular editor leaf. Raw rectangles and background values must match exactly; there are no semantic-color or coordinate exemptions. The 16 rendered SVG/snapshot bytes remain unchanged, and only the seven manifest provenance hashes were regenerated.
 
 Source and bounded gates pass. Per dispatch, the exact locked all-features/all-targets gate is deferred to root after integration and visual acceptance. Justin’s live visual acceptance is still required before this task and #HSF1 can close; there is no unresolved Tier-C product choice in the implementation.

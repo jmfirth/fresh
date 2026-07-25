@@ -1,6 +1,8 @@
 # Terminal-aware desktop background review (#5JKR)
 
-Source under review: `b7ad75854088738bfcbcd79bb9a85f93273cae88`
+Proof source under review: `7f75773c00a51937f881401e07cbc78cf714f1fe`
+
+Production correction: `b7ad75854088738bfcbcd79bb9a85f93273cae88`
 
 TTT reference: `ttt.png`, SHA-256
 `16b21721ef5ec8fef3d82b5220e44aa3b2058378214332cf7a93a79f27414e5e`
@@ -38,10 +40,12 @@ editor, gutter, post-EOF, compose, and terminal backgrounds.
 `use_terminal_bg = false` preserves them; only the explicit `true` override
 resolves the content plane to `Color::Reset`.
 
-Transition tests compare every cell in authoritative split-content and
-Explorer-content rectangles after reload, overlay dismissal, and resize
-restoration. Exact bottom-perimeter checks additionally reject a one-cell seam;
-only declared semantic cursor/highlight backgrounds are normalized.
+Transition tests compare every raw background cell in authoritative
+split-content and Explorer-content rectangles after reload, overlay dismissal,
+and resize restoration against a separately rendered fresh oracle with the
+same content, geometry, and deterministic editor leaf focused. No palette value
+or coordinate is exempted. Exact bottom-perimeter checks additionally reject a
+one-cell seam.
 
 ## Verdict
 
