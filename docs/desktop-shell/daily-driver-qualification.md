@@ -1,0 +1,151 @@
+# Desktop daily-driver qualification
+
+## Verdict
+
+**CONDITIONAL / NO-GO for legacy-shell deletion.** Candidate
+`d737190d23d1cd42f23ad5882c9e8d9d951e27a4` (`d737190d2`) is the accepted
+#56C4 closure and is pinned for this qualification. The new deterministic
+desktop-default journeys pass and the canonical TUI visual suite passes, but
+the preview-promotion owner witness is not reproducible (#TN80), the human
+dogfood window and severity threshold are not ratified or exercised, the
+independent source-neutral audit is pending, and Justin/root has not issued a
+GO. #HSF1 therefore remains active and must not unblock #3BDF.
+
+This report is source-neutral qualification evidence. The candidate's source,
+proof, and live-acceptance provenance remains in Planner task #56C4; this
+document does not reinterpret or replace it.
+
+## Local environment
+
+Recorded on 2026-07-25 in the isolated worktree at base
+`7ff9f58ac6daccc6eef2c6b8a55e5c7beff18523`:
+
+| Fact | Exact value |
+|---|---|
+| Host | Apple Silicon, `aarch64-apple-darwin` |
+| OS | macOS 15.7.2 (24G325), Darwin 24.6.0 |
+| Rust | `rustc 1.95.0 (59807616e 2026-04-14)`, LLVM 22.1.2 |
+| Cargo | `cargo 1.95.0 (f2d3ce0bd 2026-03-21)` |
+| nextest | `cargo-nextest 0.9.137 (75ddba7e9 2026-05-26)` |
+| Harness terminal | Ratatui `TestBackend`; fixed 120x35, 80x24, and 60x16 cells |
+| Command environment | `TERM=dumb`, `COLORTERM=`; invoked inside tmux |
+| PTY fixture | local `portable-pty`; deterministic `/bin/cat`; no public network |
+
+The command environment is not a claim about a real user's terminal emulator.
+macOS, Linux, Windows, real SSH/Mosh, and terminal-emulator coverage are
+separate matrix cells and remain unexercised unless named below.
+
+## Evidence states
+
+`PASS` means the named behavior was exercised in this qualification and its
+visible assertion passed. `FAIL` means an exercised required witness failed.
+`UNEXERCISED` is neither pass nor fail. A row may contain both passing slices
+and an unexercised or failing slice; its gate result follows the weakest
+required slice.
+
+| Area | State | Evidence and boundary |
+|---|---|---|
+| Desktop-default discrimination | PASS | `desktop_default_composes_local_editing_navigation_and_splits` renders the same fixture under default and `editor.legacy_shell=true`; it requires the default's continuous row-2 Explorer identity and the legacy control's boxed row-1 title. If the default flips to legacy, the rendered positions become equal and the test fails. |
+| Cold local edit/save, Explorer pointer preview, Quick Open, horizontal/vertical splits | PASS | The same journey uses mouse clicks, typed editing, Save, Ctrl+P file mode, and split actions; assertions are rendered text/tab surfaces only. |
+| Preview promotion owner gate | FAIL | `preview_tabs::editing_preview_promotes_it_to_permanent` fails standalone and under nextest: the product frame visibly contains the promoted `alpha.txt` tab and dirty marker, but its stale row reader returns mojibake (`Ã...pha.txt...`). Tracked by #TN80; no product code was changed. |
+| Dirty close; tab overflow/close/reorder | UNEXERCISED in this run | Focused owner tests exist (`split_tabs`, canonical 80x24 overflow), but the full owner set was not separately replayed before this report. Canonical overflow itself passed below. |
+| Search/replace | PASS | `search_replace::test_search_replace_executes_replacement` passed using the production plugin/panel flow. |
+| Mock-LSP completion and diagnostics | PASS | `lsp::test_lsp_completion_popup_text_not_mangled` and `lsp::test_lsp_diagnostics_display` passed. |
+| Mock-LSP References/Implementation routing | PASS | `plugins::lsp_find_references::lsp_actions_deliver_references_and_implementations_to_the_utility_dock` passed. |
+| Two terminals, terminal input, bottom-panel collapse/reveal, identity across resize | PASS | `desktop_default_composes_two_terminals_and_survival_restoration` creates two live `/bin/cat` PTYs, renders distinct markers, collapses the panel at 60x16, restores at 120x35, and pointer-selects the first still-live target. |
+| Terminal selection/copy/scroll; active/inactive/final close; heterogeneous MRU arbitration | UNEXERCISED in this run | Committed #8YZW pointer and #QPSD arbitration artifacts were inspected, but their ignored publishers are artifact writers rather than ordinary gates. Focused behavioral owner tests remain required in the final rerun. |
+| Direct workspace/sidebar restoration | PASS | Both `explorer_closed_state_survives_relaunch` and `explorer_open_state_survives_relaunch` passed; `server_session_lifecycle::test_editor_server_initialize_restores_workspace` passed. |
+| Restored terminal history/live focus | PASS | `restored_terminal_focus::test_focusing_restored_terminal_activates_terminal_mode` passed. |
+| Daemon detach/reattach | UNEXERCISED | No real daemon process was started by this deterministic slice. Do not infer pass from direct server initialization. |
+| SSH-shaped filesystem/process abstraction | PASS, bounded | `remote_fs_test::test_remote_file_explorer_anchored_at_working_dir` passed against Fresh's test abstraction. No public SSH endpoint was used. |
+| 120x35 / 80x24 / 60x16, modal precedence, pointer, restoration | PASS | All three `daily_driver` journeys plus canonical constrained, modal-click, palette-independent focus, panel-focus, and survival tests passed. |
+| Dark/light/high-contrast presentation integrity | PASS, deterministic | The 15 non-ignored `visual_regression` tests passed; representative committed dark/light/high-contrast artifacts were directly inspected as listed below. |
+| Linux, Windows, and real terminal emulators | UNEXERCISED | This run is macOS TestBackend only. Unix-only PTY tests are ignored on Windows by design. |
+| Real SSH/Mosh | UNEXERCISED | Public network and real remote hosts are outside the deterministic gate. |
+| Justin-ratified dogfood window | UNEXERCISED / PENDING | Duration and allowed defect threshold remain an open human decision. No sessions or elapsed idle time are fabricated here. |
+| Independent Sol-medium source-neutral audit | UNEXERCISED / PENDING | Required after the evidence commit is available. |
+| Justin/root final judgment | NO-GO / PENDING | No explicit GO has been issued. |
+
+## Commands and results
+
+Commands were run from the assigned worktree. Browser/web-ui output is outside
+the TUI product gate, but no failure is hidden here.
+
+```text
+/usr/bin/time -p cargo test -p fresh-editor --test e2e_tests daily_driver -- --nocapture
+PASS: 3 passed, 0 failed, 3338 filtered out; test 0.83s; wall 1.07s
+
+/usr/bin/time -p cargo test -p fresh-editor --test e2e_tests visual_regression -- --test-threads=1
+PASS: 15 passed, 0 failed, 7 ignored artifact publishers, 3319 filtered out;
+test 5.40s; wall 5.64s
+
+/usr/bin/time -p cargo nextest run -j=4 --no-fail-fast --locked -p fresh-editor --test e2e_tests -E 'test(~test_lsp_completion_popup_text_not_mangled) | test(~test_lsp_diagnostics_display) | test(~lsp_actions_deliver_references_and_implementations_to_the_utility_dock) | test(~test_search_replace_executes_replacement) | test(~test_file_explorer_border_drag_resizes) | test(~editing_preview_promotes_it_to_permanent) | test(~test_close_tab_prompts_for_modified_buffer) | test(~test_focusing_restored_terminal_activates_terminal_mode) | test(~explorer_closed_state_survives_relaunch) | test(~explorer_open_state_survives_relaunch) | test(~test_editor_server_initialize_restores_workspace) | test(~test_remote_file_explorer_anchored_at_working_dir)'
+FAIL: 10 passed, 1 failed, 3330 skipped; wall 2.32s.
+Failure: e2e::preview_tabs::editing_preview_promotes_it_to_permanent.
+
+cargo test -p fresh-editor --test e2e_tests editing_preview_promotes_it_to_permanent -- --nocapture
+FAIL: 0 passed, 1 failed, 3340 filtered out; reproduced standalone in 0.31s.
+
+/usr/bin/time -p cargo nextest run -j=4 --no-fail-fast --locked --all-features --all-targets
+INCOMPLETE / FAIL: after a 95s all-features build, 3,651/8,515 tests ran:
+3,628 passed (1 leaky), 23 failed, 164 skipped. Four tests remained running
+for 62-102s and were killed when the run was interrupted; 4,864 tests did not
+run. Test execution 144.061s; command wall 273.98s. The failures and waits
+cluster in stale rendered row/text/pointer witnesses and are assigned to #TN80;
+the full gate is not claimed as passed.
+
+/usr/bin/time -p cargo fmt --all -- --check
+PASS; wall 4.76s.
+
+/usr/bin/time -p cargo test -p fresh-editor --test e2e_tests daily_driver -- --nocapture
+PASS: 3 passed, 0 failed, 3338 filtered out; test 0.87s; wall 1.15s.
+
+/usr/bin/time -p planner check
+PASS; wall 0.01s.
+```
+
+Plugin API/types and schemas were not changed, so plugin type generation was
+not applicable to this patch.
+
+## Directly inspected committed artifacts
+
+The following SVGs were rasterized locally only for inspection; no baseline was
+regenerated or accepted. Inspection confirmed continuous sidebar/workbench
+axes, selected-tab depth, subordinate panel ownership, editor-first survival,
+and bounded modal hierarchy. The 80x24 high-contrast scene retains a prominent
+semantic `LSP (off)` status segment but does not reinstate the rejected focused
+tab slab.
+
+- `crates/fresh-editor/docs/visual-regression/screenshots/Persistent_Workbench_#56C4_dark-intended-composition-120x35-editor_01_editor_focused.svg`
+- `crates/fresh-editor/docs/visual-regression/screenshots/Persistent_Workbench_#56C4_dark-utility-hierarchy-120x35-bottom-panel_01_bottom-panel_focused.svg`
+- `crates/fresh-editor/docs/visual-regression/screenshots/Persistent_Workbench_#56C4_dark-constrained-daily-use-80x24-editor_01_editor_focused.svg`
+- `crates/fresh-editor/docs/visual-regression/screenshots/Persistent_Workbench_#56C4_dark-survival-60x16-editor_01_editor_focused.svg`
+- `crates/fresh-editor/docs/visual-regression/screenshots/Persistent_Workbench_#56C4_light-modality-120x35-command-palette_01_command-palette_focused.svg`
+- `crates/fresh-editor/docs/visual-regression/screenshots/Transient_Surfaces_#4659_dark-60x16_01_file_picker_survival.svg`
+- `crates/fresh-editor/docs/visual-regression/screenshots/Bottom_Panel_#8YZW_Pointer_dark-utility-hierarchy-120x35-bottom-panel_04_separator_dragged_to_minimum.svg`
+- `crates/fresh-editor/docs/visual-regression/screenshots/Utility_Policy_#QPSD_Arbitration_dark-utility-hierarchy-120x35-bottom-panel_04_references_closed_mru_problems.svg`
+
+## Open-defect ledger
+
+| ID | Severity for cutover | Reproduction | Owner / disposition |
+|---|---|---|---|
+| #TN80 | Evidence blocker | Exact preview-promotion test fails standalone and in parallel with mojibake from rendered-row extraction, while the visible product tab is present. The full-run prefix broadened this to 23 failures in rendered tab/Explorer/status/prompt witnesses and four waits killed after 62-102s: `buffer_lifecycle::test_close_last_buffer_does_not_open_explorer_when_disabled`, `command_palette::test_quick_open_goto_line_live_preview_mouse_click_commits`, `dock_panel_routing::test_open_file_while_split_maximized_reveals_buffer`, and `explorer_context_menu::test_context_menu_delete_action`. | Shared cached-geometry/OSC-safe E2E harness ownership. HSF1 is blocked; repair the named owner witnesses without changing product behavior or weakening rendered assertions. |
+
+No production correctness or visual-contract defect was found by the three new
+composition journeys or direct artifact inspection. This statement does not
+average away #TN80 and does not convert unexercised cells to pass.
+
+## Known limitations and remaining gate
+
+- The source-neutral journey layer intentionally orchestrates existing public
+  actions and rendered output; exhaustive semantics remain in their focused
+  owner modules.
+- `/bin/cat` proves live local PTY identity and presentation survival, not shell
+  startup files, job control, every terminal emulator, or Windows ConPTY.
+- TestBackend fixed-cell results do not substitute for a real human terminal
+  session, Mosh/SSH transport, accessibility judgment, or sustained editing.
+- Browser parity and browser-only failures are outside this fork's cutover
+  scope.
+- The legacy shell remains required until #TN80 is closed, the deterministic
+  matrix is replayed, the independent audit passes, Justin ratifies and
+  completes the dogfood threshold, and Justin/root explicitly issues GO.

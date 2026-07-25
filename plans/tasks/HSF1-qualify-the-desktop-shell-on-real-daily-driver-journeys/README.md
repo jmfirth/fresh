@@ -8,6 +8,7 @@ tracks:
 - daily-driver-cutover
 blocked_by:
 - 56C4
+- TN80
 touches:
 - docs/desktop-shell/daily-driver-qualification.md
 - crates/fresh-editor/tests/e2e/daily_driver.rs
@@ -19,6 +20,8 @@ touches:
 opened: 2026-07-23
 started: 2026-07-25T03:25:14.544960-04:00
 active_form: Qualifying the desktop daily-driver candidate
+candidate_commit: d737190d23d1cd42f23ad5882c9e8d9d951e27a4
+deterministic_verdict: conditional-no-go
 ---
 Prove the default desktop shell can carry representative editing, navigation,
 LSP, terminal, utility, restore, constrained-size, and pointer journeys without
@@ -86,3 +89,49 @@ on concrete follow-ups. Defer core Output invention, additional sidebar modes,
 plugin utility persistence/namespacing, GUI backend restyling, browser pixel
 or semantic work, and unrelated upstream-core improvements unless Justin explicitly makes
 one a cutover prerequisite.
+
+## 2026-07-25 deterministic qualification slice
+
+Pinned accepted #56C4 closure
+`d737190d23d1cd42f23ad5882c9e8d9d951e27a4`. The source-neutral journey module
+adds three rendered-output compositions:
+
+- `desktop_default_composes_local_editing_navigation_and_splits` drives a cold
+  project through Explorer pointer preview, edit/save promotion, Quick Open,
+  and horizontal/vertical splits. Its same-fixture legacy control positively
+  discriminates the desktop default's continuous Explorer row from the boxed
+  rollback shell.
+- `desktop_default_composes_two_terminals_and_survival_restoration` creates two
+  live `/bin/cat` terminals in UtilityDock, proves distinct output, 60x16
+  presentation collapse, 120x35 restoration, and pointer selection of the
+  original still-live target.
+- `desktop_default_composes_modal_pointer_and_constrained_frames` holds the
+  centered palette above populated 120x35, 80x24, and 60x16 frames, proves a
+  border click does not fall through, and restores Explorer/editor content.
+
+Focused results: the three journeys pass; the 15 non-ignored canonical visual
+tests pass with seven artifact publishers ignored; ten of eleven selected
+editing/LSP/utility/lifecycle/remote owner tests pass. The failing
+`preview_tabs::editing_preview_promotes_it_to_permanent` reproduces standalone:
+the product visibly renders the promoted tab, but the test's stale row reader
+returns mojibake. The full locked all-features/all-targets nextest run then
+broadened that finding: after 95 seconds of build, 3,651/8,515 tests ran in
+144.061 seconds, with 3,628 passing (one leaky), 23 failing, 164 skipped, and
+four rendered-coordinate waits killed after 62-102 seconds on interruption;
+4,864 tests did not run. The affected prefix clusters in fixed tab/content/
+status/prompt rows, mojibake-prone extraction, and pointer coordinates after the
+accepted adaptive two-row band.
+
+Follow-up #TN80 owns that shared E2E geometry/text correction and blocks this
+task. No production behavior was changed to green qualification. Direct review
+of representative committed persistent-workbench, bottom-panel, transient,
+dark/light/high-contrast, 80x24, and 60x16 SVGs found no new product or visual
+contract defect. Exact commands, environment facts, inspected artifact paths,
+matrix states, and the open-defect ledger are published in
+`docs/desktop-shell/daily-driver-qualification.md`.
+
+Verdict remains **CONDITIONAL / NO-GO**. The deterministic evidence must be
+replayed after #TN80; real daemon detach/reattach, real SSH/Mosh and cross-host
+platform cells remain unexercised; the Justin-ratified dogfood threshold,
+independent Sol-medium audit, and Justin/root explicit GO remain pending. Do not
+complete HSF1 or dispatch #3BDF from this slice.
