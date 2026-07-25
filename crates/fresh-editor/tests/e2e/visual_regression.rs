@@ -213,6 +213,50 @@ fn terminal_background_review_scenarios() -> Vec<CanonicalDesktopScenario> {
     ]
 }
 
+fn application_frame_review_scenarios() -> Vec<CanonicalDesktopScenario> {
+    let mut scenarios = terminal_background_review_scenarios();
+    let canonical = persistent_workbench_review_scenarios();
+    let mut clone = |scene, focus, id: &str, theme| {
+        let mut scenario = canonical
+            .iter()
+            .find(|candidate| {
+                candidate.grid == crate::common::visual_testing::CellGrid::new(120, 35)
+                    && candidate.scene == scene
+                    && candidate.focus_owner == focus
+            })
+            .expect("application-frame proof reuses canonical 120x35 geometry")
+            .clone();
+        scenario.id = id.into();
+        scenario.theme = theme;
+        scenarios.push(scenario);
+    };
+    clone(
+        DesktopProofScene::UtilityHierarchy,
+        DesktopFocusOwner::Editor,
+        "terminal-host-blue-utility-120x35-editor",
+        DesktopReviewTheme::Terminal,
+    );
+    clone(
+        DesktopProofScene::UtilityHierarchy,
+        DesktopFocusOwner::Panel,
+        "terminal-host-blue-utility-120x35-panel",
+        DesktopReviewTheme::Terminal,
+    );
+
+    let mut pressure = canonical
+        .iter()
+        .find(|candidate| {
+            candidate.grid == crate::common::visual_testing::CellGrid::new(80, 24)
+                && candidate.scene == DesktopProofScene::ConstrainedDailyUse
+        })
+        .expect("application-frame proof reuses canonical status-pressure geometry")
+        .clone();
+    pressure.id = "opaque-dark-status-pressure-80x24".into();
+    pressure.theme = DesktopReviewTheme::Dark;
+    scenarios.push(pressure);
+    scenarios
+}
+
 fn transient_surfaces_review_flow(
     scenario: &CanonicalDesktopScenario,
     suffix: &str,
@@ -2018,7 +2062,7 @@ fn application_frame_publish_review_pack() {
         .expect("set FRESH_7KVH_REVIEW_AFTER_COMMIT to the source commit");
     let host_background = ratatui::style::Color::Rgb(24, 42, 61);
 
-    for scenario in terminal_background_review_scenarios() {
+    for scenario in application_frame_review_scenarios() {
         let mut context = scenario.review_context(
             APPLICATION_FRAME_REVIEW_BEFORE_COMMIT,
             after_commit.as_str(),
