@@ -144,3 +144,11 @@ source: manual
 model: gpt-5.6-sol/medium
 retries: 0
 notes: Shared OSC/painted-geometry repair integrated; bounded replay exposed two policy fossils and seven separate semantic witness mismatches, filed as #8JD8 and #STGF.
+
+## 8JD8
+recorded: 2026-07-25
+outcome: success
+source: manual
+model: gpt-5.6-sol/medium
+retries: 0
+notes: Replaced two fossil witnesses with current modal-capture and UtilityDock maximize-rejection journeys; focused 10-test matrix passed without product changes.
