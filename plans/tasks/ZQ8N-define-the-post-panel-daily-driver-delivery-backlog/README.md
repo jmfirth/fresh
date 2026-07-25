@@ -88,15 +88,14 @@ still unresolved:
    from the canonical daily-driver candidate. Recommendation: exclude it from
    canonical silhouette scoring while preserving existing behavior; plan a
    later composition slice only if Justin uses it in the qualification window.
-4. **Sidebar destination — answered:** Explorer-only is sufficient for
-   cutover and whether the right-side preference survives. Recommendation:
-   accept Explorer-only for this cutover, preserve the already-working mirrored
-   right placement as noncanonical configuration, and defer new modes until a
-   concrete daily workflow demands one.
-5. **Output product — answered:** a core Output channel/history/streaming
-   model is mandatory before cutover. Recommendation: no; #QPSD supports
-   existing opt-in named/plugin output, and inventing core Output now would be
-   scope without user evidence.
+4. **Sidebar destination — superseded by dogfood:** Explorer-only is no longer
+   sufficient. Justin requires a correctly framed local mode bar plus real
+   Explore, persistent Find, and repository-aware Changes modes. Right-side
+   placement remains supported but noncanonical.
+5. **Output product — superseded by dogfood:** Output is now a required
+   top-level utility mode beside Issues and Terminal. #VYAF must define honest
+   host-owned channel/update semantics rather than presenting an inert label or
+   duplicating terminal output.
 6. **Legacy-era bar controls:** decide whether `show_status_bar` and
    `show_prompt_line` are deleted at #3BDF or the constitution is amended to
    define meaningful desktop behavior. Recommendation: delete the stale
@@ -110,3 +109,4 @@ visual constitution before dispatch changes that depend on them.
 ## Decisions
 
 - **Ratify the six Tier-C daily-driver-cutover calls: dogfood threshold, web scope, widget-dock coexistence, Explorer/right-sidebar scope, Output deferral, and legacy status/prompt controls (recommendations are recorded in this task).** → Justin ratified: web UI is outside product/cutover scope; exclude the Orchestrator widget dock from the canonical shell while preserving it; Explorer-only is sufficient and right placement remains noncanonical; defer a core Output product. Dogfood threshold and legacy bar-control deletion remain open. _(answered 2026-07-23)_
+- **Supersede the Explorer-only and Output-deferral calls after real Mosh dogfood.** → Justin requires Explore, Find, and Changes sidebar modes; Output, Issues, and Terminal utility modes; nested vertical terminal-session tabs; and one quiet square frame around the workspace body with menu/status aligned as global chrome. These are cutover blockers, not post-cutover polish. _(answered 2026-07-25)_

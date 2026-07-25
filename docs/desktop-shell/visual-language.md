@@ -17,20 +17,28 @@ captures, lives in [Planner task #24YA](../../plans/tasks/24YA-extract-ttt-visua
 The application must read as one terminal-native desktop workbench:
 
 ```text
-┌ global command/menu surface ──────────────────────────────┐
-│ workspace sidebar │ document tabs / editor workbench     │
+  global command/menu surface
+┌ workspace sidebar ┬ document tabs / editor workbench     ┐
 │                   │                                      │
 │                   ├ bottom-panel header ─────────────────┤
-│                   │ terminal / problems / references     │
-├ status and transient notification surface ───────────────┤
-└───────────────────────────────────────────────────────────┘
+│                   │ terminal / issues / output           │
+└───────────────────┴──────────────────────────────────────┘
+  status and transient notification surface
 ```
 
-This is a relationship diagram, not a mandate for an outer box. The sidebar is
-a continuous workspace region. The bottom panel belongs beneath the editor
-workbench, not beneath the sidebar. Splits remain inside the workbench and use
-Fresh's existing split renderer. Major edges must share axes so the whole frame
-is legible after labels and color are mentally removed.
+This is a mandate for one quiet, square perimeter around the application body.
+The pinned TTT reference places the menu above that frame and the status
+immediately below it as an aligned footer; Fresh should preserve that hierarchy
+rather than adding a second box around its global chrome. Menu, body, and
+status must still read as one terminal-native application instead of regions
+ending independently against the terminal canvas. Host chrome such as tmux
+remains visibly outside it.
+
+The sidebar is a continuous workspace region. The bottom panel belongs beneath
+the editor workbench, not beneath the sidebar. Splits remain inside the
+workbench and use Fresh's existing split renderer. Major edges must share axes
+and terminate into the perimeter with deliberate corners and tees so the whole
+frame is legible after labels and color are mentally removed.
 
 The shell owns composition and presentation policy. It must not duplicate
 buffers, terminals, splits, LSP behavior, navigation, or plugin content.
@@ -111,6 +119,14 @@ Spend a line only when it explains ownership, nesting, resize, modality, or
 selection. Share boundaries between adjacent major regions. Do not place an
 independent full box around every tab strip, file list, status group, terminal,
 or toolbar.
+
+The application-body perimeter is the one intentional full boundary. It
+explains that navigation, editing, and utilities belong to the same desktop
+workspace. It must remain quiet and square, consume geometry from
+`ShellLayout`, and include its one-cell insets in editor viewports, pointer
+targets, scrollbars, overlays, and PTY sizing. Menu and status align to its
+interior content axes without receiving independent boxes. This is not a
+license to box the components nested inside it.
 
 At any major boundary there should be one structural separator, not stacked
 component borders. Corners and tees should join deliberate axes. Rounded,

@@ -196,3 +196,13 @@
   intermittent witness, and the Mosh presentation-only boundary also pass
   review. The product verdict remains CONDITIONAL / NO-GO pending the Tier-C
   real-use threshold/session and Justin/root's explicit cutover decision.
+- Real TypeScript/LSP Mosh dogfood accepts the terminal-native palette and
+  popup/editor treatment but identifies the final main composition gap. Justin
+  requires one quiet square workspace-body perimeter with menu/status aligned
+  as global chrome; real Explore/Find/Changes sidebar modes; stable
+  Output/Issues/Terminal utility modes; and vertical terminal-session tabs
+  nested inside Terminal. This explicitly supersedes the earlier
+  Explorer-only and core-Output-deferral calls without reviving the rejected
+  rounded or independently boxed #56C4 direction. #7KVH → #S01H →
+  #QYFD/#K16H and #VYAF → #CFCX now precede renewed #HSF1 GO; #3BDF remains
+  blocked.

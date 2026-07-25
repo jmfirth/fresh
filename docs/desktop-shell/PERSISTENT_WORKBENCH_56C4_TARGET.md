@@ -2,6 +2,13 @@
 
 Status: **revised Tier-C product target, approved by Justin on 2026-07-23.**
 
+**2026-07-25 dogfood supersession:** the accepted quiet-surface work exposed
+one remaining silhouette gap. Justin now requires a single square perimeter
+around the workspace body, with menu above and status below aligned as global
+chrome. This does not revive the rejected rounded, junction-heavy,
+independently boxed geometry. The perimeter is one sparse ownership edge;
+internal regions remain continuous and share it.
+
 The original geometry-first checkpoint is rejected. It made the shell more
 explicit but did not capture why TTT looks like a real desktop editor. The
 destination is not a rounded perimeter with more junctions. It is one stable,
@@ -125,7 +132,8 @@ split-tree workspace, optional workbench-width UtilityDock, persistent status,
 editor-first collapse—unless evidence demands a Tier-C return. Reinterpret the
 painting inside those rectangles:
 
-- Prefer square, sparse ownership edges over a conspicuous rounded perimeter.
+- Prefer one square, sparse application perimeter and shared internal ownership
+  edges over a conspicuous rounded or independently boxed assembly.
 - Do not draw a rule merely because a rectangle exists.
 - Align sidebar header/tree, tab/document, panel header/body, and status groups
   on stable axes.
