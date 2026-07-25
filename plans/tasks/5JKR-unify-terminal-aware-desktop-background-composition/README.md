@@ -31,7 +31,7 @@ source_commits:
 - bdc70d8701790cdf8c83773207ee3479a7e2bfc6
 - 40350e08c6e917ba545bf43389df44aeada8f7ed
 - b7ad75854088738bfcbcd79bb9a85f93273cae88
-proof_commit: 930063b8d
+proof_commit: 673f8dad6
 validation:
 - cargo fmt -- --check
 - cargo check --all-targets
