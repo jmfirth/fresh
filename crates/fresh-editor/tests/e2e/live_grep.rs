@@ -640,6 +640,62 @@ fn test_live_grep_input_preserved() {
     harness.render().unwrap();
 }
 
+/// Tab must not copy Finder's opaque selected-result identity into the Live
+/// Grep query. Drive the plugin through public keys and distinguish the input
+/// row from matching result content through its rendered prompt label.
+#[test]
+fn test_live_grep_tab_preserves_query() {
+    let temp_dir = tempfile::TempDir::new().unwrap();
+    let project_root = temp_dir.path().join("project_root");
+    fs::create_dir(&project_root).unwrap();
+
+    let plugins_dir = project_root.join("plugins");
+    fs::create_dir(&plugins_dir).unwrap();
+    copy_plugin_lib(&plugins_dir);
+    copy_plugin(&plugins_dir, "live_grep");
+
+    let query = "TAB_QUERY_TOKEN_7f2c";
+    let target = project_root.join("match.txt");
+    fs::write(&target, format!("{query} in result\n")).unwrap();
+    let start = project_root.join("start.txt");
+    fs::write(&start, "start\n").unwrap();
+
+    let mut harness =
+        EditorTestHarness::with_config_and_working_dir(120, 30, Default::default(), project_root)
+            .unwrap();
+    harness.open_file(&start).unwrap();
+    harness.render().unwrap();
+
+    harness
+        .send_key(KeyCode::Char('p'), KeyModifiers::CONTROL)
+        .unwrap();
+    harness.type_text("Live Grep (Find").unwrap();
+    harness
+        .wait_until(|h| h.screen_to_string().contains("Live Grep (Find in Files)"))
+        .unwrap();
+    harness
+        .send_key(KeyCode::Enter, KeyModifiers::NONE)
+        .unwrap();
+    harness
+        .wait_until(|h| h.screen_to_string().contains("Search in:"))
+        .unwrap();
+
+    harness.type_text(query).unwrap();
+    harness
+        .wait_until(|h| h.screen_to_string().contains("match.txt:1"))
+        .unwrap();
+    harness.render().unwrap();
+    harness.assert_screen_contains(&format!("Live grep: {query}"));
+
+    harness.send_key(KeyCode::Tab, KeyModifiers::NONE).unwrap();
+    harness.render().unwrap();
+    harness.assert_screen_contains(&format!("Live grep: {query}"));
+    assert!(
+        !harness.screen_to_string().contains("Live grep: 0"),
+        "Tab must not replace the query with Finder's opaque selected id"
+    );
+}
+
 /// Test Live Grep searches in the working directory, not the process current directory
 ///
 /// This test verifies that when the editor's working directory is set to a path

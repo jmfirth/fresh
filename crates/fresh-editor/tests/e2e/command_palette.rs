@@ -81,14 +81,19 @@ fn test_command_palette_tab_completion() {
 
     // Type partial text - use "open f" to specifically match "Open File"
     harness.type_text("open f").unwrap();
+    harness.render().unwrap();
+    harness.assert_screen_contains("Open File");
 
-    // Press Tab to accept first suggestion
+    // Tab accepts the visibly selected enabled suggestion while preserving
+    // Quick Open's command-mode prefix.
     harness.send_key(KeyCode::Tab, KeyModifiers::NONE).unwrap();
     harness.render().unwrap();
-
-    // The input should be completed to "Open File"
     harness.assert_screen_contains(">Open File");
-    // Note: The prompt shows ">command" followed by the input text
+
+    // Keyboard focus remains in the input after acceptance.
+    harness.type_text("x").unwrap();
+    harness.render().unwrap();
+    harness.assert_screen_contains(">Open Filex");
 }
 
 /// Test command palette cancel with Escape
@@ -994,7 +999,10 @@ fn test_command_palette_tab_skip_disabled() {
     // Using just "save" may fuzzy match other commands first
     harness.type_text("save file").unwrap();
 
-    // Press Tab to accept first suggestion
+    harness.render().unwrap();
+    harness.assert_screen_contains("Save File");
+
+    // Press Tab to accept the visibly selected enabled suggestion.
     harness.send_key(KeyCode::Tab, KeyModifiers::NONE).unwrap();
     harness.render().unwrap();
 
@@ -1002,7 +1010,7 @@ fn test_command_palette_tab_skip_disabled() {
     harness.assert_screen_contains(">Save File");
 }
 
-/// Test Tab completion doesn't accept disabled suggestions
+/// Test Tab completion doesn't accept or execute a disabled suggestion
 #[test]
 fn test_command_palette_tab_on_disabled() {
     use crossterm::event::{KeyCode, KeyModifiers};
@@ -1013,44 +1021,26 @@ fn test_command_palette_tab_on_disabled() {
         .send_key(KeyCode::Char('p'), KeyModifiers::CONTROL)
         .unwrap();
 
-    // Type "undo" - this command requires Normal context
-    // Since we're in Normal context, it should be available
-    harness.type_text("undo").unwrap();
+    // The no-space query uniquely selects Focus Editor, which requires the
+    // FileExplorer context and is therefore rendered disabled in Normal.
+    harness.type_text("FocusEditor").unwrap();
+    harness.render().unwrap();
+    harness.assert_screen_contains("Focus Editor");
 
-    // Press Tab to accept the suggestion
+    // Tab rejects the disabled selection: the query remains visibly distinct
+    // from the disabled command label and the palette remains keyboard-modal.
     harness.send_key(KeyCode::Tab, KeyModifiers::NONE).unwrap();
     harness.render().unwrap();
+    harness.assert_screen_contains(">FocusEditor");
+    harness.assert_screen_contains("Focus Editor");
 
-    // The input should be completed
-    harness.assert_screen_contains(">Undo");
-
-    // Now clear and try a different command
-    // Clear input
-    for _ in 0..4 {
-        harness
-            .send_key(KeyCode::Backspace, KeyModifiers::NONE)
-            .unwrap();
-    }
-
-    // Type "focus" which will match "Focus Editor" and "Focus File Explorer"
-    // "Focus Editor" requires FileExplorer context (disabled in Normal)
-    // "Focus File Explorer" should be available in Normal context
-    harness.type_text("focus e").unwrap();
+    // Enter cannot execute it either; the provider closes the palette with an
+    // honest rendered rejection instead of moving focus to the Explorer.
+    harness
+        .send_key(KeyCode::Enter, KeyModifiers::NONE)
+        .unwrap();
     harness.render().unwrap();
-
-    // The first match might be "Focus Editor" which is disabled in Normal context
-    // Tab should either skip it or not accept it
-    harness.send_key(KeyCode::Tab, KeyModifiers::NONE).unwrap();
-    harness.render().unwrap();
-
-    // After Tab, we should have an enabled command in the input
-    // Let's just check that SOMETHING happened (either it completed or stayed as is)
-    // This test is to verify the behavior - we'll fix it if it's broken
-    let screen = harness.screen_to_string();
-    println!("Screen after Tab on 'focus e': {screen}");
-
-    // For now, just assert we still have the command palette open
-    harness.assert_screen_contains(">command");
+    harness.assert_screen_contains("Command not available in curre");
 }
 
 /// Test Tab completion doesn't work when all suggestions are disabled

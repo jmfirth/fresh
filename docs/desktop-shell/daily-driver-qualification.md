@@ -232,6 +232,40 @@ presentation-only; the broad overlay no-op originated as a Live-Grep-specific
 guard against copying opaque Finder ids. #STGF bailed without changing source
 or witnesses; the viewport reconciliation and remaining/full gates await the
 owning correction.
+
+#A0R2 semantic Tab correction on base `2ea3ba650`:
+
+cargo nextest run --locked -j=4 -p fresh-editor --test e2e_tests \
+  -E '<three exact STGF Tab witnesses plus Live Grep Tab regression>'
+PASS: 4 passed, 0 failed, 3338 skipped; wall 1.251s. Quick Open visibly
+accepts selected enabled Open File and Save File labels, preserves the `>`
+prefix, and retains keyboard input focus. A uniquely selected disabled Focus
+Editor row remains unaccepted on Tab and produces a rendered not-available
+rejection on Enter. Live Grep retains its visible query instead of copying
+Finder's opaque selected id.
+
+cargo nextest run --locked --no-fail-fast -j=4 -p fresh-editor \
+  --test e2e_tests -E '<full command_palette and live_grep owners, #8JD8/#8G72 \
+  modal witnesses, and daily_driver; excluding only STGF viewport witness>'
+PASS: 73 passed, 0 failed, 3269 skipped; wall 6.415s. The unexcluded full
+command-palette attempt reproduced only
+`test_command_palette_keyboard_nav_inside_viewport_does_not_scroll`, the
+documented STGF-owned stale fixed-row witness; A0R2 did not alter it.
+
+cargo check --all-targets
+PASS.
+
+cargo clippy --all-features --all-targets
+PASS with pre-existing warnings outside the A0R2 diff.
+
+cargo fmt --all -- --check
+PASS.
+
+The correction replaces the presentation-only `Prompt::overlay` input branch
+with one `PromptType::tab_suggestion_behavior` semantic policy. Quick Open
+accepts completion values; Live Grep preserves its query because its Finder
+values are opaque identity. The full 8,500-test locked gate remains STGF-owned
+after its separate viewport-witness reconciliation.
 ```
 
 Plugin API/types and schemas were not changed, so plugin type generation was

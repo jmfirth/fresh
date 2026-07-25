@@ -11,7 +11,7 @@ Press `Ctrl+P` to open the command palette. Use prefix characters to switch mode
 
 **Tips:**
 - A hints line at the bottom shows available prefixes
-- Press `Tab` to accept the top suggestion
+- Press `Tab` to accept the selected enabled suggestion while keeping keyboard focus in the input; disabled suggestions are shown dimmed and cannot be accepted
 - Type `>` to access commands, or `#` followed by a buffer name to switch files
 - Space-separated terms match independently (e.g., "feat group" matches "features/groups/view.tsx") — so `etc hosts` finds `/etc/hosts`, `save file` finds `save_file.rs`
 - In file finder mode, use `path:line[:col]` syntax to jump to a location after opening (e.g. `src/main.rs:42:10`)

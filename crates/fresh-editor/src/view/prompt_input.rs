@@ -4,6 +4,7 @@
 //! cursor movement, and suggestion navigation.
 
 use super::prompt::Prompt;
+use super::prompt::TabSuggestionBehavior;
 use crate::input::handler::{DeferredAction, InputContext, InputHandler, InputResult};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
@@ -245,13 +246,12 @@ impl InputHandler for Prompt {
 
             // Tab accepts suggestion
             KeyCode::Tab => {
-                // In a floating-overlay prompt (Live Grep) the
-                // suggestion's `value` field is opaque (the Finder
-                // library uses indices like "0", "1", …) so accepting
-                // it would clobber the search query with garbage.
-                // Arrow keys already move the selection, so Tab is
-                // simply a no-op in overlay mode.
-                if self.overlay {
+                // Some providers carry opaque result identity in `value`
+                // rather than completion text. Their semantic policy keeps
+                // Tab from copying that identity into the visible query.
+                if self.prompt_type.tab_suggestion_behavior()
+                    == TabSuggestionBehavior::PreserveInput
+                {
                     return InputResult::Consumed;
                 }
                 if let Some(selected) = self.selected_suggestion {

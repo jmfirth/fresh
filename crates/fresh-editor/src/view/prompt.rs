@@ -179,7 +179,30 @@ pub enum PromptType {
     AsyncPrompt,
 }
 
+/// How Tab treats the value carried by a selected suggestion.
+///
+/// Most prompts expose completion text in `Suggestion::value`, so Tab can
+/// copy it into the input. Some providers use that field only as opaque result
+/// identity; their query must remain untouched while Tab is pressed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TabSuggestionBehavior {
+    AcceptValue,
+    PreserveInput,
+}
+
 impl PromptType {
+    /// The semantic Tab contract for this prompt's suggestion provider.
+    ///
+    /// Keep this independent of `Prompt::overlay`: overlay controls only
+    /// presentation, and both Quick Open and Live Grep use that presentation
+    /// while assigning different meanings to suggestion values.
+    pub fn tab_suggestion_behavior(&self) -> TabSuggestionBehavior {
+        match self {
+            PromptType::LiveGrep => TabSuggestionBehavior::PreserveInput,
+            _ => TabSuggestionBehavior::AcceptValue,
+        }
+    }
+
     /// Whether a mouse click on a suggestion should immediately confirm.
     ///
     /// Defaults to `true` (matches command palette / file finder UX). Returns
