@@ -1,7 +1,7 @@
 ---
 id: TN80
 title: Repair stale desktop rendered-coordinate E2E witnesses
-status: pending
+status: active
 priority: P0
 complexity: medium
 tracks:
@@ -16,6 +16,7 @@ touches:
 - crates/fresh-editor/tests/e2e/explorer_bugs.rs
 - crates/fresh-editor/tests/e2e/explorer_context_menu.rs
 opened: 2026-07-25
+started: 2026-07-25T03:46:50.351245-04:00
 ---
 HSF1 qualification on candidate `d737190d2` found a cluster of stale
 rendered-coordinate/text E2E witnesses after the accepted adaptive two-row

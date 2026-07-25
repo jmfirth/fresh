@@ -128,3 +128,11 @@ source: manual
 model: gpt-5.6-sol/medium
 retries: 1
 notes: Final adaptive-tab audit found one stale fixed-row harness invariant; bounded correction re-review passed with unchanged visual bytes and Justin live acceptance.
+
+## HSF1
+recorded: 2026-07-25
+outcome: success
+source: manual
+model: gpt-5.6-sol/medium
+retries: 0
+notes: Deterministic qualification slice integrated; 3/3 journeys pass, full gate exposed stale rendered-coordinate witnesses and correctly filed #TN80 while retaining NO-GO.
