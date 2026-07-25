@@ -139,3 +139,8 @@
   project source. This is not Fresh policy and must not be copied into
   `AGENTS.md` or `ORCHESTRATOR.md`. A fresh orchestrator should use long,
   interruptible agent waits when its active instruction stack permits them.
+- #PK53 closes the independent post-STGF qualification residual. Desktop-shell
+  geometry/theme witnesses now consume live layout and palette state, the
+  owning file-browser/group-close/review-status/live-diff defects are fixed,
+  and the exact locked all-features/all-targets gate passes all 8,516 scheduled
+  tests with 164 skipped and no failures or timeouts.
