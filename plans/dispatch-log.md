@@ -264,3 +264,11 @@ source: manual
 model: gpt-5.6-sol/medium
 retries: 0
 notes: Integrated deterministic qualification evidence and real daemon detach/reattach witness; task remains active pending independent audit and explicit human dogfood/cutover GO.
+
+## HSF1
+recorded: 2026-07-25
+outcome: success
+source: manual
+model: gpt-5.6-sol/medium
+retries: 1
+notes: Independent source-neutral audit PASS after one reproducibility rework: restored and independently replayed the exact daemon detach/reattach transcript. Overall cutover remains NO-GO pending human dogfood and explicit authorization.
