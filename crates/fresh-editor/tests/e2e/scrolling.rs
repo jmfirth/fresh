@@ -1909,7 +1909,8 @@ fn test_page_down_when_buffer_equals_viewport_height() {
     use tempfile::TempDir;
 
     let terminal_height = 24u16;
-    let probe = EditorTestHarness::new(80, terminal_height).unwrap();
+    let mut probe = EditorTestHarness::new(80, terminal_height).unwrap();
+    probe.render().unwrap();
     let (content_first_row, content_last_row) = probe.content_area_rows();
     let viewport_height = content_last_row - content_first_row + 1;
     let expected_bottom_row = content_last_row as u16;

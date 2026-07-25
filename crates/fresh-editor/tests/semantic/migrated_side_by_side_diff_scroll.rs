@@ -175,7 +175,7 @@ fn migrated_side_by_side_diff_scrollbar_click_near_top() {
     let mut events = wheel_down(60, 20, 20);
     events.push(InputEvent::Mouse(MouseEvent::Click {
         col: 119,
-        row: 3,
+        row: 4,
         button: MouseButton::Left,
     }));
     assert_layout_scenario(LayoutScenario {
@@ -201,7 +201,7 @@ fn migrated_side_by_side_diff_scrollbar_drag_down() {
         composite_buffer: Some(diff_spec(200, 10)),
         events: vec![InputEvent::Mouse(MouseEvent::Drag {
             from_col: 119,
-            from_row: 3,
+            from_row: 4,
             to_col: 119,
             to_row: 20,
             button: MouseButton::Left,

@@ -1205,10 +1205,10 @@ fn test_large_file_gutter_indicators_byte_offset_mode() {
     use std::fs;
     use tempfile::TempDir;
 
-    fn get_content_lines(screen: &str) -> Vec<&str> {
+    fn get_content_lines(screen: &str, content_rows: (usize, usize)) -> Vec<&str> {
         let lines: Vec<&str> = screen.lines().collect();
-        let content_start = 2;
-        let content_end = lines.len().saturating_sub(2);
+        let (content_start, content_last) = content_rows;
+        let content_end = content_last.saturating_add(1).min(lines.len());
         if content_end > content_start {
             lines[content_start..content_end].to_vec()
         } else {
@@ -1216,8 +1216,8 @@ fn test_large_file_gutter_indicators_byte_offset_mode() {
         }
     }
 
-    fn count_gutter_indicators(screen: &str, symbol: &str) -> usize {
-        get_content_lines(screen)
+    fn count_gutter_indicators(screen: &str, content_rows: (usize, usize), symbol: &str) -> usize {
+        get_content_lines(screen, content_rows)
             .iter()
             .filter(|line| {
                 line.chars()
@@ -1228,8 +1228,8 @@ fn test_large_file_gutter_indicators_byte_offset_mode() {
             .count()
     }
 
-    fn get_indicator_lines(screen: &str, symbol: &str) -> Vec<usize> {
-        get_content_lines(screen)
+    fn get_indicator_lines(screen: &str, content_rows: (usize, usize), symbol: &str) -> Vec<usize> {
+        get_content_lines(screen, content_rows)
             .iter()
             .enumerate()
             .filter_map(|(idx, line)| {
@@ -1297,7 +1297,8 @@ fn test_large_file_gutter_indicators_byte_offset_mode() {
     );
 
     // ── Step 2: No indicators before editing ──
-    let indicators_before = count_gutter_indicators(&screen, "│");
+    let content_rows = harness.content_area_rows();
+    let indicators_before = count_gutter_indicators(&screen, content_rows, "│");
     assert_eq!(
         indicators_before, 0,
         "No indicators before any edits.\nScreen:\n{}",
@@ -1331,8 +1332,9 @@ fn test_large_file_gutter_indicators_byte_offset_mode() {
 
     // ── Step 4: Verify indicators appear without line scan ──
     let screen = harness.screen_to_string();
-    let indicators = count_gutter_indicators(&screen, "│");
-    let indicator_lines = get_indicator_lines(&screen, "│");
+    let content_rows = harness.content_area_rows();
+    let indicators = count_gutter_indicators(&screen, content_rows, "│");
+    let indicator_lines = get_indicator_lines(&screen, content_rows, "│");
     println!(
         "=== Byte-offset mode indicators ===\nCount: {}\nLines: {:?}\nScreen:\n{}",
         indicators, indicator_lines, screen
@@ -1351,7 +1353,7 @@ fn test_large_file_gutter_indicators_byte_offset_mode() {
     assert!(screen.contains("EDIT_C"), "EDIT_C should be visible");
 
     // Exactly the 3 edited lines should have gutter indicators — no more, no less.
-    let content_lines = get_content_lines(&screen);
+    let content_lines = get_content_lines(&screen, content_rows);
     let edit_a_row = content_lines
         .iter()
         .position(|l| l.contains("EDIT_A"))

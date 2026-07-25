@@ -733,8 +733,9 @@ fn test_scroll_margin_identical_with_and_without_fold() {
             let vis = if src <= fold_header {
                 src
             } else if src <= fold_end {
-                // hidden lines — label doesn't matter, they won't render
-                src
+                // Give hidden source lines unique labels so the sanity check
+                // cannot confuse one with a later visible line.
+                return format!("hidden source {src}\n");
             } else {
                 src - hidden
             };
@@ -756,7 +757,7 @@ fn test_scroll_margin_identical_with_and_without_fold() {
     harness_folded.render().unwrap();
 
     // Sanity: hidden lines must not be on screen, first post-fold line must be.
-    harness_folded.assert_screen_not_contains("line 20\n");
+    harness_folded.assert_screen_not_contains("hidden source 20");
     harness_folded.assert_screen_contains("line 11");
 
     let (down_folded, up_folded) = collect_scroll_trace(&mut harness_folded, steps, steps);

@@ -2382,26 +2382,12 @@ fn test_terminal_mode_preserved_when_switching_tabs() {
     );
 
     // === Now test switching tabs via mouse clicks ===
-    use crate::common::harness::layout;
-
-    // Get the tab bar to find tab positions
-    let screen = harness.screen_to_string();
-    let tab_row: String = screen
-        .lines()
-        .nth(layout::TAB_BAR_ROW)
-        .unwrap_or("")
-        .to_string();
-
-    // Find the position of "file1.txt" in the tab bar (clicking on it should switch to it)
-    // Tab format is something like: " file1.txt × | Terminal 0 × "
-    let file_tab_pos = tab_row
-        .find("file1")
+    let (file_tab_pos, file_tab_row) = harness
+        .find_text_on_screen("file1.txt")
         .expect("Should find file1.txt tab in tab bar");
 
     // We're currently on terminal (in terminal mode), click on file tab
-    harness
-        .mouse_click(file_tab_pos as u16, layout::TAB_BAR_ROW as u16)
-        .unwrap();
+    harness.mouse_click(file_tab_pos, file_tab_row).unwrap();
     harness.render().unwrap();
 
     // Should now be viewing file content
@@ -2411,22 +2397,13 @@ fn test_terminal_mode_preserved_when_switching_tabs() {
         "Should not be in terminal mode after clicking file tab"
     );
 
-    // Get updated tab bar for terminal position
-    let screen = harness.screen_to_string();
-    let tab_row: String = screen
-        .lines()
-        .nth(layout::TAB_BAR_ROW)
-        .unwrap_or("")
-        .to_string();
-
-    // Find terminal tab position (look for "Terminal" text)
-    let terminal_tab_pos = tab_row
-        .find("Terminal")
+    let (terminal_tab_pos, terminal_tab_row) = harness
+        .find_text_on_screen("Terminal 0")
         .expect("Should find Terminal tab in tab bar");
 
     // Click on terminal tab to switch back
     harness
-        .mouse_click(terminal_tab_pos as u16, layout::TAB_BAR_ROW as u16)
+        .mouse_click(terminal_tab_pos, terminal_tab_row)
         .unwrap();
     harness.render().unwrap();
 
@@ -2466,8 +2443,6 @@ fn test_terminal_mode_preserved_when_switching_tabs() {
 /// Test that closing terminal tab via mouse click (while in terminal mode) transfers focus
 #[test]
 fn test_close_terminal_tab_in_terminal_mode_via_mouse() {
-    use crate::common::harness::layout;
-
     let mut harness = harness_or_return!(80, 24);
 
     // Create a temp file to work with
@@ -2494,14 +2469,14 @@ fn test_close_terminal_tab_in_terminal_mode_via_mouse() {
     // Find the × button for the terminal tab in the tab bar
     // Resolve the close cell from the rendered label in terminal columns;
     // byte offsets are invalid once the active tab has Unicode edge glyphs.
-    let (terminal_label_x, _) = harness
+    let (terminal_label_x, terminal_tab_row) = harness
         .find_text_on_screen("Terminal 0")
         .expect("terminal tab label");
     let terminal_x_pos = terminal_label_x + "Terminal 0".len() as u16 + 1;
 
     // Click on the × button while still in terminal mode
     harness
-        .mouse_click(terminal_x_pos, layout::TAB_BAR_ROW as u16)
+        .mouse_click(terminal_x_pos, terminal_tab_row)
         .unwrap();
     harness.render().unwrap();
 

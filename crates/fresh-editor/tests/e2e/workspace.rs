@@ -1782,7 +1782,7 @@ fn test_reopen_with_file_arg_restores_session_and_opens_new_file() {
 /// Reproduces issue #1234.
 #[test]
 fn test_tab_order_preserved_across_restore() {
-    use crate::common::harness::{layout, HarnessOptions};
+    use crate::common::harness::HarnessOptions;
     use fresh::config_io::DirectoryContext;
 
     let temp_dir = TempDir::new().unwrap();
@@ -1819,7 +1819,7 @@ fn test_tab_order_preserved_across_restore() {
         harness.render().unwrap();
 
         // Check only the tab bar row to avoid false matches from status bar / content
-        let tab_bar = harness.screen_row_text(layout::TAB_BAR_ROW as u16);
+        let tab_bar = harness.get_tab_bar();
         let pos_c = tab_bar.find("c.txt").expect("c.txt should be in tab bar");
         let pos_a = tab_bar.find("a.txt").expect("a.txt should be in tab bar");
         let pos_b = tab_bar.find("b.txt").expect("b.txt should be in tab bar");
@@ -1848,7 +1848,7 @@ fn test_tab_order_preserved_across_restore() {
         assert!(restored, "Session should have been restored");
         harness.render().unwrap();
 
-        let tab_bar = harness.screen_row_text(layout::TAB_BAR_ROW as u16);
+        let tab_bar = harness.get_tab_bar();
         let pos_c = tab_bar
             .find("c.txt")
             .expect("c.txt should be in restored tab bar");

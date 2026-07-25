@@ -275,7 +275,9 @@ fn test_diagnostics_panel_q_closes() {
 
     open_diagnostics_panel(&mut harness);
     assert!(
-        harness.screen_to_string().contains("Esc:close"),
+        harness
+            .screen_to_string()
+            .contains("Diagnostics (Current File):"),
         "Panel should be open before pressing q.\nScreen:\n{}",
         harness.screen_to_string()
     );
@@ -285,7 +287,7 @@ fn test_diagnostics_panel_q_closes() {
         .send_key(KeyCode::Char('q'), KeyModifiers::NONE)
         .unwrap();
     harness
-        .wait_until(|h| !h.screen_to_string().contains("Esc:close"))
+        .wait_until(|h| !h.screen_to_string().contains("Diagnostics (Current File):"))
         .unwrap();
 
     let after = harness.screen_to_string();

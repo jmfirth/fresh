@@ -55,6 +55,23 @@ fn open_search_replace_via_palette(harness: &mut EditorTestHarness) {
         .unwrap();
 }
 
+/// Search-result tests that need several tree rows opt into the one-row shell
+/// through the same palette action available to users. The bottom panel has a
+/// fixed survival budget, so normal three-row chrome intentionally leaves less
+/// result space.
+fn use_compact_chrome(harness: &mut EditorTestHarness) {
+    harness
+        .send_key(KeyCode::Char('p'), KeyModifiers::CONTROL)
+        .unwrap();
+    harness.wait_for_prompt().unwrap();
+    harness.type_text("Toggle Compact Chrome").unwrap();
+    harness
+        .send_key(KeyCode::Enter, KeyModifiers::NONE)
+        .unwrap();
+    harness.wait_for_prompt_closed().unwrap();
+    harness.render().unwrap();
+}
+
 /// Complete the inline edit flow: panel opens → type search → Tab to
 /// replace field → type replace. Search runs continuously via the
 /// debounced typing path; no explicit "submit" needed.
@@ -2212,6 +2229,7 @@ fn test_search_replace_natural_sort_order() {
             .unwrap();
     harness.open_file(&start_file).unwrap();
     harness.render().unwrap();
+    use_compact_chrome(&mut harness);
 
     open_search_replace_via_palette(&mut harness);
     harness.type_text("needle").unwrap();
@@ -2255,6 +2273,7 @@ fn test_search_replace_file_glob() {
             .unwrap();
     harness.open_file(&start_file).unwrap();
     harness.render().unwrap();
+    use_compact_chrome(&mut harness);
 
     open_search_replace_via_palette(&mut harness);
     harness.type_text("glob needle").unwrap();
@@ -2507,6 +2526,7 @@ fn test_search_replace_nav_highlights_selection() {
             .unwrap();
     harness.open_file(&start_file).unwrap();
     harness.render().unwrap();
+    use_compact_chrome(&mut harness);
 
     open_search_replace_via_palette(&mut harness);
     harness
@@ -2682,6 +2702,7 @@ fn test_search_replace_positions_track_edits() {
             .unwrap();
     harness.open_file(&start_file).unwrap();
     harness.render().unwrap();
+    use_compact_chrome(&mut harness);
 
     open_search_replace_via_palette(&mut harness);
     harness

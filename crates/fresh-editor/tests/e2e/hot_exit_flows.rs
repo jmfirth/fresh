@@ -8,7 +8,7 @@
 //   Flow E: Tab order preserved across restart (#1234)
 //   Flow F: File changed on disk since hot exit (mtime mismatch)
 
-use crate::common::harness::{layout, EditorTestHarness, HarnessOptions};
+use crate::common::harness::{EditorTestHarness, HarnessOptions};
 use crossterm::event::{KeyCode, KeyModifiers};
 use fresh::config::Config;
 use fresh::config_io::DirectoryContext;
@@ -80,7 +80,7 @@ fn test_flow_a_no_extra_unnamed_buffer_on_workspace_restore() {
         harness.assert_screen_contains("main.rs");
 
         // There should be NO extra unnamed buffer tab
-        let tab_bar = harness.screen_row_text(layout::TAB_BAR_ROW as u16);
+        let tab_bar = harness.get_tab_bar();
         assert!(
             !tab_bar.contains("[No Name]"),
             "Workspace restore with no CLI files should not create extra unnamed buffer.\nTab bar: {tab_bar}"
@@ -209,7 +209,7 @@ fn test_flow_b_cli_files_additive_to_workspace() {
         harness.render().unwrap();
 
         // Both tabs should be visible: the workspace file AND the CLI file
-        let tab_bar = harness.screen_row_text(layout::TAB_BAR_ROW as u16);
+        let tab_bar = harness.get_tab_bar();
         assert!(
             tab_bar.contains("workspace_file.txt"),
             "Workspace tab should still be present after CLI file open.\nTab bar: {tab_bar}"
@@ -276,7 +276,7 @@ fn test_flow_b_cli_file_already_in_workspace_no_duplicate() {
 
         // There should be exactly one tab for shared.txt, no duplicates.
         // Duplicate tabs would show "shared.txt 1" and "shared.txt 2".
-        let tab_bar = harness.screen_row_text(layout::TAB_BAR_ROW as u16);
+        let tab_bar = harness.get_tab_bar();
         assert!(
             tab_bar.contains("shared.txt"),
             "shared.txt should be in tab bar.\nTab bar: {tab_bar}"
@@ -353,7 +353,7 @@ fn test_flow_b_hot_exit_recovery_with_cli_files() {
         harness.render().unwrap();
 
         // The unsaved change should have been recovered
-        let tab_bar = harness.screen_row_text(layout::TAB_BAR_ROW as u16);
+        let tab_bar = harness.get_tab_bar();
         assert!(
             tab_bar.contains("modified.txt"),
             "Modified file should be restored from workspace.\nTab bar: {tab_bar}"
@@ -574,7 +574,7 @@ fn test_flow_d_cli_files_added_to_restored_session() {
         harness.render().unwrap();
 
         // Both tabs should exist
-        let tab_bar = harness.screen_row_text(layout::TAB_BAR_ROW as u16);
+        let tab_bar = harness.get_tab_bar();
         assert!(
             tab_bar.contains("session_file.txt"),
             "Session file should be present after restore.\nTab bar: {tab_bar}"
@@ -636,7 +636,7 @@ fn test_flow_e_tab_order_preserved_across_restart() {
         harness.render().unwrap();
 
         // Verify initial order
-        let tab_bar = harness.screen_row_text(layout::TAB_BAR_ROW as u16);
+        let tab_bar = harness.get_tab_bar();
         let pos_beta = tab_bar
             .find("beta.txt")
             .expect("beta.txt should be in tab bar");
@@ -674,7 +674,7 @@ fn test_flow_e_tab_order_preserved_across_restart() {
         assert!(restored, "Workspace should be restored");
         harness.render().unwrap();
 
-        let tab_bar = harness.screen_row_text(layout::TAB_BAR_ROW as u16);
+        let tab_bar = harness.get_tab_bar();
         let pos_beta = tab_bar
             .find("beta.txt")
             .expect("beta.txt should be in restored tab bar");
@@ -906,7 +906,7 @@ fn test_multiple_unnamed_buffers_preserved() {
         harness.render().unwrap();
 
         // At least one unnamed buffer should be visible
-        let tab_bar = harness.screen_row_text(layout::TAB_BAR_ROW as u16);
+        let tab_bar = harness.get_tab_bar();
         assert!(
             tab_bar.contains("[No Name]"),
             "Unnamed buffers should be restored.\nTab bar: {tab_bar}"
@@ -1032,7 +1032,7 @@ fn test_undo_after_hot_exit_recovery_keeps_modified_flag() {
         harness.render().unwrap();
 
         // Tab bar should show modified indicator
-        let tab_bar = harness.screen_row_text(layout::TAB_BAR_ROW as u16);
+        let tab_bar = harness.get_tab_bar();
         assert!(
             tab_bar.contains('●'),
             "Tab should show modified indicator after editing.\nTab bar: {tab_bar}"
@@ -1063,7 +1063,7 @@ fn test_undo_after_hot_exit_recovery_keeps_modified_flag() {
         harness.render().unwrap();
 
         // Tab bar should show modified indicator after recovery
-        let tab_bar = harness.screen_row_text(layout::TAB_BAR_ROW as u16);
+        let tab_bar = harness.get_tab_bar();
         assert!(
             tab_bar.contains('●'),
             "Tab should show modified indicator after hot exit recovery.\nTab bar: {tab_bar}"
@@ -1080,7 +1080,7 @@ fn test_undo_after_hot_exit_recovery_keeps_modified_flag() {
         harness.render().unwrap();
 
         // The tab bar should STILL show the modified indicator
-        let tab_bar = harness.screen_row_text(layout::TAB_BAR_ROW as u16);
+        let tab_bar = harness.get_tab_bar();
         assert!(
             tab_bar.contains('●'),
             "Tab should still show modified indicator after undo following hot exit recovery.\nTab bar: {tab_bar}"

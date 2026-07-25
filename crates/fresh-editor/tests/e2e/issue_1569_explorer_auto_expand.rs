@@ -81,7 +81,7 @@ fn test_file_explorer_auto_expands_to_current_file_on_first_open() {
     // CONTRIBUTING §3 — no in-test timeouts). The tab bar also shows
     // `deep.rs`, which is why the wait reads only the panel's own columns.
     harness
-        .wait_until(|h| explorer_panel_text(&h.screen_to_string()).contains("deep.rs"))
+        .wait_until(|h| explorer_panel_text(&h.screen_to_string()).contains("nested"))
         .unwrap();
 
     let screen = harness.screen_to_string();

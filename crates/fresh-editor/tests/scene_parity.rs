@@ -259,13 +259,20 @@ fn transient_surface_scene_uses_the_painted_native_geometry() {
     open_explorer(&mut ed);
     let scene = scene_value(&mut ed, cols, rows);
     let explorer = &scene["regions"]["fileExplorer"]["rect"];
+    let explorer_x = explorer["x"].as_u64().unwrap();
+    let explorer_y = explorer["y"].as_u64().unwrap();
+    let chrome_height = u64::from(
+        ed.shell_layout_for_tests()
+            .expect("painted shell layout")
+            .desktop_chrome_height,
+    );
     apply_step(
         &mut ed,
         &json!({
             "kind": "down",
             "button": "right",
-            "col": explorer["x"].as_u64().unwrap() + 1,
-            "row": explorer["y"].as_u64().unwrap() + 2
+            "col": explorer_x + 1,
+            "row": explorer_y + chrome_height
         }),
     );
     let scene = scene_value(&mut ed, cols, rows);
@@ -376,7 +383,7 @@ fn web_scene_uses_the_last_rendered_shell_geometry() {
     assert_rect(&scene["regions"]["menubar"], 0, 0, 120, 1);
     assert_rect(&scene["regions"]["fileExplorer"]["rect"], 0, 1, 24, 33);
     assert_rect(&scene["regions"]["statusbar"]["rect"], 0, 34, 120, 1);
-    assert_rect(&scene["regions"]["panes"][0]["tabBar"], 24, 1, 96, 2);
+    assert_rect(&scene["regions"]["panes"][0]["tabBar"], 24, 1, 96, 3);
 
     // 80x24 with a right explorer: scene rectangles must reflect the new
     // rendered frame, not a prior 120x35 cache or a content-area heuristic.
@@ -390,7 +397,7 @@ fn web_scene_uses_the_last_rendered_shell_geometry() {
     assert_rect(&scene["regions"]["menubar"], 0, 0, 80, 1);
     assert_rect(&scene["regions"]["fileExplorer"]["rect"], 56, 1, 24, 22);
     assert_rect(&scene["regions"]["statusbar"]["rect"], 0, 23, 80, 1);
-    assert_rect(&scene["regions"]["panes"][0]["tabBar"], 0, 1, 56, 2);
+    assert_rect(&scene["regions"]["panes"][0]["tabBar"], 0, 1, 56, 1);
 
     // Hiding optional menu chrome must not remove the desktop's persistent
     // status anchor. The sidebar remains authoritative.
@@ -406,7 +413,7 @@ fn web_scene_uses_the_last_rendered_shell_geometry() {
     assert!(scene["regions"]["menubar"].is_null());
     assert_rect(&scene["regions"]["statusbar"]["rect"], 0, 23, 80, 1);
     assert_rect(&scene["regions"]["fileExplorer"]["rect"], 56, 0, 24, 23);
-    assert_rect(&scene["regions"]["panes"][0]["tabBar"], 0, 0, 56, 2);
+    assert_rect(&scene["regions"]["panes"][0]["tabBar"], 0, 0, 56, 1);
 
     // A 3x2 frame has no paintable main area. The shell still computes safely,
     // but the semantic scene must not export zero-area sidebar targets.
@@ -649,7 +656,7 @@ fn docked_web_scene_offsets_each_shell_region_once() {
     assert_rect(&scene["regions"]["menubar"], 32, 0, 88, 1);
     assert_rect(&scene["regions"]["fileExplorer"]["rect"], 32, 1, 24, 33);
     assert_rect(&scene["regions"]["statusbar"]["rect"], 32, 34, 88, 1);
-    assert_rect(&scene["regions"]["panes"][0]["tabBar"], 56, 1, 64, 2);
+    assert_rect(&scene["regions"]["panes"][0]["tabBar"], 56, 1, 64, 3);
     let widgets = scene["regions"]["widgets"]
         .as_array()
         .expect("widget surface array");

@@ -1447,7 +1447,6 @@ fn test_shift_click_can_shrink_selection() {
 /// This more closely matches real-world usage
 #[test]
 fn test_tab_hover_with_real_files() {
-    use crate::common::harness::layout;
     use ratatui::style::Color;
 
     let mut config = fresh::config::Config::default();
@@ -1465,11 +1464,14 @@ fn test_tab_hover_with_real_files() {
     let screen = harness.screen_to_string();
     println!("Full screen:\n{}", screen);
 
-    let tab_row: String = screen
-        .lines()
-        .nth(layout::TAB_BAR_ROW)
-        .unwrap_or("")
-        .to_string();
+    let tab_row = harness.get_tab_bar();
+    let tab_y = harness
+        .editor()
+        .split_tab_geometry_for_tests()
+        .first()
+        .and_then(|geometry| geometry.tabs.first())
+        .map(|(tab, _)| tab.y)
+        .expect("published tab geometry");
 
     println!("\nTab row: '{}'", tab_row);
 
@@ -1483,17 +1485,15 @@ fn test_tab_hover_with_real_files() {
     println!("\nHovering at position {} (first ×)", first_x);
 
     // Get color before hover
-    let style_before = harness.get_cell_style(first_x as u16, layout::TAB_BAR_ROW as u16);
+    let style_before = harness.get_cell_style(first_x as u16, tab_y);
     let fg_before = style_before.and_then(|s| s.fg);
     println!("Color before: {:?}", fg_before);
 
     // Hover
-    harness
-        .mouse_move(first_x as u16, layout::TAB_BAR_ROW as u16)
-        .unwrap();
+    harness.mouse_move(first_x as u16, tab_y).unwrap();
 
     // Get color after hover
-    let style_after = harness.get_cell_style(first_x as u16, layout::TAB_BAR_ROW as u16);
+    let style_after = harness.get_cell_style(first_x as u16, tab_y);
     let fg_after = style_after.and_then(|s| s.fg);
     println!("Color after: {:?}", fg_after);
 
