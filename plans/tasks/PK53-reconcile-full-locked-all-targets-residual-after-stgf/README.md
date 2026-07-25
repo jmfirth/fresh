@@ -21,6 +21,7 @@ opened: 2026-07-25
 started: 2026-07-25T09:01:52.680410-04:00
 closed: 2026-07-25
 commit: bcd9b391c
+activation_correction_commit: e613d3a29
 focus_correction_commit: 7d21ee55c
 review_correction_commit: 1991320a4
 tests:
@@ -63,3 +64,12 @@ The rendered hunk click positions the diff cursor but does not guarantee group k
 - Full audit matrix at `-j=4`: 42/42 pass, with the drill-down witness running in parallel.
 - `cargo fmt --all -- --check`, `planner check`, and `git diff --check`: pass.
 - This is a witness-only correction; the full gate was not rerun.
+
+## Composite activation correction
+
+The drill-down witness now treats composite creation and activation as separate rendered transitions. After `Enter`, it waits for the rendered `Diff: src/main.rs` tab and completed `Side-by-side diff:` status, publicly clicks that rendered tab when `OLD (HEAD)` is not yet active, observes the rendered composite content, and retains the rendered tab-`×` close and review-group replacement assertions.
+
+- Exact drill-down witness, repeated sequentially: 10/10 pass.
+- Full audit matrix at `-j=4`: 42/42 pass, including the drill-down witness in parallel.
+- `cargo fmt --all -- --check`, `planner check`, and `git diff --check`: pass.
+- Witness-only correction; no production change or full-gate rerun.
