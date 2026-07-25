@@ -256,3 +256,11 @@ source: manual
 model: gpt-5.6-sol/medium
 retries: 1
 notes: Dispatch final qualification replay on accepted terminal-aware candidate; deterministic matrix, daemon/remote-shaped coverage, artifact ledger and GO-boundary packet.
+
+## HSF1
+recorded: 2026-07-25
+outcome: rework
+source: manual
+model: gpt-5.6-sol/medium
+retries: 0
+notes: Integrated deterministic qualification evidence and real daemon detach/reattach witness; task remains active pending independent audit and explicit human dogfood/cutover GO.
