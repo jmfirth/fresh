@@ -1,7 +1,7 @@
 ---
 id: 5JKR
 title: Unify terminal-aware desktop background composition
-status: active
+status: complete
 priority: P0
 complexity: hard
 tracks:
@@ -27,6 +27,8 @@ touches:
 - docs/internal/config-themes-settings.md
 opened: 2026-07-25
 started: 2026-07-25T12:33:19.820902-04:00
+closed: 2026-07-25
+proof_commit: d8d182868
 source_commits:
 - bdc70d8701790cdf8c83773207ee3479a7e2bfc6
 - 40350e08c6e917ba545bf43389df44aeada8f7ed
@@ -35,7 +37,6 @@ source_commits:
 - 18f22a64e
 - 72966f626
 - e7585799f
-proof_commit: d8d182868
 validation:
 - cargo fmt -- --check
 - cargo check --all-targets
@@ -74,3 +75,14 @@ Justin ratified a three-row normal-height grammar after reviewing the live termi
 The fixed 92x40 Mosh-like witness covers left and right Explorer placement through the production side-toggle action, one document region, the live UtilityDock, exact `┘ ... └` openings, horizontal continuation outside each active tab, and pointer clicks through the published document/panel tab geometry. The refreshed evidence pack now contains 19 directly inspected SVGs across eight manifest-backed flows. Normal, constrained, survival, theme reload, overlay dismissal, resize restoration, terminal-default, opaque bundled-theme, and explicit custom-theme compositions all remain visually coherent. Final product acceptance still requires Justin's live-build judgment.
 
 The exact locked all-features/all-targets gate is green at `e7585799f`: 8,524 tests passed and 165 were skipped in nextest run `56273503-f83b-4f89-bdbb-896b8428b436`. Compatibility tests that previously assumed a fixed tab row now consume published geometry; fixed-capacity bottom-panel witnesses enter Compact through the user-facing palette action. The rebuilt `target/debug/fresh` is ready for the remaining live visual judgment.
+
+## 2026-07-25 live acceptance
+
+Justin reviewed the integrated root binary in the real constrained iPhone/Mosh
+environment with the terminal-native factory theme, left Explorer, active
+document, and open UtilityDock. He accepted the result as **“Gorgeous!”** The
+frame visibly preserves the host background as one continuous content plane,
+the File Explorer title owns its aligned header row, and document/terminal tabs
+open into content through the ratified padded three-row `┘ … └` baseline. This
+direct judgment satisfies the final visual acceptance gate. The exact locked
+gate remains 8,524 passed with 165 skipped; #5JKR is complete.

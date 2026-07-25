@@ -240,3 +240,11 @@ source: manual
 model: gpt-5.6-sol/medium
 retries: 0
 notes: Dispatch terminal-aware background policy, implementation, fixed rendered proof, and direct visual review candidate.
+
+## 5JKR
+recorded: 2026-07-25
+outcome: success
+source: manual
+model: gpt-5.6-sol/medium
+retries: 2
+notes: Terminal-native background, true three-row baseline joints, Auto/Compact density and 19-SVG proof accepted live by Justin; exact gate 8,524 passed, 165 skipped.
