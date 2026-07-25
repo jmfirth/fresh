@@ -168,3 +168,11 @@ source: manual
 model: gpt-5.6-sol/medium
 retries: 0
 notes: Public quit/save reproducer confirmed invisible desktop Save As continuation; filed owning P0 #9XG2 and preserved data-safety witnesses.
+
+## 9XG2
+recorded: 2026-07-25
+outcome: success
+source: manual
+model: gpt-5.6-sol/medium
+retries: 0
+notes: Unified all Save As entry points behind coherent prompt/FileOpenState lifecycle; data-safety reproducers and 25/25 buffer lifecycle tests pass.
