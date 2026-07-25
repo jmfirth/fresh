@@ -5,7 +5,7 @@
   "description": "Identical integrated-fixture evidence for the targeted persistent-chrome refinement.",
   "review_context": {
     "before_commit": "acce29b50cc504cb36eb337fe87d14586ab91960",
-    "after_commit": "92e8e5ffd19db40fa3aea65fcd3b25e5cd9dca74",
+    "after_commit": "f034a51c8157f9e446b8659c3aaad7e38b7c0b86",
     "cell_grid": {
       "width": 120,
       "height": 35
