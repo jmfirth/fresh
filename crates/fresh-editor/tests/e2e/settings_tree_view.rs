@@ -313,7 +313,9 @@ fn click_tree_section_keeps_left_tree_focus_marker() {
 ///     both directions.
 #[test]
 fn body_keyboard_scroll_updates_tree_highlight_both_directions() {
-    let mut harness = EditorTestHarness::new(120, 40).unwrap();
+    let mut config = fresh::config::Config::default();
+    config.theme = "dark".into();
+    let mut harness = EditorTestHarness::with_config(120, 40, config).unwrap();
     open_editor_expanded(&mut harness);
 
     // Land in the middle (Display).

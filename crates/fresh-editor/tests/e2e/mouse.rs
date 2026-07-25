@@ -1047,7 +1047,9 @@ fn test_split_separator_drag_respects_limits() {
 fn test_tab_close_button_hover_changes_color() {
     use ratatui::style::Color;
 
-    let mut harness = EditorTestHarness::new(80, 24).unwrap();
+    let mut config = fresh::config::Config::default();
+    config.theme = "dark".into();
+    let mut harness = EditorTestHarness::with_config(80, 24, config).unwrap();
 
     // Create a second buffer so we have two tabs
     harness.new_buffer().unwrap();
@@ -1112,7 +1114,9 @@ fn test_tab_close_button_hover_changes_color() {
 fn test_tab_hover_position_accuracy() {
     use ratatui::style::Color;
 
-    let mut harness = EditorTestHarness::new(80, 24).unwrap();
+    let mut config = fresh::config::Config::default();
+    config.theme = "dark".into();
+    let mut harness = EditorTestHarness::with_config(80, 24, config).unwrap();
 
     // Create two buffers
     harness.new_buffer().unwrap();
@@ -1446,7 +1450,9 @@ fn test_tab_hover_with_real_files() {
     use crate::common::harness::layout;
     use ratatui::style::Color;
 
-    let mut harness = EditorTestHarness::new(80, 24).unwrap();
+    let mut config = fresh::config::Config::default();
+    config.theme = "dark".into();
+    let mut harness = EditorTestHarness::with_config(80, 24, config).unwrap();
 
     // Load real files (creates line numbers, actual filename in tab)
     let fixture1 = TestFixture::new("test1.txt", "Hello from file 1\nLine 2\n").unwrap();

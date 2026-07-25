@@ -123,6 +123,7 @@ fn test_inline_diagnostic_truncation() {
 #[test]
 fn test_current_line_highlight_extends_through_inline_diagnostic() {
     let mut config = fresh::config::Config::default();
+    config.theme = "dark".into();
     config.editor.diagnostics_inline_text = true;
     config.editor.highlight_current_line = true;
     config.editor.line_numbers = false;
@@ -139,9 +140,9 @@ fn test_current_line_highlight_extends_through_inline_diagnostic() {
         .unwrap();
     harness.render().unwrap();
 
-    // Cursor is on line 0 (the only line), so current_line_bg should apply.
-    // Default theme is high-contrast, where current_line_bg = (20, 20, 20).
-    let current_line_bg = Color::Rgb(20, 20, 20);
+    // Cursor is on line 0 (the only line), so the selected theme's
+    // current_line_bg should apply.
+    let current_line_bg = harness.editor().theme().current_line_bg;
 
     // Find the content row that contains "let x = bad;"
     let (code_x, content_row) = harness

@@ -292,7 +292,9 @@ fn test_cursor_down_skips_folded_lines() {
 
 #[test]
 fn test_folding_preserves_syntax_highlighting_after_skip() {
-    let mut harness = EditorTestHarness::new(80, 24).unwrap();
+    let mut config = fresh::config::Config::default();
+    config.theme = "dark".into();
+    let mut harness = EditorTestHarness::with_config(80, 24, config).unwrap();
 
     let mut lines: Vec<String> = (0..120).map(|i| format!("line {i}\n")).collect();
     lines[80] = "def highlighted_function():\n".to_string();

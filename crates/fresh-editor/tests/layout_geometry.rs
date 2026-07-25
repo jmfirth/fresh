@@ -100,14 +100,16 @@ fn bottom_panel_header_actions_share_cached_geometry_and_collapse_is_nondestruct
         .expect("the utility leaf must publish bottom-panel tab geometry");
     let new_terminal = panel.new_terminal.expect("fixed panel + action");
     let collapse = panel.collapse_panel.expect("fixed panel collapse action");
+    let label_y = if panel.bar.height >= 3 {
+        panel.bar.bottom() - 2
+    } else {
+        panel.bar.bottom() - 1
+    };
     assert_eq!(
         new_terminal,
-        Rect::new(panel.bar.right() - 4, panel.bar.bottom() - 1, 1, 1)
+        Rect::new(panel.bar.right() - 4, label_y, 1, 1)
     );
-    assert_eq!(
-        collapse,
-        Rect::new(panel.bar.right() - 2, panel.bar.bottom() - 1, 1, 1)
-    );
+    assert_eq!(collapse, Rect::new(panel.bar.right() - 2, label_y, 1, 1));
     assert_eq!(
         panel.new_tab, None,
         "panel + is not the document new-tab menu"
@@ -345,9 +347,17 @@ fn terminal_panel_separator_drag_to_minimum_matches_painted_content_and_pty_grid
         .find(|(leaf, _, _, _, _, _)| *leaf == dock_leaf)
         .copied()
         .expect("minimum-height panel still publishes its terminal content rect");
+    let panel_chrome_height = harness
+        .editor()
+        .split_tab_geometry_for_tests()
+        .into_iter()
+        .find(|geometry| geometry.presentation == TabBarPresentation::BottomPanel)
+        .expect("minimum-height panel publishes its tab geometry")
+        .bar
+        .height;
     assert_eq!(painted_buffer, dock_buffer);
     assert_eq!(
-        content_rect.height + 2,
+        content_rect.height + panel_chrome_height,
         preferred_total_rows,
         "the expanded header band plus painted terminal content must equal persisted panel rows"
     );

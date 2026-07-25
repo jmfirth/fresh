@@ -1,5 +1,6 @@
 use crate::common::harness::EditorTestHarness;
 use crossterm::event::{KeyCode, KeyModifiers};
+use fresh::config::Config;
 
 /// Test basic block selection with Alt+Shift+Down creates visible selection
 #[test]
@@ -373,7 +374,9 @@ fn test_normal_then_block_selection() {
 /// range between anchor and cursor
 #[test]
 fn test_block_selection_renders_rectangular() {
-    let mut harness = EditorTestHarness::new(80, 24).unwrap();
+    let mut config = Config::default();
+    config.theme = "dark".into();
+    let mut harness = EditorTestHarness::with_config(80, 24, config).unwrap();
 
     // Create lines with predictable content
     harness

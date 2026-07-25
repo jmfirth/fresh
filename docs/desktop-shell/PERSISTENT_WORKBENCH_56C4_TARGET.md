@@ -129,11 +129,13 @@ painting inside those rectangles:
 - Do not draw a rule merely because a rectangle exists.
 - Align sidebar header/tree, tab/document, panel header/body, and status groups
   on stable axes.
-- At normal workbench heights, use a compact two-row chrome band: quiet air and
-  the selected tab's top edge above, then the Explorer identity, tab label,
-  actions, and shared baseline below. Compact deterministically to the one-row
-  grammar at survival heights. A baseline or contour is useful only when it
-  makes the tab belong to the content rather than adding ornament.
+- At normal workbench heights, use a three-row chrome band: selected-tab top
+  edge and quiet air, a padded Explorer/title/action row with vertical tab
+  sides, then a true baseline whose `┘ … └` opening joins the active tab to its
+  content. Workbenches from 18 through 29 rows retain the accepted two-row
+  constrained form; 17 rows or fewer compact deterministically to the one-row
+  survival grammar. A baseline or contour is useful only when it makes the tab
+  belong to the content rather than adding ornament.
 - Preserve the Explorer's rich content behavior. Explorer-only is enough for
   cutover; a quiet local header may suggest extensibility without fake modes.
 - Use the matched disclosure caret pair by default and account for Unicode

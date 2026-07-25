@@ -19,6 +19,7 @@ use std::path::PathBuf;
 /// would use in `config.json` / the Settings UI.
 fn config_with_dashboard_autoopen() -> Config {
     let mut config = Config::default();
+    config.theme = "dark".into();
     config.plugins.insert(
         "dashboard".to_string(),
         PluginConfig {

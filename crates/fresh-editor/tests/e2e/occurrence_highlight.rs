@@ -1,9 +1,12 @@
 use crate::common::harness::EditorTestHarness;
 use crossterm::event::{KeyCode, KeyModifiers};
+use fresh::config::Config;
 
 #[test]
 fn test_occurrence_highlight_toggle() {
-    let mut harness = EditorTestHarness::new(80, 24).unwrap();
+    let mut config = Config::default();
+    config.theme = "dark".into();
+    let mut harness = EditorTestHarness::with_config(80, 24, config).unwrap();
     harness
         .type_text("apple banana apple cherry apple")
         .unwrap();

@@ -1,12 +1,15 @@
 use crate::common::harness::EditorTestHarness;
 use crossterm::event::{KeyCode, KeyModifiers};
+use fresh::config::Config;
 use tempfile::TempDir;
 
 /// Test that selections are visually visible on screen
 #[test]
 fn test_selection_visual_rendering() {
     use crossterm::event::{KeyCode, KeyModifiers};
-    let mut harness = EditorTestHarness::new(80, 24).unwrap();
+    let mut config = Config::default();
+    config.theme = "dark".into();
+    let mut harness = EditorTestHarness::with_config(80, 24, config).unwrap();
 
     // Type some text
     harness.type_text("Hello World").unwrap();

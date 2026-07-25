@@ -134,6 +134,7 @@ fn indentation_guide_keeps_subdued_color_inside_selection() {
     .unwrap();
 
     let mut config = Config::default();
+    config.theme = "dark".into();
     config.editor.indentation_guide = IndentationGuideMode::All;
     config.editor.indentation_guide_glyph = "┊".to_string();
 

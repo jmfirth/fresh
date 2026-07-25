@@ -142,11 +142,10 @@ fn anti_long_virtual_line_without_add_line_renders_no_sentinels() {
 fn anti_virtual_line_without_bg_has_no_red_trailing_cell() {
     // Anti: inject the SAME `DELETED` virtual line but with NO bg
     // (fg only). The trailing cell at column 60 of the DELETED row
-    // must then carry the theme's default content background
-    // (Rgb(20,20,20)), NOT the red fill — proving the red stripe
+    // must then carry the terminal theme's default (Reset) background,
+    // NOT the red fill — proving the red stripe
     // is gated on the virtual line actually carrying a bg style,
     // not on the line's mere presence.
-    let theme_default_bg = (20u8, 20u8, 20u8);
     let scenario = LayoutScenario {
         description: "anti: virtual line with no bg ⇒ col 60 of DELETED row is theme-default bg"
             .into(),
@@ -165,7 +164,7 @@ fn anti_virtual_line_without_bg_has_no_red_trailing_cell() {
         expected_cell_bg: vec![CellBgExpect {
             row_with_substring: "DELETED".into(),
             col: 60,
-            expected_rgb: Some(theme_default_bg),
+            expected_rgb: None,
         }],
         ..Default::default()
     };

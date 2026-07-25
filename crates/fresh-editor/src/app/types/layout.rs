@@ -22,7 +22,7 @@ pub struct ShellLayoutSnapshot {
     pub prompt_line: Option<Rect>,
 }
 
-/// Test-facing copy of one split's complete one-row tab/control geometry.
+/// Test-facing copy of one split's complete adaptive tab/control geometry.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SplitTabGeometrySnapshot {
     pub presentation: crate::view::ui::tabs::TabBarPresentation,

@@ -335,12 +335,14 @@ fn issue_2_show_popup_ignores_theme_popup_bg() -> anyhow::Result<()> {
     };
     use ratatui::style::Color;
 
-    let mut harness = EditorTestHarness::new(80, 24)?;
+    let mut config = fresh::config::Config::default();
+    config.theme = "dark".into();
+    let mut harness = EditorTestHarness::with_config(80, 24, config)?;
 
     let theme_popup_bg = harness.editor().theme().popup_bg;
 
-    // Sanity: the theme has a `popup_bg` defined. If this ever became
-    // `Color::Reset` we'd want a separate check; for now any
+    // Sanity: the explicitly selected opaque theme has a `popup_bg` defined.
+    // If this ever became `Color::Reset` we'd want a separate check; for now any
     // non-`Reset` value is fine — the regression we're guarding is
     // the popup using a *different* color (e.g. hardcoded dark grey).
     assert_ne!(

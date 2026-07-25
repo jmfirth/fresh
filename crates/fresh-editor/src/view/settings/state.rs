@@ -3784,7 +3784,7 @@ mod tests {
         assert!(!item.modified);
         assert_eq!(item.layer_source, ConfigLayer::System);
         if let SettingControl::Dropdown(dropdown) = &item.control {
-            assert_eq!(dropdown.selected_value(), Some("high-contrast"));
+            assert_eq!(dropdown.selected_value(), Some("terminal"));
         } else {
             panic!("theme should render as a dropdown");
         }

@@ -115,7 +115,7 @@ impl FileExplorerLayout {
         let actions = if outer.width >= 3 && outer.height > 0 {
             Rect::new(
                 outer.x.saturating_add(outer.width.saturating_sub(3)),
-                header.bottom().saturating_sub(1),
+                desktop_chrome_label_y(header),
                 3,
                 1,
             )
@@ -210,15 +210,33 @@ impl FileExplorerLayout {
 
 /// Height of the desktop header/tab band for a complete workbench.
 ///
-/// Normal workspaces spend two rows on real tab depth: a top edge plus the
-/// label/baseline row. Genuinely short terminals retain the compact one-row
-/// grammar so chrome never consumes the survival layout.
+/// Normal workspaces spend three rows on real tab depth: a top edge, a padded
+/// label row, and a true baseline/opening row. Constrained workspaces retain
+/// the accepted two-row top-edge + label/baseline grammar; genuinely short
+/// terminals compact to one row so chrome never consumes the survival layout.
+///
+/// The 30-row normal threshold leaves at least 14 editor-content rows when the
+/// default ten-row UtilityDock and its separator are visible. The 18-row
+/// constrained threshold preserves the established eight-row editor minimum.
 pub(crate) fn desktop_chrome_height(workspace_height: u16) -> u16 {
     match workspace_height {
         0 => 0,
         1..=17 => 1,
-        _ => 2,
+        18..=29 => 2,
+        _ => 3,
     }
+}
+
+pub(crate) fn desktop_chrome_label_y(area: Rect) -> u16 {
+    if area.height >= 3 {
+        area.bottom().saturating_sub(2)
+    } else {
+        area.bottom().saturating_sub(1)
+    }
+}
+
+pub(crate) fn desktop_chrome_baseline_y(area: Rect) -> u16 {
+    area.bottom().saturating_sub(1)
 }
 
 /// Check if a point is within a rectangle
@@ -296,14 +314,14 @@ mod tests {
     }
 
     #[test]
-    fn desktop_sidebar_aligns_its_two_row_header_with_expanded_tabs() {
+    fn desktop_sidebar_aligns_its_adaptive_header_with_expanded_tabs() {
         let left = FileExplorerLayout::desktop(Rect::new(0, 1, 24, 33), FileExplorerSide::Left);
-        assert_eq!(left.header, Rect::new(0, 1, 24, 2));
+        assert_eq!(left.header, Rect::new(0, 1, 24, 3));
         assert_eq!(left.actions, Rect::new(21, 2, 3, 1));
-        assert_eq!(left.content, Rect::new(0, 3, 23, 31));
-        assert_eq!(left.resize_boundary, Rect::new(23, 3, 1, 31));
-        assert_eq!(left.content_origin, (1, 3));
-        assert_eq!(left.scrollbar, Rect::new(22, 3, 1, 31));
+        assert_eq!(left.content, Rect::new(0, 4, 23, 30));
+        assert_eq!(left.resize_boundary, Rect::new(23, 4, 1, 30));
+        assert_eq!(left.content_origin, (1, 4));
+        assert_eq!(left.scrollbar, Rect::new(22, 4, 1, 30));
 
         let right = FileExplorerLayout::desktop(Rect::new(56, 1, 24, 22), FileExplorerSide::Right);
         assert_eq!(right.content, Rect::new(57, 3, 23, 20));
@@ -316,6 +334,10 @@ mod tests {
         assert_eq!(desktop_chrome_height(0), 0);
         assert_eq!(desktop_chrome_height(17), 1);
         assert_eq!(desktop_chrome_height(18), 2);
+        assert_eq!(desktop_chrome_height(29), 2);
+        assert_eq!(desktop_chrome_height(30), 3);
+        assert_eq!(desktop_chrome_label_y(Rect::new(4, 8, 20, 3)), 9);
+        assert_eq!(desktop_chrome_baseline_y(Rect::new(4, 8, 20, 3)), 10);
     }
 
     #[test]

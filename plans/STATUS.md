@@ -123,6 +123,13 @@
   Planner validation. Bounded correction re-review returned PASS, including
   60×16 survival and pixel-identical provenance. Justin accepted the live
   candidate; #56C4 closes and unblocks #HSF1 daily-driver qualification.
+- Justin's #5JKR terminal-default live review ratified a final normal-height
+  refinement: workbenches at 30 rows or more now use three aligned chrome rows
+  across Explorer, document splits, and UtilityDock—top edge/air, padded
+  identity and actions, then a true `┘ … └` active-tab opening in the shared
+  baseline. The accepted two-row form remains at 18–29 rows and one-row
+  survival at 17 or fewer. The same adaptive height feeds content layout,
+  action hit rows, UtilityDock geometry, and PTY sizing.
 - Daily-driver qualification exposed and repaired real unnamed Save As and
   Quick Open Tab regressions plus stale rendered-coordinate witnesses. The
   remaining full-gate residual is isolated under #PK53; bounded owner, modal,

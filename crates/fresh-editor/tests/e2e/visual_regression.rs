@@ -18,7 +18,7 @@ use fresh::view::ui::FileExplorerLayout;
 use fresh_core::api::PluginCommand;
 use portable_pty::{native_pty_system, PtySize};
 use ratatui::layout::Rect;
-use ratatui::style::Style;
+use ratatui::style::{Modifier, Style};
 use std::fs;
 use std::path::Path;
 
@@ -155,6 +155,16 @@ fn terminal_background_review_scenarios() -> Vec<CanonicalDesktopScenario> {
         scenario
     };
 
+    let mut mosh_composition = clone_scene(
+        DesktopReviewTheme::Terminal,
+        DesktopProofScene::UtilityHierarchy,
+        DesktopFocusOwner::Panel,
+        crate::common::visual_testing::CellGrid::new(120, 35),
+        "terminal-host-blue-mosh-composition-92x40",
+    );
+    mosh_composition.grid = crate::common::visual_testing::CellGrid::new(92, 40);
+    mosh_composition.surfaces.side_by_side_split = false;
+
     vec![
         clone_scene(
             DesktopReviewTheme::Terminal,
@@ -170,6 +180,7 @@ fn terminal_background_review_scenarios() -> Vec<CanonicalDesktopScenario> {
             crate::common::visual_testing::CellGrid::new(80, 24),
             "terminal-host-blue-utility-80x24",
         ),
+        mosh_composition,
         clone_scene(
             DesktopReviewTheme::Terminal,
             DesktopProofScene::Survival,
@@ -738,7 +749,8 @@ fn canonical_utility_boundary(harness: &EditorTestHarness, terminal_content: Rec
     let chrome_height = match workbench.height {
         0 => 0,
         1..=17 => 1,
-        _ => 2,
+        18..=29 => 2,
+        _ => 3,
     };
     harness
         .editor()
@@ -961,8 +973,8 @@ fn canonical_desktop_fixture_realizes_existing_utility_dock_terminal() {
     assert!(harness.screen_to_string().contains("workbench.rs"));
     let terminal_content = canonical_terminal_content_rect(&harness);
     assert_eq!(
-        terminal_content.height, 8,
-        "ten-row leaf includes the expanded two-row tab band"
+        terminal_content.height, 7,
+        "ten-row leaf includes the normal three-row tab band"
     );
     assert_eq!(terminal_content.bottom(), 34);
     assert!(
@@ -996,7 +1008,11 @@ fn light_desktop_split_control_rail_owns_its_complete_surface() {
         };
         document_rails += 1;
         let rail = Rect::new(geometry.bar.right(), geometry.bar.y, 5, geometry.bar.height);
-        let label_y = rail.bottom() - 1;
+        let label_y = if rail.height >= 3 {
+            rail.bottom() - 2
+        } else {
+            rail.bottom() - 1
+        };
         assert_eq!(maximize, Rect::new(rail.x + 1, label_y, 1, 1));
         assert_eq!(close, Rect::new(rail.x + 3, label_y, 1, 1));
         for y in rail.y..rail.bottom() {
@@ -1577,6 +1593,159 @@ fn desktop_content_backgrounds_follow_one_resolved_policy() {
 }
 
 #[test]
+#[cfg_attr(windows, ignore)]
+fn terminal_mosh_composition_owns_header_and_opens_active_tabs() {
+    require_legacy_migration_terminal_support();
+    let scenario = terminal_background_review_scenarios()
+        .into_iter()
+        .find(|scenario| scenario.id == "terminal-host-blue-mosh-composition-92x40")
+        .expect("fixed Mosh-like terminal composition");
+    let mut harness = realize_canonical_desktop_scenario(&scenario);
+    let inactive_tab_fg = harness.editor().theme().tab_inactive_fg;
+    let shell = harness
+        .editor()
+        .shell_layout_for_tests()
+        .expect("rendered shell geometry");
+    let left_explorer = shell.file_explorer.expect("Explorer remains visible");
+    assert!(
+        left_explorer.right() <= shell.workbench.x,
+        "canonical Mosh witness starts with a left Explorer"
+    );
+
+    let (title_x, title_y) = harness
+        .find_text_on_screen("File Explorer")
+        .expect("owned Explorer header title");
+    let title_style = harness
+        .get_cell_style(title_x, title_y)
+        .expect("Explorer title style");
+    assert_eq!(title_style.fg, Some(inactive_tab_fg));
+    assert_eq!(title_style.bg, Some(ratatui::style::Color::Reset));
+
+    let geometries = harness.editor().split_tab_geometry_for_tests();
+    assert_eq!(
+        geometries
+            .iter()
+            .filter(|geometry| geometry.presentation
+                == fresh::view::ui::tabs::TabBarPresentation::Document)
+            .count(),
+        1,
+        "Mosh witness deliberately has one document region"
+    );
+    assert_eq!(
+        geometries
+            .iter()
+            .filter(|geometry| geometry.presentation
+                == fresh::view::ui::tabs::TabBarPresentation::BottomPanel)
+            .count(),
+        1,
+        "Mosh witness includes the UtilityDock"
+    );
+
+    for geometry in &geometries {
+        let (tab, close) = geometry
+            .tabs
+            .iter()
+            .find(|(tab, close)| {
+                harness.get_cell(tab.x, tab.y).as_deref() == Some("│")
+                    && harness
+                        .get_cell(close.right().saturating_sub(1), close.y)
+                        .as_deref()
+                        == Some("│")
+            })
+            .expect("each region's active label row has both side walls");
+        let right_joint = close.right().saturating_sub(1);
+        let baseline_y = tab.y + 1;
+        assert_eq!(harness.get_cell(tab.x, baseline_y).as_deref(), Some("┘"));
+        assert_eq!(
+            harness.get_cell(right_joint, baseline_y).as_deref(),
+            Some("└")
+        );
+        for x in tab.x + 1..right_joint {
+            assert_eq!(
+                harness.get_cell(x, baseline_y).as_deref(),
+                Some(" "),
+                "active tab baseline must open into content"
+            );
+            let style = harness
+                .get_cell_style(x, baseline_y)
+                .expect("active tab opening style");
+            assert!(
+                !style.add_modifier.contains(Modifier::UNDERLINED),
+                "active tab must open cleanly into content at ({x},{})",
+                baseline_y
+            );
+        }
+        if right_joint + 1 < geometry.bar.right() {
+            assert_eq!(
+                harness.get_cell(right_joint + 1, baseline_y).as_deref(),
+                Some("─"),
+                "true shared baseline must resume immediately outside the active tab"
+            );
+        }
+    }
+
+    let document_tab = geometries
+        .iter()
+        .find(|geometry| {
+            geometry.presentation == fresh::view::ui::tabs::TabBarPresentation::Document
+        })
+        .and_then(|geometry| geometry.tabs.first())
+        .map(|(tab, _)| *tab)
+        .expect("document tab pointer target");
+    harness
+        .mouse_click(document_tab.x + 1, document_tab.y)
+        .unwrap();
+    assert!(
+        harness
+            .editor()
+            .active_window()
+            .get_terminal_id(harness.editor().active_buffer_id())
+            .is_none(),
+        "published document-tab geometry must focus the document leaf"
+    );
+
+    let panel_tab = geometries
+        .iter()
+        .find(|geometry| {
+            geometry.presentation == fresh::view::ui::tabs::TabBarPresentation::BottomPanel
+        })
+        .and_then(|geometry| geometry.tabs.first())
+        .map(|(tab, _)| *tab)
+        .expect("UtilityDock tab pointer target");
+    harness.mouse_click(panel_tab.x + 1, panel_tab.y).unwrap();
+    assert!(
+        harness
+            .editor()
+            .active_window()
+            .get_terminal_id(harness.editor().active_buffer_id())
+            .is_some(),
+        "published UtilityDock-tab geometry must focus its live terminal"
+    );
+
+    harness.api_mut().dispatch(Action::ToggleFileExplorerSide);
+    harness.render().unwrap();
+    let right_shell = harness
+        .editor()
+        .shell_layout_for_tests()
+        .expect("right-side shell geometry");
+    let right_explorer = right_shell
+        .file_explorer
+        .expect("right-side Explorer remains visible");
+    assert!(
+        right_explorer.x >= right_shell.workbench.right(),
+        "production side toggle moves Explorer to the right of the workbench"
+    );
+    let (_, right_title_y) = harness
+        .find_text_on_screen("File Explorer")
+        .expect("right-side Explorer title remains owned by its header");
+    assert_eq!(
+        right_title_y,
+        right_explorer.y + 1,
+        "normal-height right Explorer retains the three-row title grammar"
+    );
+}
+
+#[test]
 #[ignore = "writes the #5JKR terminal-background review pack"]
 #[cfg_attr(windows, ignore)]
 fn terminal_background_publish_review_pack() {
@@ -1674,6 +1843,19 @@ fn terminal_background_publish_review_pack() {
                     "Theme-registry reload preserves the same resolved host-background composition.",
                 )
                 .unwrap();
+        }
+        if scenario.id == "terminal-host-blue-mosh-composition-92x40" {
+            harness.api_mut().dispatch(Action::ToggleFileExplorerSide);
+            harness.render().unwrap();
+            harness
+                .capture_visual_step(
+                    &mut flow,
+                    "explorer_right",
+                    "The production side toggle preserves the normal-height Explorer and open-tab grammar on the right edge.",
+                )
+                .unwrap();
+            harness.api_mut().dispatch(Action::ToggleFileExplorerSide);
+            harness.render().unwrap();
         }
         if scenario.theme == DesktopReviewTheme::Terminal {
             let original = (scenario.grid.width, scenario.grid.height);

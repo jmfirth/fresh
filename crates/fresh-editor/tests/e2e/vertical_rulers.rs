@@ -21,6 +21,12 @@ fn gutter_width(harness: &EditorTestHarness) -> u16 {
 /// The default ruler background color: Rgb(50, 50, 50)
 const RULER_BG: Color = Color::Rgb(50, 50, 50);
 
+fn ruler_config() -> Config {
+    let mut config = Config::default();
+    config.theme = "dark".into();
+    config
+}
+
 /// Helper to check if a cell has the ruler background color.
 fn has_ruler_bg(harness: &EditorTestHarness, x: u16, y: u16) -> bool {
     harness
@@ -46,7 +52,7 @@ fn run_command(harness: &mut EditorTestHarness, command_name: &str) {
 /// Test that rulers render background color at the correct column positions.
 #[test]
 fn test_rulers_render_at_correct_columns() {
-    let mut config = Config::default();
+    let mut config = ruler_config();
     config.editor.rulers = vec![10, 20];
 
     let mut harness = EditorTestHarness::with_config(80, 24, config).unwrap();
@@ -86,7 +92,7 @@ fn test_rulers_render_at_correct_columns() {
 /// Test that rulers span the full content height (all visible rows).
 #[test]
 fn test_rulers_span_full_height() {
-    let mut config = Config::default();
+    let mut config = ruler_config();
     config.editor.rulers = vec![10];
 
     let mut harness = EditorTestHarness::with_config(80, 24, config).unwrap();
@@ -111,7 +117,7 @@ fn test_rulers_span_full_height() {
 /// with a single short line showed the ruler on just one row.
 #[test]
 fn test_rulers_span_full_height_short_buffer() {
-    let mut config = Config::default();
+    let mut config = ruler_config();
     config.editor.rulers = vec![10];
 
     let mut harness = EditorTestHarness::with_config(80, 24, config).unwrap();
@@ -137,7 +143,7 @@ fn test_rulers_span_full_height_short_buffer() {
 /// Test that rulers scroll horizontally with content.
 #[test]
 fn test_rulers_horizontal_scroll() {
-    let mut config = Config::default();
+    let mut config = ruler_config();
     // Place a single ruler at column 5, disable line wrap to enable horizontal scroll
     config.editor.rulers = vec![5];
     config.editor.line_wrap = false;
@@ -171,7 +177,7 @@ fn test_rulers_horizontal_scroll() {
 /// Test no rulers when config is empty (default).
 #[test]
 fn test_no_rulers_by_default() {
-    let mut harness = EditorTestHarness::new(80, 24).unwrap();
+    let mut harness = EditorTestHarness::with_config(80, 24, ruler_config()).unwrap();
     let _fixture = harness.load_buffer_from_text(&"X".repeat(60)).unwrap();
     harness.render().unwrap();
 
@@ -191,7 +197,7 @@ fn test_no_rulers_by_default() {
 /// and the ruler stripes would otherwise overlay plugin chrome.
 #[test]
 fn test_no_rulers_on_virtual_buffer() {
-    let mut config = Config::default();
+    let mut config = ruler_config();
     config.editor.rulers = vec![10, 20];
 
     let mut harness = EditorTestHarness::with_config(80, 24, config).unwrap();
@@ -228,7 +234,7 @@ fn test_no_rulers_on_virtual_buffer() {
 /// Test that ruler uses the theme's ruler_bg color.
 #[test]
 fn test_ruler_uses_theme_color() {
-    let mut config = Config::default();
+    let mut config = ruler_config();
     config.editor.rulers = vec![10];
 
     let mut harness = EditorTestHarness::with_config(80, 24, config).unwrap();
@@ -253,7 +259,7 @@ fn test_ruler_uses_theme_color() {
 /// should each independently have rulers.
 #[test]
 fn test_per_buffer_ruler_independence() {
-    let mut config = Config::default();
+    let mut config = ruler_config();
     config.editor.rulers = vec![15];
 
     let mut harness = EditorTestHarness::with_config(100, 24, config).unwrap();
@@ -301,7 +307,7 @@ fn test_per_buffer_ruler_independence() {
 /// Test adding a ruler via command palette.
 #[test]
 fn test_add_ruler_command() {
-    let mut harness = EditorTestHarness::new(80, 24).unwrap();
+    let mut harness = EditorTestHarness::with_config(80, 24, ruler_config()).unwrap();
     let _fixture = harness.load_buffer_from_text(&"X".repeat(60)).unwrap();
     harness.render().unwrap();
 
@@ -335,7 +341,7 @@ fn test_add_ruler_command() {
 /// Test removing a ruler via command palette.
 #[test]
 fn test_remove_ruler_command() {
-    let mut config = Config::default();
+    let mut config = ruler_config();
     config.editor.rulers = vec![10, 20];
 
     let mut harness = EditorTestHarness::with_config(80, 24, config).unwrap();
@@ -383,7 +389,7 @@ fn test_remove_ruler_command() {
 /// Test removing a specific ruler by navigating the suggestion list.
 #[test]
 fn test_remove_ruler_selects_specific() {
-    let mut config = Config::default();
+    let mut config = ruler_config();
     config.editor.rulers = vec![10, 20];
 
     let mut harness = EditorTestHarness::with_config(80, 24, config).unwrap();
@@ -425,7 +431,7 @@ fn test_remove_ruler_selects_specific() {
 /// Test that "Remove Ruler" with no rulers shows no prompt (nothing to remove).
 #[test]
 fn test_remove_ruler_none_configured() {
-    let mut harness = EditorTestHarness::new(80, 24).unwrap();
+    let mut harness = EditorTestHarness::with_config(80, 24, ruler_config()).unwrap();
     let _fixture = harness.load_buffer_from_text("test content").unwrap();
     harness.render().unwrap();
 
@@ -440,7 +446,7 @@ fn test_remove_ruler_none_configured() {
 /// Test adding a ruler with invalid input doesn't crash.
 #[test]
 fn test_add_ruler_invalid_input() {
-    let mut harness = EditorTestHarness::new(80, 24).unwrap();
+    let mut harness = EditorTestHarness::with_config(80, 24, ruler_config()).unwrap();
     let _fixture = harness.load_buffer_from_text(&"X".repeat(60)).unwrap();
     harness.render().unwrap();
 
@@ -467,7 +473,7 @@ fn test_add_ruler_invalid_input() {
 /// Test add ruler, then remove with bad input (rejected), then remove with correct value.
 #[test]
 fn test_add_then_remove_ruler_bad_then_good_input() {
-    let mut harness = EditorTestHarness::new(100, 24).unwrap();
+    let mut harness = EditorTestHarness::with_config(100, 24, ruler_config()).unwrap();
     let _fixture = harness.load_buffer_from_text(&"X".repeat(90)).unwrap();
     harness.render().unwrap();
 
@@ -532,7 +538,7 @@ fn test_add_then_remove_ruler_bad_then_good_input() {
 /// Test adding a ruler at column 0 doesn't add a ruler.
 #[test]
 fn test_add_ruler_zero_column() {
-    let mut harness = EditorTestHarness::new(80, 24).unwrap();
+    let mut harness = EditorTestHarness::with_config(80, 24, ruler_config()).unwrap();
     let _fixture = harness.load_buffer_from_text(&"X".repeat(60)).unwrap();
     harness.render().unwrap();
 

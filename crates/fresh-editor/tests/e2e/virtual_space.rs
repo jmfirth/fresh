@@ -11,6 +11,13 @@ fn harness_with_mode(mode: VirtualSpaceMode) -> EditorTestHarness {
     EditorTestHarness::with_config(80, 24, config).unwrap()
 }
 
+fn opaque_harness_with_mode(mode: VirtualSpaceMode) -> EditorTestHarness {
+    let mut config = Config::default();
+    config.theme = "dark".into();
+    config.editor.virtual_space = mode;
+    EditorTestHarness::with_config(80, 24, config).unwrap()
+}
+
 /// With virtual space on, moving down onto a shorter line keeps the cursor
 /// at its on-screen column instead of snapping to the line end.
 #[test]
@@ -351,7 +358,7 @@ fn test_block_insert_pads_short_lines() {
 /// floating past a short line's end.
 #[test]
 fn test_block_rectangle_renders_past_short_line() {
-    let mut harness = harness_with_mode(VirtualSpaceMode::Block);
+    let mut harness = opaque_harness_with_mode(VirtualSpaceMode::Block);
     harness.load_buffer_from_text("aaaa\nbb\ncccc").unwrap();
 
     let (x0, y0) = harness

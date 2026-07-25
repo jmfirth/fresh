@@ -37,17 +37,17 @@ buffers, terminals, splits, LSP behavior, navigation, or plugin content.
 
 ## Ratified silhouette decisions
 
-### Compact desktop tabs
+### Adaptive desktop tabs
 
-Use one content-bearing row for document tabs at normal sizes. A structural
-separator or open baseline may connect the active tab to its document, but tabs
-must not reserve TTT's three dedicated sculpting rows. The active document
-should read through restrained contrast, an intentional content connection,
-and stable close/overflow/action zones.
+At normal sizes, use the ratified three-row document grammar: top edge, padded
+label/actions, and a true baseline interrupted by the active tab's `┘ … └`
+opening. This connection and the added air make the active document legible as
+part of its content instead of as text laid over a rule. Preserve stable
+close/overflow/action zones and consume the same computed rectangles for input.
 
-Why: the connected-document hierarchy transfers; the three-row contour is an
-incidental TTT signature that taxes the editing surface and moves Fresh away
-from the VS Code/Zed/Sublime class named in the product goal.
+Constrained workbenches retain a two-row form, and survival workbenches retain
+one row. The contour is therefore depth Fresh can afford when useful, not a
+fixed tax on every terminal.
 
 ### Workbench-width bottom panel
 
@@ -169,13 +169,15 @@ is a peer editor surface inside the workbench; focus is distinguishable without
 giving every leaf a heavy frame. Split separators and tab/content edges align,
 and all pointer targets consume the geometry that was actually rendered.
 
-At normal workbench heights, the sidebar identity and every document or utility
-tab strip share one compact two-row chrome band. Its upper row supplies quiet
-breathing room and the selected tab's top edge; its lower row owns labels,
-actions, vertical tab edges, and one continuous baseline. The selected tab's
-side edges visibly join that baseline and open into its content surface. At
-survival heights the same semantic component compacts to one row rather than
-stealing an editor row or exposing half a frame.
+At workbench heights of 30 rows or more, the sidebar identity and every document
+or utility tab strip share one three-row chrome band. Its upper row supplies
+quiet breathing room and the selected tab's top edge; its middle row owns
+padded labels, actions, and vertical tab sides; its lower row is a true
+horizontal baseline with `┘` at the selected left edge, `└` at the selected
+right edge, and spaces beneath the selected tab so it opens cleanly into
+content. At 18–29 rows this component uses the accepted two-row label/baseline
+form. At 17 rows or fewer it compacts to one row rather than stealing the
+editor-first survival budget.
 
 ### Bottom panel
 

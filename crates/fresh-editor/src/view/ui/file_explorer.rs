@@ -76,17 +76,29 @@ impl FileExplorerRenderer {
             Block::default().style(Style::default().bg(theme.tab_separator_bg)),
             layout.header,
         );
-        let header_style =
-            crate::view::ui::tabs::tab_strip_baseline_style(theme).fg(theme.split_separator_fg);
-        let label_row = layout.header.bottom().saturating_sub(1);
+        let separate_baseline = layout.header.height >= 3;
+        let header_style = if separate_baseline {
+            Style::default()
+                .fg(theme.split_separator_fg)
+                .bg(theme.tab_separator_bg)
+        } else {
+            crate::view::ui::tabs::tab_strip_baseline_style(theme).fg(theme.split_separator_fg)
+        };
+        let label_row = crate::view::ui::layout::desktop_chrome_label_y(layout.header);
+        let baseline_row = crate::view::ui::layout::desktop_chrome_baseline_y(layout.header);
         let baseline = ratatui::layout::Rect::new(
             layout.header.x,
-            label_row,
+            baseline_row,
             layout.header.width,
             u16::from(layout.header.height > 0),
         );
         frame.render_widget(
-            Paragraph::new(" ".repeat(baseline.width as usize)).style(header_style),
+            Paragraph::new(if separate_baseline {
+                "─".repeat(baseline.width as usize)
+            } else {
+                " ".repeat(baseline.width as usize)
+            })
+            .style(header_style),
             baseline,
         );
 
@@ -123,8 +135,14 @@ impl FileExplorerRenderer {
             Paragraph::new(clipped).style(
                 title_style
                     .bg(theme.tab_separator_bg)
-                    .underline_color(theme.split_separator_fg)
-                    .add_modifier(Modifier::UNDERLINED),
+                    .remove_modifier(Modifier::UNDERLINED)
+                    .patch(if separate_baseline {
+                        Style::default()
+                    } else {
+                        Style::default()
+                            .underline_color(theme.split_separator_fg)
+                            .add_modifier(Modifier::UNDERLINED)
+                    }),
             ),
             ratatui::layout::Rect::new(label_x, label_row, clipped_width, 1),
         );
@@ -134,8 +152,9 @@ impl FileExplorerRenderer {
         // deliberate one-cell padding rather than accidental empty toolbar.
         if layout.actions.width > 0 {
             frame.render_widget(
-                Paragraph::new(" ".repeat(layout.actions.width as usize))
-                    .style(crate::view::ui::tabs::tab_strip_baseline_style(theme)),
+                Paragraph::new(" ".repeat(layout.actions.width as usize)).style(
+                    crate::view::ui::tabs::tab_strip_label_style(theme, separate_baseline),
+                ),
                 layout.actions,
             );
         }
@@ -217,7 +236,10 @@ impl FileExplorerRenderer {
             )
         } else {
             (
-                Style::default().fg(theme.line_number_fg),
+                // Keep the local panel identity legible even when the editor
+                // owns focus. It shares the inactive-tab hierarchy rather than
+                // fading to gutter text or acquiring an opaque header slab.
+                Style::default().fg(theme.tab_inactive_fg),
                 Style::default().fg(theme.split_separator_fg),
             )
         }
@@ -242,7 +264,7 @@ impl FileExplorerRenderer {
             theme.tab_separator_bg
         };
         let close_button = ratatui::widgets::Paragraph::new("×").style(
-            crate::view::ui::tabs::tab_strip_baseline_style(theme)
+            crate::view::ui::tabs::tab_strip_label_style(theme, layout.header.height >= 3)
                 .fg(close_fg)
                 .bg(close_bg),
         );
@@ -916,6 +938,18 @@ mod tests {
     use std::fs as std_fs;
     use std::sync::Arc;
     use tempfile::TempDir;
+
+    #[test]
+    fn unfocused_terminal_header_keeps_inactive_tab_identity() {
+        let theme =
+            Theme::load_builtin(crate::view::theme::THEME_TERMINAL).expect("terminal theme");
+        let (title, border) = FileExplorerRenderer::panel_chrome_styles(None, false, &theme);
+
+        assert_eq!(title.fg, Some(theme.tab_inactive_fg));
+        assert_eq!(title.bg, None);
+        assert!(!title.add_modifier.contains(Modifier::BOLD));
+        assert_eq!(border.fg, Some(theme.split_separator_fg));
+    }
 
     async fn create_renderer_view() -> (TempDir, FileTreeView) {
         let temp_dir = TempDir::new().unwrap();

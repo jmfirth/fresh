@@ -884,13 +884,26 @@ fn render_split_tab_bar(
                 .render(rail, buf);
             let label_row = Rect::new(
                 rail.x,
-                rail.bottom().saturating_sub(1),
+                crate::view::ui::layout::desktop_chrome_label_y(rail),
                 rail.width,
                 u16::from(rail.height > 0),
             );
             Paragraph::new(" ".repeat(label_row.width as usize))
-                .style(crate::view::ui::tabs::tab_strip_baseline_style(theme))
+                .style(crate::view::ui::tabs::tab_strip_label_style(
+                    theme,
+                    rail.height >= 3,
+                ))
                 .render(label_row, buf);
+            if rail.height >= 3 {
+                let baseline_y = crate::view::ui::layout::desktop_chrome_baseline_y(rail);
+                Paragraph::new("─".repeat(rail.width as usize))
+                    .style(
+                        Style::default()
+                            .fg(theme.split_separator_fg)
+                            .bg(theme.tab_separator_bg),
+                    )
+                    .render(Rect::new(rail.x, baseline_y, rail.width, 1), buf);
+            }
         }
         let mut rec = crate::app::types::CellThemeRecorder::new(&mut tab_runs);
         for row in rail.y..rail.bottom() {
@@ -907,7 +920,7 @@ fn render_split_tab_bar(
     crate::app::types::apply_theme_runs(cell_theme_map, screen_width, &tab_runs);
 
     tab_layouts.insert(split_id, tab_layout);
-    let tab_row = layout.tabs_rect.bottom().saturating_sub(1);
+    let tab_row = crate::view::ui::layout::desktop_chrome_label_y(layout.tabs_rect);
 
     // Split control buttons at the right side of the tabs row.
     //   Maximize/unmaximize: shown when multiple splits exist OR maximized.
@@ -925,8 +938,10 @@ fn render_split_tab_bar(
         } else {
             theme.line_number_fg
         };
-        let close_button = Paragraph::new("×")
-            .style(crate::view::ui::tabs::tab_strip_baseline_style(theme).fg(close_fg));
+        let close_button = Paragraph::new("×").style(
+            crate::view::ui::tabs::tab_strip_label_style(theme, layout.tabs_rect.height >= 3)
+                .fg(close_fg),
+        );
         close_button.render(Rect::new(btn_x, tab_row, 1, 1), buf);
         close_split_areas.push((split_id, tab_row, btn_x, btn_x + 1));
         btn_x = btn_x.saturating_sub(2); // 1 space before the next button
@@ -940,8 +955,10 @@ fn render_split_tab_bar(
         };
         // □ = maximize, ⧉ = unmaximize (restore).
         let icon = if is_maximized { "⧉" } else { "□" };
-        let max_button = Paragraph::new(icon)
-            .style(crate::view::ui::tabs::tab_strip_baseline_style(theme).fg(max_fg));
+        let max_button = Paragraph::new(icon).style(
+            crate::view::ui::tabs::tab_strip_label_style(theme, layout.tabs_rect.height >= 3)
+                .fg(max_fg),
+        );
         max_button.render(Rect::new(btn_x, tab_row, 1, 1), buf);
         maximize_split_areas.push((split_id, tab_row, btn_x, btn_x + 1));
     }

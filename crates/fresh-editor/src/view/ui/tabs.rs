@@ -87,7 +87,7 @@ impl TabHitArea {
 /// without duplicating position calculations.
 #[derive(Debug, Clone, Default)]
 pub struct TabLayout {
-    /// Semantic presentation used for this one-row bar.
+    /// Semantic presentation used for this adaptive tab/control band.
     pub presentation: TabBarPresentation,
     /// Hit areas for each visible tab
     pub tabs: Vec<TabHitArea>,
@@ -240,6 +240,41 @@ pub(crate) fn tab_strip_baseline_style(theme: &crate::view::theme::Theme) -> Sty
         .bg(theme.tab_separator_bg)
         .underline_color(theme.split_separator_fg)
         .add_modifier(Modifier::UNDERLINED)
+}
+
+pub(crate) fn tab_strip_label_style(
+    theme: &crate::view::theme::Theme,
+    separate_baseline: bool,
+) -> Style {
+    let style = tab_strip_baseline_style(theme);
+    if separate_baseline {
+        style.remove_modifier(Modifier::UNDERLINED)
+    } else {
+        style
+    }
+}
+
+fn active_tab_edge_style(
+    theme: &crate::view::theme::Theme,
+    background: ratatui::style::Color,
+    chrome_height: u16,
+) -> Style {
+    let style = Style::default().fg(theme.split_separator_fg).bg(background);
+    if chrome_height == 2 {
+        style
+            .underline_color(theme.split_separator_fg)
+            .add_modifier(Modifier::UNDERLINED)
+    } else {
+        style.remove_modifier(Modifier::UNDERLINED)
+    }
+}
+
+fn active_tab_label_edge_glyph(chrome_height: u16, leading: bool) -> &'static str {
+    match (chrome_height, leading) {
+        (2.., _) => "│",
+        (0..=1, true) => "▏",
+        (0..=1, false) => "▕",
+    }
 }
 
 /// Width available for laying out / scrolling the real tabs, given the total
@@ -517,6 +552,7 @@ fn tab_styles(
     is_hovered_name: bool,
     is_hovered_close: bool,
     is_preview: bool,
+    separate_baseline: bool,
     theme: &crate::view::theme::Theme,
 ) -> (Style, Style) {
     let mut base_style = if is_active {
@@ -540,11 +576,11 @@ fn tab_styles(
             .add_modifier(Modifier::BOLD)
     } else if is_hovered_name {
         // Non-active tab with name hovered - use hover background
-        tab_strip_baseline_style(theme)
+        tab_strip_label_style(theme, separate_baseline)
             .fg(theme.tab_inactive_fg)
             .bg(theme.tab_hover_bg)
     } else {
-        tab_strip_baseline_style(theme)
+        tab_strip_label_style(theme, separate_baseline)
             .fg(theme.tab_inactive_fg)
             .bg(theme.tab_inactive_bg)
     };
@@ -593,7 +629,7 @@ fn build_tab_spans(
     hovered_tab: Option<(TabTarget, bool)>,
     preview_buffer: Option<BufferId>,
     is_active_split: bool,
-    expanded: bool,
+    chrome_height: u16,
     theme: &crate::view::theme::Theme,
 ) -> TabSpanLayout {
     let mut all_tab_spans: Vec<(Span<'static>, usize)> = Vec::new();
@@ -642,6 +678,7 @@ fn build_tab_spans(
             is_hovered_name,
             is_hovered_close,
             is_preview,
+            chrome_height >= 3,
             theme,
         );
 
@@ -657,35 +694,23 @@ fn build_tab_spans(
             theme.tab_inactive_bg
         };
         let edge_style = if is_active {
-            let edge = Style::default().fg(theme.split_separator_fg).bg(edge_bg);
-            if expanded {
-                // Compose the vertical side with the same bottom underline as
-                // the surrounding strip. Box-drawing corner glyphs join at
-                // the cell midline and visibly miss a true underline; this
-                // style-level joint meets the accepted baseline exactly.
-                edge.underline_color(theme.split_separator_fg)
-                    .add_modifier(Modifier::UNDERLINED)
-            } else {
-                edge.remove_modifier(Modifier::UNDERLINED)
-            }
+            // Expanded tabs terminate their side walls with outward-facing
+            // joints. Keep active edge cells out of the underline baseline:
+            // some real terminals extend an underlined `│` into a detached tee
+            // or carry the rule through the selected tab. The joints make the
+            // interruption explicit while preserving the same cells. Compact
+            // tabs likewise keep their half-height ownership edges unruled.
+            active_tab_edge_style(theme, edge_bg, chrome_height)
         } else {
-            tab_strip_baseline_style(theme).bg(edge_bg)
+            tab_strip_label_style(theme, chrome_height >= 3).bg(edge_bg)
         };
-        let leading_edge = if is_active && (expanded || rendered_index > 0) {
-            if expanded {
-                "│"
-            } else {
-                "▏"
-            }
+        let leading_edge = if is_active && (chrome_height > 1 || rendered_index > 0) {
+            active_tab_label_edge_glyph(chrome_height, true)
         } else {
             " "
         };
         let trailing_edge = if is_active {
-            if expanded {
-                "│"
-            } else {
-                "▕"
-            }
+            active_tab_label_edge_glyph(chrome_height, false)
         } else {
             " "
         };
@@ -724,6 +749,7 @@ fn build_visible_line(
     max_width: usize,
     show_left: bool,
     show_right: bool,
+    separate_baseline: bool,
     theme: &crate::view::theme::Theme,
 ) -> (Vec<Span<'static>>, Option<u16>) {
     use unicode_segmentation::UnicodeSegmentation;
@@ -766,7 +792,7 @@ fn build_visible_line(
     if show_left {
         current_spans.push(Span::styled(
             SCROLL_INDICATOR_LEFT,
-            tab_strip_baseline_style(theme),
+            tab_strip_label_style(theme, separate_baseline),
         ));
         rendered_width += SCROLL_INDICATOR_WIDTH;
     }
@@ -819,14 +845,14 @@ fn build_visible_line(
     if show_right && rendered_width < max_width {
         current_spans.push(Span::styled(
             SCROLL_INDICATOR_RIGHT,
-            tab_strip_baseline_style(theme),
+            tab_strip_label_style(theme, separate_baseline),
         ));
         rendered_width += SCROLL_INDICATOR_WIDTH;
     }
     if rendered_width < max_width {
         current_spans.push(Span::styled(
             " ".repeat(max_width.saturating_sub(rendered_width)),
-            tab_strip_baseline_style(theme),
+            tab_strip_label_style(theme, separate_baseline),
         ));
     }
 
@@ -972,19 +998,29 @@ impl TabsRenderer {
         draw: bool,
     ) {
         layout.presentation = TabBarPresentation::BottomPanel;
-        let label_y = rail.bottom().saturating_sub(1);
+        let label_y = crate::view::ui::layout::desktop_chrome_label_y(rail);
         let label_area = Rect::new(rail.x, label_y, rail.width, u16::from(rail.height > 0));
         let new_terminal = (rail.width >= 2).then_some(Rect::new(rail.x + 1, label_y, 1, 1));
         let collapse = (rail.width >= 4).then_some(Rect::new(rail.x + 3, label_y, 1, 1));
         layout.new_terminal_area = new_terminal;
         layout.collapse_area = collapse;
 
-        let base = tab_strip_baseline_style(theme);
+        let base = tab_strip_label_style(theme, rail.height >= 3);
         if draw {
             Block::default()
                 .style(Style::default().bg(theme.tab_separator_bg))
                 .render(rail, buf);
             Paragraph::new(" + ▾ ").style(base).render(label_area, buf);
+            if rail.height >= 3 {
+                let baseline_y = crate::view::ui::layout::desktop_chrome_baseline_y(rail);
+                Paragraph::new("─".repeat(rail.width as usize))
+                    .style(
+                        Style::default()
+                            .fg(theme.split_separator_fg)
+                            .bg(theme.tab_separator_bg),
+                    )
+                    .render(Rect::new(rail.x, baseline_y, rail.width, 1), buf);
+            }
             if let Some(area) = new_terminal {
                 let style = if hovered == Some(BottomPanelAction::NewTerminal) {
                     Style::default()
@@ -1058,7 +1094,7 @@ impl TabsRenderer {
         draw: bool,
     ) -> TabLayout {
         let mut layout = TabLayout::new(area);
-        let label_y = area.bottom().saturating_sub(1);
+        let label_y = crate::view::ui::layout::desktop_chrome_label_y(area);
         let label_area = Rect::new(area.x, label_y, area.width, u16::from(area.height > 0));
         // Seed the whole bar with the separator surface (the block bg); each
         // visible tab / "+" overwrites its own cells below.
@@ -1095,7 +1131,7 @@ impl TabsRenderer {
             hovered_tab,
             preview_buffer,
             is_active_split,
-            area.height > 1,
+            area.height,
             theme,
         );
 
@@ -1124,7 +1160,7 @@ impl TabsRenderer {
                 final_spans.push((
                     Span::styled(
                         TAB_SEPARATOR,
-                        tab_strip_baseline_style(theme).fg(theme.tab_separator_bg),
+                        tab_strip_label_style(theme, area.height >= 3).fg(theme.tab_separator_bg),
                     ),
                     1,
                 ));
@@ -1148,7 +1184,10 @@ impl TabsRenderer {
         if show_new_tab_action && !pin_plus {
             let plus_start = if !rendered_targets.is_empty() {
                 // Separator between the last real tab and the "+" button
-                final_spans.push((Span::styled(" ", tab_strip_baseline_style(theme)), 1));
+                final_spans.push((
+                    Span::styled(" ", tab_strip_label_style(theme, area.height >= 3)),
+                    1,
+                ));
                 tabs_total + 1
             } else {
                 tabs_total
@@ -1156,7 +1195,7 @@ impl TabsRenderer {
             final_spans.push((
                 Span::styled(
                     NEW_TAB_BUTTON_TEXT.to_string(),
-                    tab_strip_baseline_style(theme)
+                    tab_strip_label_style(theme, area.height >= 3)
                         .fg(theme.tab_inactive_fg)
                         .bg(theme.tab_inactive_bg),
                 ),
@@ -1188,12 +1227,13 @@ impl TabsRenderer {
             max_width,
             show_left,
             show_right,
+            area.height >= 3,
             theme,
         );
 
         let line = Line::from(current_spans);
-        let paragraph =
-            Paragraph::new(line).block(Block::default().style(tab_strip_baseline_style(theme)));
+        let paragraph = Paragraph::new(line)
+            .block(Block::default().style(tab_strip_label_style(theme, area.height >= 3)));
         if draw {
             Block::default()
                 .style(Style::default().bg(theme.tab_separator_bg))
@@ -1211,7 +1251,7 @@ impl TabsRenderer {
             let plus_rect = Rect::new(plus_x, label_y, plus_w, 1);
             let plus_para = Paragraph::new(Line::from(vec![Span::styled(
                 NEW_TAB_BUTTON_TEXT.to_string(),
-                tab_strip_baseline_style(theme)
+                tab_strip_label_style(theme, area.height >= 3)
                     .fg(theme.tab_inactive_fg)
                     .bg(theme.tab_inactive_bg),
             )]));
@@ -1297,9 +1337,10 @@ impl TabsRenderer {
         }
 
         // Expanded desktop tabs spend the first row on the selected tab's
-        // top edge. Its label row below interrupts the shared baseline and
-        // supplies the two vertical sides, producing a real open tab without
-        // adding decorative borders around the document itself.
+        // top edge. The label row supplies its two vertical sides. Normal
+        // three-row chrome then owns a true baseline below: `┘` / `└` join
+        // the side walls to the continuing rule while spaces beneath the
+        // selected tab open directly into the document.
         if area.height > 1 {
             if let Some(active) = layout.tabs.iter().find(|tab| tab.target == active_target) {
                 let start = active.tab_area.x;
@@ -1324,6 +1365,44 @@ impl TabsRenderer {
                                 .remove_modifier(Modifier::UNDERLINED),
                         )
                         .render(Rect::new(start, area.y, width, 1), buf);
+                }
+            }
+        }
+
+        if area.height >= 3 && draw {
+            let baseline_y = crate::view::ui::layout::desktop_chrome_baseline_y(area);
+            let baseline_style = Style::default()
+                .fg(theme.split_separator_fg)
+                .bg(theme.tab_separator_bg);
+            Paragraph::new("─".repeat(area.width as usize))
+                .style(baseline_style)
+                .render(Rect::new(area.x, baseline_y, area.width, 1), buf);
+
+            if let Some(active) = layout.tabs.iter().find(|tab| tab.target == active_target) {
+                let start = active.tab_area.x;
+                let end = active.close_area.right();
+                let width = end.saturating_sub(start);
+                let label_has_both_sides = width >= 2
+                    && buf[(start, label_y)].symbol() == "│"
+                    && buf[(end.saturating_sub(1), label_y)].symbol() == "│";
+                if label_has_both_sides {
+                    let opening = match width {
+                        2 => "┘└".to_string(),
+                        _ => format!("┘{}└", " ".repeat(width.saturating_sub(2) as usize)),
+                    };
+                    let bg = if is_active_split {
+                        theme.tab_active_bg
+                    } else {
+                        theme.tab_inactive_bg
+                    };
+                    Paragraph::new(opening)
+                        .style(
+                            Style::default()
+                                .fg(theme.split_separator_fg)
+                                .bg(bg)
+                                .remove_modifier(Modifier::UNDERLINED),
+                        )
+                        .render(Rect::new(start, baseline_y, width, 1), buf);
                 }
             }
         }
@@ -1353,9 +1432,9 @@ mod tests {
     fn active_tab_uses_document_depth_and_subordinates_its_close_action() {
         let theme = crate::view::theme::Theme::load_builtin(crate::view::theme::THEME_DARK)
             .expect("dark theme");
-        let (focused, focused_close) = tab_styles(true, true, false, false, false, &theme);
-        let (inactive_split, _) = tab_styles(true, false, false, false, false, &theme);
-        let (preview, preview_close) = tab_styles(true, true, false, false, true, &theme);
+        let (focused, focused_close) = tab_styles(true, true, false, false, false, true, &theme);
+        let (inactive_split, _) = tab_styles(true, false, false, false, false, true, &theme);
+        let (preview, preview_close) = tab_styles(true, true, false, false, true, true, &theme);
 
         assert!(focused.add_modifier.contains(Modifier::BOLD));
         assert!(!focused.add_modifier.contains(Modifier::UNDERLINED));
@@ -1375,12 +1454,33 @@ mod tests {
         let theme = crate::view::theme::Theme::load_builtin(crate::view::theme::THEME_DARK)
             .expect("dark theme");
         let baseline = tab_strip_baseline_style(&theme);
-        let (inactive, inactive_close) = tab_styles(false, true, false, false, false, &theme);
+        let (inactive, inactive_close) =
+            tab_styles(false, true, false, false, false, false, &theme);
 
         assert!(baseline.add_modifier.contains(Modifier::UNDERLINED));
         assert_eq!(baseline.underline_color, Some(theme.split_separator_fg));
         assert!(inactive.add_modifier.contains(Modifier::UNDERLINED));
         assert!(inactive_close.add_modifier.contains(Modifier::UNDERLINED));
+    }
+
+    #[test]
+    fn adaptive_active_tab_edges_keep_their_distinct_grammars() {
+        let theme = crate::view::theme::Theme::load_builtin(crate::view::theme::THEME_TERMINAL)
+            .expect("terminal theme");
+        let normal = active_tab_edge_style(&theme, theme.tab_active_bg, 3);
+        let constrained = active_tab_edge_style(&theme, theme.tab_active_bg, 2);
+
+        assert_eq!(active_tab_label_edge_glyph(3, true), "│");
+        assert_eq!(active_tab_label_edge_glyph(3, false), "│");
+        assert_eq!(active_tab_label_edge_glyph(2, true), "│");
+        assert_eq!(active_tab_label_edge_glyph(2, false), "│");
+        assert_eq!(active_tab_label_edge_glyph(1, true), "▏");
+        assert_eq!(active_tab_label_edge_glyph(1, false), "▕");
+        assert!(!normal.add_modifier.contains(Modifier::UNDERLINED));
+        assert!(normal.sub_modifier.contains(Modifier::UNDERLINED));
+        assert!(constrained.add_modifier.contains(Modifier::UNDERLINED));
+        assert_eq!(normal.fg, Some(theme.split_separator_fg));
+        assert_eq!(normal.bg, Some(theme.tab_active_bg));
     }
 
     #[test]
@@ -1417,6 +1517,7 @@ mod tests {
             Rect::new(0, 0, 2, 1),
             2, // lands inside the two-cell `界` glyph
             2,
+            false,
             false,
             false,
             &theme,
@@ -1460,6 +1561,7 @@ mod tests {
                 Rect::new(0, 0, 5, 1),
                 offset,
                 5,
+                false,
                 false,
                 false,
                 &theme,

@@ -304,7 +304,9 @@ fn test_issue_1577_full_ticket_sample_renders_consistently_at_137_cols_real_term
     const TICKET_WIDTH: u16 = 137;
     const TICKET_HEIGHT: u16 = 30;
 
-    let mut harness = EditorTestHarness::new(TICKET_WIDTH, TICKET_HEIGHT).unwrap();
+    let mut config = fresh::config::Config::default();
+    config.theme = "dark".into();
+    let mut harness = EditorTestHarness::with_config(TICKET_WIDTH, TICKET_HEIGHT, config).unwrap();
     let sample = "A standard \"i\", a ＦＵＬＬＷＩＤＴＨ \"Ｗ\", a massive Arabic \
                   ligature \"\u{FDFD}\", a ZWJ emoji sequence \
                   \"\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}\u{200D}\u{1F466}\", \

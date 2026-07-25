@@ -982,13 +982,10 @@ fn test_live_diff_word_highlight_on_low_similarity_removed_added_pair() {
         "SHARED_HEAD_TOKEN NEW_ADDED_REPLACEMENT_QQQQ SHARED_TAIL_TOKEN\n",
     );
 
-    let mut harness = EditorTestHarness::with_config_and_working_dir(
-        120,
-        40,
-        Config::default(),
-        repo.path.clone(),
-    )
-    .unwrap();
+    let mut config = Config::default();
+    config.theme = "dark".into();
+    let mut harness =
+        EditorTestHarness::with_config_and_working_dir(120, 40, config, repo.path.clone()).unwrap();
 
     enable_live_diff_globally(&mut harness);
     open_file(&mut harness, &repo.path, "note.txt");
