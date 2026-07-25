@@ -176,3 +176,11 @@ source: manual
 model: gpt-5.6-sol/medium
 retries: 0
 notes: Unified all Save As entry points behind coherent prompt/FileOpenState lifecycle; data-safety reproducers and 25/25 buffer lifecycle tests pass.
+
+## STGF
+recorded: 2026-07-25
+outcome: rework
+source: manual
+model: gpt-5.6-sol/medium
+retries: 1
+notes: After Save As unblock, palette replay confirmed overlay presentation accidentally disables documented Quick Open Tab acceptance; filed P0 #A0R2.
