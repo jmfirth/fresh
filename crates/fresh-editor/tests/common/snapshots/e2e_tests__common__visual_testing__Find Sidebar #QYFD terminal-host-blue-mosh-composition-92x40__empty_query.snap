@@ -1,0 +1,44 @@
+---
+source: crates/fresh-editor/tests/common/visual_testing.rs
+expression: "&screen_text"
+---
+  File   Edit   View   Selection   Go   LSP   Explorer   Help                               
+┌────────┌────┐─────────┬───────────────────────────────┌──────────────┐───────────────────┐
+│Explore │Find│Changes ×│ README.md ×   commands.rs● ×  │workbench.rs ×│  +            □ × │
+├────────┘    └─────────┼───────────────────────────────┘              └───────────────────┤
+│›                      │▾ 1 │ pub fn workbench_axes() -> (u16, u16) {                     │
+│  Type to search       │  2 │     (40, 8)                                                 │
+│                       │  3 │ }                                                           │
+│                       │  4 │                                                             │
+│                       │                                                                  │
+│                       │                                                                  │
+│                       │                                                                  │
+│                       │                                                                  │
+│                       │                                                                  │
+│                       │                                                                  │
+│                       │                                                                  │
+│                       │                                                                  │
+│                       │                                                                  │
+│                       │                                                                  │
+│                       │                                                                  │
+│                       │                                                                  │
+│                       │                                                                  │
+│                       │                                                                  │
+│                       │                                                                  │
+│                       │                                                                  │
+│                       │                                                                  │
+│                       │                                                                  │
+│                       │                                                                  │
+│                       ├──────────────────────────────────────────────────────────────────┤
+│                       │                ┌────────┐                                        │
+│                       │ Output  Issues │Terminal│                                  × + ▾ │
+│                       │────────────────┘        └────────────────────────────────────────│
+│                       │CANONICAL_DESKTOP_TERMINAL_READY                                  │
+│                       │CANONICAL_DESKTOP_TERMINAL_READY                                  │
+│                       │                                                                  │
+│                       │                                                                  │
+│                       │                                                                  │
+│                       │                                                                  │
+│                       │                                                                  │
+└───────────────────────┴──────────────────────────────────────────────────────────────────┘
+  Trusted  Local  Ln 1, Col 1    Terminal 0 opened (C...  LF  UTF-8  Text  Palette: Ctrl+P
