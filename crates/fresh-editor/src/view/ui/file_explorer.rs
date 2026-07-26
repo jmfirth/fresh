@@ -46,6 +46,43 @@ pub(crate) struct TrailingSlotBoundsCtx<'a> {
 }
 
 impl FileExplorerRenderer {
+    fn active_mode_frame(label: &str, width: u16, leading: bool) -> (String, String, String) {
+        let width = width as usize;
+        if width == 0 {
+            return (String::new(), String::new(), String::new());
+        }
+        if width == 1 {
+            return (
+                "┌".to_string(),
+                "│".to_string(),
+                if leading { "│" } else { "┘" }.to_string(),
+            );
+        }
+
+        let inner_width = width - 2;
+        let mut clipped = String::new();
+        let mut used = 0usize;
+        for grapheme in unicode_segmentation::UnicodeSegmentation::graphemes(label, true) {
+            let next = used.saturating_add(str_width(grapheme));
+            if next > inner_width {
+                break;
+            }
+            clipped.push_str(grapheme);
+            used = next;
+        }
+        let remaining = inner_width.saturating_sub(used);
+        let left = remaining.div_ceil(2);
+        let right = remaining.saturating_sub(left);
+        let label_row = format!("│{}{clipped}{}│", " ".repeat(left), " ".repeat(right));
+        let top = format!("┌{}┐", "─".repeat(inner_width));
+        let bottom = format!(
+            "{}{}└",
+            if leading { "│" } else { "┘" },
+            " ".repeat(inner_width)
+        );
+        (top, label_row, bottom)
+    }
+
     fn is_desktop(layout: crate::view::ui::FileExplorerLayout) -> bool {
         layout.presentation == crate::view::ui::ShellPresentation::Desktop
     }
@@ -124,22 +161,22 @@ impl FileExplorerRenderer {
             } else {
                 theme.tab_separator_bg
             };
+            let active_frame = active.then(|| {
+                Self::active_mode_frame(
+                    mode.label().as_ref(),
+                    rect.width,
+                    mode == crate::app::workspace_changes::WorkspaceSidebarMode::Explore,
+                )
+            });
             if separate_baseline && active {
-                let top = match rect.width {
-                    1 => "─".to_string(),
-                    width => format!("{}┐", "─".repeat(width.saturating_sub(1) as usize)),
-                };
+                let (top, _, opening) = active_frame.as_ref().expect("active frame");
                 frame.render_widget(
-                    Paragraph::new(top)
+                    Paragraph::new(top.as_str())
                         .style(Style::default().fg(theme.split_separator_fg).bg(mode_bg)),
                     ratatui::layout::Rect::new(rect.x, layout.header.y, rect.width, 1),
                 );
-                let opening = match rect.width {
-                    1 => " ".to_string(),
-                    width => format!("{}└", " ".repeat(width.saturating_sub(1) as usize)),
-                };
                 frame.render_widget(
-                    Paragraph::new(opening)
+                    Paragraph::new(opening.as_str())
                         .style(Style::default().fg(theme.split_separator_fg).bg(mode_bg)),
                     ratatui::layout::Rect::new(rect.x, baseline_row, rect.width, 1),
                 );
@@ -147,15 +184,7 @@ impl FileExplorerRenderer {
 
             let label = mode.label();
             let mode_text = if separate_baseline && active {
-                match rect.width {
-                    1 => "│".to_string(),
-                    width => {
-                        let inner = width.saturating_sub(1) as usize;
-                        let padded = format!(" {label} ");
-                        let clipped = padded.chars().take(inner).collect::<String>();
-                        format!("{clipped:<inner$}│")
-                    }
-                }
+                active_frame.expect("active frame").1
             } else {
                 let width = rect.width as usize;
                 let clipped = label.chars().take(width).collect::<String>();
@@ -1164,6 +1193,44 @@ mod tests {
     use std::fs as std_fs;
     use std::sync::Arc;
     use tempfile::TempDir;
+
+    #[test]
+    fn explore_active_frame_joins_perimeter_at_normal_and_constrained_widths() {
+        let normal = FileExplorerRenderer::active_mode_frame("Explore", 10, true);
+        assert_eq!(normal.0, "┌────────┐");
+        assert_eq!(normal.1, "│ Explore│");
+        assert_eq!(normal.2, "│        └");
+
+        let constrained = FileExplorerRenderer::active_mode_frame("Explore", 6, true);
+        assert_eq!(constrained.0, "┌────┐");
+        assert_eq!(constrained.1, "│Expl│");
+        assert_eq!(constrained.2, "│    └");
+        for row in [normal.0, normal.1, normal.2] {
+            assert_eq!(str_width(&row), 10);
+        }
+        for row in [constrained.0, constrained.1, constrained.2] {
+            assert_eq!(str_width(&row), 6);
+        }
+    }
+
+    #[test]
+    fn changes_active_frame_has_balanced_leading_and_trailing_joints() {
+        let normal = FileExplorerRenderer::active_mode_frame("Changes", 10, false);
+        assert_eq!(normal.0, "┌────────┐");
+        assert_eq!(normal.1, "│ Changes│");
+        assert_eq!(normal.2, "┘        └");
+
+        let constrained = FileExplorerRenderer::active_mode_frame("Changes", 6, false);
+        assert_eq!(constrained.0, "┌────┐");
+        assert_eq!(constrained.1, "│Chan│");
+        assert_eq!(constrained.2, "┘    └");
+        for row in [normal.0, normal.1, normal.2] {
+            assert_eq!(str_width(&row), 10);
+        }
+        for row in [constrained.0, constrained.1, constrained.2] {
+            assert_eq!(str_width(&row), 6);
+        }
+    }
 
     #[test]
     fn unfocused_terminal_header_keeps_inactive_tab_identity() {
