@@ -12,9 +12,9 @@
 
 *Staged, unstaged, and Unicode untracked paths are grouped inside the shared sidebar frame with Changes owning the header baseline.*
 
-## Step 2: preview_navigation
+## Step 2: review_diff_activation
 
-![preview_navigation](../screenshots/Changes_Sidebar_#K16H_terminal-host-blue-intended-composition-120x35_02_preview_navigation.svg)
+![review_diff_activation](../screenshots/Changes_Sidebar_#K16H_terminal-host-blue-intended-composition-120x35_02_review_diff_activation.svg)
 
-*Keyboard selection previews the changed file in the existing editor target while sidebar focus and group context remain visible.*
+*Keyboard activation enters Fresh's existing Review Diff composite on the selected deleted file; the old-side content remains truthful and the ordinary editor leaf is preserved behind the review tab.*
 

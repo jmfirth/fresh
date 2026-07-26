@@ -5,7 +5,7 @@
   "description": "Real repository state projected through the persistent workspace sidebar with file-scoped safe index actions.",
   "review_context": {
     "before_commit": "6e63cac01",
-    "after_commit": "a1c5419b9",
+    "after_commit": "c9b96fa2a",
     "cell_grid": {
       "width": 120,
       "height": 35
@@ -73,14 +73,14 @@
       },
       {
         "step_num": 2,
-        "name": "preview_navigation",
+        "name": "review_diff_activation",
         "cell_grid": {
           "width": 120,
           "height": 35
         },
-        "svg": "docs/visual-regression/screenshots/Changes_Sidebar_#K16H_terminal-host-blue-intended-composition-120x35_02_preview_navigation.svg",
-        "snapshot": "Changes Sidebar #K16H terminal-host-blue-intended-composition-120x35__preview_navigation",
-        "snapshot_path": "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Changes Sidebar #K16H terminal-host-blue-intended-composition-120x35__preview_navigation.snap",
+        "svg": "docs/visual-regression/screenshots/Changes_Sidebar_#K16H_terminal-host-blue-intended-composition-120x35_02_review_diff_activation.svg",
+        "snapshot": "Changes Sidebar #K16H terminal-host-blue-intended-composition-120x35__review_diff_activation",
+        "snapshot_path": "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Changes Sidebar #K16H terminal-host-blue-intended-composition-120x35__review_diff_activation.snap",
         "snapshot_settings": {
           "snapshot_path": "snapshots",
           "prepend_module_to_snapshot": true,
