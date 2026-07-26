@@ -1,7 +1,7 @@
 ---
 id: CFCX
 title: Nest terminal sessions behind a vertical session rail
-status: pending
+status: active
 priority: P0
 complexity: hard
 tracks:
@@ -28,5 +28,6 @@ touches:
 - docs/desktop-shell/visual-language.md
 - plans/STATUS.md
 opened: 2026-07-25
+started: 2026-07-26T00:33:24.452929-04:00
 ---
 Within the Terminal utility mode, move plural live PTYs from the top-level horizontal utility strip into a narrow vertical session-tab rail. Reuse existing PTY buffers and lifecycle state; support create, select, close, dirty/live survival, restore, mouse and keyboard access, narrow layouts, and exact shared painting/hit-test/PTY geometry.
