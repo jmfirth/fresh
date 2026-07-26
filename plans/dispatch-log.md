@@ -272,3 +272,11 @@ source: manual
 model: gpt-5.6-sol/medium
 retries: 1
 notes: Independent source-neutral audit PASS after one reproducibility rework: restored and independently replayed the exact daemon detach/reattach transcript. Overall cutover remains NO-GO pending human dogfood and explicit authorization.
+
+## 7KVH
+recorded: 2026-07-25
+outcome: success
+source: manual
+model: gpt-5.6-sol/medium
+retries: 1
+notes: Independent review found two junction-arm defects; author corrected them, republished evidence, and final review passed 20/20. Root replay passed layout, visual, scene-parity, build, and planner gates; live acceptance remains.
