@@ -2,7 +2,6 @@ use crate::common::git_test_helper::GitTestRepo;
 use crate::common::harness::EditorTestHarness;
 use crossterm::event::{KeyCode, KeyModifiers};
 use fresh::config::Config;
-use ratatui::layout::Rect;
 use ratatui::style::Modifier;
 use std::fs;
 
@@ -1255,8 +1254,8 @@ fn test_tabs_above_editor_area_only() {
 
     let lines: Vec<&str> = screen.lines().collect();
 
-    // Find the line with Explore title
-    let explorer_line_idx = lines.iter().position(|l| l.contains("Explore"));
+    // Locate the sidebar-local mode row, not the global Explorer menu item.
+    let explorer_line_idx = rendered_explore_mode(&harness).map(|(_, row)| row as usize);
 
     // Find lines with tab content (file1.txt, file2.txt)
     let tab_line_idx = lines
@@ -3134,7 +3133,7 @@ fn find_explorer_border_col(harness: &EditorTestHarness) -> u16 {
         .shell_layout_for_tests()
         .expect("rendered shell geometry");
     let explorer = shell.file_explorer.expect("rendered explorer geometry");
-    if explorer.x == shell.main.x {
+    if explorer.right() == shell.workbench.x {
         explorer.right().saturating_sub(1)
     } else {
         explorer.x
@@ -3321,6 +3320,16 @@ fn test_file_explorer_rendered_close_button_click_closes_panel() {
     harness.render().unwrap();
 
     let screen = harness.screen_to_string();
+    let sidebar = harness
+        .workspace_sidebar_geometry()
+        .expect("cached workspace sidebar geometry");
+    let mode_tab = sidebar[3];
+    let frame_left = harness
+        .editor()
+        .shell_layout_for_tests()
+        .expect("rendered shell geometry")
+        .main
+        .x;
     let (title_col, title_row) =
         rendered_explore_mode(&harness).expect("the desktop explorer has a rendered mode row");
     let header = screen.lines().nth(title_row as usize).unwrap();
@@ -3341,23 +3350,35 @@ fn test_file_explorer_rendered_close_button_click_closes_panel() {
         assert_eq!(harness.get_cell(col, close_row + 1).as_deref(), Some("─"));
     }
     assert_eq!(
-        harness.get_cell(title_col - 2, close_row).as_deref(),
+        harness.get_cell(frame_left, close_row).as_deref(),
         Some("│")
     );
     assert_eq!(
-        harness.get_cell(title_col + 8, close_row).as_deref(),
+        harness.get_cell(mode_tab.x, close_row).as_deref(),
         Some("│")
     );
     assert_eq!(
-        harness.get_cell(title_col - 2, close_row + 1).as_deref(),
+        harness
+            .get_cell(mode_tab.right().saturating_sub(1), close_row)
+            .as_deref(),
+        Some("│")
+    );
+    assert_eq!(
+        harness.get_cell(frame_left, close_row + 1).as_deref(),
         Some("├")
+    );
+    assert_eq!(
+        harness.get_cell(mode_tab.x, close_row + 1).as_deref(),
+        Some("│")
     );
     assert_eq!(
         harness.get_cell(title_col, close_row + 1).as_deref(),
         Some(" ")
     );
     assert_eq!(
-        harness.get_cell(title_col + 8, close_row + 1).as_deref(),
+        harness
+            .get_cell(mode_tab.right().saturating_sub(1), close_row + 1)
+            .as_deref(),
         Some("└")
     );
     harness.mouse_click(close_col, close_row).unwrap();
@@ -3709,7 +3730,12 @@ fn test_file_explorer_minimum_render_width_is_5_cols() {
     harness.render().unwrap();
     assert!(harness.editor().file_explorer_visible());
 
-    let cols = find_explorer_border_col(&harness) + 1;
+    let cols = harness
+        .editor()
+        .shell_layout_for_tests()
+        .and_then(|shell| shell.file_explorer)
+        .expect("rendered explorer geometry")
+        .width;
     assert_eq!(
         cols, 5,
         "explorer must never render narrower than 5 cols regardless of config; got {}.\nScreen:\n{}",
@@ -3736,10 +3762,17 @@ fn test_file_explorer_side_left() {
     harness.render().unwrap();
 
     let shell = harness.editor().shell_layout_for_tests().unwrap();
-    assert_eq!(shell.file_explorer, Some(Rect::new(0, 1, 24, 22)));
-    assert_eq!(shell.workbench, Rect::new(24, 1, 56, 22));
+    let explorer = shell.file_explorer.expect("left explorer geometry");
+    assert_eq!(explorer.x, shell.body_content.x);
+    assert_eq!(explorer.y, shell.body_content.y);
+    assert_eq!(explorer.width, 24);
+    assert_eq!(explorer.height, shell.body_content.height);
+    assert_eq!(shell.workbench.x, explorer.right());
+    assert_eq!(shell.workbench.right(), shell.body_content.right());
+    assert_eq!(shell.workbench.y, shell.body_content.y);
+    assert_eq!(shell.workbench.height, shell.body_content.height);
     let border_col = find_explorer_border_col(&harness);
-    assert_eq!(border_col, 23);
+    assert_eq!(border_col, explorer.right().saturating_sub(1));
     assert_eq!(harness.buffer()[(border_col, 8)].symbol(), "│");
 }
 
@@ -3761,10 +3794,18 @@ fn test_file_explorer_side_right() {
     harness.render().unwrap();
 
     let shell = harness.editor().shell_layout_for_tests().unwrap();
-    assert_eq!(shell.workbench, Rect::new(0, 1, 56, 22));
-    assert_eq!(shell.file_explorer, Some(Rect::new(56, 1, 24, 22)));
+    let explorer = shell.file_explorer.expect("right explorer geometry");
+    assert_eq!(shell.workbench.x, shell.body_content.x);
+    assert_eq!(shell.workbench.right(), explorer.x);
+    assert_eq!(shell.workbench.y, shell.body_content.y);
+    assert_eq!(shell.workbench.height, shell.body_content.height);
+    assert_eq!(explorer.x, shell.workbench.right());
+    assert_eq!(explorer.y, shell.body_content.y);
+    assert_eq!(explorer.width, 24);
+    assert_eq!(explorer.height, shell.body_content.height);
+    assert_eq!(explorer.right(), shell.body_content.right());
     let border_col = find_explorer_border_col(&harness);
-    assert_eq!(border_col, 56);
+    assert_eq!(border_col, explorer.x);
     assert_eq!(harness.buffer()[(border_col, 8)].symbol(), "│");
 }
 
@@ -4598,23 +4639,32 @@ fn test_file_explorer_git_decorations_nested_subrepo_under_repo_root() {
     // explorer only ran `git status` in the outer repo, which reports the
     // sub-repo as a single untracked directory and never sees inner.py, so the
     // row rendered with no decoration.
-    let is_inner_tree_row = |line: &str| {
-        let explorer = line.split('│').next().unwrap_or(line);
-        explorer.contains("inner.py") && explorer.contains('M')
+    let rendered_inner_tree_row = |h: &EditorTestHarness| {
+        let outer = h
+            .editor()
+            .shell_layout_for_tests()
+            .and_then(|shell| shell.file_explorer)
+            .expect("rendered workspace sidebar geometry");
+        h.screen_to_string()
+            .lines()
+            .skip(outer.y as usize)
+            .take(outer.height as usize)
+            .find_map(|line| {
+                let explorer = line
+                    .chars()
+                    .skip(outer.x as usize)
+                    .take(outer.width as usize)
+                    .collect::<String>();
+                explorer.contains("inner.py").then_some(explorer)
+            })
     };
     harness
-        .wait_until(|h| h.screen_to_string().lines().any(is_inner_tree_row))
+        .wait_until(|h| rendered_inner_tree_row(h).is_some_and(|explorer| explorer.contains('M')))
         .unwrap();
 
     let screen = harness.screen_to_string();
     println!("Nested sub-repo under repo root:\n{screen}");
-    let inner_line = screen
-        .lines()
-        .find(|line| {
-            let explorer = line.split('│').next().unwrap_or(line);
-            explorer.contains("inner.py")
-        })
-        .unwrap_or("");
+    let inner_line = rendered_inner_tree_row(&harness).unwrap_or_default();
     assert!(
         inner_line.contains('M'),
         "inner.py tree row should show a modified (M) decoration from its own nested repo. Line: '{inner_line}'"

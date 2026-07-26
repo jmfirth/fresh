@@ -1489,7 +1489,7 @@ mod tests {
         let (title, border) = FileExplorerRenderer::panel_chrome_styles(None, false, &theme);
 
         assert_eq!(title.fg, Some(theme.tab_inactive_fg));
-        assert_eq!(title.bg, None);
+        assert_eq!(title.bg, Some(theme.tab_inactive_bg));
         assert!(!title.add_modifier.contains(Modifier::BOLD));
         assert_eq!(border.fg, Some(theme.split_separator_fg));
     }
