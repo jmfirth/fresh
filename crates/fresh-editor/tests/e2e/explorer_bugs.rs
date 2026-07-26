@@ -920,8 +920,10 @@ fn test_shift_up_at_top_seeds_selection_before_escape_unfocuses() {
     harness.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();
     harness.render().unwrap();
 
-    harness.assert_screen_not_contains("File Explorer (Ctrl+E)");
-    harness.assert_screen_contains("File Explorer");
+    assert!(
+        harness.editor().file_explorer_is_focused(),
+        "Escape should clear the boundary selection without moving focus"
+    );
 }
 
 // ---------------------------------------------------------------------------

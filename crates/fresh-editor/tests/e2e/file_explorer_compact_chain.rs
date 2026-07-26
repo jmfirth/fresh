@@ -43,7 +43,7 @@ fn test_compact_chain_keeps_cursor_on_visible_row_after_enter() {
         .send_key(KeyCode::Char('e'), KeyModifiers::CONTROL)
         .unwrap();
     harness
-        .wait_until(|h| h.screen_to_string().contains("File Explorer"))
+        .wait_until(|h| h.editor().file_explorer_visible())
         .unwrap();
 
     // Wait for the root's children to populate. Root auto-expands on

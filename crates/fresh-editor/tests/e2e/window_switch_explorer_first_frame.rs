@@ -151,7 +151,9 @@ fn switched_to_window_paints_explorer_chrome_on_first_frame() {
     // its body either still loading or already carrying the tree. An
     // anonymous or blank column is exactly the two-stage flash.
     assert!(
-        first_frame.contains("File Explorer"),
+        first_frame
+            .lines()
+            .any(|line| line.contains("Explore") && line.contains('×')),
         "first frame after the switch must show the explorer panel's final \
          chrome (title), not an anonymous placeholder; screen:\n{first_frame}"
     );
@@ -165,13 +167,13 @@ fn switched_to_window_paints_explorer_chrome_on_first_frame() {
     // only the panel body.
     let chrome_row = |s: &str| {
         s.lines()
-            .find(|l| l.contains("File Explorer"))
+            .find(|line| line.contains("Explore") && line.contains('×'))
             .map(str::to_string)
             .unwrap_or_default()
     };
     let first_chrome = chrome_row(&first_frame);
     assert!(
-        first_chrome.contains("File Explorer"),
+        first_chrome.contains("Explore"),
         "the panel title must sit on the explorer chrome row; \
          screen:\n{first_frame}"
     );

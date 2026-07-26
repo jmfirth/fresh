@@ -1004,7 +1004,7 @@ fn scene_git_file_status(s: &mut BlogShowcase, theme_token: &str, theme_json: &s
     };
 
     h.editor_mut().toggle_file_explorer();
-    let _ = h.wait_until(|h| h.screen_to_string().contains("File Explorer"));
+    let _ = h.wait_until(|h| h.editor().file_explorer_visible());
     // Wait for the git plugin to decorate the modified file with its "M"
     // status (file_status_modified_fg). `wait_until` returns the instant the
     // condition holds, pumping async each tick (~tens of ms in practice).

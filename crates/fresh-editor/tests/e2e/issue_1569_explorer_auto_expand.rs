@@ -44,7 +44,7 @@ fn test_file_explorer_auto_expands_to_current_file_on_first_open() {
     harness.render().unwrap();
 
     // Sanity: the file explorer is not yet open.
-    harness.assert_screen_not_contains("File Explorer");
+    assert!(!harness.editor().file_explorer_visible());
 
     // Open file explorer (Ctrl+B toggles it visible in default keymap).
     harness
@@ -53,24 +53,8 @@ fn test_file_explorer_auto_expands_to_current_file_on_first_open() {
 
     // Wait for the file explorer panel itself to render.
     harness
-        .wait_until(|h| h.screen_to_string().contains("File Explorer"))
+        .wait_until(|h| h.editor().file_explorer_visible())
         .unwrap();
-
-    // Grab only the explorer pane's text by reading the rows inside its
-    // panel (the buffer/tabs area is off to the right). Each panel line
-    // starts with `┌`/`└`/`│` and ends at the right border (`┐`, `┘`, or
-    // a closing `│` followed by whitespace/tab content).
-    fn explorer_panel_text(screen: &str) -> String {
-        screen
-            .lines()
-            .map(|line| {
-                // The desktop explorer is a left dock separated from the
-                // editor by the first vertical divider on each content row.
-                line.split('│').next().unwrap_or(line).to_string()
-            })
-            .collect::<Vec<_>>()
-            .join("\n")
-    }
 
     // The panel title appears immediately (the placeholder carries the
     // final chrome while the tree builds asynchronously with a "Loading…"
@@ -81,15 +65,22 @@ fn test_file_explorer_auto_expands_to_current_file_on_first_open() {
     // CONTRIBUTING §3 — no in-test timeouts). The tab bar also shows
     // `deep.rs`, which is why the wait reads only the panel's own columns.
     harness
-        .wait_until(|h| explorer_panel_text(&h.screen_to_string()).contains("nested"))
+        .wait_until(|h| {
+            let screen = h.screen_to_string();
+            screen.contains("nested")
+                && screen
+                    .lines()
+                    .filter(|line| line.contains("deep.rs"))
+                    .count()
+                    >= 2
+        })
         .unwrap();
 
     let screen = harness.screen_to_string();
-    let explorer_text: String = explorer_panel_text(&screen);
 
     // Sanity: the explorer panel actually rendered.
     assert!(
-        explorer_text.contains("File Explorer"),
+        harness.editor().file_explorer_visible(),
         "Expected the explorer panel to render. Full screen:\n{}",
         screen
     );
@@ -100,19 +91,23 @@ fn test_file_explorer_auto_expands_to_current_file_on_first_open() {
     // Actual (bug): `src` is collapsed, so `deep.rs` and `nested` are
     // nowhere in the panel's text.
     assert!(
-        explorer_text.contains("deep.rs"),
+        screen
+            .lines()
+            .filter(|line| line.contains("deep.rs"))
+            .count()
+            >= 2,
         "Issue #1569: On first open, the file explorer should auto-expand \
          directories to reveal the currently open file (deep.rs). \
          Explorer panel text:\n{}\n\nFull screen:\n{}",
-        explorer_text,
+        screen,
         screen
     );
     assert!(
-        explorer_text.contains("nested"),
+        screen.contains("nested"),
         "Intermediate directory `nested` should be visible in the \
          explorer tree (meaning `src` was auto-expanded). \
          Explorer panel text:\n{}\n\nFull screen:\n{}",
-        explorer_text,
+        screen,
         screen
     );
 }

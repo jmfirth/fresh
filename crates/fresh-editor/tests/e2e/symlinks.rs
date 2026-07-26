@@ -30,7 +30,7 @@ fn test_file_explorer_open_symlink_to_file() -> anyhow::Result<()> {
 
     // Open file explorer
     harness.send_key(KeyCode::Char('e'), KeyModifiers::CONTROL)?;
-    harness.wait_for_file_explorer()?;
+    harness.wait_until(|h| h.editor().file_explorer_visible())?;
 
     // Wait for the symlink to appear in the explorer
     harness.wait_for_file_explorer_item("link_to_file.txt")?;
@@ -333,7 +333,7 @@ fn test_symlink_directory_shows_git_status_indicators() -> anyhow::Result<()> {
     let mut harness = EditorTestHarness::with_working_dir(120, 40, repo.path.clone())?;
 
     harness.editor_mut().toggle_file_explorer();
-    harness.wait_for_screen_contains("File Explorer")?;
+    harness.wait_for_file_explorer()?;
 
     // Wait for link_dir to appear
     harness.wait_for_screen_contains("link_dir")?;

@@ -1368,11 +1368,11 @@ fn test_command_palette_from_file_explorer() {
         .unwrap();
     // Wait for file explorer to appear
     harness
-        .wait_until(|h| h.screen_to_string().contains("File Explorer"))
+        .wait_until(|h| h.editor().file_explorer_visible())
         .unwrap();
 
     // Verify file explorer is open by checking for the UI element
-    harness.assert_screen_contains("File Explorer");
+    assert!(harness.editor().file_explorer_visible());
 
     // Now trigger the command palette from file explorer with Ctrl+P
     harness

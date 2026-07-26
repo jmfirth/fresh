@@ -940,7 +940,7 @@ fn test_close_last_buffer_default_opens_explorer_and_empty_tab() {
     harness.editor_mut().close_tab();
     // File explorer init is async — wait for the panel to appear.
     harness
-        .wait_until(|h| h.screen_to_string().contains("File Explorer"))
+        .wait_until(|h| h.editor().file_explorer_visible())
         .unwrap();
 
     // A fresh empty tab is also auto-created in the tab bar.
@@ -975,7 +975,7 @@ fn test_close_last_buffer_does_not_open_explorer_when_disabled() {
         .unwrap();
 
     // Explorer panel is NOT shown.
-    harness.assert_screen_not_contains("File Explorer");
+    assert!(!harness.editor().file_explorer_visible());
 }
 
 /// `editor.auto_create_empty_buffer_on_last_buffer_close = false` hides
@@ -999,7 +999,7 @@ fn test_close_last_buffer_hides_empty_tab_when_disabled() {
     // Wait until the explorer (which is still allowed to auto-open here) is
     // on screen, then assert the `[No Name]` tab is absent from the tab bar.
     harness
-        .wait_until(|h| h.screen_to_string().contains("File Explorer"))
+        .wait_until(|h| h.editor().file_explorer_visible())
         .unwrap();
 
     let tab_bar = harness.get_tab_bar();
@@ -1033,7 +1033,7 @@ fn test_close_last_buffer_blank_workspace_when_both_disabled() {
         .wait_until_stable(|h| !h.screen_to_string().contains("only content"))
         .unwrap();
 
-    harness.assert_screen_not_contains("File Explorer");
+    assert!(!harness.editor().file_explorer_visible());
     let tab_bar = harness.get_tab_bar();
     assert!(
         !tab_bar.contains("[No Name]"),

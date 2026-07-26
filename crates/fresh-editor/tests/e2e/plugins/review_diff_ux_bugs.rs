@@ -367,7 +367,7 @@ fn test_bug3_file_explorer_steals_review_diff_keys() {
         .send_key(KeyCode::Char('e'), KeyModifiers::CONTROL)
         .unwrap();
     harness
-        .wait_until(|h| h.screen_to_string().contains("File Explorer"))
+        .wait_until(|h| h.editor().file_explorer_visible())
         .unwrap();
 
     // Now open Review Diff while File Explorer is focused
@@ -786,7 +786,7 @@ fn test_bug7_escape_does_not_exit_file_explorer_focus() {
         .send_key(KeyCode::Char('e'), KeyModifiers::CONTROL)
         .unwrap();
     harness
-        .wait_until(|h| h.screen_to_string().contains("File Explorer"))
+        .wait_until(|h| h.editor().file_explorer_visible())
         .unwrap();
 
     // Verify File Explorer is focused: pressing Down should move its cursor
@@ -930,7 +930,7 @@ fn test_bug10_toolbar_export_label_truncated() {
         .send_key(KeyCode::Char('e'), KeyModifiers::CONTROL)
         .unwrap();
     harness
-        .wait_until(|h| h.screen_to_string().contains("File Explorer"))
+        .wait_until(|h| h.editor().file_explorer_visible())
         .unwrap();
 
     // Switch focus away from File Explorer so review diff keys work
@@ -944,7 +944,7 @@ fn test_bug10_toolbar_export_label_truncated() {
         .send_key(KeyCode::Char('e'), KeyModifiers::CONTROL)
         .unwrap();
     harness
-        .wait_until(|h| h.screen_to_string().contains("File Explorer"))
+        .wait_until(|h| h.editor().file_explorer_visible())
         .unwrap();
 
     let _screen = open_review_diff(&mut harness);

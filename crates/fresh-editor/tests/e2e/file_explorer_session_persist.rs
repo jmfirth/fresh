@@ -52,7 +52,7 @@ fn explorer_closed_state_survives_relaunch() {
             .unwrap();
         assert!(!restored, "no workspace exists yet on the first launch");
         harness
-            .wait_until(|h| h.screen_to_string().contains("File Explorer"))
+            .wait_until(|h| h.editor().file_explorer_visible())
             .unwrap();
 
         // Ctrl+B toggles the sidebar/file-explorer visibility off.
@@ -60,7 +60,7 @@ fn explorer_closed_state_survives_relaunch() {
             .send_key(KeyCode::Char('b'), KeyModifiers::CONTROL)
             .unwrap();
         harness
-            .wait_until(|h| !h.screen_to_string().contains("File Explorer"))
+            .wait_until(|h| !h.editor().file_explorer_visible())
             .unwrap();
 
         harness.shutdown(true).unwrap();
@@ -77,7 +77,7 @@ fn explorer_closed_state_survives_relaunch() {
         assert!(restored, "the saved workspace should restore");
         harness.render().unwrap();
         assert!(
-            !harness.screen_to_string().contains("File Explorer"),
+            !harness.editor().file_explorer_visible(),
             "explorer must stay closed after being closed in the previous session"
         );
 
@@ -90,7 +90,7 @@ fn explorer_closed_state_survives_relaunch() {
             .send_key(KeyCode::Char('b'), KeyModifiers::CONTROL)
             .unwrap();
         harness
-            .wait_until(|h| h.screen_to_string().contains("File Explorer"))
+            .wait_until(|h| h.editor().file_explorer_visible())
             .unwrap();
     }
 }
@@ -119,7 +119,7 @@ fn explorer_open_state_survives_relaunch() {
             .restore_active_window_on_launch(false)
             .unwrap();
         harness
-            .wait_until(|h| h.screen_to_string().contains("File Explorer"))
+            .wait_until(|h| h.editor().file_explorer_visible())
             .unwrap();
         harness.shutdown(true).unwrap();
     }
@@ -135,7 +135,7 @@ fn explorer_open_state_survives_relaunch() {
         // The explorer initialises its tree asynchronously; wait for the
         // restored-open panel to paint rather than asserting on one frame.
         harness
-            .wait_until(|h| h.screen_to_string().contains("File Explorer"))
+            .wait_until(|h| h.editor().file_explorer_visible())
             .unwrap();
     }
 }

@@ -4651,7 +4651,7 @@ fn test_compose_mode_table_width_respects_file_explorer() {
         .wait_until_stable(|h| h.editor().file_explorer_visible())
         .unwrap();
     harness
-        .wait_until_stable(|h| h.screen_to_string().contains("File Explorer"))
+        .wait_until_stable(|h| h.editor().file_explorer_visible())
         .unwrap();
 
     // Let compose mode settle again after the viewport change.
@@ -4850,7 +4850,7 @@ fn test_compose_mode_table_width_clamped_when_sidebar_opens() {
         .wait_until_stable(|h| h.editor().file_explorer_visible())
         .unwrap();
     harness
-        .wait_until_stable(|h| h.screen_to_string().contains("File Explorer"))
+        .wait_until_stable(|h| h.editor().file_explorer_visible())
         .unwrap();
 
     let mut prev = String::new();

@@ -56,7 +56,9 @@ editor.on("editor_initialized", () => {
     harness
         .send_key(KeyCode::Char('e'), KeyModifiers::CONTROL)
         .unwrap();
-    harness.wait_for_screen_contains("File Explorer").unwrap();
+    harness
+        .wait_until(|h| h.editor().file_explorer_visible())
+        .unwrap();
     harness.wait_for_screen_contains("foo.txt").unwrap();
     harness
         .wait_until_stable(|h| {
