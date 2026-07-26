@@ -1698,6 +1698,7 @@ impl Editor {
             if let Some(cell) = frame.buffer_mut().cell_mut((x, top)) {
                 if layout.desktop_chrome_height >= 3 && cell.symbol() == " " {
                     cell.set_symbol("─");
+                    cell.set_style(style);
                 }
             }
             if let Some(cell) = frame.buffer_mut().cell_mut((x, bottom)) {

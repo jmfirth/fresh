@@ -675,6 +675,17 @@ fn desktop_application_frame_shares_the_adaptive_chrome_top_axis() {
         .map(|x| harness.get_cell(x, 1).unwrap_or_default())
         .collect::<String>();
     assert!(top_axis.starts_with('┌') && top_axis.ends_with('┐'));
+    let frame_fg = harness.editor().theme().split_separator_fg;
+    for x in 0..120 {
+        let symbol = harness.get_cell(x, 1).unwrap_or_default();
+        if matches!(symbol.as_str(), "─" | "┌" | "┐" | "┬" | "┼") {
+            assert_eq!(
+                harness.get_cell_style(x, 1).and_then(|style| style.fg),
+                Some(frame_fg),
+                "top-frame cell at x={x} must use the quiet structural color"
+            );
+        }
+    }
     assert!(
         harness
             .screen_to_string()
