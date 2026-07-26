@@ -3,7 +3,7 @@ source: crates/fresh-editor/tests/common/visual_testing.rs
 expression: "&screen_text"
 ---
   File   Edit   View   Selection   Go   LSP   Explorer   Help                   
-┌  Explore             ×┬‹ workbench.rs ×    +  □ × ┬ workbench.rs ×   +   □ × ┐
+┌ Explore              ×┬‹ workbench.rs ×    +  □ × ┬ workbench.rs ×   +   □ × ┐
 │▾ project_root       ● │  1 │ pub fn               │  1 │ pub fn              │
 │  ▸ docs               │    │ workbench_axes()     │    │ workbench_axes()    │
 │  ▸ notes              │    │ -> (u16, u16) {      │    │ -> (u16, u16) {     │

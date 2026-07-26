@@ -5,7 +5,7 @@
   "description": "Explore is the only real sidebar mode and shares the accepted adaptive document-tab band, stable trailing action rail, and continuous application frame.",
   "review_context": {
     "before_commit": "b422894eb8d63bbfc0bf1ae8847fe557fe0528a4",
-    "after_commit": "528530572",
+    "after_commit": "1b511136e",
     "cell_grid": {
       "width": 120,
       "height": 35

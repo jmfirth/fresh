@@ -35,7 +35,7 @@
   <text x="433" y="14" fill="#d8dee9" class="terminal" style="">l</text>
   <text x="442" y="14" fill="#d8dee9" class="terminal" style="">p</text>
   <text x="1" y="32" fill="#44475a" class="terminal" style="">┌</text>
-  <text x="10" y="32" fill="#44475a" class="terminal" style="">┌</text>
+  <text x="10" y="32" fill="#44475a" class="terminal" style="">─</text>
   <text x="19" y="32" fill="#44475a" class="terminal" style="">─</text>
   <text x="28" y="32" fill="#44475a" class="terminal" style="">─</text>
   <text x="37" y="32" fill="#44475a" class="terminal" style="">─</text>
@@ -44,8 +44,8 @@
   <text x="64" y="32" fill="#44475a" class="terminal" style="">─</text>
   <text x="73" y="32" fill="#44475a" class="terminal" style="">─</text>
   <text x="82" y="32" fill="#44475a" class="terminal" style="">─</text>
-  <text x="91" y="32" fill="#44475a" class="terminal" style="">─</text>
-  <text x="100" y="32" fill="#44475a" class="terminal" style="">┐</text>
+  <text x="91" y="32" fill="#44475a" class="terminal" style="">┐</text>
+  <text x="100" y="32" fill="#44475a" class="terminal" style="">─</text>
   <text x="109" y="32" fill="#44475a" class="terminal" style="">─</text>
   <text x="118" y="32" fill="#44475a" class="terminal" style="">─</text>
   <text x="127" y="32" fill="#44475a" class="terminal" style="">─</text>
@@ -155,15 +155,14 @@
   <text x="1063" y="32" fill="#44475a" class="terminal" style="">─</text>
   <text x="1072" y="32" fill="#44475a" class="terminal" style="">┐</text>
   <text x="1" y="50" fill="#44475a" class="terminal" style="">│</text>
-  <text x="10" y="50" fill="#6272a4" class="terminal" style="">│</text>
-  <text x="28" y="50" fill="#6272a4" class="terminal" style="">E</text>
-  <text x="37" y="50" fill="#6272a4" class="terminal" style="">x</text>
-  <text x="46" y="50" fill="#6272a4" class="terminal" style="">p</text>
-  <text x="55" y="50" fill="#6272a4" class="terminal" style="">l</text>
-  <text x="64" y="50" fill="#6272a4" class="terminal" style="">o</text>
-  <text x="73" y="50" fill="#6272a4" class="terminal" style="">r</text>
-  <text x="82" y="50" fill="#6272a4" class="terminal" style="">e</text>
-  <text x="100" y="50" fill="#6272a4" class="terminal" style="">│</text>
+  <text x="19" y="50" fill="#6272a4" class="terminal" style="">E</text>
+  <text x="28" y="50" fill="#6272a4" class="terminal" style="">x</text>
+  <text x="37" y="50" fill="#6272a4" class="terminal" style="">p</text>
+  <text x="46" y="50" fill="#6272a4" class="terminal" style="">l</text>
+  <text x="55" y="50" fill="#6272a4" class="terminal" style="">o</text>
+  <text x="64" y="50" fill="#6272a4" class="terminal" style="">r</text>
+  <text x="73" y="50" fill="#6272a4" class="terminal" style="">e</text>
+  <text x="91" y="50" fill="#6272a4" class="terminal" style="">│</text>
   <text x="208" y="50" fill="#44475a" class="terminal" style="">×</text>
   <text x="217" y="50" fill="#44475a" class="terminal" style="">│</text>
   <text x="235" y="50" fill="#6272a4" class="terminal" style="">R</text>
@@ -207,8 +206,8 @@
   <text x="667" y="50" fill="#6272a4" class="terminal" style="">+</text>
   <text x="1072" y="50" fill="#44475a" class="terminal" style="">│</text>
   <text x="1" y="68" fill="#44475a" class="terminal" style="">├</text>
-  <text x="10" y="68" fill="#44475a" class="terminal" style="">┘</text>
-  <text x="100" y="68" fill="#44475a" class="terminal" style="">└</text>
+  <text x="91" y="68" fill="#44475a" class="terminal" style="">└</text>
+  <text x="100" y="68" fill="#44475a" class="terminal" style="">─</text>
   <text x="109" y="68" fill="#44475a" class="terminal" style="">─</text>
   <text x="118" y="68" fill="#44475a" class="terminal" style="">─</text>
   <text x="127" y="68" fill="#44475a" class="terminal" style="">─</text>

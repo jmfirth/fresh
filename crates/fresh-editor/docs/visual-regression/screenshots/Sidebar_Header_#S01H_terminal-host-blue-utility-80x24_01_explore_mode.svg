@@ -35,13 +35,13 @@
   <text x="433" y="14" fill="#d8dee9" class="terminal" style="">l</text>
   <text x="442" y="14" fill="#d8dee9" class="terminal" style="">p</text>
   <text x="1" y="32" fill="#44475a" class="terminal" style="">┌</text>
-  <text x="28" y="32" fill="#6272a4" class="terminal" style="">E</text>
-  <text x="37" y="32" fill="#6272a4" class="terminal" style="">x</text>
-  <text x="46" y="32" fill="#6272a4" class="terminal" style="">p</text>
-  <text x="55" y="32" fill="#6272a4" class="terminal" style="">l</text>
-  <text x="64" y="32" fill="#6272a4" class="terminal" style="">o</text>
-  <text x="73" y="32" fill="#6272a4" class="terminal" style="">r</text>
-  <text x="82" y="32" fill="#6272a4" class="terminal" style="">e</text>
+  <text x="19" y="32" fill="#6272a4" class="terminal" style="">E</text>
+  <text x="28" y="32" fill="#6272a4" class="terminal" style="">x</text>
+  <text x="37" y="32" fill="#6272a4" class="terminal" style="">p</text>
+  <text x="46" y="32" fill="#6272a4" class="terminal" style="">l</text>
+  <text x="55" y="32" fill="#6272a4" class="terminal" style="">o</text>
+  <text x="64" y="32" fill="#6272a4" class="terminal" style="">r</text>
+  <text x="73" y="32" fill="#6272a4" class="terminal" style="">e</text>
   <text x="208" y="32" fill="#44475a" class="terminal" style="text-decoration:underline;">×</text>
   <text x="217" y="32" fill="#44475a" class="terminal" style="text-decoration:underline;">┬</text>
   <text x="226" y="32" fill="#6272a4" class="terminal" style="text-decoration:underline;">‹</text>
