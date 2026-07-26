@@ -15,7 +15,7 @@ closed: 2026-07-26
 implementation_commit: 72d160e32
 tests:
 - exact owners 2/2
-- markdown compose 43/43
+- markdown compose 44/44
 - daily driver 3/3
 - cargo check -p fresh-editor --all-targets
 ---
@@ -76,3 +76,24 @@ Evidence:
 
 The exact locked all-features HSF1 qualification remains an integration-tree
 gate owned by HSF1/root; this task does not claim or alter that product verdict.
+
+## 2026-07-26 review correction
+
+Review accepted the production diagnosis and table-width correction but found
+that the new compose cursor observer subtracted two columns from
+`get_split_areas()`'s content rectangle. That rectangle already excludes the
+scrollbar and outer frame, so the subtraction could hide a real secondary
+cursor in the final two editor columns. The observer now resolves the exact
+content rectangle for the active buffer and retains every secondary candidate
+inside its half-open `(x..right, y..bottom)` bounds; primary retention remains
+explicit.
+
+A pure boundary witness proves that `(right - 1, bottom - 1)` remains visible
+while candidates at `right` or `bottom` are excluded. The witness passed in
+nextest run `83e7bd18-1d61-4493-9d4d-24e0dbddbc35`; both cursor regressions
+passed in run `bc159c79-353b-4b79-851c-21b8743d6829`; the expanded Markdown
+compose module passed 44/44 in run
+`c7bb15a6-714b-41eb-830f-977dd646c2dd`; and daily-driver journeys passed 3/3
+in run `2e9a4bd9-73ab-4c54-83e1-57d7b4a67dff`. `cargo check -p fresh-editor
+--all-targets`, formatting, diff, and Planner checks also passed. No production
+source changed in this review correction.

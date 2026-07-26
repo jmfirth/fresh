@@ -32,28 +32,64 @@ fn longest_x_runs(screen: &str) -> Vec<usize> {
         .collect()
 }
 
-/// Find cursor-styled cells inside the active editor viewport.
+fn cursor_is_in_active_content(
+    cursor: &(u16, u16, String, bool),
+    active_content: Option<ratatui::layout::Rect>,
+) -> bool {
+    let (x, y, _, is_primary) = cursor;
+    if *is_primary {
+        return true;
+    }
+
+    active_content.is_some_and(|content| {
+        *x >= content.x && *x < content.right() && *y >= content.y && *y < content.bottom()
+    })
+}
+
+/// Find cursor-styled cells inside the active buffer's exact content rectangle.
 ///
 /// The generic harness scans the full terminal width for secondary cursors.
-/// With the desktop shell, the split's scrollbar and right frame can share the
-/// inactive cursor background, so exclude those two structural columns from
-/// this compose regression's cursor count.
+/// Its split content rectangle already excludes the scrollbar and shell frame,
+/// so rectangle containment is the complete observation boundary.
 fn editor_cursors(harness: &mut EditorTestHarness) -> Vec<(u16, u16, String, bool)> {
     let active_buffer = harness.editor().active_buffer();
-    let content_right = harness
+    let active_content = harness
         .editor()
         .get_split_areas()
         .iter()
         .find(|(_, buffer_id, _, _, _, _)| *buffer_id == active_buffer)
-        .map(|(_, _, content, _, _, _)| content.right().saturating_sub(2));
+        .map(|(_, _, content, _, _, _)| *content);
     harness
         .find_all_cursors()
         .into_iter()
-        .filter(|(x, _, _, is_primary)| {
-            *is_primary
-                || content_right.is_none_or(|first_structural_col| *x < first_structural_col)
-        })
+        .filter(|cursor| cursor_is_in_active_content(cursor, active_content))
         .collect()
+}
+
+#[test]
+fn test_compose_cursor_observer_uses_exact_active_content_bounds() {
+    let content = ratatui::layout::Rect::new(10, 5, 4, 3);
+
+    let last_content_cell = (content.right() - 1, content.bottom() - 1, "x".into(), false);
+    assert!(cursor_is_in_active_content(
+        &last_content_cell,
+        Some(content)
+    ));
+
+    let at_exclusive_right = (content.right(), content.bottom() - 1, "│".into(), false);
+    assert!(!cursor_is_in_active_content(
+        &at_exclusive_right,
+        Some(content)
+    ));
+
+    let at_exclusive_bottom = (content.right() - 1, content.bottom(), "─".into(), false);
+    assert!(!cursor_is_in_active_content(
+        &at_exclusive_bottom,
+        Some(content)
+    ));
+
+    let primary_outside = (content.right(), content.bottom(), " ".into(), true);
+    assert!(cursor_is_in_active_content(&primary_outside, Some(content)));
 }
 
 /// Regression test for compose mode typing flicker.
