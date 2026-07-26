@@ -1,7 +1,7 @@
 ---
 id: K16H
 title: Make Changes a repository-aware workspace-sidebar mode
-status: active
+status: complete
 priority: P0
 complexity: epic
 tracks:
@@ -44,12 +44,13 @@ touches:
 - crates/fresh-editor/tests/common/harness.rs
 opened: 2026-07-25
 started: 2026-07-26T09:08:27.460417-04:00
+closed: 2026-07-26
 commits:
 - 9f14d42b3
 - a1c5419b9
 - 36e8b0059
 - c9b96fa2a
-- 088785e61
+- 8.8785e65
 - 8e9b69e80
 - ae24746d4
 - dfec62e38
@@ -78,7 +79,7 @@ tests:
 - cargo check -p fresh-editor --all-targets
 - INSTA_UPDATE=always FRESH_K16H_REVIEW_AFTER_COMMIT=8e9b69e80 cargo test -p fresh-editor --test e2e_tests changes_sidebar_publish_review_pack -- --ignored
 - cargo test -p fresh-editor active_frame_ --lib
-- cargo test -p fresh-editor view::ui::layout::tests:: --lib
+- 'cargo test -p fresh-editor view::ui::layout::tests:': --lib
 - cargo test -p fresh-editor --test e2e_tests workspace_changes::changes_header_and_file_rows_use_real_mouse_geometry -- --test-threads=1
 - cargo test -p fresh-editor --test e2e_tests workspace_changes::constrained_sidebar_keeps_balanced_mode_tab_joints -- --test-threads=1
 - INSTA_UPDATE=always FRESH_K16H_REVIEW_AFTER_COMMIT=dfec62e38 cargo test -p fresh-editor --test e2e_tests changes_sidebar_publish_review_pack -- --ignored
