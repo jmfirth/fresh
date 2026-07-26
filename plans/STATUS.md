@@ -288,14 +288,16 @@
 - #K16H has a source-complete persistent Changes-sidebar candidate. Explore
   and Changes are real peers in the accepted adaptive header; repository state
   is grouped as staged, unstaged, and untracked with honest loading, clean,
-  non-repository, and error states. Keyboard and pointer selection preview into
-  the existing editor target, Enter promotes the preview, and the only index
-  mutation is safe file-scoped stage/unstage through the active local or remote
-  `ProcessSpawner`. Selection follows a file across group transitions; mode,
-  side, width, and visibility persist per workspace. Parser, persistence,
-  keyboard, mouse, non-repository, geometry, and canonical visual gates pass.
-  A seven-scene task pack covers 120x35, Mosh-like 92x40, constrained 80x24,
-  60x16 survival, terminal-native, opaque dark/light, and high contrast. Commit,
-  discard, and revert remain deliberately absent; review publication,
-  independent review, integration, and Justin's live judgment remain before
-  #K16H closes.
+  non-repository, and actionable error states. Keyboard Enter and pointer
+  double-click now enter Fresh's existing Review Diff composite on the exact
+  selected Git identity, including truthful deleted-file old-side content;
+  closing review returns to the preserved MRU ordinary editor leaf. The only
+  index mutation is literal-path, file-scoped stage/unstage through the active
+  local or remote `ProcessSpawner`, with real-Git coverage for metacharacter
+  paths, rename/copy identities, deletion, dual state, and unborn branches.
+  Changes owns mode-aware wheel state through cached renderer geometry while
+  Explore remains unchanged. All new UI strings are translated in 14 locales.
+  The regenerated seven-scene task pack replaces the obsolete raw-preview
+  frame with directly inspected Review Diff evidence. Commit, discard, and
+  revert remain deliberately absent; integration and Justin's live judgment
+  remain before #K16H closes.

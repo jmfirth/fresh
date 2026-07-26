@@ -39,20 +39,17 @@ touches:
 - crates/fresh-editor/docs/visual-regression
 - docs/desktop-shell/visual-language.md
 - plans/STATUS.md
+- crates/fresh-editor/plugins/audit_mode.ts
+- crates/fresh-editor/src/test_api.rs
+- crates/fresh-editor/tests/common/harness.rs
 opened: 2026-07-25
 started: 2026-07-26T09:08:27.460417-04:00
 commits:
 - 9f14d42b3
 - a1c5419b9
-tests:
-- cargo check -p fresh-editor --all-targets
-- cargo test -p fresh-editor workspace_changes --lib
-- cargo test -p fresh-editor view::ui::layout::tests:: --lib
-- cargo test -p fresh-editor --test layout_geometry
-- cargo test -p fresh-editor --test e2e_tests e2e::workspace_changes
-- cargo test -p fresh-editor --test e2e_tests visual_regression
-- FRESH_K16H_REVIEW_AFTER_COMMIT=a1c5419b9 cargo test -p fresh-editor --test e2e_tests changes_sidebar_publish_review_pack -- --ignored
-- cargo build -p fresh-editor
+- 36e8b0059
+- c9b96fa2a
+- 088785e61
 review_artifacts:
 - crates/fresh-editor/docs/visual-regression/tests/Changes_Sidebar_#K16H_terminal-host-blue-intended-composition-120x35.md
 - crates/fresh-editor/docs/visual-regression/tests/Changes_Sidebar_#K16H_terminal-host-blue-mosh-composition-92x40.md
@@ -61,12 +58,30 @@ review_artifacts:
 - crates/fresh-editor/docs/visual-regression/tests/Changes_Sidebar_#K16H_opaque-dark-intended-composition-120x35.md
 - crates/fresh-editor/docs/visual-regression/tests/Changes_Sidebar_#K16H_opaque-light-focus-80x24.md
 - crates/fresh-editor/docs/visual-regression/tests/Changes_Sidebar_#K16H_opaque-high-contrast-survival-60x16.md
+tests:
+- cargo check -p fresh-editor --all-targets
+- cargo test -p fresh-editor workspace_changes --lib
+- 'cargo test -p fresh-editor view::ui::layout::tests:': --lib
+- cargo test -p fresh-editor --test layout_geometry
+- cargo test -p fresh-editor --test e2e_tests e2e::workspace_changes
+- cargo test -p fresh-editor --test e2e_tests visual_regression
+- FRESH_K16H_REVIEW_AFTER_COMMIT=a1c5419b9 cargo test -p fresh-editor --test e2e_tests changes_sidebar_publish_review_pack -- --ignored
+- cargo build -p fresh-editor
+- jq empty crates/fresh-editor/locales/*.json
+- cargo test -p fresh-editor workspace_changes --lib
+- cargo test -p fresh-editor --test e2e_tests workspace_changes -- --test-threads=1
+- cargo check -p fresh-editor --all-targets
+- INSTA_UPDATE=always FRESH_K16H_REVIEW_AFTER_COMMIT=c9b96fa2a cargo test -p fresh-editor --test e2e_tests changes_sidebar_publish_review_pack -- --ignored --nocapture
 ---
 Add a real Changes mode to the workspace sidebar. Present staged, unstaged, and untracked repository files with status and refresh behavior; open the existing diff/editor journey from selection; support safe file-level stage and unstage; and reuse ProcessSpawner, filesystem, diff, and plugin seams. Defer commit UI and destructive discard/revert actions. Preserve remote-aware authority and never shell out through std::process.
 
-Source candidate `a1c5419b9` and its eight-frame/seven-scene review pack are
-ready for independent review and live judgment. Every generated SVG was
-inspected directly: the active Changes peer opens into the accepted baseline;
-group hierarchy, selected-row focus, Unicode paths, editor preview, utility
-composition, opaque palettes, and 60x16 editor-first survival remain coherent.
-Task status intentionally stays active until that review and integration land.
+Corrected candidate `c9b96fa2a` with review evidence `088785e61` is ready for
+integration and live judgment. Activation now enters the existing Review Diff
+composite on the exact selected Git identity and returns to the MRU editor leaf;
+the replacement evidence frame proves deleted-file old-side truth. Literal
+pathspec mutations have real-Git coverage for metacharacter names, rename/copy,
+deletion, dual state, and unborn branches. Wheel input consumes cached sidebar
+geometry, authority/error behavior is covered with a fake ProcessSpawner, and
+all new UI strings are translated across the 14 locales. The replacement SVG
+was inspected directly; the stale raw-preview SVG/snapshot were removed. The
+task intentionally remains active until integration and Justin's live judgment.
