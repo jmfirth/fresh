@@ -43,6 +43,7 @@ commits:
 - 4dbf9892e
 - 57fe396eb
 - 26df2d862
+- e2bcef014
 tests:
 - view::ui::tabs::tests (18 passed)
 - layout_geometry (68 passed)
@@ -52,6 +53,9 @@ tests:
 - utility_modes_publish_review_pack (1 passed; ignored publisher run explicitly)
 - cargo fmt -- --check
 - cargo check -p fresh-editor --all-targets
+- utility_mode_commands_remain_executable_from_non_editor_focus (1 passed;
+  Terminal, Explorer, Dock)
+- cargo build -p fresh-editor --bin fresh
 - planner check
 ---
 Replace the flat UtilityDock buffer strip with stable top-level Output, Issues, and Terminal modes. Issues must present linter and LSP diagnostics coherently; Output must be a real host-owned surface with honest channel/update semantics; Terminal selects the existing live PTY collection. Preserve QPSD identity, reveal, focus, close, MRU, and persistence behavior without duplicating editor or terminal runtimes.
@@ -131,3 +135,15 @@ targets, modified/writable close guards, and their close/MRU arbitration remain
 on the existing code paths. PTY creation, sizing, input translation, and live
 terminal ownership are unchanged. Terminal sessions remain nested scope for
 #CFCX.
+
+## Live command-palette correction
+
+Justin's first integrated run exposed a command-registration contradiction:
+the three mode actions were allowed to bypass terminal capture, but their
+palette definitions were restricted to `Normal`. With a terminal, Explorer,
+or Dock focused, the palette therefore rendered them disabled and Enter did
+nothing. Commit `e2bcef014` makes the three application-level selectors
+available from every focus context and adds an exact registry regression test
+covering Terminal, Explorer, and Dock. The direct mode-selection geometry test
+and rebuilt root binary remain green. The task stays active for a corrected
+live verdict.

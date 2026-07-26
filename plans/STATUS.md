@@ -253,3 +253,8 @@
   hover, constrained allocation, and evidence defects are corrected. #VYAF
   remains active for independent review, integration, and live acceptance;
   vertical terminal-session presentation remains #CFCX.
+- Justin's first integrated #VYAF run caught the three palette entries disabled
+  outside `Normal` focus despite their terminal-bypass action policy.
+  `e2bcef014` makes these application-level selectors executable from Terminal,
+  Explorer, and Dock contexts with an exact regression witness. The rebuilt
+  binary awaits the corrected live verdict; #VYAF remains active.
