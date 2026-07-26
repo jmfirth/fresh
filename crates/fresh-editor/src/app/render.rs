@@ -1610,7 +1610,21 @@ impl Editor {
             .get_mut(&active_id)
             .expect("active window must exist");
         let __buffers_ref: &crate::app::window::WindowBuffers = &__win.buffers;
-        if let Some(explorer) = __win.file_explorer.as_mut() {
+        if __win.workspace_sidebar_mode
+            == crate::app::workspace_changes::WorkspaceSidebarMode::Changes
+        {
+            FileExplorerRenderer::render_changes(
+                &mut __win.workspace_changes,
+                frame,
+                layout,
+                is_focused,
+                &explorer_theme,
+                close_button_hovered,
+                remote_connection.as_deref(),
+                &mut crate::app::types::CellThemeRecorder::new(&mut fe_runs),
+                fe_draw,
+            );
+        } else if let Some(explorer) = __win.file_explorer.as_mut() {
             // Build set of files with unsaved changes
             let mut files_with_unsaved_changes = std::collections::HashSet::new();
             for (buffer_id, state) in __buffers_ref {
@@ -1640,6 +1654,7 @@ impl Editor {
                 explorer,
                 frame,
                 layout,
+                __win.workspace_sidebar_mode,
                 deco,
                 is_focused,
                 &files_with_unsaved_changes,
@@ -1667,6 +1682,7 @@ impl Editor {
             FileExplorerRenderer::render_placeholder(
                 frame,
                 layout,
+                __win.workspace_sidebar_mode,
                 is_focused,
                 &keybindings,
                 key_context_clone,

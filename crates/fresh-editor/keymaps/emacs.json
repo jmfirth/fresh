@@ -700,6 +700,14 @@
       "when": "file_explorer"
     },
     {
+      "comment": "Changes mode: stage or unstage the selected file",
+      "key": "Space",
+      "modifiers": ["ctrl"],
+      "action": "workspace_changes_toggle_stage",
+      "args": {},
+      "when": "file_explorer"
+    },
+    {
       "comment": "Menu context",
       "key": "Escape",
       "modifiers": [],

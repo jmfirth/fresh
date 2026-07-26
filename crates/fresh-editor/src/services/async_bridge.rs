@@ -291,8 +291,21 @@ pub enum AsyncMessage {
     /// File changed externally (future: file watching)
     FileChanged { path: String },
 
-    /// Git status updated (future: git integration)
-    GitStatusChanged { status: String },
+    /// A repository snapshot requested by one window's Changes sidebar.
+    WorkspaceChangesLoaded {
+        window: fresh_core::WindowId,
+        request_id: u64,
+        result: Result<
+            crate::app::workspace_changes::WorkspaceChangesSnapshot,
+            crate::app::workspace_changes::ChangesContent,
+        >,
+    },
+
+    /// Completion of a safe file-level stage/unstage operation.
+    WorkspaceChangeMutationFinished {
+        window: fresh_core::WindowId,
+        result: Result<String, String>,
+    },
 
     /// File explorer initialized with tree view. Carries the id of the window
     /// that requested it: a background preview/materialize can init a

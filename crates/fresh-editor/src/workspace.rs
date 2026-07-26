@@ -402,6 +402,9 @@ pub struct WorkspaceConfigOverrides {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FileExplorerState {
     pub visible: bool,
+    /// Selected persistent workspace-sidebar local mode.
+    #[serde(default)]
+    pub mode: crate::app::workspace_changes::WorkspaceSidebarMode,
     /// File explorer width. See [`crate::config::ExplorerWidth`] for
     /// the accepted wire formats (percent string, column string, legacy
     /// numeric forms). The `width_percent` alias preserves read
@@ -432,6 +435,7 @@ impl Default for FileExplorerState {
     fn default() -> Self {
         Self {
             visible: false,
+            mode: crate::app::workspace_changes::WorkspaceSidebarMode::Explore,
             width: crate::config::default_explorer_width_value(),
             side: crate::config::FileExplorerSide::Left,
             expanded_dirs: Vec::new(),
@@ -1767,6 +1771,7 @@ mod tests {
     fn test_file_explorer_state_percent_round_trip() {
         let state = FileExplorerState {
             visible: true,
+            mode: crate::app::workspace_changes::WorkspaceSidebarMode::Changes,
             width: crate::config::ExplorerWidth::Percent(25),
             side: crate::config::FileExplorerSide::Left,
             expanded_dirs: vec![
@@ -1783,6 +1788,10 @@ mod tests {
         let restored: FileExplorerState = serde_json::from_str(&json).unwrap();
 
         assert!(restored.visible);
+        assert_eq!(
+            restored.mode,
+            crate::app::workspace_changes::WorkspaceSidebarMode::Changes
+        );
         assert_eq!(restored.width, crate::config::ExplorerWidth::Percent(25));
         assert_eq!(restored.expanded_dirs.len(), 3);
         assert_eq!(restored.scroll_offset, 5);
@@ -1794,6 +1803,7 @@ mod tests {
     fn test_file_explorer_state_columns_round_trip() {
         let state = FileExplorerState {
             visible: true,
+            mode: crate::app::workspace_changes::WorkspaceSidebarMode::Explore,
             width: crate::config::ExplorerWidth::Columns(42),
             side: crate::config::FileExplorerSide::Left,
             expanded_dirs: vec![],
@@ -1822,5 +1832,9 @@ mod tests {
         }"#;
         let restored: FileExplorerState = serde_json::from_str(json).unwrap();
         assert_eq!(restored.width, crate::config::ExplorerWidth::Percent(30));
+        assert_eq!(
+            restored.mode,
+            crate::app::workspace_changes::WorkspaceSidebarMode::Explore
+        );
     }
 }

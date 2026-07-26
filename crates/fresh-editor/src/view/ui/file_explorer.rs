@@ -56,6 +56,7 @@ impl FileExplorerRenderer {
     fn render_desktop_chrome(
         frame: &mut Frame,
         layout: crate::view::ui::FileExplorerLayout,
+        active_mode: crate::app::workspace_changes::WorkspaceSidebarMode,
         mode_context: String,
         mode_style: Style,
         border_style: Style,
@@ -101,53 +102,78 @@ impl FileExplorerRenderer {
             baseline,
         );
 
-        // Explore is a selected local mode, not title text floating above the
-        // tree. No cells are reserved for modes that do not exist yet.
-        if layout.mode_tab.width > 0 {
-            let mode_bg = mode_style.bg.unwrap_or(theme.tab_inactive_bg);
-            if separate_baseline {
-                let width = layout.mode_tab.width;
-                let top = match width {
+        // Paint only real local modes. The active mode opens into the shared
+        // body baseline; its peer remains a quiet clickable tab in the same
+        // band. Both rectangles come from the cached component layout.
+        for (mode, rect) in [
+            (
+                crate::app::workspace_changes::WorkspaceSidebarMode::Explore,
+                layout.mode_tab,
+            ),
+            (
+                crate::app::workspace_changes::WorkspaceSidebarMode::Changes,
+                layout.changes_mode_tab,
+            ),
+        ] {
+            if rect.width == 0 {
+                continue;
+            }
+            let active = mode == active_mode;
+            let mode_bg = if active {
+                mode_style.bg.unwrap_or(theme.tab_active_bg)
+            } else {
+                theme.tab_separator_bg
+            };
+            if separate_baseline && active {
+                let top = match rect.width {
                     1 => "─".to_string(),
-                    _ => format!("{}┐", "─".repeat(width.saturating_sub(1) as usize)),
+                    width => format!("{}┐", "─".repeat(width.saturating_sub(1) as usize)),
                 };
                 frame.render_widget(
                     Paragraph::new(top)
                         .style(Style::default().fg(theme.split_separator_fg).bg(mode_bg)),
-                    ratatui::layout::Rect::new(layout.mode_tab.x, layout.header.y, width, 1),
+                    ratatui::layout::Rect::new(rect.x, layout.header.y, rect.width, 1),
                 );
-                let opening = match width {
+                let opening = match rect.width {
                     1 => " ".to_string(),
-                    _ => format!("{}└", " ".repeat(width.saturating_sub(1) as usize)),
+                    width => format!("{}└", " ".repeat(width.saturating_sub(1) as usize)),
                 };
                 frame.render_widget(
                     Paragraph::new(opening)
                         .style(Style::default().fg(theme.split_separator_fg).bg(mode_bg)),
-                    ratatui::layout::Rect::new(layout.mode_tab.x, baseline_row, width, 1),
+                    ratatui::layout::Rect::new(rect.x, baseline_row, rect.width, 1),
                 );
             }
 
-            let mode_text = if separate_baseline {
-                match layout.mode_tab.width {
+            let label = mode.label();
+            let mode_text = if separate_baseline && active {
+                match rect.width {
                     1 => "│".to_string(),
                     width => {
                         let inner = width.saturating_sub(1) as usize;
-                        let label = " Explore ";
-                        let clipped = label.chars().take(inner).collect::<String>();
+                        let padded = format!(" {label} ");
+                        let clipped = padded.chars().take(inner).collect::<String>();
                         format!("{clipped:<inner$}│")
                     }
                 }
             } else {
-                let width = layout.mode_tab.width as usize;
-                let label = "Explore";
-                let left = width.saturating_sub(label.len()) / 2;
-                let right = width.saturating_sub(label.len()).saturating_sub(left);
-                format!("{}{label}{}", " ".repeat(left), " ".repeat(right))
+                let width = rect.width as usize;
+                let clipped = label.chars().take(width).collect::<String>();
+                let label_width = str_width(&clipped);
+                let left = width.saturating_sub(label_width) / 2;
+                let right = width.saturating_sub(label_width).saturating_sub(left);
+                format!("{}{clipped}{}", " ".repeat(left), " ".repeat(right))
+            };
+            let style = if active {
+                mode_style
+            } else {
+                crate::view::ui::tabs::tab_strip_label_style(theme, separate_baseline)
+                    .fg(theme.tab_inactive_fg)
             };
             frame.render_widget(
                 Paragraph::new(mode_text)
-                    .style(mode_style.bg(mode_bg).remove_modifier(Modifier::UNDERLINED)),
-                layout.mode_tab,
+                    .style(style.bg(mode_bg).remove_modifier(Modifier::UNDERLINED)),
+                rect,
             );
         }
 
@@ -316,6 +342,7 @@ impl FileExplorerRenderer {
     pub fn render_placeholder(
         frame: &mut Frame,
         layout: crate::view::ui::FileExplorerLayout,
+        active_mode: crate::app::workspace_changes::WorkspaceSidebarMode,
         is_focused: bool,
         keybinding_resolver: &crate::input::keybindings::KeybindingResolver,
         current_context: crate::input::keybindings::KeyContext,
@@ -344,7 +371,15 @@ impl FileExplorerRenderer {
             Self::panel_chrome_styles(remote_connection, is_focused, theme);
 
         if Self::is_desktop(layout) {
-            Self::render_desktop_chrome(frame, layout, title, title_style, border_style, theme);
+            Self::render_desktop_chrome(
+                frame,
+                layout,
+                active_mode,
+                title,
+                title_style,
+                border_style,
+                theme,
+            );
             let placeholder_text = init_error
                 .map(|error| format!("Explorer unavailable\n{error}"))
                 .unwrap_or_else(|| rust_i18n::t!("explorer.loading").to_string());
@@ -398,6 +433,7 @@ impl FileExplorerRenderer {
         view: &mut FileTreeView,
         frame: &mut Frame,
         layout: crate::view::ui::FileExplorerLayout,
+        active_mode: crate::app::workspace_changes::WorkspaceSidebarMode,
         deco: ExplorerDecorations<'_>,
         is_focused: bool,
         files_with_unsaved_changes: &HashSet<PathBuf>,
@@ -530,7 +566,15 @@ impl FileExplorerRenderer {
         let mut list =
             List::new(items).highlight_style(Self::selected_row_style(theme, is_focused));
         if Self::is_desktop(layout) {
-            Self::render_desktop_chrome(frame, layout, title, title_style, border_style, theme);
+            Self::render_desktop_chrome(
+                frame,
+                layout,
+                active_mode,
+                title,
+                title_style,
+                border_style,
+                theme,
+            );
         } else {
             list = list.block(
                 Block::default()
@@ -602,6 +646,156 @@ impl FileExplorerRenderer {
                 }
             }
         }
+    }
+
+    /// Render repository state inside the same persistent workspace-sidebar
+    /// shell as Explore. Section headings are structural rows; only file rows
+    /// participate in keyboard/pointer selection.
+    #[allow(clippy::too_many_arguments)]
+    pub fn render_changes(
+        state: &mut crate::app::workspace_changes::WorkspaceChangesState,
+        frame: &mut Frame,
+        layout: crate::view::ui::FileExplorerLayout,
+        is_focused: bool,
+        theme: &Theme,
+        close_button_hovered: bool,
+        remote_connection: Option<&str>,
+        rec: &mut CellThemeRecorder,
+        draw: bool,
+    ) {
+        state.ensure_selected_visible(layout.content.height as usize);
+        if !draw {
+            return;
+        }
+        for row in layout.outer.y..layout.outer.bottom() {
+            rec.run(
+                layout.outer.x,
+                row,
+                layout.outer.width,
+                Some("editor.fg"),
+                Some("editor.bg"),
+                "Workspace Changes",
+            );
+        }
+        let (mode_style, border_style) =
+            Self::panel_chrome_styles(remote_connection, is_focused, theme);
+        Self::render_desktop_chrome(
+            frame,
+            layout,
+            crate::app::workspace_changes::WorkspaceSidebarMode::Changes,
+            Self::desktop_mode_context(remote_connection),
+            mode_style,
+            border_style,
+            theme,
+        );
+
+        use crate::app::workspace_changes::{ChangeCategory, ChangesContent};
+        if !matches!(state.content, ChangesContent::Ready) {
+            let text = match &state.content {
+                ChangesContent::Loading => "  Refreshing changes…".to_string(),
+                ChangesContent::Clean => "  Working tree clean".to_string(),
+                ChangesContent::NotRepository => "  Not a Git repository".to_string(),
+                ChangesContent::Error(error) => format!("  Changes unavailable\n  {error}"),
+                ChangesContent::Ready => String::new(),
+            };
+            frame.render_widget(
+                Paragraph::new(text).style(
+                    Style::default()
+                        .fg(theme.line_number_fg)
+                        .bg(theme.editor_bg),
+                ),
+                layout.content,
+            );
+            Self::render_close_button(frame, layout, theme, close_button_hovered);
+            return;
+        }
+
+        let selected_display_row = state.display_row_for_entry(state.selected);
+        let start = state.scroll_offset;
+        let end = start.saturating_add(layout.content.height as usize);
+        let content_width = layout.content.width.saturating_sub(1) as usize;
+        let mut absolute_row = 0usize;
+        let mut items = Vec::new();
+        for category in ChangeCategory::ALL {
+            let category_entries = state
+                .entries
+                .iter()
+                .enumerate()
+                .filter(|(_, entry)| entry.category == category)
+                .collect::<Vec<_>>();
+            if category_entries.is_empty() {
+                continue;
+            }
+            if (start..end).contains(&absolute_row) {
+                items.push(ListItem::new(Line::from(Span::styled(
+                    format!("  {} ({})", category.label(), category_entries.len()),
+                    Style::default()
+                        .fg(theme.line_number_fg)
+                        .bg(theme.editor_bg)
+                        .add_modifier(Modifier::BOLD),
+                ))));
+            }
+            absolute_row += 1;
+            for (_, entry) in category_entries {
+                if (start..end).contains(&absolute_row) {
+                    let marker_fg = match (entry.category, entry.status) {
+                        (ChangeCategory::Untracked, _) | (_, 'A') => theme.syntax_string,
+                        (_, 'D') => theme.diagnostic_error_fg,
+                        (_, 'R' | 'C') => theme.syntax_type,
+                        _ => theme.diagnostic_warning_fg,
+                    };
+                    let marker = match entry.category {
+                        ChangeCategory::Staged => format!("{}+", entry.status),
+                        ChangeCategory::Untracked => "??".to_string(),
+                        ChangeCategory::Unstaged => format!("{} ", entry.status),
+                    };
+                    let prefix_width = 5usize;
+                    let available = content_width.saturating_sub(prefix_width);
+                    let path = entry.path.to_string_lossy();
+                    let mut used = 0usize;
+                    let clipped =
+                        unicode_segmentation::UnicodeSegmentation::graphemes(path.as_ref(), true)
+                            .take_while(|grapheme| {
+                                let next = used.saturating_add(str_width(grapheme));
+                                let fits = next <= available;
+                                if fits {
+                                    used = next;
+                                }
+                                fits
+                            })
+                            .collect::<String>();
+                    items.push(ListItem::new(Line::from(vec![
+                        Span::raw("  "),
+                        Span::styled(marker, Style::default().fg(marker_fg)),
+                        Span::raw(" "),
+                        Span::styled(clipped, Style::default().fg(theme.editor_fg)),
+                    ])));
+                }
+                absolute_row += 1;
+            }
+        }
+
+        let mut list_state = ListState::default();
+        if let Some(row) = selected_display_row {
+            if (start..end).contains(&row) {
+                list_state.select(Some(row - start));
+            }
+        }
+        let list = List::new(items).highlight_style(Self::selected_row_style(theme, is_focused));
+        frame.render_stateful_widget(list, layout.content, &mut list_state);
+
+        if is_focused {
+            if let Some(row) = selected_display_row.filter(|row| (start..end).contains(row)) {
+                if let Some(cursor_area) = layout.cursor_at(row - start) {
+                    frame.render_widget(
+                        Paragraph::new("▌").style(Style::default().fg(theme.cursor)),
+                        cursor_area,
+                    );
+                    frame.set_cursor_position((cursor_area.x, cursor_area.y));
+                }
+            }
+        }
+        Self::render_close_button(frame, layout, theme, close_button_hovered);
     }
 
     /// Render a single tree node as a ListItem

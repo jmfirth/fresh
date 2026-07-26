@@ -97,6 +97,7 @@ pub mod window;
 mod window_actions;
 pub mod window_resources;
 pub mod workspace;
+pub(crate) mod workspace_changes;
 
 use anyhow::Result as AnyhowResult;
 use rust_i18n::t;

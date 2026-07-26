@@ -303,6 +303,7 @@ impl Editor {
                         selected_index,
                     },
                 );
+                self.refresh_workspace_changes_if_visible();
                 tracing::info!(
                     "prompt_confirmed: hook dispatched for prompt_type='{}'",
                     custom_type

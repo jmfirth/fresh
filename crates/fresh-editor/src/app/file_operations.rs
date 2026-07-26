@@ -169,6 +169,7 @@ impl Editor {
                 }),
             );
         }
+        self.refresh_workspace_changes_if_visible();
 
         // Fire AfterFileSave hook for plugins
         if let Some(ref p) = path {
@@ -904,6 +905,10 @@ impl Editor {
         if git_index_changed {
             let cwd = self.working_dir().to_path_buf();
             self.notify_file_explorer_change(&cwd);
+        } else if !dirs_to_refresh.is_empty() {
+            // Untracked files change a directory mtime without touching the
+            // index. Keep an already-visible Changes projection current too.
+            self.refresh_workspace_changes_if_visible();
         }
 
         true

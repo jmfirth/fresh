@@ -588,6 +588,18 @@ impl Editor {
         row: u16,
         layout: crate::view::ui::FileExplorerLayout,
     ) -> AnyhowResult<()> {
+        if crate::view::ui::point_in_rect(layout.mode_tab, col, row) {
+            self.show_workspace_sidebar_mode(
+                crate::app::workspace_changes::WorkspaceSidebarMode::Explore,
+            );
+            return Ok(());
+        }
+        if crate::view::ui::point_in_rect(layout.changes_mode_tab, col, row) {
+            self.show_workspace_sidebar_mode(
+                crate::app::workspace_changes::WorkspaceSidebarMode::Changes,
+            );
+            return Ok(());
+        }
         // The action rail is the same one the renderer painted, including its
         // three-cell historical close affordance.
         if crate::view::ui::point_in_rect(layout.actions, col, row) {
@@ -606,6 +618,20 @@ impl Editor {
         // case `set_active_buffer` reset it via one of its other
         // branches (e.g. switching to a regular file buffer).
         self.take_focus_for_file_explorer();
+
+        if self.active_window().workspace_sidebar_mode
+            == crate::app::workspace_changes::WorkspaceSidebarMode::Changes
+        {
+            if let Some(relative_row) = layout.display_row_at(row) {
+                let display_row = self
+                    .active_window()
+                    .workspace_changes
+                    .scroll_offset
+                    .saturating_add(relative_row);
+                self.select_workspace_change_at_display_row(display_row, true);
+            }
+            return Ok(());
+        }
 
         // A header/border click keeps the established behavior of targeting
         // the first row; body rows map directly through the rendered layout.

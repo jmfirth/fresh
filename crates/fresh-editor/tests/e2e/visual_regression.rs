@@ -24,6 +24,7 @@ use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 use std::fs;
 use std::path::Path;
+use std::process::Command;
 
 // These are migration-only old-shell witnesses. Delete them together with the
 // old shell and its migration gate at the daily-driver cutover (#3BDF); their purpose
@@ -49,6 +50,7 @@ const TRANSIENT_SURFACES_REVIEW_HANDOFF_COMMIT: &str = "be8ccdcec8ab2c96afedebe3
 const PERSISTENT_WORKBENCH_REVIEW_BEFORE_COMMIT: &str = "acce29b50cc504cb36eb337fe87d14586ab91960";
 const APPLICATION_FRAME_REVIEW_BEFORE_COMMIT: &str = "24831ecf4";
 const SIDEBAR_HEADER_REVIEW_BEFORE_COMMIT: &str = "b422894eb8d63bbfc0bf1ae8847fe557fe0528a4";
+const CHANGES_SIDEBAR_REVIEW_BEFORE_COMMIT: &str = "6e63cac01";
 const CUSTOM_BACKGROUND_THEME: &str = r#"{
   "name": "5jkr-opaque-rgb",
   "editor": {
@@ -2434,6 +2436,129 @@ fn sidebar_header_publish_review_pack() {
                 .unwrap();
         }
 
+        flow.try_finalize().unwrap();
+    }
+}
+
+fn git_for_visual_review(project: &Path, args: &[&str]) {
+    let output = Command::new("git")
+        .args(args)
+        .current_dir(project)
+        .output()
+        .expect("git must be available for Changes visual review");
+    assert!(
+        output.status.success(),
+        "git {:?} failed: {}",
+        args,
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+fn seed_changes_visual_review(harness: &mut EditorTestHarness) {
+    let project = harness.project_dir().unwrap().to_path_buf();
+    git_for_visual_review(&project, &["init", "-q"]);
+    git_for_visual_review(&project, &["config", "user.email", "fresh@example.test"]);
+    git_for_visual_review(&project, &["config", "user.name", "Fresh Review"]);
+    git_for_visual_review(&project, &["add", "--", "."]);
+    git_for_visual_review(&project, &["commit", "-qm", "canonical baseline"]);
+
+    fs::write(
+        project.join("README.md"),
+        "# Fresh desktop shell\n\nA staged visual-review change.\n",
+    )
+    .unwrap();
+    git_for_visual_review(&project, &["add", "--", "README.md"]);
+    fs::write(
+        project.join("src/workbench.rs"),
+        "pub fn workbench() {\n    // unstaged visual-review change\n}\n",
+    )
+    .unwrap();
+    fs::write(
+        project.join("新規-theme.rs"),
+        "// Unicode untracked visual-review change\n",
+    )
+    .unwrap();
+}
+
+#[test]
+#[ignore = "writes the #K16H Changes workspace-sidebar review pack"]
+#[cfg_attr(windows, ignore)]
+fn changes_sidebar_publish_review_pack() {
+    let after_commit = std::env::var("FRESH_K16H_REVIEW_AFTER_COMMIT")
+        .expect("set FRESH_K16H_REVIEW_AFTER_COMMIT to the source commit");
+    let wanted = [
+        "terminal-host-blue-intended-composition-120x35",
+        "terminal-host-blue-mosh-composition-92x40",
+        "terminal-host-blue-utility-80x24",
+        "terminal-host-blue-survival-60x16",
+        "opaque-dark-intended-composition-120x35",
+        "opaque-light-focus-80x24",
+        "opaque-high-contrast-survival-60x16",
+    ];
+    let scenarios = application_frame_review_scenarios()
+        .into_iter()
+        .filter(|scenario| wanted.contains(&scenario.id.as_str()))
+        .collect::<Vec<_>>();
+    assert_eq!(scenarios.len(), wanted.len());
+
+    for scenario in scenarios {
+        let mut context =
+            scenario.review_context(CHANGES_SIDEBAR_REVIEW_BEFORE_COMMIT, after_commit.as_str());
+        context.scene = format!("#K16H {}", scenario.id);
+        context.focus_owner = "Changes workspace sidebar".into();
+        context.references.extend([
+            ReviewReference::identifier("#K16H:persistent-changes-sidebar"),
+            ReviewReference::identifier("#S01H:workspace-sidebar-local-mode-header"),
+            ReviewReference::identifier("#7KVH:continuous-application-frame"),
+        ]);
+        context.constitution_clauses = vec![
+            "Product silhouette".into(),
+            "Hierarchy before decoration".into(),
+            "Spacing and alignment".into(),
+            "Focus grammar".into(),
+            "Sidebar".into(),
+            "Editor-first survival policy".into(),
+        ];
+        let mut flow = VisualFlow::new(
+            &format!("Changes Sidebar #K16H {}", scenario.id),
+            "Changes Sidebar #K16H Review",
+            "Real repository state projected through the persistent workspace sidebar with file-scoped safe index actions.",
+        )
+        .with_review_context(context)
+        .unwrap();
+        let mut harness = realize_canonical_desktop_scenario(&scenario);
+        seed_changes_visual_review(&mut harness);
+        harness.api_mut().dispatch(Action::ShowWorkspaceChanges);
+        if scenario.survival.is_none() {
+            harness.wait_for_screen_contains("Staged (1)").unwrap();
+        } else {
+            harness.render().unwrap();
+        }
+        harness
+            .capture_visual_step(
+                &mut flow,
+                "repository_groups",
+                if scenario.survival.is_some() {
+                    "The editor-first survival policy hides the sidebar projection without losing its persisted Changes mode."
+                } else {
+                    "Staged, unstaged, and Unicode untracked paths are grouped inside the shared sidebar frame with Changes owning the header baseline."
+                },
+            )
+            .unwrap();
+
+        if scenario.id == "terminal-host-blue-intended-composition-120x35" {
+            harness.send_key(KeyCode::Down, KeyModifiers::NONE).unwrap();
+            harness
+                .wait_for_screen_contains("unstaged visual-review")
+                .unwrap();
+            harness
+                .capture_visual_step(
+                    &mut flow,
+                    "preview_navigation",
+                    "Keyboard selection previews the changed file in the existing editor target while sidebar focus and group context remain visible.",
+                )
+                .unwrap();
+        }
         flow.try_finalize().unwrap();
     }
 }

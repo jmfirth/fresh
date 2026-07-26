@@ -3279,6 +3279,9 @@ pub fn action_to_events(
         | Action::ToggleVerticalScrollbar
         | Action::ToggleHorizontalScrollbar
         | Action::FocusFileExplorer
+        | Action::ShowWorkspaceExplore
+        | Action::ShowWorkspaceChanges
+        | Action::WorkspaceChangesToggleStage
         | Action::FocusEditor
         | Action::ToggleDockFocus
         | Action::SetBackground

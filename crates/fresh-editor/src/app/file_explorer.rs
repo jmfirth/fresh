@@ -108,12 +108,20 @@ impl Editor {
         self.active_window_mut().file_explorer_visible = new_visible;
 
         if new_visible {
-            if self.file_explorer().is_none() {
+            if self.active_window().workspace_sidebar_mode
+                == crate::app::workspace_changes::WorkspaceSidebarMode::Explore
+                && self.file_explorer().is_none()
+            {
                 self.init_file_explorer();
             }
             self.take_focus_for_file_explorer();
+            self.refresh_workspace_changes_if_visible();
             self.set_status_message(t!("explorer.opened").to_string());
-            self.active_window_mut().sync_file_explorer_to_active_file();
+            if self.active_window().workspace_sidebar_mode
+                == crate::app::workspace_changes::WorkspaceSidebarMode::Explore
+            {
+                self.active_window_mut().sync_file_explorer_to_active_file();
+            }
         } else {
             self.active_window_mut().key_context = KeyContext::Normal;
             self.set_status_message(t!("explorer.closed").to_string());
@@ -140,8 +148,13 @@ impl Editor {
             self.active_window_mut().cancel_search_prompt_if_active();
 
             self.take_focus_for_file_explorer();
+            self.refresh_workspace_changes_if_visible();
             self.set_status_message(t!("explorer.focused").to_string());
-            self.active_window_mut().sync_file_explorer_to_active_file();
+            if self.active_window().workspace_sidebar_mode
+                == crate::app::workspace_changes::WorkspaceSidebarMode::Explore
+            {
+                self.active_window_mut().sync_file_explorer_to_active_file();
+            }
             self.relayout();
         } else {
             self.toggle_file_explorer();
@@ -1398,6 +1411,7 @@ impl Editor {
                 path: path.to_path_buf(),
             },
         );
+        self.refresh_workspace_changes_if_visible();
     }
 
     pub fn perform_file_explorer_paste(&mut self, src: PathBuf, dst: PathBuf, is_cut: bool) {

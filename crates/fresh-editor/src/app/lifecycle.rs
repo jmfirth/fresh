@@ -504,11 +504,13 @@ impl crate::app::window::Window {
         let file_explorer = (self.file_explorer_visible
             && (self.file_explorer.is_some()
                 || self.file_explorer_sync_in_progress
-                || self.file_explorer_init_error.is_some()))
-        .then_some(crate::view::ui::FileExplorerLayoutInput {
-            side: self.file_explorer_side,
-            width: self.file_explorer_width,
-        });
+                || self.file_explorer_init_error.is_some()
+                || self.workspace_sidebar_mode
+                    == crate::app::workspace_changes::WorkspaceSidebarMode::Changes))
+            .then_some(crate::view::ui::FileExplorerLayoutInput {
+                side: self.file_explorer_side,
+                width: self.file_explorer_width,
+            });
 
         crate::view::ui::compute_shell_layout(crate::view::ui::ShellLayoutInputs {
             frame,

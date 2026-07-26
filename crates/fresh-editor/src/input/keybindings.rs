@@ -692,6 +692,9 @@ pub enum Action {
     ToggleVerticalScrollbar,
     ToggleHorizontalScrollbar,
     FocusFileExplorer,
+    ShowWorkspaceExplore,
+    ShowWorkspaceChanges,
+    WorkspaceChangesToggleStage,
     FocusEditor,
     /// Toggle keyboard focus between the editor/explorer area and the
     /// persistent orchestrator dock (the left session column). When the
@@ -1188,6 +1191,9 @@ impl Action {
             "toggle_vertical_scrollbar" => ToggleVerticalScrollbar,
             "toggle_horizontal_scrollbar" => ToggleHorizontalScrollbar,
             "focus_file_explorer" => FocusFileExplorer,
+            "show_workspace_explore" => ShowWorkspaceExplore,
+            "show_workspace_changes" => ShowWorkspaceChanges,
+            "workspace_changes_toggle_stage" => WorkspaceChangesToggleStage,
             "focus_editor" => FocusEditor,
             "toggle_dock_focus" => ToggleDockFocus,
             "file_explorer_up" => FileExplorerUp,
@@ -2720,6 +2726,11 @@ impl KeybindingResolver {
             Action::ToggleVerticalScrollbar => t!("action.toggle_vertical_scrollbar"),
             Action::ToggleHorizontalScrollbar => t!("action.toggle_horizontal_scrollbar"),
             Action::FocusFileExplorer => t!("action.focus_file_explorer"),
+            Action::ShowWorkspaceExplore => t!("action.show_workspace_explore"),
+            Action::ShowWorkspaceChanges => t!("action.show_workspace_changes"),
+            Action::WorkspaceChangesToggleStage => {
+                t!("action.workspace_changes_toggle_stage")
+            }
             Action::FocusEditor => t!("action.focus_editor"),
             Action::ToggleDockFocus => t!("action.toggle_dock_focus"),
             Action::FileExplorerUp => t!("action.file_explorer_up"),

@@ -1547,6 +1547,14 @@
       "when": "file_explorer"
     },
     {
+      "comment": "Changes mode: stage or unstage the selected file",
+      "key": "Space",
+      "modifiers": ["ctrl"],
+      "action": "workspace_changes_toggle_stage",
+      "args": {},
+      "when": "file_explorer"
+    },
+    {
       "comment": "Ctrl+E -> Focus editor (switch focus from explorer to editor)",
       "key": "e",
       "modifiers": ["ctrl"],

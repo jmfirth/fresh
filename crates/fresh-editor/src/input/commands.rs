@@ -880,6 +880,27 @@ static COMMAND_DEFS: &[CommandDef] = &[
         custom_contexts: &[],
     },
     CommandDef {
+        name_key: "action.show_workspace_explore",
+        desc_key: "action.show_workspace_explore",
+        action: || Action::ShowWorkspaceExplore,
+        contexts: &[Normal, FileExplorer, Terminal],
+        custom_contexts: &[],
+    },
+    CommandDef {
+        name_key: "action.show_workspace_changes",
+        desc_key: "action.show_workspace_changes",
+        action: || Action::ShowWorkspaceChanges,
+        contexts: &[Normal, FileExplorer, Terminal],
+        custom_contexts: &[],
+    },
+    CommandDef {
+        name_key: "action.workspace_changes_toggle_stage",
+        desc_key: "action.workspace_changes_toggle_stage",
+        action: || Action::WorkspaceChangesToggleStage,
+        contexts: &[FileExplorer],
+        custom_contexts: &[],
+    },
+    CommandDef {
         name_key: "cmd.focus_editor",
         desc_key: "cmd.focus_editor_desc",
         action: || Action::FocusEditor,

@@ -563,6 +563,12 @@ impl Editor {
         // buffer_activated for the restored active buffer. Background
         // (inactive) window restores must NOT fire these focus effects.
         if id == self.active_window {
+            if self.active_window().file_explorer_visible
+                && self.active_window().workspace_sidebar_mode
+                    == crate::app::workspace_changes::WorkspaceSidebarMode::Changes
+            {
+                self.refresh_workspace_changes();
+            }
             #[cfg(feature = "plugins")]
             {
                 let buffer_id = self.active_buffer();
@@ -1557,6 +1563,7 @@ impl crate::app::window::Window {
 
     fn restore_file_explorer_settings(&mut self, fe: &FileExplorerState) {
         self.file_explorer_visible = fe.visible;
+        self.workspace_sidebar_mode = fe.mode;
         self.file_explorer_width = fe.width;
         self.file_explorer_side = fe.side;
 
@@ -1569,7 +1576,11 @@ impl crate::app::window::Window {
         }
 
         // Keep key_context as Normal so the editor (not the explorer) has focus.
-        if self.file_explorer_visible && self.file_explorer.is_none() {
+        if self.file_explorer_visible
+            && self.workspace_sidebar_mode
+                == crate::app::workspace_changes::WorkspaceSidebarMode::Explore
+            && self.file_explorer.is_none()
+        {
             self.init_file_explorer();
         }
     }
@@ -2481,6 +2492,7 @@ impl crate::app::window::Window {
             let expanded_dirs = get_expanded_dirs(explorer, &self.root);
             FileExplorerState {
                 visible: self.file_explorer_visible,
+                mode: self.workspace_sidebar_mode,
                 width: self.file_explorer_width,
                 side: self.file_explorer_side,
                 expanded_dirs,
@@ -2491,6 +2503,7 @@ impl crate::app::window::Window {
         } else {
             FileExplorerState {
                 visible: self.file_explorer_visible,
+                mode: self.workspace_sidebar_mode,
                 width: self.file_explorer_width,
                 side: self.file_explorer_side,
                 expanded_dirs: Vec::new(),

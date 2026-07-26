@@ -214,6 +214,11 @@ pub struct Window {
     /// the new window's tree (or none, if it hasn't been opened yet).
     pub file_explorer: Option<FileTreeView>,
 
+    /// Persistent local mode hosted by the workspace sidebar. The mode is
+    /// window-owned so project switches cannot leak repository state.
+    pub workspace_sidebar_mode: crate::app::workspace_changes::WorkspaceSidebarMode,
+    pub workspace_changes: crate::app::workspace_changes::WorkspaceChangesState,
+
     /// Polling-based mtime cache for auto-revert. Auto-revert only
     /// fires for the active window's files; inactive windows' mtimes
     /// stay frozen at dive-out time and resync on dive-back —
@@ -1996,6 +2001,8 @@ impl Window {
             root,
             authority,
             file_explorer: None,
+            workspace_sidebar_mode: crate::app::workspace_changes::WorkspaceSidebarMode::Explore,
+            workspace_changes: crate::app::workspace_changes::WorkspaceChangesState::default(),
             file_mod_times: HashMap::new(),
             plugin_state: HashMap::new(),
             authority_spec: crate::services::authority::SessionAuthoritySpec::Local,

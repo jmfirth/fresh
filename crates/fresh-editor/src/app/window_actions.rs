@@ -702,6 +702,13 @@ impl crate::app::Editor {
         // terminals.
         self.sync_terminal_mode_to_active_buffer();
 
+        if self.active_window().file_explorer_visible
+            && self.active_window().workspace_sidebar_mode
+                == crate::app::workspace_changes::WorkspaceSidebarMode::Changes
+        {
+            self.refresh_workspace_changes();
+        }
+
         // Reflow the newly-active window's visible terminal PTYs to
         // match their dive-view split rects. Without this, a session
         // that was just previewed in the orchestrator picker

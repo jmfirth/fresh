@@ -4806,10 +4806,8 @@ impl Editor {
                 AsyncMessage::FileChanged { path } => {
                     self.handle_async_file_changed(path);
                 }
-                AsyncMessage::GitStatusChanged { status } => {
-                    tracing::info!("Git status changed: {}", status);
-                    // TODO: Handle git status changes
-                }
+                AsyncMessage::WorkspaceChangesLoaded { .. }
+                | AsyncMessage::WorkspaceChangeMutationFinished { .. } => {}
                 AsyncMessage::FileExplorerInitialized(view) => {
                     self.handle_file_explorer_initialized(view);
                 }

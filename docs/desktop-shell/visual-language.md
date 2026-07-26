@@ -172,16 +172,24 @@ actions—not a titled file-list popup. The file explorer is the first mode, not
 the limit of the region. Selection, nesting, dirty/loading state, scrolling,
 resize, and focus remain usable without adding boxes around individual rows.
 
-The first delivered local-mode header renders **Explore** as the selected peer
-inside the same adaptive band as document tabs. At normal density it owns a
-top edge, padded identity row, and opening in the continuous baseline; compact
-density keeps the identity flat, padded, and semantically selected in one row.
-The real close action remains pinned at the trailing edge, while remote-host or
-active-filter context yields the middle cells before displacing either mode or
-action. Find and Changes reserve no cells until their real content and routing
-land. The header layout names mode, context, and action rectangles separately
-from the unchanged explorer tree so later modes can become peers without
-duplicating file-tree behavior or establishing a second layout authority.
+The local-mode header renders **Explore** and **Changes** as real peers inside
+the same adaptive band as document tabs. At normal density the selected mode
+owns a top edge, padded identity row, and opening in the continuous baseline;
+compact density keeps both identities flat and gives the selected peer a
+non-color cue. The real close action remains pinned at the trailing edge, while
+remote-host or active-filter context yields the middle cells before displacing
+mode or action. The header layout names each mode, context, and action rectangle
+separately from the content so paint and pointer routing share one authority.
+
+Changes is a repository projection, not a second file tree. It groups staged,
+unstaged, and untracked paths; preserves the selected path when an index action
+moves it between groups; and reports loading, clean, non-repository, and error
+states honestly. Selection previews through the existing editor target and
+Enter promotes that preview into the ordinary editor/MRU journey. Refresh and
+safe file-scoped stage/unstage use the active workspace authority, including
+remote workspaces. Commit, discard, and revert do not belong to this first
+mode: no inert or destructive control is painted for them. Find continues to
+reserve no cells until its real content and routing land.
 
 Canonical desktop composition uses a left workspace sidebar. If the existing
 right-side preference remains supported during migration, it mirrors the same
