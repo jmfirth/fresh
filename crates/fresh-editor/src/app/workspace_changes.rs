@@ -23,10 +23,10 @@ pub enum WorkspaceSidebarMode {
 impl WorkspaceSidebarMode {
     pub const ALL: [Self; 2] = [Self::Explore, Self::Changes];
 
-    pub const fn label(self) -> &'static str {
+    pub fn label(self) -> std::borrow::Cow<'static, str> {
         match self {
-            Self::Explore => "Explore",
-            Self::Changes => "Changes",
+            Self::Explore => rust_i18n::t!("workspace_sidebar.explore"),
+            Self::Changes => rust_i18n::t!("workspace_sidebar.changes"),
         }
     }
 }
@@ -41,11 +41,11 @@ pub enum ChangeCategory {
 impl ChangeCategory {
     pub const ALL: [Self; 3] = [Self::Staged, Self::Unstaged, Self::Untracked];
 
-    pub const fn label(self) -> &'static str {
+    pub fn label(self) -> std::borrow::Cow<'static, str> {
         match self {
-            Self::Staged => "Staged",
-            Self::Unstaged => "Changes",
-            Self::Untracked => "Untracked",
+            Self::Staged => rust_i18n::t!("workspace_changes.staged"),
+            Self::Unstaged => rust_i18n::t!("workspace_changes.unstaged"),
+            Self::Untracked => rust_i18n::t!("workspace_changes.untracked"),
         }
     }
 }
@@ -200,6 +200,18 @@ impl WorkspaceChangesState {
             .min(self.visible_row_count().saturating_sub(height));
     }
 
+    pub fn scroll_by(&mut self, delta: i32, height: usize) {
+        let max_offset = self.visible_row_count().saturating_sub(height);
+        self.scroll_offset = if delta < 0 {
+            self.scroll_offset
+                .saturating_sub(delta.unsigned_abs() as usize)
+        } else {
+            self.scroll_offset
+                .saturating_add(delta as usize)
+                .min(max_offset)
+        };
+    }
+
     fn install(&mut self, result: Result<WorkspaceChangesSnapshot, ChangesContent>) {
         self.refresh_pending = false;
         match result {
@@ -325,7 +337,17 @@ async fn load_changes(
         .await
         .map_err(|error| ChangesContent::Error(error.to_string()))?;
     if root.exit_code != 0 {
-        return Err(ChangesContent::NotRepository);
+        let message = root.stderr.trim();
+        let diagnostic = message.to_ascii_lowercase();
+        if diagnostic.contains("not a git repository") || diagnostic.contains("not a git work tree")
+        {
+            return Err(ChangesContent::NotRepository);
+        }
+        return Err(ChangesContent::Error(if message.is_empty() {
+            format!("git rev-parse exited with {}", root.exit_code)
+        } else {
+            message.to_string()
+        }));
     }
     let repo_root = PathBuf::from(root.stdout.trim());
     let status = spawner
@@ -433,24 +455,14 @@ impl Editor {
         }
     }
 
-    fn selected_change_path(&self) -> Option<PathBuf> {
-        let state = &self.active_window().workspace_changes;
-        Some(
-            state
-                .repo_root
-                .as_ref()?
-                .join(&state.selected_entry()?.path),
-        )
-    }
-
     pub(crate) fn workspace_changes_select_previous(&mut self) {
         self.active_window_mut().workspace_changes.select_previous();
-        self.preview_selected_workspace_change();
+        self.ensure_workspace_change_selection_visible();
     }
 
     pub(crate) fn workspace_changes_select_next(&mut self) {
         self.active_window_mut().workspace_changes.select_next();
-        self.preview_selected_workspace_change();
+        self.ensure_workspace_change_selection_visible();
     }
 
     pub(crate) fn workspace_changes_page(&mut self, direction: i8) {
@@ -468,41 +480,69 @@ impl Editor {
                 (state.selected + amount).min(state.entries.len() - 1)
             };
         }
-        self.preview_selected_workspace_change();
+        self.ensure_workspace_change_selection_visible();
     }
 
-    fn preview_selected_workspace_change(&mut self) {
-        let Some(path) = self.selected_change_path() else {
-            return;
-        };
-        if let Err(error) = self.open_file_preview(&path) {
-            self.set_status_message(
-                rust_i18n::t!("file.error_opening", error = error.to_string()).to_string(),
-            );
-        }
-        self.take_focus_for_file_explorer();
+    fn ensure_workspace_change_selection_visible(&mut self) {
+        let height = self
+            .active_layout()
+            .file_explorer
+            .map(|layout| layout.content.height as usize)
+            .unwrap_or(1);
+        self.active_window_mut()
+            .workspace_changes
+            .ensure_selected_visible(height);
     }
 
     pub(crate) fn open_selected_workspace_change(&mut self) -> anyhow::Result<()> {
-        let Some(path) = self.selected_change_path() else {
+        let Some(entry) = self
+            .active_window()
+            .workspace_changes
+            .selected_entry()
+            .cloned()
+        else {
             return Ok(());
         };
-        self.open_file(&path)?;
+        // The sidebar is an entry point into Fresh's existing review
+        // journey, not a second source-control viewer. Seed a transient,
+        // per-window target for audit_mode, refresh the plugin snapshot, then
+        // launch the ordinary Review Diff action. Closing the review group
+        // consequently returns to the MRU editor leaf that was active before
+        // the sidebar took keyboard focus.
+        let target = serde_json::json!({
+            "path": entry.path.to_string_lossy(),
+            "category": match entry.category {
+                ChangeCategory::Staged => "staged",
+                ChangeCategory::Unstaged => "unstaged",
+                ChangeCategory::Untracked => "untracked",
+            },
+        });
+        self.active_window_mut()
+            .plugin_state
+            .entry("audit_mode".to_string())
+            .or_default()
+            .insert("workspace_changes_target".to_string(), target);
         self.active_window_mut().focus_editor();
-        Ok(())
+        self.update_plugin_state_snapshot();
+        self.handle_action(crate::input::keybindings::Action::PluginAction(
+            "start_review_diff".to_string(),
+        ))
     }
 
-    pub(crate) fn select_workspace_change_at_display_row(&mut self, row: usize, preview: bool) {
+    pub(crate) fn select_workspace_change_at_display_row(&mut self, row: usize) {
         let entry = self
             .active_window()
             .workspace_changes
             .entry_at_display_row(row);
         if let Some(entry) = entry {
             self.active_window_mut().workspace_changes.selected = entry;
-            if preview {
-                self.preview_selected_workspace_change();
-            }
         }
+    }
+
+    pub(crate) fn scroll_workspace_changes(&mut self, delta: i32, height: usize) {
+        self.active_window_mut()
+            .workspace_changes
+            .scroll_by(delta, height);
     }
 
     pub(crate) fn toggle_selected_workspace_change_stage(&mut self) {
@@ -526,22 +566,7 @@ impl Editor {
         let window = self.active_window_id();
         let spawner = self.authority().process_spawner.clone();
         let sender = self.active_window().bridge.sender();
-        let path = entry.path.to_string_lossy().into_owned();
-        let (verb, args) = match entry.category {
-            ChangeCategory::Staged => (
-                "unstage",
-                vec![
-                    "reset".to_string(),
-                    "-q".to_string(),
-                    "HEAD".to_string(),
-                    "--".to_string(),
-                    path,
-                ],
-            ),
-            ChangeCategory::Unstaged | ChangeCategory::Untracked => {
-                ("stage", vec!["add".to_string(), "--".to_string(), path])
-            }
-        };
+        let (verb, args) = mutation_command(&entry);
         runtime.spawn(async move {
             let result = spawner
                 .spawn(
@@ -586,17 +611,146 @@ impl Editor {
         }
         match result {
             Ok(verb) => {
-                self.set_status_message(format!("Change {verb}d"));
+                let message = if verb == "stage" {
+                    rust_i18n::t!("workspace_changes.staged_success")
+                } else {
+                    rust_i18n::t!("workspace_changes.unstaged_success")
+                };
+                self.set_status_message(message.to_string());
                 self.refresh_workspace_changes();
             }
-            Err(error) => self.set_status_message(format!("Could not update index: {error}")),
+            Err(error) => self.set_status_message(
+                rust_i18n::t!("workspace_changes.mutation_failed", error = error).to_string(),
+            ),
         }
     }
+}
+
+fn mutation_command(entry: &ChangeEntry) -> (&'static str, Vec<String>) {
+    let mut paths = vec![entry.path.to_string_lossy().into_owned()];
+    if let Some(original) = &entry.original_path {
+        let original = original.to_string_lossy().into_owned();
+        if !paths.contains(&original) {
+            paths.push(original);
+        }
+    }
+
+    let mut args = vec!["--literal-pathspecs".to_string()];
+    match entry.category {
+        // An unborn branch has no HEAD for `reset HEAD`. A staged addition
+        // can be safely removed from the index while preserving its worktree
+        // bytes. `-f` also covers the legitimate staged+modified dual state.
+        ChangeCategory::Staged if entry.status == 'A' => {
+            args.extend(["rm".to_string(), "--cached".to_string(), "-f".to_string()]);
+            args.push("--".to_string());
+            args.push(paths.remove(0));
+        }
+        ChangeCategory::Staged => {
+            args.extend([
+                "reset".to_string(),
+                "-q".to_string(),
+                "HEAD".to_string(),
+                "--".to_string(),
+            ]);
+            args.extend(paths);
+        }
+        ChangeCategory::Unstaged | ChangeCategory::Untracked => {
+            args.extend(["add".to_string(), "--".to_string()]);
+            args.extend(paths);
+        }
+    }
+    let verb = if entry.category == ChangeCategory::Staged {
+        "unstage"
+    } else {
+        "stage"
+    };
+    (verb, args)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::services::remote::{SpawnError, SpawnResult};
+    use std::collections::VecDeque;
+    use std::sync::Mutex;
+
+    fn real_git(repo: &std::path::Path, args: &[&str]) -> String {
+        let output = std::process::Command::new("git")
+            .args(args)
+            .current_dir(repo)
+            .output()
+            .expect("git must be installed for workspace Changes regression tests");
+        assert!(
+            output.status.success(),
+            "git {args:?} failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8_lossy(&output.stdout).into_owned()
+    }
+
+    fn run_mutation(repo: &std::path::Path, entry: &ChangeEntry) {
+        let (_, args) = mutation_command(entry);
+        let output = std::process::Command::new("git")
+            .args(&args)
+            .current_dir(repo)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "git {args:?} failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+
+    fn real_status(repo: &std::path::Path) -> Vec<ChangeEntry> {
+        let output = std::process::Command::new("git")
+            .args(["status", "--porcelain=v1", "-z", "--untracked-files=all"])
+            .current_dir(repo)
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        parse_porcelain_status(&String::from_utf8_lossy(&output.stdout))
+    }
+
+    #[derive(Default)]
+    struct FakeSpawner {
+        results: Mutex<VecDeque<Result<SpawnResult, SpawnError>>>,
+        calls: Mutex<Vec<(String, Vec<String>, Option<String>)>>,
+    }
+
+    impl FakeSpawner {
+        fn with(results: impl IntoIterator<Item = Result<SpawnResult, SpawnError>>) -> Self {
+            Self {
+                results: Mutex::new(results.into_iter().collect()),
+                calls: Mutex::new(Vec::new()),
+            }
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl ProcessSpawner for FakeSpawner {
+        async fn spawn(
+            &self,
+            command: String,
+            args: Vec<String>,
+            cwd: Option<String>,
+        ) -> Result<SpawnResult, SpawnError> {
+            self.calls.lock().unwrap().push((command, args, cwd));
+            self.results
+                .lock()
+                .unwrap()
+                .pop_front()
+                .expect("unexpected fake process spawn")
+        }
+    }
+
+    fn spawned(stdout: &str, stderr: &str, exit_code: i32) -> Result<SpawnResult, SpawnError> {
+        Ok(SpawnResult {
+            stdout: stdout.to_string(),
+            stderr: stderr.to_string(),
+            exit_code,
+        })
+    }
 
     #[test]
     fn porcelain_parser_preserves_groups_dual_state_rename_and_unicode() {
@@ -668,5 +822,259 @@ mod tests {
         let selected = state.selected_entry().unwrap();
         assert_eq!(selected.path, PathBuf::from("new.rs"));
         assert_eq!(selected.category, ChangeCategory::Staged);
+    }
+
+    #[test]
+    fn mutation_commands_are_literal_and_include_both_rename_identities() {
+        let renamed = ChangeEntry {
+            path: ":(glob)new[1].rs".into(),
+            status: 'R',
+            category: ChangeCategory::Staged,
+            original_path: Some("old*.rs".into()),
+        };
+        assert_eq!(
+            mutation_command(&renamed).1,
+            [
+                "--literal-pathspecs",
+                "reset",
+                "-q",
+                "HEAD",
+                "--",
+                ":(glob)new[1].rs",
+                "old*.rs",
+            ]
+        );
+
+        let unborn_add = ChangeEntry {
+            path: "[draft].rs".into(),
+            status: 'A',
+            category: ChangeCategory::Staged,
+            original_path: None,
+        };
+        assert_eq!(
+            mutation_command(&unborn_add).1,
+            [
+                "--literal-pathspecs",
+                "rm",
+                "--cached",
+                "-f",
+                "--",
+                "[draft].rs",
+            ]
+        );
+    }
+
+    #[test]
+    fn wheel_scroll_is_clamped_without_changing_selection() {
+        let mut state = WorkspaceChangesState {
+            entries: (0..8)
+                .map(|n| ChangeEntry {
+                    path: format!("{n}.rs").into(),
+                    status: 'M',
+                    category: ChangeCategory::Unstaged,
+                    original_path: None,
+                })
+                .collect(),
+            selected: 2,
+            ..WorkspaceChangesState::default()
+        };
+        state.scroll_by(3, 4);
+        assert_eq!(state.scroll_offset, 3);
+        assert_eq!(state.selected, 2);
+        state.scroll_by(99, 4);
+        assert_eq!(state.scroll_offset, 5);
+        state.scroll_by(-99, 4);
+        assert_eq!(state.scroll_offset, 0);
+    }
+
+    #[tokio::test]
+    async fn loader_uses_authority_spawner_and_resolved_repo_cwd() {
+        let fake = Arc::new(FakeSpawner::with([
+            spawned("/remote/repo\n", "", 0),
+            spawned(" M src/lib.rs\0", "", 0),
+        ]));
+        let snapshot = load_changes(fake.clone(), "/remote/repo/subdir".into())
+            .await
+            .unwrap();
+        assert_eq!(snapshot.repo_root, PathBuf::from("/remote/repo"));
+        assert_eq!(snapshot.entries[0].path, PathBuf::from("src/lib.rs"));
+        let calls = fake.calls.lock().unwrap();
+        assert_eq!(calls[0].2.as_deref(), Some("/remote/repo/subdir"));
+        assert_eq!(calls[1].2.as_deref(), Some("/remote/repo"));
+    }
+
+    #[tokio::test]
+    async fn only_actual_outside_repo_diagnostic_maps_to_not_repository() {
+        let outside = Arc::new(FakeSpawner::with([spawned(
+            "",
+            "fatal: not a git repository (or any parent up to mount point)",
+            128,
+        )]));
+        assert_eq!(
+            load_changes(outside, "/tmp/outside".into()).await,
+            Err(ChangesContent::NotRepository)
+        );
+
+        for diagnostic in [
+            "fatal: detected dubious ownership in repository at '/repo'",
+            "fatal: .git/index: index file smaller than expected",
+            "error: insufficient permission for adding an object",
+        ] {
+            let fake = Arc::new(FakeSpawner::with([spawned("", diagnostic, 128)]));
+            assert_eq!(
+                load_changes(fake, "/repo".into()).await,
+                Err(ChangesContent::Error(diagnostic.to_string()))
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn spawn_failures_remain_actionable_errors() {
+        let fake = Arc::new(FakeSpawner::with([Err(SpawnError::Process(
+            "git missing on authority".to_string(),
+        ))]));
+        let error = load_changes(fake, "/remote/repo".into()).await;
+        assert!(
+            matches!(error, Err(ChangesContent::Error(message)) if message.contains("git missing on authority"))
+        );
+    }
+
+    #[test]
+    fn real_git_mutations_preserve_literal_magic_deletion_and_dual_state() {
+        let temp = tempfile::tempdir().unwrap();
+        let repo = temp.path();
+        real_git(repo, &["init", "-q"]);
+        real_git(repo, &["config", "user.email", "fresh@example.test"]);
+        real_git(repo, &["config", "user.name", "Fresh Test"]);
+        std::fs::write(repo.join("dual.txt"), "base\n").unwrap();
+        std::fs::write(repo.join("deleted.txt"), "remove me\n").unwrap();
+        real_git(repo, &["add", "--", "dual.txt", "deleted.txt"]);
+        real_git(repo, &["commit", "-qm", "base"]);
+
+        let magic = ":(glob)magic[1].txt";
+        std::fs::write(repo.join(magic), "literal\n").unwrap();
+        run_mutation(
+            repo,
+            &ChangeEntry {
+                path: magic.into(),
+                status: '?',
+                category: ChangeCategory::Untracked,
+                original_path: None,
+            },
+        );
+        assert!(real_status(repo).iter().any(|entry| {
+            entry.path == PathBuf::from(magic) && entry.category == ChangeCategory::Staged
+        }));
+
+        std::fs::remove_file(repo.join("deleted.txt")).unwrap();
+        let deletion = real_status(repo)
+            .into_iter()
+            .find(|entry| entry.path == PathBuf::from("deleted.txt"))
+            .unwrap();
+        assert_eq!(deletion.status, 'D');
+        run_mutation(repo, &deletion);
+        assert!(real_status(repo).iter().any(|entry| {
+            entry.path == PathBuf::from("deleted.txt")
+                && entry.category == ChangeCategory::Staged
+                && entry.status == 'D'
+        }));
+
+        std::fs::write(repo.join("dual.txt"), "index\n").unwrap();
+        real_git(repo, &["add", "--", "dual.txt"]);
+        std::fs::write(repo.join("dual.txt"), "worktree\n").unwrap();
+        let dual = real_status(repo);
+        assert_eq!(
+            dual.iter()
+                .filter(|entry| entry.path == PathBuf::from("dual.txt"))
+                .count(),
+            2
+        );
+        let worktree = dual
+            .iter()
+            .find(|entry| {
+                entry.path == PathBuf::from("dual.txt")
+                    && entry.category == ChangeCategory::Unstaged
+            })
+            .unwrap();
+        run_mutation(repo, worktree);
+        let staged = real_status(repo)
+            .into_iter()
+            .find(|entry| entry.path == PathBuf::from("dual.txt"))
+            .unwrap();
+        assert_eq!(staged.category, ChangeCategory::Staged);
+        run_mutation(repo, &staged);
+        let unstaged = real_status(repo)
+            .into_iter()
+            .find(|entry| entry.path == PathBuf::from("dual.txt"))
+            .unwrap();
+        assert_eq!(unstaged.category, ChangeCategory::Unstaged);
+    }
+
+    #[test]
+    fn real_git_rename_and_copy_mutations_account_for_both_identities() {
+        let temp = tempfile::tempdir().unwrap();
+        let repo = temp.path();
+        real_git(repo, &["init", "-q"]);
+        real_git(repo, &["config", "user.email", "fresh@example.test"]);
+        real_git(repo, &["config", "user.name", "Fresh Test"]);
+        std::fs::write(repo.join("old*.txt"), "same\n").unwrap();
+        real_git(repo, &["add", "--", "old*.txt"]);
+        real_git(repo, &["commit", "-qm", "base"]);
+
+        real_git(repo, &["mv", "--", "old*.txt", ":(glob)new[1].txt"]);
+        let rename = real_status(repo)
+            .into_iter()
+            .find(|entry| entry.status == 'R')
+            .expect("Git should report the staged rename");
+        assert_eq!(rename.original_path, Some(PathBuf::from("old*.txt")));
+        run_mutation(repo, &rename);
+        let after = real_status(repo);
+        assert!(after
+            .iter()
+            .any(|entry| entry.path == PathBuf::from("old*.txt")));
+        assert!(after
+            .iter()
+            .any(|entry| entry.path == PathBuf::from(":(glob)new[1].txt")));
+
+        real_git(
+            repo,
+            &[
+                "--literal-pathspecs",
+                "add",
+                "--",
+                "old*.txt",
+                ":(glob)new[1].txt",
+            ],
+        );
+        run_mutation(
+            repo,
+            &ChangeEntry {
+                path: ":(glob)new[1].txt".into(),
+                status: 'C',
+                category: ChangeCategory::Staged,
+                original_path: Some("old*.txt".into()),
+            },
+        );
+        let after_copy = real_status(repo);
+        assert!(after_copy.iter().any(|entry| {
+            entry.path == PathBuf::from(":(glob)new[1].txt")
+                && entry.category == ChangeCategory::Untracked
+        }));
+    }
+
+    #[test]
+    fn real_git_unborn_branch_can_stage_and_unstage() {
+        let temp = tempfile::tempdir().unwrap();
+        let repo = temp.path();
+        real_git(repo, &["init", "-q"]);
+        std::fs::write(repo.join("[draft].rs"), "new\n").unwrap();
+        let untracked = real_status(repo).remove(0);
+        run_mutation(repo, &untracked);
+        let staged = real_status(repo).remove(0);
+        assert_eq!(staged.category, ChangeCategory::Staged);
+        run_mutation(repo, &staged);
+        let restored = real_status(repo).remove(0);
+        assert_eq!(restored.category, ChangeCategory::Untracked);
+        assert!(repo.join("[draft].rs").exists());
     }
 }

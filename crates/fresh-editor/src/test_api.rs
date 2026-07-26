@@ -409,6 +409,11 @@ pub trait EditorTestApi {
     /// `scrollbar_y` lets a test resolve the thumb's terminal row
     /// for a click/drag at the thumb midpoint.
     fn primary_scrollbar_geometry(&self) -> Option<(usize, usize, u16, u16)>;
+
+    /// Cached workspace-sidebar hit rectangles in the same order used by
+    /// renderer and mouse dispatch: outer, header, content, Explore tab,
+    /// Changes tab. Each tuple is `(x, y, width, height)`.
+    fn workspace_sidebar_geometry(&self) -> Option<[(u16, u16, u16, u16); 5]>;
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -912,5 +917,17 @@ impl EditorTestApi for crate::app::Editor {
             scrollbar_rect.height,
             scrollbar_rect.y,
         ))
+    }
+
+    fn workspace_sidebar_geometry(&self) -> Option<[(u16, u16, u16, u16); 5]> {
+        let layout = self.active_layout().file_explorer?;
+        let tuple = |rect: ratatui::layout::Rect| (rect.x, rect.y, rect.width, rect.height);
+        Some([
+            tuple(layout.outer),
+            tuple(layout.header),
+            tuple(layout.content),
+            tuple(layout.mode_tab),
+            tuple(layout.changes_mode_tab),
+        ])
     }
 }

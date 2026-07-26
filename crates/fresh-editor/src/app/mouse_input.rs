@@ -552,6 +552,15 @@ impl Editor {
         {
             // The dock swallows the wheel whenever the pointer is over
             // its column (never leaks to the window beneath).
+        } else if let Some(layout) = self.active_layout().file_explorer.filter(|layout| {
+            self.active_window().workspace_sidebar_mode
+                == crate::app::workspace_changes::WorkspaceSidebarMode::Changes
+                && in_rect(col, row, layout.content)
+        }) {
+            // The cached sidebar geometry is the single authority for both
+            // painting and wheel hit-testing. Changes owns its own scroll;
+            // Explorer retains its existing tree-scrolling path below.
+            self.scroll_workspace_changes(delta, layout.content.height as usize);
         } else if self.active_layout().tab_layouts.values().any(|tabs| {
             tabs.terminal_session_rail
                 .as_ref()
@@ -3513,7 +3522,7 @@ impl Editor {
                         .workspace_changes
                         .scroll_offset
                         .saturating_add(relative_row);
-                    self.select_workspace_change_at_display_row(display_row, true);
+                    self.select_workspace_change_at_display_row(display_row);
                     self.active_window_mut().file_explorer_context_menu = None;
                     return Ok(());
                 }

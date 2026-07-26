@@ -2460,6 +2460,11 @@ fn seed_changes_visual_review(harness: &mut EditorTestHarness) {
     git_for_visual_review(&project, &["config", "user.email", "fresh@example.test"]);
     git_for_visual_review(&project, &["config", "user.name", "Fresh Review"]);
     fs::write(project.join("src/changed.rs"), "// tracked baseline\n").unwrap();
+    fs::write(
+        project.join("src/deleted.rs"),
+        "pub fn deleted_truth() {}\n",
+    )
+    .unwrap();
     git_for_visual_review(&project, &["add", "--", "."]);
     git_for_visual_review(&project, &["commit", "-qm", "canonical baseline"]);
 
@@ -2479,6 +2484,7 @@ fn seed_changes_visual_review(harness: &mut EditorTestHarness) {
         "// Unicode untracked visual-review change\n",
     )
     .unwrap();
+    fs::remove_file(project.join("src/deleted.rs")).unwrap();
 }
 
 #[test]
@@ -2549,14 +2555,17 @@ fn changes_sidebar_publish_review_pack() {
 
         if scenario.id == "terminal-host-blue-intended-composition-120x35" {
             harness.send_key(KeyCode::Down, KeyModifiers::NONE).unwrap();
+            harness.send_key(KeyCode::Down, KeyModifiers::NONE).unwrap();
             harness
-                .wait_for_screen_contains("unstaged visual-review")
+                .send_key(KeyCode::Enter, KeyModifiers::NONE)
                 .unwrap();
+            harness.wait_for_screen_contains("Review Diff").unwrap();
+            harness.wait_for_screen_contains("deleted_truth").unwrap();
             harness
                 .capture_visual_step(
                     &mut flow,
-                    "preview_navigation",
-                    "Keyboard selection previews the changed file in the existing editor target while sidebar focus and group context remain visible.",
+                    "review_diff_activation",
+                    "Keyboard activation enters Fresh's existing Review Diff composite on the selected deleted file; the old-side content remains truthful and the ordinary editor leaf is preserved behind the review tab.",
                 )
                 .unwrap();
         }

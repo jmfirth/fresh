@@ -5431,6 +5431,19 @@ async function start_review_diff() {
     state.note = loaded?.note ?? '';
 
     resetPerSessionState();
+    // Changes-sidebar activation supplies a one-shot target through the
+    // active window's plugin state. Consume it only after Git has produced
+    // the canonical file/category list, so renames and deleted paths follow
+    // the same truthful diff model as a normal Review Diff launch.
+    const sidebarTarget = editor.getWindowState("workspace_changes_target") as
+        { path?: string; category?: string } | undefined;
+    editor.setWindowState("workspace_changes_target", null);
+    if (sidebarTarget?.path && sidebarTarget?.category) {
+        const targetKey = fileKeyOf(sidebarTarget.path, sidebarTarget.category);
+        if (state.files.some(f => fileKey(f) === targetKey)) {
+            state.filesCurrentKey = targetKey;
+        }
+    }
     await openReviewPanels("*Review Diff*");
 }
 registerHandler("start_review_diff", start_review_diff);

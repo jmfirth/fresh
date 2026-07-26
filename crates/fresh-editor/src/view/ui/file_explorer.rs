@@ -663,7 +663,6 @@ impl FileExplorerRenderer {
         rec: &mut CellThemeRecorder,
         draw: bool,
     ) {
-        state.ensure_selected_visible(layout.content.height as usize);
         if !draw {
             return;
         }
@@ -692,10 +691,19 @@ impl FileExplorerRenderer {
         use crate::app::workspace_changes::{ChangeCategory, ChangesContent};
         if !matches!(state.content, ChangesContent::Ready) {
             let text = match &state.content {
-                ChangesContent::Loading => "  Refreshing changes…".to_string(),
-                ChangesContent::Clean => "  Working tree clean".to_string(),
-                ChangesContent::NotRepository => "  Not a Git repository".to_string(),
-                ChangesContent::Error(error) => format!("  Changes unavailable\n  {error}"),
+                ChangesContent::Loading => {
+                    format!("  {}", rust_i18n::t!("workspace_changes.refreshing"))
+                }
+                ChangesContent::Clean => {
+                    format!("  {}", rust_i18n::t!("workspace_changes.clean"))
+                }
+                ChangesContent::NotRepository => {
+                    format!("  {}", rust_i18n::t!("workspace_changes.not_repository"))
+                }
+                ChangesContent::Error(error) => format!(
+                    "  {}\n  {error}",
+                    rust_i18n::t!("workspace_changes.unavailable")
+                ),
                 ChangesContent::Ready => String::new(),
             };
             frame.render_widget(

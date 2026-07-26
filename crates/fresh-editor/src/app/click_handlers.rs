@@ -628,7 +628,7 @@ impl Editor {
                     .workspace_changes
                     .scroll_offset
                     .saturating_add(relative_row);
-                self.select_workspace_change_at_display_row(display_row, true);
+                self.select_workspace_change_at_display_row(display_row);
             }
             return Ok(());
         }
