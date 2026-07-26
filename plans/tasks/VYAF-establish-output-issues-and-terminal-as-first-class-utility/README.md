@@ -1,7 +1,7 @@
 ---
 id: VYAF
 title: Establish Output, Issues, and Terminal as first-class utility modes
-status: active
+status: complete
 priority: P0
 complexity: epic
 tracks:
@@ -38,6 +38,7 @@ touches:
 - crates/fresh-editor/src/view/ui/split_rendering/mod.rs
 opened: 2026-07-25
 started: 2026-07-25T22:19:14.540914-04:00
+closed: 2026-07-26
 commits:
 - f921360cf
 - 4dbf9892e
@@ -53,8 +54,7 @@ tests:
 - utility_modes_publish_review_pack (1 passed; ignored publisher run explicitly)
 - cargo fmt -- --check
 - cargo check -p fresh-editor --all-targets
-- utility_mode_commands_remain_executable_from_non_editor_focus (1 passed;
-  Terminal, Explorer, Dock)
+- utility_mode_commands_remain_executable_from_non_editor_focus (1 passed; Terminal, Explorer, Dock)
 - cargo build -p fresh-editor --bin fresh
 - planner check
 ---
@@ -147,3 +147,14 @@ available from every focus context and adds an exact registry regression test
 covering Terminal, Explorer, and Dock. The direct mode-selection geometry test
 and rebuilt root binary remain green. The task stays active for a corrected
 live verdict.
+
+## Live acceptance
+
+Justin accepted the corrected integrated build on 2026-07-26. The real iPhone
+/ Mosh capture shows a populated `Issues` mode driven by live JavaScript LSP
+diagnostics, with the active selector joined cleanly into the panel baseline,
+the three stable modes and trailing actions remaining legible, and the editor
+and Explorer preserving the accepted continuous-frame hierarchy above it.
+#VYAF is complete. The `Terminal` mode is now the fixed host for #CFCX's nested
+vertical session rail; that follow-up must not flatten sessions back into the
+top-level utility selector.

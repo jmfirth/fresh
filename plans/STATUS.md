@@ -258,3 +258,9 @@
   `e2bcef014` makes these application-level selectors executable from Terminal,
   Explorer, and Dock contexts with an exact regression witness. The rebuilt
   binary awaits the corrected live verdict; #VYAF remains active.
+- Justin accepted the corrected #VYAF build in the real iPhone/Mosh session.
+  The captured `Issues` mode displays live JavaScript LSP diagnostics inside
+  the accepted panel/frame grammar while Output and Terminal remain stable
+  peers and the editor composition stays coherent. #VYAF closes and unblocks
+  #CFCX; terminal sessions must now nest behind Terminal rather than returning
+  to the former flat utility-buffer strip.
