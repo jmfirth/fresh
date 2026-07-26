@@ -1,7 +1,7 @@
 ---
 id: K16H
 title: Make Changes a repository-aware workspace-sidebar mode
-status: pending
+status: active
 priority: P0
 complexity: epic
 tracks:
@@ -28,5 +28,6 @@ touches:
 - docs/desktop-shell/visual-language.md
 - plans/STATUS.md
 opened: 2026-07-25
+started: 2026-07-26T09:08:27.460417-04:00
 ---
 Add a real Changes mode to the workspace sidebar. Present staged, unstaged, and untracked repository files with status and refresh behavior; open the existing diff/editor journey from selection; support safe file-level stage and unstage; and reuse ProcessSpawner, filesystem, diff, and plugin seams. Defer commit UI and destructive discard/revert actions. Preserve remote-aware authority and never shell out through std::process.
