@@ -3845,6 +3845,18 @@ pub enum PluginCommand {
         request_id: u64,
     },
 
+    /// Read in-memory text from a buffer owned by an explicit window/root.
+    /// Persistent asynchronous tools use this instead of consulting whichever
+    /// window happens to be active when the request is dispatched.
+    GetBufferTextForWindow {
+        window_id: WindowId,
+        expected_root: String,
+        buffer_id: BufferId,
+        start: usize,
+        end: usize,
+        request_id: u64,
+    },
+
     /// Get byte offset of the start of a line (async)
     /// Line is 0-indexed (0 = first line)
     GetLineStartPosition {

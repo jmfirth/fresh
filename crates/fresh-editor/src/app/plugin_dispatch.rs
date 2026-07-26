@@ -1380,6 +1380,21 @@ impl Editor {
             } => {
                 self.handle_get_buffer_text(buffer_id, start, end, request_id);
             }
+            PluginCommand::GetBufferTextForWindow {
+                window_id,
+                expected_root,
+                buffer_id,
+                start,
+                end,
+                request_id,
+            } => self.handle_get_buffer_text_for_window(
+                window_id,
+                expected_root,
+                buffer_id,
+                start,
+                end,
+                request_id,
+            ),
             PluginCommand::GetLineStartPosition {
                 buffer_id,
                 line,
@@ -2602,6 +2617,47 @@ impl Editor {
                     .unwrap()
                     .reject_callback(callback_id, error);
             }
+        }
+    }
+
+    fn handle_get_buffer_text_for_window(
+        &mut self,
+        window_id: fresh_core::WindowId,
+        expected_root: String,
+        buffer_id: BufferId,
+        start: usize,
+        end: usize,
+        request_id: u64,
+    ) {
+        let result = self
+            .windows
+            .get_mut(&window_id)
+            .ok_or_else(|| format!("window {} no longer exists", window_id.0))
+            .and_then(|window| {
+                if window.root.to_string_lossy() != expected_root {
+                    return Err("workspace root changed before buffer read".to_string());
+                }
+                let state = window.buffers.get_mut(&buffer_id).ok_or_else(|| {
+                    format!("Buffer {:?} not found in window {}", buffer_id, window_id.0)
+                })?;
+                let (start, end) = clamp_buffer_text_range(start, end, state.buffer.len());
+                Ok(state.get_text_range(start, end))
+            });
+
+        let callback_id = fresh_core::api::JsCallbackId::from(request_id);
+        match result {
+            Ok(text) => {
+                let json = serde_json::to_string(&text).unwrap_or_else(|_| "null".to_string());
+                self.plugin_manager
+                    .read()
+                    .unwrap()
+                    .resolve_callback(callback_id, json);
+            }
+            Err(error) => self
+                .plugin_manager
+                .read()
+                .unwrap()
+                .reject_callback(callback_id, error),
         }
     }
 

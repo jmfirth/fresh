@@ -141,6 +141,54 @@ impl WorkspaceFindState {
         };
     }
 
+    pub fn page(&mut self, direction: i8, height: usize) {
+        if self.results.is_empty() {
+            return;
+        }
+        let rows = self.display_rows();
+        let current = rows
+            .iter()
+            .position(|row| matches!(row, WorkspaceFindDisplayRow::Match { result_index } if *result_index == self.selected))
+            .unwrap_or(0);
+        let distance = height.max(1);
+        let target = if direction < 0 {
+            current.saturating_sub(distance)
+        } else {
+            current.saturating_add(distance).min(rows.len() - 1)
+        };
+        let candidate = if direction < 0 {
+            rows[..=target]
+                .iter()
+                .rev()
+                .find_map(|row| match row {
+                    WorkspaceFindDisplayRow::Match { result_index } => Some(*result_index),
+                    WorkspaceFindDisplayRow::File { .. } => None,
+                })
+                .or_else(|| {
+                    rows[target..].iter().find_map(|row| match row {
+                        WorkspaceFindDisplayRow::Match { result_index } => Some(*result_index),
+                        WorkspaceFindDisplayRow::File { .. } => None,
+                    })
+                })
+        } else {
+            rows[target..]
+                .iter()
+                .find_map(|row| match row {
+                    WorkspaceFindDisplayRow::Match { result_index } => Some(*result_index),
+                    WorkspaceFindDisplayRow::File { .. } => None,
+                })
+                .or_else(|| {
+                    rows[..=target].iter().rev().find_map(|row| match row {
+                        WorkspaceFindDisplayRow::Match { result_index } => Some(*result_index),
+                        WorkspaceFindDisplayRow::File { .. } => None,
+                    })
+                })
+        };
+        if let Some(result_index) = candidate {
+            self.selected = result_index;
+        }
+    }
+
     pub fn display_rows(&self) -> Vec<WorkspaceFindDisplayRow> {
         let mut rows = Vec::new();
         let mut start = 0;
@@ -275,14 +323,9 @@ impl Editor {
             .map(|layout| layout.find_results.height as usize)
             .unwrap_or(1)
             .max(1);
-        let state = &mut self.active_window_mut().workspace_find;
-        if !state.results.is_empty() {
-            state.selected = if direction < 0 {
-                state.selected.saturating_sub(height)
-            } else {
-                (state.selected + height).min(state.results.len() - 1)
-            };
-        }
+        self.active_window_mut()
+            .workspace_find
+            .page(direction, height);
         self.ensure_workspace_find_selection_visible();
     }
 
@@ -297,13 +340,16 @@ impl Editor {
             .ensure_selected_visible(height);
     }
 
-    pub(crate) fn select_workspace_find_at_row(&mut self, row: usize) {
+    pub(crate) fn select_workspace_find_at_row(&mut self, row: usize) -> bool {
         let offset = self.active_window().workspace_find.scroll_offset;
         let display = self.active_window().workspace_find.display_rows();
         if let Some(WorkspaceFindDisplayRow::Match { result_index }) =
             display.get(offset.saturating_add(row))
         {
             self.active_window_mut().workspace_find.selected = *result_index;
+            true
+        } else {
+            false
         }
     }
 
@@ -396,6 +442,21 @@ mod tests {
                 WorkspaceFindDisplayRow::Match { result_index: 2 },
             ]
         );
+    }
+
+    #[test]
+    fn paging_counts_file_headings_as_display_rows() {
+        let mut state = WorkspaceFindState {
+            results: vec![hit("a.rs"), hit("a.rs"), hit("b.rs"), hit("c.rs")],
+            ..WorkspaceFindState::default()
+        };
+        // Display rows are: heading a, hits 0/1, heading b, hit 2,
+        // heading c, hit 3. Three display rows from hit 0 lands on hit 2;
+        // paging by three result indices would incorrectly land on hit 3.
+        state.page(1, 3);
+        assert_eq!(state.selected, 2);
+        state.page(-1, 3);
+        assert_eq!(state.selected, 0);
     }
 
     #[test]

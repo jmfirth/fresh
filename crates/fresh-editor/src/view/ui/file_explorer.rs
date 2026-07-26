@@ -976,7 +976,7 @@ impl FileExplorerRenderer {
                             path,
                             matches,
                         } => (
-                            format!("▾ {path}  {matches}"),
+                            format!("┬ {path}  {matches}"),
                             Style::default()
                                 .fg(theme.line_number_fg)
                                 .bg(theme.editor_bg)

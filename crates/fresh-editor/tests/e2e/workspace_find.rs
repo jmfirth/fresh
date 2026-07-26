@@ -107,6 +107,7 @@ fn find_mouse_activation_and_right_constrained_header_use_cached_geometry() {
     harness.wait_for_screen_contains("Type to sea").unwrap();
     let active = harness.workspace_sidebar_geometry().unwrap();
     assert!(active[5].width >= active[3].width);
+    harness.assert_screen_contains("Find");
     harness.assert_screen_contains("Type to sea");
 }
 
@@ -137,6 +138,36 @@ fn find_result_double_click_activates_the_match_in_editor() {
     harness.render().unwrap();
     harness.wait_for_screen_contains("ordinary line").unwrap();
     harness.assert_screen_contains("Ln 2, Col 1");
+}
+
+#[test]
+fn find_heading_double_click_does_not_open_the_stale_selected_match() {
+    let mut harness = find_harness(120, FileExplorerSide::Left);
+    harness.api_mut().dispatch(Action::ShowWorkspaceFind);
+    harness.render().unwrap();
+    harness.type_text("persistent-sidebar-needle").unwrap();
+    harness.wait_for_screen_contains("needle.txt  1").unwrap();
+    let content = harness.workspace_sidebar_geometry().unwrap()[2];
+    // Query occupies the first content row; the grouped file heading is next.
+    let row = content.y + 1;
+    for kind in [
+        MouseEventKind::Down(MouseButton::Left),
+        MouseEventKind::Up(MouseButton::Left),
+        MouseEventKind::Down(MouseButton::Left),
+        MouseEventKind::Up(MouseButton::Left),
+    ] {
+        harness
+            .send_mouse(MouseEvent {
+                kind,
+                column: content.x + 2,
+                row,
+                modifiers: KeyModifiers::NONE,
+            })
+            .unwrap();
+    }
+    harness.render().unwrap();
+    harness.assert_screen_contains("nothing here");
+    harness.assert_screen_not_contains("ordinary line");
 }
 
 #[test]
@@ -177,6 +208,77 @@ fn find_prefers_eligible_unsaved_file_buffer_content_over_disk() {
 }
 
 #[test]
+fn origin_window_unsaved_text_survives_switch_during_async_search() {
+    let mut harness = find_harness(120, FileExplorerSide::Left);
+    let root_a = harness.editor_mut().active_window().root.clone();
+    harness.open_file(&root_a.join("needle.txt")).unwrap();
+    harness.api_mut().dispatch(Action::MoveDocumentEnd);
+    harness.type_text("origin-window-unsaved-needle\n").unwrap();
+    let window_a = harness.editor_mut().active_window_id();
+
+    let root_b = tempfile::tempdir().unwrap().keep();
+    git(&root_b, &["init", "-q"]);
+    git(&root_b, &["config", "user.email", "find@example.test"]);
+    git(&root_b, &["config", "user.name", "Find Test"]);
+    fs::write(root_b.join("from-b.txt"), "window-b-synchronizer\n").unwrap();
+    git(&root_b, &["add", "."]);
+    git(&root_b, &["commit", "-qm", "base"]);
+    let window_b = harness
+        .editor_mut()
+        .create_window_at(root_b, "B".to_string());
+
+    harness.editor_mut().set_active_window(window_a);
+    harness.api_mut().dispatch(Action::ShowWorkspaceFind);
+    harness.render().unwrap();
+    harness.type_text("origin-window-unsaved-needle").unwrap();
+
+    harness.editor_mut().set_active_window(window_b);
+    harness.render().unwrap();
+    harness.api_mut().dispatch(Action::ShowWorkspaceFind);
+    harness.render().unwrap();
+    harness.type_text("window-b-synchronizer").unwrap();
+    harness.wait_for_screen_contains("from-b.txt  1").unwrap();
+
+    harness.editor_mut().set_active_window(window_a);
+    harness.render().unwrap();
+    harness.wait_for_screen_contains("needle.txt  1").unwrap();
+    harness
+        .wait_for_screen_contains("● 4:1  origin-window-unsaved-nee")
+        .unwrap();
+}
+
+#[test]
+fn modified_file_replaces_all_disk_hits_when_lines_shift_or_match_disappears() {
+    let mut harness = find_harness(120, FileExplorerSide::Left);
+    let root = harness.editor_mut().active_window().root.clone();
+    let needle = root.join("needle.txt");
+    harness.open_file(&needle).unwrap();
+    harness.api_mut().dispatch(Action::MoveDocumentStart);
+    harness.type_text("inserted line\n").unwrap();
+
+    harness.api_mut().dispatch(Action::ShowWorkspaceFind);
+    harness.render().unwrap();
+    harness.type_text("persistent-sidebar-needle").unwrap();
+    harness.wait_for_screen_contains("needle.txt  1").unwrap();
+    harness
+        .wait_for_screen_contains("● 3:1  persistent-sidebar-needle")
+        .unwrap();
+    harness.assert_screen_not_contains("  2:1  persistent-sidebar-needle");
+
+    harness.open_file(&needle).unwrap();
+    harness.api_mut().dispatch(Action::FocusEditor);
+    harness.api_mut().dispatch(Action::SelectAll);
+    harness
+        .type_text("replacement without the search term\n")
+        .unwrap();
+    harness.api_mut().dispatch(Action::ShowWorkspaceFind);
+    harness.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();
+    harness.type_text("persistent-sidebar-needle").unwrap();
+    harness.wait_for_screen_contains("No results").unwrap();
+    harness.assert_screen_not_contains("needle.txt  1");
+}
+
+#[test]
 fn find_preserves_structured_unicode_paths_and_utf8_byte_columns() {
     let mut harness = find_harness(120, FileExplorerSide::Left);
     let root = harness.editor_mut().active_window().root.clone();
@@ -209,6 +311,74 @@ fn find_falls_back_outside_a_git_repository() {
     harness
         .wait_for_screen_contains("1:1  fallback-provider-nee")
         .unwrap();
+}
+
+struct ColonPathProviderSpawner {
+    provider: &'static str,
+}
+
+#[async_trait::async_trait]
+impl ProcessSpawner for ColonPathProviderSpawner {
+    async fn spawn(
+        &self,
+        command: String,
+        args: Vec<String>,
+        _cwd: Option<String>,
+    ) -> Result<SpawnResult, SpawnError> {
+        let version_probe = args.first().map(String::as_str) == Some("--version");
+        let (exit_code, stdout) = if version_probe {
+            if command == self.provider {
+                (0, format!("{} test\n", self.provider))
+            } else {
+                (127, String::new())
+            }
+        } else if command == "ag" && self.provider == "ag" {
+            assert!(args.iter().any(|arg| arg == "--ackmate"));
+            (0, ":dir/a:file.txt\n1;0 6:needle content\n".into())
+        } else if command == "ack" && self.provider == "ack" {
+            assert!(args.iter().any(|arg| arg == "--group"));
+            assert!(args.iter().any(|arg| arg == "--column"));
+            (0, "dir/a:file.txt\n1:1:needle content\n".into())
+        } else {
+            (127, String::new())
+        };
+        Ok(SpawnResult {
+            stdout,
+            stderr: String::new(),
+            exit_code,
+        })
+    }
+}
+
+#[test]
+fn ag_and_ack_fallbacks_preserve_colons_in_paths() {
+    for provider in ["ag", "ack"] {
+        let root = tempfile::tempdir().unwrap().keep();
+        fs::create_dir_all(root.join("dir")).unwrap();
+        fs::write(root.join("dir/a:file.txt"), "needle content\n").unwrap();
+        let mut harness =
+            EditorTestHarness::with_config_and_working_dir(110, 32, Config::default(), root)
+                .unwrap();
+        let window = harness.editor_mut().active_window_id();
+        let trust = Arc::new(WorkspaceTrust::permissive());
+        let env = Arc::new(EnvProvider::inactive());
+        let mut authority = Authority::local(trust, env);
+        authority.process_spawner = Arc::new(ColonPathProviderSpawner { provider });
+        authority.display_label = format!("Fake:{provider}");
+        harness
+            .editor_mut()
+            .set_session_authority(window, authority);
+
+        harness.api_mut().dispatch(Action::ShowWorkspaceFind);
+        harness.render().unwrap();
+        harness.type_text("needle").unwrap();
+        harness
+            .wait_for_screen_contains("dir/a:file.txt  1")
+            .unwrap();
+        harness
+            .wait_for_screen_contains("1:1  needle content")
+            .unwrap();
+    }
 }
 
 #[derive(Default)]

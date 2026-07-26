@@ -3733,6 +3733,10 @@ interface EditorAPI {
 	*/
 	getBufferText(bufferId: number, start: number, end: number): Promise<string>;
 	/**
+	* Get text from a buffer belonging to a specific originating window.
+	*/
+	getBufferTextForWindow(windowId: number, expectedRoot: string, bufferId: number, start: number, end: number): Promise<string>;
+	/**
 	* Delay/sleep (async, returns request_id)
 	*/
 	delay(durationMs: number): Promise<void>;

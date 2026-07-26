@@ -6546,6 +6546,36 @@ impl JsEditorApi {
         id
     }
 
+    /// Get text from a buffer belonging to a specific originating window.
+    #[plugin_api(
+        async_promise,
+        js_name = "getBufferTextForWindow",
+        ts_return = "string"
+    )]
+    #[qjs(rename = "_getBufferTextForWindowStart")]
+    pub fn get_buffer_text_for_window_start(
+        &self,
+        _ctx: rquickjs::Ctx<'_>,
+        window_id: u64,
+        expected_root: String,
+        buffer_id: u32,
+        start: u32,
+        end: u32,
+    ) -> u64 {
+        let id = self.alloc_request_id();
+        let _ = self
+            .command_sender
+            .send(PluginCommand::GetBufferTextForWindow {
+                window_id: fresh_core::WindowId(window_id),
+                expected_root,
+                buffer_id: BufferId(buffer_id as usize),
+                start: start as usize,
+                end: end as usize,
+                request_id: id,
+            });
+        id
+    }
+
     /// Delay/sleep (async, returns request_id)
     #[plugin_api(async_promise, js_name = "delay", ts_return = "void")]
     #[qjs(rename = "_delayStart")]
@@ -7469,6 +7499,7 @@ const EDITOR_PROMISE_BOOTSTRAP: &str = r#"
                 editor.spawnProcessWait = _wrapAsync("_spawnProcessWaitStart", "spawnProcessWait");
                 editor.watchPath = _wrapAsync("_watchPathStart", "watchPath");
                 editor.getBufferText = _wrapAsync("_getBufferTextStart", "getBufferText");
+                editor.getBufferTextForWindow = _wrapAsync("_getBufferTextForWindowStart", "getBufferTextForWindow");
                 editor.createCompositeBuffer = _wrapAsync("_createCompositeBufferStart", "createCompositeBuffer");
                 editor.getCompositeCursorInfo = _wrapAsync("_getCompositeCursorInfoStart", "getCompositeCursorInfo");
                 editor.getHighlights = _wrapAsync("_getHighlightsStart", "getHighlights");
@@ -9746,6 +9777,41 @@ mod tests {
                 assert!(request_id > 0); // Should have a valid request ID
             }
             _ => panic!("Expected GetBufferText, got {:?}", cmd),
+        }
+    }
+
+    #[test]
+    fn test_api_get_buffer_text_for_window_carries_origin_identity() {
+        let (mut backend, rx) = create_test_backend();
+        backend
+            .execute_js(
+                r#"
+            const editor = getEditor();
+            globalThis._textPromise = editor.getBufferTextForWindow(
+                17, "/workspace/a", 23, 10, 20
+            );
+        "#,
+                "test.js",
+            )
+            .unwrap();
+
+        match rx.try_recv().unwrap() {
+            PluginCommand::GetBufferTextForWindow {
+                window_id,
+                expected_root,
+                buffer_id,
+                start,
+                end,
+                request_id,
+            } => {
+                assert_eq!(window_id.0, 17);
+                assert_eq!(expected_root, "/workspace/a");
+                assert_eq!(buffer_id.0, 23);
+                assert_eq!(start, 10);
+                assert_eq!(end, 20);
+                assert!(request_id > 0);
+            }
+            command => panic!("Expected GetBufferTextForWindow, got {command:?}"),
         }
     }
 

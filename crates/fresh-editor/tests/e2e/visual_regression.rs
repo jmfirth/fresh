@@ -2623,6 +2623,12 @@ fn find_sidebar_publish_review_pack() {
         harness.render().unwrap();
 
         if scenario.survival.is_none() {
+            harness
+                .find_text_on_screen("Find")
+                .expect("active Find tab must retain its complete label and joint");
+        }
+
+        if scenario.survival.is_none() {
             let content = harness.workspace_sidebar_geometry().unwrap()[2];
             harness.mouse_click(content.x + 1, content.y).unwrap();
             harness.render().unwrap();
@@ -2649,7 +2655,7 @@ fn find_sidebar_publish_review_pack() {
                 continue;
             }
             harness.type_text("desktop review").unwrap();
-            harness.wait_for_screen_contains("▾ README.md").unwrap();
+            harness.wait_for_screen_contains("┬ README.md").unwrap();
 
             harness
                 .capture_visual_step(

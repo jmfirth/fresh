@@ -1379,10 +1379,12 @@ impl Editor {
                     == crate::app::workspace_changes::WorkspaceSidebarMode::Find
                 {
                     if in_rect(col, row, layout.find_results) {
-                        self.select_workspace_find_at_row(
+                        let selected_match = self.select_workspace_find_at_row(
                             row.saturating_sub(layout.find_results.y) as usize,
                         );
-                        self.open_selected_workspace_find()?;
+                        if selected_match {
+                            self.open_selected_workspace_find()?;
+                        }
                     }
                     self.active_window_mut().file_explorer_context_menu = None;
                     return Ok(());

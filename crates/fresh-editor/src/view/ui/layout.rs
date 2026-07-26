@@ -208,7 +208,10 @@ impl FileExplorerLayout {
                     crate::app::workspace_changes::WorkspaceSidebarMode::Changes => 2,
                 };
                 let desired = [9u16, 7, 10];
-                let intelligible = [7u16, 4, 7];
+                // Selected modes spend two cells on their frame joints. Find
+                // therefore needs six cells to render all four letters; five
+                // produced the visibly broken `Fin` tab at the baseline join.
+                let intelligible = [8u16, 6, 7];
                 let mut widths = [0u16; 3];
                 widths[active] = mode_available.min(intelligible[active]);
                 let mut remaining = mode_available.saturating_sub(widths[active]);
@@ -458,8 +461,8 @@ mod tests {
         let left = FileExplorerLayout::desktop(Rect::new(0, 1, 24, 33), FileExplorerSide::Left, 3);
         assert_eq!(left.header, Rect::new(0, 1, 24, 3));
         assert_eq!(left.mode_tab, Rect::new(0, 2, 8, 1));
-        assert_eq!(left.find_mode_tab, Rect::new(8, 2, 5, 1));
-        assert_eq!(left.changes_mode_tab, Rect::new(13, 2, 8, 1));
+        assert_eq!(left.find_mode_tab, Rect::new(8, 2, 6, 1));
+        assert_eq!(left.changes_mode_tab, Rect::new(14, 2, 7, 1));
         assert_eq!(left.mode_context, Rect::new(21, 2, 0, 0));
         assert_eq!(left.actions, Rect::new(21, 2, 3, 1));
         assert_eq!(left.content, Rect::new(0, 4, 23, 30));
@@ -470,8 +473,8 @@ mod tests {
         let right =
             FileExplorerLayout::desktop(Rect::new(56, 1, 24, 22), FileExplorerSide::Right, 1);
         assert_eq!(right.mode_tab, Rect::new(57, 1, 8, 1));
-        assert_eq!(right.find_mode_tab, Rect::new(65, 1, 5, 1));
-        assert_eq!(right.changes_mode_tab, Rect::new(70, 1, 7, 1));
+        assert_eq!(right.find_mode_tab, Rect::new(65, 1, 6, 1));
+        assert_eq!(right.changes_mode_tab, Rect::new(71, 1, 6, 1));
         assert_eq!(right.mode_context, Rect::new(77, 1, 0, 0));
         assert_eq!(right.content, Rect::new(57, 2, 23, 21));
         assert_eq!(right.resize_boundary, Rect::new(56, 2, 1, 21));
@@ -490,11 +493,11 @@ mod tests {
                 layout.changes_mode_tab.width,
             )
         };
-        assert_eq!(widths(FileExplorerSide::Left, Explore), (7, 2, 2));
-        assert_eq!(widths(FileExplorerSide::Left, Find), (2, 4, 5));
+        assert_eq!(widths(FileExplorerSide::Left, Explore), (8, 2, 1));
+        assert_eq!(widths(FileExplorerSide::Left, Find), (2, 6, 3));
         assert_eq!(widths(FileExplorerSide::Left, Changes), (2, 2, 7));
-        assert_eq!(widths(FileExplorerSide::Right, Explore), (7, 2, 1));
-        assert_eq!(widths(FileExplorerSide::Right, Find), (2, 4, 4));
+        assert_eq!(widths(FileExplorerSide::Right, Explore), (8, 2, 0));
+        assert_eq!(widths(FileExplorerSide::Right, Find), (2, 6, 2));
         assert_eq!(widths(FileExplorerSide::Right, Changes), (2, 1, 7));
     }
 

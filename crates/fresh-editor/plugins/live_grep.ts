@@ -360,6 +360,54 @@ function parseRecursiveGrepNul(
   return out;
 }
 
+/** ag `--ackmate` groups matches beneath a `:path` header and emits
+ * `line;zero-based-byte-column length:content` rows. The path is therefore
+ * never split on `:`, so spaces, Unicode, and colons remain unambiguous. */
+function parseAckMate(stdout: string, maxResults: number): GrepMatch[] {
+  const out: GrepMatch[] = [];
+  let file: string | null = null;
+  for (const row of stdout.split(/\r?\n/)) {
+    if (row.startsWith(":")) {
+      file = row.slice(1);
+      continue;
+    }
+    if (!file || out.length >= maxResults) continue;
+    const match = /^(\d+);(\d+)\s+\d+(?:,\d+\s+\d+)*:(.*)$/.exec(row);
+    if (!match) continue;
+    out.push({
+      file,
+      line: Number(match[1]),
+      column: Number(match[2]) + 1,
+      content: match[3],
+    });
+  }
+  return out;
+}
+
+/** ack's documented `--group --column` format places the path on its own
+ * heading line, followed by `line:column:content` records. Parsing the heading
+ * separately keeps colons in paths unambiguous (unlike `--nogroup`). */
+function parseAckGroup(stdout: string, maxResults: number): GrepMatch[] {
+  const out: GrepMatch[] = [];
+  let file: string | null = null;
+  for (const row of stdout.split(/\r?\n/)) {
+    if (!row) continue;
+    const match = /^(\d+):(\d+):(.*)$/.exec(row);
+    if (match && file) {
+      out.push({
+        file,
+        line: Number(match[1]),
+        column: Number(match[2]),
+        content: match[3],
+      });
+      if (out.length >= maxResults) break;
+    } else {
+      file = row;
+    }
+  }
+  return out;
+}
+
 // ── Registry ──────────────────────────────────────────────────────
 
 const providers: LiveGrepProvider[] = [];
@@ -606,9 +654,7 @@ registerProvider({
   },
   search: async (query, { cwd, maxResults, wholeWord, regex, spawn }) => {
     const args = [
-      "--column",
-      "--numbers",
-      "--nogroup",
+      "--ackmate",
       "--nocolor",
       "--smart-case",
       "--ignore", ".git",
@@ -621,7 +667,7 @@ registerProvider({
     args.push("--", query);
     const r = await (spawn ?? ((c, a, dir) => editor.spawnProcess(c, a, dir)))("ag", args, cwd);
     if (r.exit_code === 0 || r.exit_code === 1) {
-      return parseGrepOutput(r.stdout, maxResults, (msg) => editor.debug(msg)) as GrepMatch[];
+      return parseAckMate(r.stdout, maxResults);
     }
     throw new Error(`ag exited with code ${r.exit_code}: ${r.stderr}`);
   },
@@ -716,13 +762,19 @@ registerProvider({
     }
   },
   search: async (query, { cwd, maxResults, wholeWord, regex, spawn }) => {
-    const args = ["--nocolor", "--column", "--smart-case"];
+    const args = [
+      "--noenv",
+      "--group",
+      "--column",
+      "--nocolor",
+      "--smart-case",
+    ];
     if (regex === false) args.push("--literal");
     if (wholeWord) args.push("--word-regexp");
     args.push("--", query);
     const r = await (spawn ?? ((c, a, dir) => editor.spawnProcess(c, a, dir)))("ack", args, cwd);
     if (r.exit_code === 0 || r.exit_code === 1) {
-      return parseGrepOutput(r.stdout, maxResults, (msg) => editor.debug(msg)) as GrepMatch[];
+      return parseAckGroup(r.stdout, maxResults);
     }
     throw new Error(`ack exited with code ${r.exit_code}: ${r.stderr}`);
   },
@@ -1025,6 +1077,8 @@ async function searchOpenBuffers(
   buffers: BufferInfo[] = editor.listBuffers(),
   root?: string,
   modes: { regex: boolean; word: boolean } = searchModes,
+  readBufferText: (buffer: BufferInfo) => Promise<string> = (buffer) =>
+    editor.getBufferText(buffer.id, 0, buffer.length),
 ): Promise<GrepMatch[]> {
   if (limit <= 0) return [];
   const out: GrepMatch[] = [];
@@ -1043,7 +1097,7 @@ async function searchOpenBuffers(
     if (b.length > MAX_BUFFER_SCAN_BYTES) continue;
     let text: string;
     try {
-      text = await editor.getBufferText(b.id, 0, b.length);
+      text = await readBufferText(b);
     } catch {
       continue;
     }
@@ -1062,6 +1116,12 @@ async function searchOpenBuffers(
     }
   }
   return out;
+}
+
+function eligibleModifiedWorkspacePath(buffer: BufferInfo, root: string): string | null {
+  if (buffer.is_virtual || !buffer.path || !buffer.modified) return null;
+  if (buffer.length > MAX_BUFFER_SCAN_BYTES) return null;
+  return normalizeWorkspacePath(root, buffer.path);
 }
 
 function severityLabel(sev: number | null | undefined): string {
@@ -1262,6 +1322,11 @@ async function searchWorkspaceFiles(
     throw new Error("no workspace search backend available");
   }
   if (job.cancelled) throw new Error("workspace search cancelled");
+  const modifiedFiles = new Set(
+    buffers
+      .map((buffer) => eligibleModifiedWorkspacePath(buffer, job.root))
+      .filter((path): path is string => path !== null),
+  );
   const unsaved = await searchOpenBuffers(
     query,
     MAX_RESULTS,
@@ -1269,12 +1334,22 @@ async function searchWorkspaceFiles(
     buffers,
     job.root,
     { regex: true, word: false },
+    (buffer) => editor.getBufferTextForWindow(
+      windowId,
+      job.root,
+      buffer.id,
+      0,
+      buffer.length,
+    ),
   );
   const byLocation = new Map<string, GrepMatch>();
   // Disk first, then unsaved buffers replace the same location with current
   // editor text. Terminals, diagnostics, virtual buffers, and other roots are
   // deliberately absent from this workspace projection.
-  for (const result of [...disk, ...unsaved]) {
+  for (const result of [...disk.filter((result) => {
+    const file = normalizeWorkspacePath(job.root, result.file);
+    return file !== null && !modifiedFiles.has(file);
+  }), ...unsaved]) {
     const file = normalizeWorkspacePath(job.root, result.file);
     if (!file || result.line < 1 || result.column < 1) continue;
     const normalized = { ...result, file };
