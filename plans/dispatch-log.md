@@ -304,3 +304,11 @@ source: manual
 model: gpt-5.6-sol/medium
 retries: 1
 notes: Corrected after independent re-review: centralized process-backed live session authority, exit collapse, exact plural restore and named daemon detach/reattach witnesses; reviewer PASS 19/20 visuals.
+
+## K16H
+recorded: 2026-07-26
+outcome: success
+source: manual
+model: gpt-5.6-sol/medium
+retries: 1
+notes: Corrected after independent re-review: Review Diff activation, literal pathspec safety, rename identity handling, Changes-owned scrolling, truthful errors, authority/race/persistence/i18n evidence; reviewer PASS 19/20 visuals.
