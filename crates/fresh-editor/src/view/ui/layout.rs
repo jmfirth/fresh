@@ -29,6 +29,9 @@ pub struct FileExplorerLayout {
     /// later real sidebar modes can use the same geometry without changing
     /// the explorer content engine.
     pub mode_tab: Rect,
+    /// Persistent Find peer. At constrained widths its allocation is reserved
+    /// before the less-essential peer labels so an active Find stays named.
+    pub find_mode_tab: Rect,
     /// Real Changes peer beside Explore. Both rectangles are painted and hit
     /// tested from this one cached component layout.
     pub changes_mode_tab: Rect,
@@ -43,6 +46,10 @@ pub struct FileExplorerLayout {
     /// List body inside the panel border, including its dedicated scrollbar
     /// column. Rows in this rect map one-to-one to explorer display rows.
     pub content: Rect,
+    /// Editable Find query row within `content`.
+    pub find_query: Rect,
+    /// Find result viewport below `find_query`.
+    pub find_results: Rect,
     /// One-cell-wide cursor lane at the start of each content row.
     pub cursor_column: Rect,
     /// Screen coordinate at which trailing row slots begin their content
@@ -124,6 +131,18 @@ impl FileExplorerLayout {
             u16::from(content.width > 0),
             content.height,
         );
+        let find_query = Rect::new(
+            content.x,
+            content.y,
+            content.width,
+            u16::from(content.height > 0),
+        );
+        let find_results = Rect::new(
+            content.x,
+            content.y.saturating_add(find_query.height),
+            content.width,
+            content.height.saturating_sub(find_query.height),
+        );
 
         // The header action is a three-cell group (" × ") at the trailing
         // edge. Keep the actionable rail authoritative, and derive the painted
@@ -157,14 +176,16 @@ impl FileExplorerLayout {
         // clips inside its own rect at extreme widths; the action rail never
         // moves or yields cells to it.
         let mode_height = u16::from(header.height > 0 && mode_available > 0);
-        let (explore_width, changes_width) = if desktop {
-            if mode_available >= 20 {
-                (10, 10)
+        let (explore_width, find_width, changes_width) = if desktop {
+            if mode_available >= 26 {
+                (9, 7, 10)
             } else {
-                (mode_available.div_ceil(2), mode_available / 2)
+                let find = mode_available.min(6);
+                let peers = mode_available.saturating_sub(find);
+                (peers.div_ceil(2), find, peers / 2)
             }
         } else {
-            (0, 0)
+            (0, 0, 0)
         };
         let mode_tab = Rect::new(
             mode_x,
@@ -173,9 +194,15 @@ impl FileExplorerLayout {
             mode_height,
         );
         let changes_mode_tab = Rect::new(
-            mode_tab.right(),
+            mode_tab.right().saturating_add(find_width),
             desktop_chrome_label_y(header),
             changes_width,
+            mode_height,
+        );
+        let find_mode_tab = Rect::new(
+            mode_tab.right(),
+            desktop_chrome_label_y(header),
+            find_width,
             mode_height,
         );
         let context_x = changes_mode_tab.right();
@@ -214,11 +241,14 @@ impl FileExplorerLayout {
             outer,
             header,
             mode_tab,
+            find_mode_tab,
             changes_mode_tab,
             mode_context,
             actions,
             close_button,
             content,
+            find_query,
+            find_results,
             cursor_column,
             content_origin,
             scrollbar,
@@ -367,9 +397,10 @@ mod tests {
     fn desktop_sidebar_aligns_its_adaptive_header_with_expanded_tabs() {
         let left = FileExplorerLayout::desktop(Rect::new(0, 1, 24, 33), FileExplorerSide::Left, 3);
         assert_eq!(left.header, Rect::new(0, 1, 24, 3));
-        assert_eq!(left.mode_tab, Rect::new(0, 2, 10, 1));
-        assert_eq!(left.changes_mode_tab, Rect::new(10, 2, 10, 1));
-        assert_eq!(left.mode_context, Rect::new(20, 2, 1, 1));
+        assert_eq!(left.mode_tab, Rect::new(0, 2, 8, 1));
+        assert_eq!(left.find_mode_tab, Rect::new(8, 2, 6, 1));
+        assert_eq!(left.changes_mode_tab, Rect::new(14, 2, 7, 1));
+        assert_eq!(left.mode_context, Rect::new(21, 2, 0, 0));
         assert_eq!(left.actions, Rect::new(21, 2, 3, 1));
         assert_eq!(left.content, Rect::new(0, 4, 23, 30));
         assert_eq!(left.resize_boundary, Rect::new(23, 4, 1, 30));
@@ -378,8 +409,9 @@ mod tests {
 
         let right =
             FileExplorerLayout::desktop(Rect::new(56, 1, 24, 22), FileExplorerSide::Right, 1);
-        assert_eq!(right.mode_tab, Rect::new(57, 1, 10, 1));
-        assert_eq!(right.changes_mode_tab, Rect::new(67, 1, 10, 1));
+        assert_eq!(right.mode_tab, Rect::new(57, 1, 7, 1));
+        assert_eq!(right.find_mode_tab, Rect::new(64, 1, 6, 1));
+        assert_eq!(right.changes_mode_tab, Rect::new(70, 1, 7, 1));
         assert_eq!(right.mode_context, Rect::new(77, 1, 0, 0));
         assert_eq!(right.content, Rect::new(57, 2, 23, 21));
         assert_eq!(right.resize_boundary, Rect::new(56, 2, 1, 21));

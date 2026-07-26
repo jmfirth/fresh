@@ -182,6 +182,10 @@ impl FileExplorerRenderer {
                 layout.mode_tab,
             ),
             (
+                crate::app::workspace_changes::WorkspaceSidebarMode::Find,
+                layout.find_mode_tab,
+            ),
+            (
                 crate::app::workspace_changes::WorkspaceSidebarMode::Changes,
                 layout.changes_mode_tab,
             ),
@@ -198,7 +202,7 @@ impl FileExplorerRenderer {
             let active_frame = active.then(|| {
                 let leading_edge = if rect.x == layout.outer.x {
                     ActiveModeLeadingEdge::OwnPerimeter
-                } else if rect == layout.mode_tab && rect.x == layout.outer.x.saturating_add(1) {
+                } else if rect.x == layout.outer.x.saturating_add(1) {
                     ActiveModeLeadingEdge::BorrowAdjacentPerimeter
                 } else {
                     ActiveModeLeadingEdge::Internal
@@ -870,6 +874,144 @@ impl FileExplorerRenderer {
             }
         }
         Self::render_close_button(frame, layout, theme, close_button_hovered);
+    }
+
+    /// Render the persistent Live Grep projection. The query and result
+    /// selection are window-owned; search execution remains plugin-owned.
+    #[allow(clippy::too_many_arguments)]
+    pub fn render_find(
+        state: &mut crate::app::workspace_find::WorkspaceFindState,
+        frame: &mut Frame,
+        layout: crate::view::ui::FileExplorerLayout,
+        is_focused: bool,
+        theme: &Theme,
+        close_button_hovered: bool,
+        remote_connection: Option<&str>,
+        rec: &mut CellThemeRecorder,
+        draw: bool,
+    ) {
+        if !draw {
+            return;
+        }
+        for row in layout.outer.y..layout.outer.bottom() {
+            rec.run(
+                layout.outer.x,
+                row,
+                layout.outer.width,
+                Some("editor.fg"),
+                Some("editor.bg"),
+                "Workspace Find",
+            );
+        }
+        let (mode_style, border_style) =
+            Self::panel_chrome_styles(remote_connection, is_focused, theme);
+        Self::render_desktop_chrome(
+            frame,
+            layout,
+            crate::app::workspace_changes::WorkspaceSidebarMode::Find,
+            Self::desktop_mode_context(remote_connection),
+            mode_style,
+            border_style,
+            theme,
+        );
+
+        let query_width = layout.find_query.width.saturating_sub(2) as usize;
+        let graphemes =
+            unicode_segmentation::UnicodeSegmentation::graphemes(state.query.as_str(), true)
+                .collect::<Vec<_>>();
+        let mut used = 0usize;
+        let mut visible = Vec::new();
+        for grapheme in graphemes.into_iter().rev() {
+            let width = str_width(grapheme);
+            if used.saturating_add(width) > query_width {
+                break;
+            }
+            used += width;
+            visible.push(grapheme);
+        }
+        visible.reverse();
+        let query = format!("› {}", visible.concat());
+        frame.render_widget(
+            Paragraph::new(query).style(Style::default().fg(theme.editor_fg).bg(if is_focused {
+                theme.current_line_bg
+            } else {
+                theme.editor_bg
+            })),
+            layout.find_query,
+        );
+
+        use crate::app::workspace_find::WorkspaceFindContent;
+        if !matches!(state.content, WorkspaceFindContent::Ready) {
+            let text = match &state.content {
+                WorkspaceFindContent::Empty => rust_i18n::t!("workspace_find.empty"),
+                WorkspaceFindContent::Searching => rust_i18n::t!("workspace_find.searching"),
+                WorkspaceFindContent::NoResults => rust_i18n::t!("workspace_find.no_results"),
+                WorkspaceFindContent::Error(_) => rust_i18n::t!("workspace_find.unavailable"),
+                WorkspaceFindContent::Ready => unreachable!(),
+            };
+            let detail = match &state.content {
+                WorkspaceFindContent::Error(error) => format!("  {text}\n  {error}"),
+                _ => format!("  {text}"),
+            };
+            frame.render_widget(
+                Paragraph::new(detail).style(
+                    Style::default()
+                        .fg(theme.line_number_fg)
+                        .bg(theme.editor_bg),
+                ),
+                layout.find_results,
+            );
+        } else {
+            let height = layout.find_results.height as usize;
+            let end = state
+                .scroll_offset
+                .saturating_add(height)
+                .min(state.results.len());
+            let items = state.results[state.scroll_offset..end]
+                .iter()
+                .map(|result| {
+                    let row = format!(
+                        " {}:{}:{} {}",
+                        result.file,
+                        result.line,
+                        result.column,
+                        result.content.trim()
+                    );
+                    let mut used = 0usize;
+                    let clipped =
+                        unicode_segmentation::UnicodeSegmentation::graphemes(row.as_str(), true)
+                            .take_while(|grapheme| {
+                                let next = used.saturating_add(str_width(grapheme));
+                                let fits = next <= layout.find_results.width as usize;
+                                if fits {
+                                    used = next;
+                                }
+                                fits
+                            })
+                            .collect::<String>();
+                    ListItem::new(clipped)
+                })
+                .collect::<Vec<_>>();
+            let mut list_state = ListState::default();
+            if state.selected >= state.scroll_offset && state.selected < end {
+                list_state.select(Some(state.selected - state.scroll_offset));
+            }
+            let list = List::new(items)
+                .style(Style::default().fg(theme.editor_fg).bg(theme.editor_bg))
+                .highlight_style(Self::selected_row_style(theme, is_focused));
+            frame.render_stateful_widget(list, layout.find_results, &mut list_state);
+        }
+
+        Self::render_close_button(frame, layout, theme, close_button_hovered);
+        if is_focused && layout.find_query.width > 1 {
+            let cursor_x = layout
+                .find_query
+                .x
+                .saturating_add(2)
+                .saturating_add(used.min(query_width) as u16)
+                .min(layout.find_query.right().saturating_sub(1));
+            frame.set_cursor_position((cursor_x, layout.find_query.y));
+        }
     }
 
     /// Render a single tree node as a ListItem

@@ -94,6 +94,7 @@ pub mod language_dialog_tab_size;
 pub mod mouse_session_input;
 pub mod suspend_process;
 pub mod workspace_changes;
+pub mod workspace_find;
 
 pub mod close_buffer_shared_split_cursor;
 pub mod keybinding_editor;

@@ -1044,6 +1044,21 @@ impl Editor {
             PluginCommand::OpenFileAtLocation { path, line, column } => {
                 return self.handle_open_file_at_location(path, line, column);
             }
+            PluginCommand::SetWorkspaceFindResults {
+                window_id,
+                request_id,
+                root,
+                results,
+                error,
+            } => {
+                self.install_workspace_find_results(
+                    fresh_core::WindowId(window_id),
+                    request_id,
+                    root,
+                    results,
+                    error,
+                );
+            }
             PluginCommand::OpenFileInSplit {
                 split_id,
                 path,

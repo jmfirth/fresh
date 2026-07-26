@@ -202,6 +202,16 @@ pub enum HookArgs {
         selected_index: usize,
     },
 
+    /// The persistent workspace Find query changed or was explicitly
+    /// refreshed. Live Grep owns execution; request/root identity lets the
+    /// editor reject late results after another edit or workspace switch.
+    WorkspaceFindQueryChanged {
+        window_id: u64,
+        request_id: u64,
+        root: String,
+        query: String,
+    },
+
     /// Request keyboard shortcuts data (key, action) for the help buffer
     KeyboardShortcuts { bindings: Vec<(String, String)> },
 

@@ -51,6 +51,7 @@ const PERSISTENT_WORKBENCH_REVIEW_BEFORE_COMMIT: &str = "acce29b50cc504cb36eb337
 const APPLICATION_FRAME_REVIEW_BEFORE_COMMIT: &str = "24831ecf4";
 const SIDEBAR_HEADER_REVIEW_BEFORE_COMMIT: &str = "b422894eb8d63bbfc0bf1ae8847fe557fe0528a4";
 const CHANGES_SIDEBAR_REVIEW_BEFORE_COMMIT: &str = "6e63cac01";
+const FIND_SIDEBAR_REVIEW_BEFORE_COMMIT: &str = "f8fcde4935395122eb7963d7b0096d5b9fe0d0af";
 const CUSTOM_BACKGROUND_THEME: &str = r#"{
   "name": "5jkr-opaque-rgb",
   "editor": {
@@ -2569,6 +2570,104 @@ fn changes_sidebar_publish_review_pack() {
                 )
                 .unwrap();
         }
+        flow.try_finalize().unwrap();
+    }
+}
+
+#[test]
+#[ignore = "writes the #QYFD Find workspace-sidebar review pack"]
+#[cfg_attr(windows, ignore)]
+fn find_sidebar_publish_review_pack() {
+    let after_commit = std::env::var("FRESH_QYFD_REVIEW_AFTER_COMMIT")
+        .expect("set FRESH_QYFD_REVIEW_AFTER_COMMIT to the source commit");
+    let wanted = [
+        "terminal-host-blue-intended-composition-120x35",
+        "terminal-host-blue-mosh-composition-92x40",
+        "terminal-host-blue-utility-80x24",
+        "terminal-host-blue-survival-60x16",
+        "opaque-light-focus-80x24",
+    ];
+    let scenarios = application_frame_review_scenarios()
+        .into_iter()
+        .filter(|scenario| wanted.contains(&scenario.id.as_str()))
+        .collect::<Vec<_>>();
+    assert_eq!(scenarios.len(), wanted.len());
+
+    for scenario in scenarios {
+        let mut context =
+            scenario.review_context(FIND_SIDEBAR_REVIEW_BEFORE_COMMIT, after_commit.as_str());
+        context.scene = format!("#QYFD {}", scenario.id);
+        context.focus_owner = "Find workspace sidebar".into();
+        context.references.extend([
+            ReviewReference::identifier("#QYFD:persistent-find-sidebar"),
+            ReviewReference::identifier("#S01H:workspace-sidebar-local-mode-header"),
+            ReviewReference::identifier("#7KVH:continuous-application-frame"),
+        ]);
+        context.constitution_clauses = vec![
+            "Product silhouette".into(),
+            "Hierarchy before decoration".into(),
+            "Spacing and alignment".into(),
+            "Focus grammar".into(),
+            "Sidebar".into(),
+            "Editor-first survival policy".into(),
+        ];
+        let mut flow = VisualFlow::new(
+            &format!("Find Sidebar #QYFD {}", scenario.id),
+            "Find Sidebar #QYFD Review",
+            "Persistent workspace search projected through the shared sidebar frame and Fresh's existing Live Grep providers.",
+        )
+        .with_review_context(context)
+        .unwrap();
+        let mut harness = realize_canonical_desktop_scenario(&scenario);
+        harness.api_mut().dispatch(Action::ShowWorkspaceFind);
+        harness.render().unwrap();
+
+        if scenario.survival.is_none() {
+            let content = harness.workspace_sidebar_geometry().unwrap()[2];
+            harness.mouse_click(content.x + 1, content.y).unwrap();
+            harness.render().unwrap();
+            harness
+                .capture_visual_step(
+                    &mut flow,
+                    "empty_query",
+                    "Find owns the shared local-mode baseline and presents an explicit, padded empty-query state.",
+                )
+                .unwrap();
+            if scenario.surfaces.panel_desired_open {
+                if scenario.id == "terminal-host-blue-mosh-composition-92x40" {
+                    harness.api_mut().dispatch(Action::ToggleFileExplorerSide);
+                    harness.render().unwrap();
+                    harness
+                        .capture_visual_step(
+                            &mut flow,
+                            "find_right_with_utility",
+                            "Right placement mirrors the three-peer Find header while the persistent utility panel remains on the workbench axis.",
+                        )
+                        .unwrap();
+                }
+                flow.try_finalize().unwrap();
+                continue;
+            }
+            harness.type_text("desktop review").unwrap();
+            harness.wait_for_screen_contains("README.md:1").unwrap();
+
+            harness
+                .capture_visual_step(
+                    &mut flow,
+                    "persistent_results",
+                    "Live Grep results remain visible beside the editor with the query, selected row, exact location, and provider state composed as one durable mode.",
+                )
+                .unwrap();
+        } else {
+            harness
+                .capture_visual_step(
+                    &mut flow,
+                    "editor_first_survival",
+                    "The persisted Find mode yields its sidebar cells at the ratified survival size so the editor remains usable.",
+                )
+                .unwrap();
+        }
+
         flow.try_finalize().unwrap();
     }
 }

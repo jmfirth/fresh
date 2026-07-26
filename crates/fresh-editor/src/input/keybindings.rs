@@ -693,6 +693,7 @@ pub enum Action {
     ToggleHorizontalScrollbar,
     FocusFileExplorer,
     ShowWorkspaceExplore,
+    ShowWorkspaceFind,
     ShowWorkspaceChanges,
     WorkspaceChangesToggleStage,
     FocusEditor,
@@ -1192,6 +1193,7 @@ impl Action {
             "toggle_horizontal_scrollbar" => ToggleHorizontalScrollbar,
             "focus_file_explorer" => FocusFileExplorer,
             "show_workspace_explore" => ShowWorkspaceExplore,
+            "show_workspace_find" => ShowWorkspaceFind,
             "show_workspace_changes" => ShowWorkspaceChanges,
             "workspace_changes_toggle_stage" => WorkspaceChangesToggleStage,
             "focus_editor" => FocusEditor,
@@ -2727,6 +2729,7 @@ impl KeybindingResolver {
             Action::ToggleHorizontalScrollbar => t!("action.toggle_horizontal_scrollbar"),
             Action::FocusFileExplorer => t!("action.focus_file_explorer"),
             Action::ShowWorkspaceExplore => t!("action.show_workspace_explore"),
+            Action::ShowWorkspaceFind => t!("action.show_workspace_find"),
             Action::ShowWorkspaceChanges => t!("action.show_workspace_changes"),
             Action::WorkspaceChangesToggleStage => {
                 t!("action.workspace_changes_toggle_stage")

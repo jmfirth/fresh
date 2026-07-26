@@ -165,6 +165,18 @@ pub struct VirtualBufferResult {
     pub split_id: Option<u64>,
 }
 
+/// One project-search match returned by the existing Live Grep plugin to the
+/// persistent workspace Find surface.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, rename_all = "camelCase")]
+pub struct WorkspaceFindResult {
+    pub file: String,
+    pub line: usize,
+    pub column: usize,
+    pub content: String,
+}
+
 /// A rectangular region, in cells. Used by the animation plugin API so
 /// callers can target arbitrary screen regions without going through a
 /// virtual buffer.
@@ -3244,6 +3256,17 @@ pub enum PluginCommand {
         column: Option<usize>, // 1-indexed, None = go to line start
     },
 
+    /// Install an asynchronous Live Grep response into the persistent Find
+    /// sidebar. The editor accepts it only when window, request, and root all
+    /// still match the query that produced it.
+    SetWorkspaceFindResults {
+        window_id: u64,
+        request_id: u64,
+        root: String,
+        results: Vec<WorkspaceFindResult>,
+        error: Option<String>,
+    },
+
     /// Open a file in a specific split at a given line and column
     /// Line and column are 1-indexed to match git grep output
     OpenFileInSplit {
@@ -5759,6 +5782,23 @@ impl PluginApi {
         column: Option<usize>,
     ) -> Result<(), String> {
         self.send_command(PluginCommand::OpenFileAtLocation { path, line, column })
+    }
+
+    pub fn set_workspace_find_results(
+        &self,
+        window_id: u64,
+        request_id: u64,
+        root: String,
+        results: Vec<WorkspaceFindResult>,
+        error: Option<String>,
+    ) -> Result<(), String> {
+        self.send_command(PluginCommand::SetWorkspaceFindResults {
+            window_id,
+            request_id,
+            root,
+            results,
+            error,
+        })
     }
 
     /// Open a file in a specific split at a line and column

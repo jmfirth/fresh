@@ -412,8 +412,8 @@ pub trait EditorTestApi {
 
     /// Cached workspace-sidebar hit rectangles in the same order used by
     /// renderer and mouse dispatch: outer, header, content, Explore tab,
-    /// Changes tab. Each tuple is `(x, y, width, height)`.
-    fn workspace_sidebar_geometry(&self) -> Option<[(u16, u16, u16, u16); 5]>;
+    /// Changes tab, Find tab. Each tuple is `(x, y, width, height)`.
+    fn workspace_sidebar_geometry(&self) -> Option<[(u16, u16, u16, u16); 6]>;
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -919,7 +919,7 @@ impl EditorTestApi for crate::app::Editor {
         ))
     }
 
-    fn workspace_sidebar_geometry(&self) -> Option<[(u16, u16, u16, u16); 5]> {
+    fn workspace_sidebar_geometry(&self) -> Option<[(u16, u16, u16, u16); 6]> {
         let layout = self.active_layout().file_explorer?;
         let tuple = |rect: ratatui::layout::Rect| (rect.x, rect.y, rect.width, rect.height);
         Some([
@@ -928,6 +928,7 @@ impl EditorTestApi for crate::app::Editor {
             tuple(layout.content),
             tuple(layout.mode_tab),
             tuple(layout.changes_mode_tab),
+            tuple(layout.find_mode_tab),
         ])
     }
 }

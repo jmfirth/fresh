@@ -25,7 +25,7 @@ use fresh_core::api::{
     PluginAnimationEdge, PluginAnimationKind, ProcessLimitsPackConfig, RemoteBackendInfo,
     ReplaceResult, ScreenSize, SearchTakeResult, SpawnResult, SplitSnapshot, TerminalResult,
     TextPropertiesAtCursor, TokenColor, TsHighlightSpan, ViewTokenStyle, ViewTokenWire,
-    ViewTokenWireKind, ViewportInfo, VirtualBufferResult, WindowInfo,
+    ViewTokenWireKind, ViewportInfo, VirtualBufferResult, WindowInfo, WorkspaceFindResult,
 };
 use fresh_core::command::Suggestion;
 use fresh_core::file_explorer::{
@@ -67,6 +67,7 @@ fn get_type_decl(type_name: &str) -> Option<String> {
 
         // Grep/Replace types
         "GrepMatch" => Some(GrepMatch::decl(&cfg)),
+        "WorkspaceFindResult" => Some(WorkspaceFindResult::decl(&cfg)),
         "ReplaceResult" => Some(ReplaceResult::decl(&cfg)),
         "SearchTakeResult" => Some(SearchTakeResult::decl(&cfg)),
         // SearchHandle is the JS-side wrapper over a numeric handle id.
@@ -380,6 +381,8 @@ const DEPENDENCY_TYPES: &[&str] = &[
     // Streaming-search pull handle (referenced via ts_raw on beginSearch)
     "SearchTakeResult",
     "SearchHandle",
+    // Durable desktop-shell Find sidebar result rows.
+    "WorkspaceFindResult",
     // Replace result (referenced via ts_raw on replaceInFile)
     "ReplaceResult",
 ];
@@ -638,6 +641,12 @@ interface HookEventMap {
   prompt_confirmed: { prompt_type: string; input: string; selected_index: number | null };
   prompt_cancelled: { prompt_type: string; input: string };
   prompt_selection_changed: { prompt_type: string; selected_index: number };
+  workspace_find_query_changed: {
+    window_id: number;
+    request_id: number;
+    root: string;
+    query: string;
+  };
 
   // ── mouse ────────────────────────────────────────────────────────────────
   mouse_click: MouseClickHookArgs;
@@ -899,6 +908,7 @@ mod tests {
             "LayoutHints",
             "SpawnResult",
             "BackgroundProcessResult",
+            "WorkspaceFindResult",
             "TerminalResult",
             "CreateTerminalOptions",
             "CreateWindowWithTerminalOptions",

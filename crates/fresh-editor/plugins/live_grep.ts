@@ -1023,6 +1023,52 @@ async function search(query: string): Promise<GrepMatch[]> {
   return results;
 }
 
+// The desktop workspace sidebar is a persistent projection over this same
+// provider engine. Rust owns query/result UI state and sends a generation plus
+// root identity; this hook runs the canonical Live Grep search and returns its
+// normalized location records. A later hook supersedes this response, while
+// the host independently rejects any stale request/root pair.
+const workspaceFindEpochs = new Map<number, number>();
+editor.on("workspace_find_query_changed", async (args) => {
+  const epoch = (workspaceFindEpochs.get(args.window_id) ?? 0) + 1;
+  workspaceFindEpochs.set(args.window_id, epoch);
+  if (args.query.trim().length === 0) {
+    editor.setWorkspaceFindResults(
+      args.window_id,
+      args.request_id,
+      args.root,
+      [],
+      null
+    );
+    return;
+  }
+  try {
+    const results = await search(args.query);
+    if (epoch !== workspaceFindEpochs.get(args.window_id)) return;
+    editor.setWorkspaceFindResults(
+      args.window_id,
+      args.request_id,
+      args.root,
+      results.map(({ file, line, column, content }) => ({
+        file,
+        line,
+        column,
+        content,
+      })),
+      null
+    );
+  } catch (error) {
+    if (epoch !== workspaceFindEpochs.get(args.window_id)) return;
+    editor.setWorkspaceFindResults(
+      args.window_id,
+      args.request_id,
+      args.root,
+      [],
+      error instanceof Error ? error.message : String(error)
+    );
+  }
+});
+
 // Scope/mode toggling is host-owned: the host flips the toggle's checked
 // state (on click, Space on the focused toggle, or the Alt+… shortcuts) and
 // emits a `widget_event`; we react here by syncing the scope/mode set,

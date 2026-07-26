@@ -887,6 +887,13 @@ static COMMAND_DEFS: &[CommandDef] = &[
         custom_contexts: &[],
     },
     CommandDef {
+        name_key: "action.show_workspace_find",
+        desc_key: "action.show_workspace_find",
+        action: || Action::ShowWorkspaceFind,
+        contexts: &[Normal, FileExplorer, Terminal],
+        custom_contexts: &[],
+    },
+    CommandDef {
         name_key: "action.show_workspace_changes",
         desc_key: "action.show_workspace_changes",
         action: || Action::ShowWorkspaceChanges,

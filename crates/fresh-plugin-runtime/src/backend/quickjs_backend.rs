@@ -91,7 +91,7 @@ use fresh_core::api::{
     ActionSpec, BufferInfo, CompositeHunk, CreateCompositeBufferOptions, EditorStateSnapshot,
     GrammarInfoSnapshot, JsCallbackId, LanguagePackConfig, LspServerPackConfig, OverlayOptions,
     PluginCommand, PluginMarker, PluginResponse, SearchHandleRegistry, SearchHandleState,
-    SearchTakeResult,
+    SearchTakeResult, WorkspaceFindResult,
 };
 use fresh_core::command::Command;
 use fresh_core::overlay::OverlayNamespace;
@@ -1895,6 +1895,33 @@ impl JsEditorApi {
                 path: PathBuf::from(path),
                 line: line.map(|l| l as usize),
                 column: column.map(|c| c as usize),
+            })
+            .is_ok()
+    }
+
+    /// Return Live Grep results to the persistent workspace Find sidebar.
+    #[plugin_api(js_name = "setWorkspaceFindResults")]
+    pub fn set_workspace_find_results(
+        &self,
+        ctx: rquickjs::Ctx<'_>,
+        window_id: u64,
+        request_id: u64,
+        root: String,
+        #[plugin_api(ts_type = "WorkspaceFindResult[]")] results: rquickjs::Value<'_>,
+        error: rquickjs::function::Opt<Option<String>>,
+    ) -> bool {
+        let Ok(results) =
+            serde_json::from_value::<Vec<WorkspaceFindResult>>(js_to_json(&ctx, results))
+        else {
+            return false;
+        };
+        self.command_sender
+            .send(PluginCommand::SetWorkspaceFindResults {
+                window_id,
+                request_id,
+                root,
+                results,
+                error: error.0.flatten(),
             })
             .is_ok()
     }

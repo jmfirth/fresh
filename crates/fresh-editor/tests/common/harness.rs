@@ -2477,7 +2477,7 @@ impl EditorTestHarness {
     }
 
     /// Cached workspace-sidebar geometry used by both painting and input.
-    pub fn workspace_sidebar_geometry(&mut self) -> Option<[ratatui::layout::Rect; 5]> {
+    pub fn workspace_sidebar_geometry(&mut self) -> Option<[ratatui::layout::Rect; 6]> {
         self.api_mut().workspace_sidebar_geometry().map(|rects| {
             rects.map(|(x, y, width, height)| ratatui::layout::Rect::new(x, y, width, height))
         })

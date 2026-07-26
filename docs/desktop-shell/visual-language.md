@@ -172,14 +172,23 @@ actions—not a titled file-list popup. The file explorer is the first mode, not
 the limit of the region. Selection, nesting, dirty/loading state, scrolling,
 resize, and focus remain usable without adding boxes around individual rows.
 
-The local-mode header renders **Explore** and **Changes** as real peers inside
+The local-mode header renders **Explore**, **Find**, and **Changes** as real peers inside
 the same adaptive band as document tabs. At normal density the selected mode
 owns a top edge, padded identity row, and opening in the continuous baseline;
-compact density keeps both identities flat and gives the selected peer a
+compact density keeps all identities flat and gives the selected peer a
 non-color cue. The real close action remains pinned at the trailing edge, while
 remote-host or active-filter context yields the middle cells before displacing
 mode or action. The header layout names each mode, context, and action rectangle
 separately from the content so paint and pointer routing share one authority.
+
+Find is a persistent projection of Fresh's existing Live Grep providers, not a
+second search engine or a modal finder embedded in the sidebar. Its query,
+selected result, and result list survive focus changes and moves among sidebar
+modes. Results retain the provider's filtering and ignore semantics; activation
+opens the exact match in the MRU editor leaf. Empty, searching, no-result, and
+provider-error states are explicit. Workspace-authority changes invalidate
+in-flight results so a late local or remote response cannot populate the wrong
+project.
 
 Changes is a repository projection, not a second file tree. It groups staged,
 unstaged, and untracked paths; preserves the selected path when an index action
@@ -188,8 +197,7 @@ states honestly. Selection previews through the existing editor target and
 Enter promotes that preview into the ordinary editor/MRU journey. Refresh and
 safe file-scoped stage/unstage use the active workspace authority, including
 remote workspaces. Commit, discard, and revert do not belong to this first
-mode: no inert or destructive control is painted for them. Find continues to
-reserve no cells until its real content and routing land.
+mode: no inert or destructive control is painted for them.
 
 Canonical desktop composition uses a left workspace sidebar. If the existing
 right-side preference remains supported during migration, it mirrors the same

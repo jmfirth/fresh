@@ -1818,6 +1818,9 @@ impl Editor {
             Action::ShowWorkspaceExplore => self.show_workspace_sidebar_mode(
                 crate::app::workspace_changes::WorkspaceSidebarMode::Explore,
             ),
+            Action::ShowWorkspaceFind => self.show_workspace_sidebar_mode(
+                crate::app::workspace_changes::WorkspaceSidebarMode::Find,
+            ),
             Action::ShowWorkspaceChanges => self.show_workspace_sidebar_mode(
                 crate::app::workspace_changes::WorkspaceSidebarMode::Changes,
             ),
@@ -1948,42 +1951,50 @@ impl Editor {
                     }
                 }
             }
-            Action::FileExplorerUp => {
-                if self.active_window().workspace_sidebar_mode
-                    == crate::app::workspace_changes::WorkspaceSidebarMode::Changes
-                {
+            Action::FileExplorerUp => match self.active_window().workspace_sidebar_mode {
+                crate::app::workspace_changes::WorkspaceSidebarMode::Find => {
+                    self.workspace_find_select_previous()
+                }
+                crate::app::workspace_changes::WorkspaceSidebarMode::Changes => {
                     self.workspace_changes_select_previous()
-                } else {
+                }
+                crate::app::workspace_changes::WorkspaceSidebarMode::Explore => {
                     self.file_explorer_navigate_up()
                 }
-            }
-            Action::FileExplorerDown => {
-                if self.active_window().workspace_sidebar_mode
-                    == crate::app::workspace_changes::WorkspaceSidebarMode::Changes
-                {
+            },
+            Action::FileExplorerDown => match self.active_window().workspace_sidebar_mode {
+                crate::app::workspace_changes::WorkspaceSidebarMode::Find => {
+                    self.workspace_find_select_next()
+                }
+                crate::app::workspace_changes::WorkspaceSidebarMode::Changes => {
                     self.workspace_changes_select_next()
-                } else {
+                }
+                crate::app::workspace_changes::WorkspaceSidebarMode::Explore => {
                     self.file_explorer_navigate_down()
                 }
-            }
-            Action::FileExplorerPageUp => {
-                if self.active_window().workspace_sidebar_mode
-                    == crate::app::workspace_changes::WorkspaceSidebarMode::Changes
-                {
+            },
+            Action::FileExplorerPageUp => match self.active_window().workspace_sidebar_mode {
+                crate::app::workspace_changes::WorkspaceSidebarMode::Find => {
+                    self.workspace_find_page(-1)
+                }
+                crate::app::workspace_changes::WorkspaceSidebarMode::Changes => {
                     self.workspace_changes_page(-1)
-                } else {
+                }
+                crate::app::workspace_changes::WorkspaceSidebarMode::Explore => {
                     self.file_explorer_page_up()
                 }
-            }
-            Action::FileExplorerPageDown => {
-                if self.active_window().workspace_sidebar_mode
-                    == crate::app::workspace_changes::WorkspaceSidebarMode::Changes
-                {
+            },
+            Action::FileExplorerPageDown => match self.active_window().workspace_sidebar_mode {
+                crate::app::workspace_changes::WorkspaceSidebarMode::Find => {
+                    self.workspace_find_page(1)
+                }
+                crate::app::workspace_changes::WorkspaceSidebarMode::Changes => {
                     self.workspace_changes_page(1)
-                } else {
+                }
+                crate::app::workspace_changes::WorkspaceSidebarMode::Explore => {
                     self.file_explorer_page_down()
                 }
-            }
+            },
             Action::FileExplorerExpand => {
                 if self.active_window().workspace_sidebar_mode
                     == crate::app::workspace_changes::WorkspaceSidebarMode::Explore
@@ -1998,24 +2009,28 @@ impl Editor {
                     self.file_explorer_collapse()
                 }
             }
-            Action::FileExplorerOpen => {
-                if self.active_window().workspace_sidebar_mode
-                    == crate::app::workspace_changes::WorkspaceSidebarMode::Changes
-                {
+            Action::FileExplorerOpen => match self.active_window().workspace_sidebar_mode {
+                crate::app::workspace_changes::WorkspaceSidebarMode::Find => {
+                    self.open_selected_workspace_find()?
+                }
+                crate::app::workspace_changes::WorkspaceSidebarMode::Changes => {
                     self.open_selected_workspace_change()?
-                } else {
+                }
+                crate::app::workspace_changes::WorkspaceSidebarMode::Explore => {
                     self.file_explorer_open_file()?
                 }
-            }
-            Action::FileExplorerRefresh => {
-                if self.active_window().workspace_sidebar_mode
-                    == crate::app::workspace_changes::WorkspaceSidebarMode::Changes
-                {
+            },
+            Action::FileExplorerRefresh => match self.active_window().workspace_sidebar_mode {
+                crate::app::workspace_changes::WorkspaceSidebarMode::Find => {
+                    self.refresh_workspace_find()
+                }
+                crate::app::workspace_changes::WorkspaceSidebarMode::Changes => {
                     self.refresh_workspace_changes()
-                } else {
+                }
+                crate::app::workspace_changes::WorkspaceSidebarMode::Explore => {
                     self.file_explorer_refresh()
                 }
-            }
+            },
             Action::FileExplorerNewFile => {
                 if self.active_window().workspace_sidebar_mode
                     == crate::app::workspace_changes::WorkspaceSidebarMode::Explore
@@ -2058,18 +2073,24 @@ impl Editor {
                     self.file_explorer_toggle_gitignored()
                 }
             }
-            Action::FileExplorerSearchClear => {
-                if self.active_window().workspace_sidebar_mode
-                    == crate::app::workspace_changes::WorkspaceSidebarMode::Explore
-                {
+            Action::FileExplorerSearchClear => match self.active_window().workspace_sidebar_mode {
+                crate::app::workspace_changes::WorkspaceSidebarMode::Explore => {
                     self.active_window_mut().file_explorer_search_clear()
                 }
-            }
+                crate::app::workspace_changes::WorkspaceSidebarMode::Find => {
+                    self.workspace_find_clear()
+                }
+                crate::app::workspace_changes::WorkspaceSidebarMode::Changes => {}
+            },
             Action::FileExplorerSearchBackspace => {
-                if self.active_window().workspace_sidebar_mode
-                    == crate::app::workspace_changes::WorkspaceSidebarMode::Explore
-                {
-                    self.active_window_mut().file_explorer_search_pop_char()
+                match self.active_window().workspace_sidebar_mode {
+                    crate::app::workspace_changes::WorkspaceSidebarMode::Explore => {
+                        self.active_window_mut().file_explorer_search_pop_char()
+                    }
+                    crate::app::workspace_changes::WorkspaceSidebarMode::Find => {
+                        self.workspace_find_pop_char()
+                    }
+                    crate::app::workspace_changes::WorkspaceSidebarMode::Changes => {}
                 }
             }
             Action::FileExplorerCopy => {
@@ -2130,10 +2151,16 @@ impl Editor {
                 }
             }
             Action::FileExplorerToggleSelect => {
-                if self.active_window().workspace_sidebar_mode
-                    == crate::app::workspace_changes::WorkspaceSidebarMode::Explore
-                {
-                    self.active_window_mut().file_explorer_toggle_select()
+                match self.active_window().workspace_sidebar_mode {
+                    crate::app::workspace_changes::WorkspaceSidebarMode::Explore => {
+                        self.active_window_mut().file_explorer_toggle_select()
+                    }
+                    crate::app::workspace_changes::WorkspaceSidebarMode::Find => {
+                        // Space is the explorer's multi-select binding, but in
+                        // Find the same context is an editable query field.
+                        self.workspace_find_push_char(' ')
+                    }
+                    crate::app::workspace_changes::WorkspaceSidebarMode::Changes => {}
                 }
             }
             Action::FileExplorerSelectAll => {
@@ -2743,10 +2770,14 @@ impl Editor {
                 if self.is_prompting() {
                     return self.handle_insert_char_prompt(c);
                 } else if self.active_window_mut().key_context == KeyContext::FileExplorer {
-                    if self.active_window().workspace_sidebar_mode
-                        == crate::app::workspace_changes::WorkspaceSidebarMode::Explore
-                    {
-                        self.active_window_mut().file_explorer_search_push_char(c);
+                    match self.active_window().workspace_sidebar_mode {
+                        crate::app::workspace_changes::WorkspaceSidebarMode::Explore => {
+                            self.active_window_mut().file_explorer_search_push_char(c);
+                        }
+                        crate::app::workspace_changes::WorkspaceSidebarMode::Find => {
+                            self.workspace_find_push_char(c);
+                        }
+                        crate::app::workspace_changes::WorkspaceSidebarMode::Changes => {}
                     }
                 } else {
                     self.handle_insert_char_editor(c)?;

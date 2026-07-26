@@ -575,6 +575,7 @@ impl Editor {
                 w.lsp.set_path_translation(a.path_translation.clone());
                 w.lsp.set_workspace_trust(a.workspace_trust.clone());
                 w.authority = a;
+                w.workspace_find.invalidate_authority();
             }
         }
         // Re-point quick-open's file provider at the now-active backend (the
@@ -655,6 +656,7 @@ impl Editor {
             lsp.set_path_translation(authority.path_translation.clone());
             lsp.set_workspace_trust(authority.workspace_trust.clone());
             w.authority = authority;
+            w.workspace_find.invalidate_authority();
         }
         if is_active {
             // The active backend *is* this window's authority now — re-point

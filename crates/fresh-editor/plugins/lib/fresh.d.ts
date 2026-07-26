@@ -1680,6 +1680,12 @@ interface SearchHandle {
 	take(): SearchTakeResult;
 	cancel(): void;
 }
+type WorkspaceFindResult = {
+	file: string;
+	line: number;
+	column: number;
+	content: string;
+};
 type ReplaceResult = {
 	/**
 	* Number of replacements made
@@ -2371,6 +2377,10 @@ interface EditorAPI {
 	* Open a file, optionally at a specific line/column
 	*/
 	openFile(path: string, line: number | null, column: number | null): boolean;
+	/**
+	* Return Live Grep results to the persistent workspace Find sidebar.
+	*/
+	setWorkspaceFindResults(windowId: number, requestId: number, root: string, results: WorkspaceFindResult[], error?: string | null): boolean;
 	/**
 	* Open a file in the background — no focus change, no
 	* active-split mutation. `windowId` defaults to the active
@@ -4018,6 +4028,12 @@ interface HookEventMap {
 	prompt_selection_changed: {
 		prompt_type: string;
 		selected_index: number;
+	};
+	workspace_find_query_changed: {
+		window_id: number;
+		request_id: number;
+		root: string;
+		query: string;
 	};
 	// ── mouse ────────────────────────────────────────────────────────────────
 	mouse_click: MouseClickHookArgs;

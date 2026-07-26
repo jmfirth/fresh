@@ -554,6 +554,12 @@ impl Editor {
             // its column (never leaks to the window beneath).
         } else if let Some(layout) = self.active_layout().file_explorer.filter(|layout| {
             self.active_window().workspace_sidebar_mode
+                == crate::app::workspace_changes::WorkspaceSidebarMode::Find
+                && in_rect(col, row, layout.find_results)
+        }) {
+            self.scroll_workspace_find(delta, layout.find_results.height as usize);
+        } else if let Some(layout) = self.active_layout().file_explorer.filter(|layout| {
+            self.active_window().workspace_sidebar_mode
                 == crate::app::workspace_changes::WorkspaceSidebarMode::Changes
                 && in_rect(col, row, layout.content)
         }) {
@@ -1369,6 +1375,18 @@ impl Editor {
         if let Some(layout) = self.active_layout().file_explorer {
             if in_rect(col, row, layout.content) {
                 // Open file and focus editor (via file_explorer_open_file which calls focus_editor)
+                if self.active_window().workspace_sidebar_mode
+                    == crate::app::workspace_changes::WorkspaceSidebarMode::Find
+                {
+                    if in_rect(col, row, layout.find_results) {
+                        self.select_workspace_find_at_row(
+                            row.saturating_sub(layout.find_results.y) as usize,
+                        );
+                        self.open_selected_workspace_find()?;
+                    }
+                    self.active_window_mut().file_explorer_context_menu = None;
+                    return Ok(());
+                }
                 if self.active_window().workspace_sidebar_mode
                     == crate::app::workspace_changes::WorkspaceSidebarMode::Changes
                 {
@@ -3515,6 +3533,16 @@ impl Editor {
                     .display_row_at(row)
                     .expect("content rows always map to explorer display rows");
                 if self.active_window().workspace_sidebar_mode
+                    == crate::app::workspace_changes::WorkspaceSidebarMode::Find
+                {
+                    if in_rect(col, row, layout.find_results) {
+                        self.select_workspace_find_at_row(
+                            row.saturating_sub(layout.find_results.y) as usize,
+                        );
+                    }
+                    self.active_window_mut().file_explorer_context_menu = None;
+                    return Ok(());
+                } else if self.active_window().workspace_sidebar_mode
                     == crate::app::workspace_changes::WorkspaceSidebarMode::Changes
                 {
                     let display_row = self

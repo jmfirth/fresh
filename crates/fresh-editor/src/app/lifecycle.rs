@@ -506,7 +506,7 @@ impl crate::app::window::Window {
                 || self.file_explorer_sync_in_progress
                 || self.file_explorer_init_error.is_some()
                 || self.workspace_sidebar_mode
-                    == crate::app::workspace_changes::WorkspaceSidebarMode::Changes))
+                    != crate::app::workspace_changes::WorkspaceSidebarMode::Explore))
             .then_some(crate::view::ui::FileExplorerLayoutInput {
                 side: self.file_explorer_side,
                 width: self.file_explorer_width,

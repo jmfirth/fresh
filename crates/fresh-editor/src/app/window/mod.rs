@@ -218,6 +218,7 @@ pub struct Window {
     /// window-owned so project switches cannot leak repository state.
     pub workspace_sidebar_mode: crate::app::workspace_changes::WorkspaceSidebarMode,
     pub workspace_changes: crate::app::workspace_changes::WorkspaceChangesState,
+    pub workspace_find: crate::app::workspace_find::WorkspaceFindState,
 
     /// Polling-based mtime cache for auto-revert. Auto-revert only
     /// fires for the active window's files; inactive windows' mtimes
@@ -2003,6 +2004,7 @@ impl Window {
             file_explorer: None,
             workspace_sidebar_mode: crate::app::workspace_changes::WorkspaceSidebarMode::Explore,
             workspace_changes: crate::app::workspace_changes::WorkspaceChangesState::default(),
+            workspace_find: crate::app::workspace_find::WorkspaceFindState::default(),
             file_mod_times: HashMap::new(),
             plugin_state: HashMap::new(),
             authority_spec: crate::services::authority::SessionAuthoritySpec::Local,

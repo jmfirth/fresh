@@ -1610,7 +1610,20 @@ impl Editor {
             .get_mut(&active_id)
             .expect("active window must exist");
         let __buffers_ref: &crate::app::window::WindowBuffers = &__win.buffers;
-        if __win.workspace_sidebar_mode
+        if __win.workspace_sidebar_mode == crate::app::workspace_changes::WorkspaceSidebarMode::Find
+        {
+            FileExplorerRenderer::render_find(
+                &mut __win.workspace_find,
+                frame,
+                layout,
+                is_focused,
+                &explorer_theme,
+                close_button_hovered,
+                remote_connection.as_deref(),
+                &mut crate::app::types::CellThemeRecorder::new(&mut fe_runs),
+                fe_draw,
+            );
+        } else if __win.workspace_sidebar_mode
             == crate::app::workspace_changes::WorkspaceSidebarMode::Changes
         {
             FileExplorerRenderer::render_changes(

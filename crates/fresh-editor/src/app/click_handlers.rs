@@ -594,6 +594,12 @@ impl Editor {
             );
             return Ok(());
         }
+        if crate::view::ui::point_in_rect(layout.find_mode_tab, col, row) {
+            self.show_workspace_sidebar_mode(
+                crate::app::workspace_changes::WorkspaceSidebarMode::Find,
+            );
+            return Ok(());
+        }
         if crate::view::ui::point_in_rect(layout.changes_mode_tab, col, row) {
             self.show_workspace_sidebar_mode(
                 crate::app::workspace_changes::WorkspaceSidebarMode::Changes,
@@ -619,6 +625,16 @@ impl Editor {
         // branches (e.g. switching to a regular file buffer).
         self.take_focus_for_file_explorer();
 
+        if self.active_window().workspace_sidebar_mode
+            == crate::app::workspace_changes::WorkspaceSidebarMode::Find
+        {
+            if crate::view::ui::point_in_rect(layout.find_results, col, row) {
+                self.select_workspace_find_at_row(
+                    row.saturating_sub(layout.find_results.y) as usize
+                );
+            }
+            return Ok(());
+        }
         if self.active_window().workspace_sidebar_mode
             == crate::app::workspace_changes::WorkspaceSidebarMode::Changes
         {

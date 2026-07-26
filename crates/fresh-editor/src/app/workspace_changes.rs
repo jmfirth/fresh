@@ -17,15 +17,17 @@ use super::Editor;
 pub enum WorkspaceSidebarMode {
     #[default]
     Explore,
+    Find,
     Changes,
 }
 
 impl WorkspaceSidebarMode {
-    pub const ALL: [Self; 2] = [Self::Explore, Self::Changes];
+    pub const ALL: [Self; 3] = [Self::Explore, Self::Find, Self::Changes];
 
     pub fn label(self) -> std::borrow::Cow<'static, str> {
         match self {
             Self::Explore => rust_i18n::t!("workspace_sidebar.explore"),
+            Self::Find => rust_i18n::t!("workspace_sidebar.find"),
             Self::Changes => rust_i18n::t!("workspace_sidebar.changes"),
         }
     }
