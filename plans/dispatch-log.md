@@ -312,3 +312,11 @@ source: manual
 model: gpt-5.6-sol/medium
 retries: 1
 notes: Corrected after independent re-review: Review Diff activation, literal pathspec safety, rename identity handling, Changes-owned scrolling, truthful errors, authority/race/persistence/i18n evidence; reviewer PASS 19/20 visuals.
+
+## QYFD
+recorded: 2026-07-26
+outcome: success
+source: manual
+model: sol-medium
+retries: 2
+notes: Initial premature closure rejected; two bounded correction reviews closed authority, cancellation, buffer-overlay, grouped-input, fallback-path, and tab-geometry findings; integrated and live accepted.
