@@ -813,21 +813,13 @@ impl Editor {
             }
             TabTarget::Group(group) => self.active_window().grouped_subtrees.contains_key(&group),
         };
-        let closing_is_terminal = self
-            .active_window()
-            .buffer_metadata
-            .get(&buffer_id)
-            .and_then(crate::app::BufferMetadata::virtual_mode)
-            == Some("terminal");
+        let live_terminal_sessions = self.active_window().live_terminal_sessions_for_leaf(dock);
+        let closing_is_terminal = live_terminal_sessions.contains(&buffer_id);
         let is_live_terminal = |target: TabTarget| {
             is_live_target(target)
-                && target.as_buffer().is_some_and(|candidate| {
-                    self.active_window()
-                        .buffer_metadata
-                        .get(&candidate)
-                        .and_then(crate::app::BufferMetadata::virtual_mode)
-                        == Some("terminal")
-                })
+                && target
+                    .as_buffer()
+                    .is_some_and(|candidate| live_terminal_sessions.contains(&candidate))
         };
         let terminal_replacement = closing_is_terminal
             .then(|| {

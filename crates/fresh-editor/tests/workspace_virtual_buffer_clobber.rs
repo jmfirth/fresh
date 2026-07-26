@@ -16,6 +16,7 @@ use fresh::config::Config;
 use fresh::services::plugins::api::PluginCommand;
 use fresh::test_api::Action;
 use fresh::view::split::SplitRole;
+use fresh::view::ui::tabs::TabBarPresentation;
 use fresh::workspace::{find_workspace_file_by_root, Workspace};
 use std::path::Path;
 use tempfile::TempDir;
@@ -339,6 +340,168 @@ fn selected_runtime_utility_restores_its_durable_dock_terminal() {
             .contains_key("runtime-results"),
         "runtime-only plugin utilities must not be reconstructed during restore"
     );
+}
+
+#[test]
+fn plural_dock_terminals_restore_order_active_identity_geometry_and_close_mru() {
+    if !pty_available() {
+        eprintln!("Skipping plural dock-terminal restore test: PTY not available");
+        return;
+    }
+
+    let temp = TempDir::new().unwrap();
+    let project_dir = temp.path().join("plural-terminal-project");
+    std::fs::create_dir(&project_dir).unwrap();
+    let project_dir = project_dir.canonicalize().unwrap();
+    let mut original_backing_order = Vec::new();
+
+    {
+        let mut harness = EditorTestHarness::with_config_and_working_dir(
+            120,
+            35,
+            Config::default(),
+            project_dir.clone(),
+        )
+        .unwrap();
+        for ordinal in 1..=3 {
+            harness.api_mut().dispatch(Action::OpenTerminalInDock);
+            let buffer_id = harness.editor().active_buffer_id();
+            let terminal_id = harness
+                .editor()
+                .active_window()
+                .get_terminal_id(buffer_id)
+                .expect("dock terminal spawned");
+            assert!(
+                harness
+                    .editor()
+                    .terminal_manager()
+                    .get(terminal_id)
+                    .is_some_and(|handle| handle.is_alive()),
+                "terminal {ordinal} has a live process identity before save"
+            );
+            original_backing_order.push(
+                harness
+                    .editor()
+                    .terminal_backing_files()
+                    .get(&terminal_id)
+                    .cloned()
+                    .expect("terminal backing identity"),
+            );
+        }
+        harness.render().unwrap();
+        let rail = harness
+            .editor()
+            .split_tab_geometry_for_tests()
+            .into_iter()
+            .find(|geometry| geometry.presentation == TabBarPresentation::BottomPanel)
+            .and_then(|geometry| geometry.terminal_session_rail)
+            .expect("three live terminals publish a rail before save");
+        assert_eq!(rail.items.len(), 3);
+        assert!(rail.items[2].active);
+
+        harness.editor_mut().save_workspace().unwrap();
+        let persisted = read_workspace(&project_dir).expect("workspace persisted");
+        assert_eq!(persisted.terminals.len(), 3);
+        assert_eq!(
+            persisted
+                .terminals
+                .iter()
+                .map(|terminal| terminal.backing_path.clone())
+                .collect::<Vec<_>>(),
+            original_backing_order,
+            "serialized terminal indices follow dock creation/tab order"
+        );
+    }
+
+    let mut restored =
+        EditorTestHarness::with_config_and_working_dir(120, 35, Config::default(), project_dir)
+            .unwrap();
+    assert!(restored.editor_mut().try_restore_workspace().unwrap());
+    restored.render().unwrap();
+    restored
+        .editor()
+        .split_manager_for_tests()
+        .find_leaf_by_role(SplitRole::UtilityDock)
+        .expect("restored UtilityDock");
+    let rail = restored
+        .editor()
+        .split_tab_geometry_for_tests()
+        .into_iter()
+        .find(|geometry| geometry.presentation == TabBarPresentation::BottomPanel)
+        .and_then(|geometry| geometry.terminal_session_rail)
+        .expect("plural restored PTYs publish their rail");
+    assert_eq!(rail.items.len(), 3);
+    assert!(
+        rail.items[2].active,
+        "saved active third session is restored"
+    );
+    assert_eq!(
+        restored.editor().active_buffer_id(),
+        rail.items[2].buffer_id
+    );
+
+    let restored_backing_order = rail
+        .items
+        .iter()
+        .map(|item| {
+            let terminal_id = restored
+                .editor()
+                .active_window()
+                .get_terminal_id(item.buffer_id)
+                .expect("restored rail item has a terminal identity");
+            let handle = restored
+                .editor()
+                .terminal_manager()
+                .get(terminal_id)
+                .expect("restored rail item has a process handle");
+            assert!(handle.is_alive());
+            restored
+                .editor()
+                .terminal_backing_files()
+                .get(&terminal_id)
+                .cloned()
+                .expect("restored backing identity")
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(restored_backing_order, original_backing_order);
+
+    let active = restored.editor().active_buffer_id();
+    let (_, _, content, _, _, _) = restored
+        .editor()
+        .get_split_areas()
+        .iter()
+        .find(|(_, buffer_id, _, _, _, _)| *buffer_id == active)
+        .copied()
+        .expect("restored active terminal content geometry");
+    let terminal_id = restored
+        .editor()
+        .active_window()
+        .get_terminal_id(active)
+        .unwrap();
+    assert_eq!(
+        restored
+            .editor()
+            .terminal_manager()
+            .get(terminal_id)
+            .unwrap()
+            .size(),
+        (content.width, content.height),
+        "restored active PTY is resized to the rail-inset content rect"
+    );
+
+    let expected_mru = rail.items[1].buffer_id;
+    restored.api_mut().dispatch(Action::CloseTab);
+    restored.render().unwrap();
+    assert_eq!(restored.editor().active_buffer_id(), expected_mru);
+    let after_close = restored
+        .editor()
+        .split_tab_geometry_for_tests()
+        .into_iter()
+        .find(|geometry| geometry.presentation == TabBarPresentation::BottomPanel)
+        .and_then(|geometry| geometry.terminal_session_rail)
+        .expect("two restored survivors retain the rail");
+    assert_eq!(after_close.items.len(), 2);
+    assert!(after_close.items[1].active);
 }
 
 #[test]

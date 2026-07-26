@@ -533,7 +533,43 @@ fn web_scene_exports_bottom_panel_presentation_and_cached_action_cells() {
         session_rail["rect"]["x"].as_u64().unwrap() + session_rail["rect"]["w"].as_u64().unwrap(),
         "scene content starts after the same inset rail the TUI painted"
     );
-    let collapse_after_new_terminal = &panel_after_new_terminal["bottomPanelActions"]["collapse"];
+
+    // Exit the selected second PTY. Process-backed terminal identity—not
+    // retained metadata/scrollback—must rederive every scene and hit cell.
+    let exited_buffer = ed.active_buffer_id();
+    let exited_terminal = ed
+        .active_window()
+        .get_terminal_id(exited_buffer)
+        .expect("active second PTY has a process identity");
+    ed.active_window_mut().send_terminal_input(b"exit\n");
+    for _ in 0..10_000 {
+        ed.process_async_messages();
+        if ed.active_window().get_terminal_id(exited_buffer).is_none() {
+            break;
+        }
+        std::thread::yield_now();
+    }
+    assert!(
+        ed.active_window().get_terminal_id(exited_buffer).is_none(),
+        "semantic terminal-exit wait must observe teardown"
+    );
+    assert!(ed.terminal_manager().get(exited_terminal).is_none());
+    let after_exit = scene_value(&mut ed, cols, rows);
+    let panel_after_exit = after_exit["regions"]["panes"]
+        .as_array()
+        .and_then(|panes| {
+            panes
+                .iter()
+                .find(|pane| pane["tabPresentation"] == "bottomPanel")
+        })
+        .expect("surviving PTY keeps the panel rendered");
+    assert!(panel_after_exit["terminalSessionRail"].is_null());
+    assert_eq!(
+        panel_after_exit["content"]["x"], session_rail["rect"]["x"],
+        "one survivor reclaims the exact rail inset in the exported scene"
+    );
+    assert_ne!(ed.active_buffer_id(), exited_buffer);
+    let collapse_after_new_terminal = &panel_after_exit["bottomPanelActions"]["collapse"];
 
     // Drive the browser's exact collapse cell through the shared web mouse
     // bridge. The retained leaf no longer has a painted pane, proving the

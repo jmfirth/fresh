@@ -1026,6 +1026,15 @@ impl Editor {
             .iter()
             .find(|(_, tb)| tb.terminal_id == terminal_id)
         {
+            let exited_was_selected_dock_terminal = self.active_buffer() == buffer_id
+                && self
+                    .active_window()
+                    .buffers
+                    .splits()
+                    .is_some_and(|(manager, _)| {
+                        manager.leaf_role(manager.active_split())
+                            == Some(crate::view::split::SplitRole::UtilityDock)
+                    });
             // A genuinely exited terminal has no PTY left to drive, so EVERY
             // split showing it becomes read-only scrollback (not just the
             // focused one) — otherwise an unfocused split would keep rendering a
@@ -1137,6 +1146,14 @@ impl Editor {
             // reconnect to respawn in place (see above).
             if !preserve_for_reconnect {
                 self.active_window_mut().terminal_buffers.remove(&buffer_id);
+                // A dead terminal keeps its scrollback tab, but it no longer
+                // represents a selectable live session. If another dock PTY
+                // survives, move immediately to its MRU identity; with no
+                // survivor, leave the dead scrollback visible until an
+                // explicit Show Terminal creates a fresh process.
+                if exited_was_selected_dock_terminal {
+                    self.select_utility_mode(crate::view::ui::tabs::UtilityMode::Terminal);
+                }
             }
 
             self.set_status_message(t!("terminal.exited", id = terminal_id.0).to_string());

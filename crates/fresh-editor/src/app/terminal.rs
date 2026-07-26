@@ -1691,20 +1691,12 @@ impl Window {
         self.visible_split_buffers(workbench)
             .into_iter()
             .map(|(split_id, buffer_id, split_area)| {
-                let is_terminal = self.terminal_buffers.contains_key(&buffer_id);
+                let is_terminal = self.is_live_terminal_buffer(buffer_id);
                 let terminal_session_count = if is_terminal
                     && self.buffers.splits().is_some_and(|(manager, _)| {
                         manager.leaf_role(split_id) == Some(SplitRole::UtilityDock)
                     }) {
-                    view_states
-                        .get(&split_id)
-                        .map(|state| {
-                            state
-                                .buffer_tab_ids()
-                                .filter(|id| self.terminal_buffers.contains_key(id))
-                                .count()
-                        })
-                        .unwrap_or(0)
+                    self.live_terminal_sessions_for_leaf(split_id).len()
                 } else {
                     0
                 };
@@ -1762,7 +1754,7 @@ impl Window {
         let terminal_rects: Vec<_> = self
             .visible_split_content_rects()
             .into_iter()
-            .filter(|(_, buffer_id, _)| self.terminal_buffers.contains_key(buffer_id))
+            .filter(|(_, buffer_id, _)| self.is_live_terminal_buffer(*buffer_id))
             .map(|(_, buffer_id, content_rect)| (buffer_id, content_rect))
             .collect();
 

@@ -121,6 +121,7 @@ pub(crate) fn render_content(
     // column; a scrollback split keeps its scrollbar. Per-split (not a single
     // window flag) so two splits on the same terminal can differ (fresh#2595).
     scrollback_view_splits: &std::collections::HashSet<LeafId>,
+    live_terminal_sessions: &HashMap<LeafId, Vec<BufferId>>,
     cell_theme_map: &mut Vec<crate::app::types::CellThemeInfo>,
     screen_width: u16,
     pending_hardware_cursor: &mut Option<(u16, u16)>,
@@ -256,32 +257,20 @@ pub(crate) fn render_content(
             && split_manager.leaf_role(split_id) == Some(SplitRole::UtilityDock)
             && active_buf_is_terminal
         {
-            split_view_states
-                .as_deref()
-                .and_then(|states| states.get(&split_id))
-                .map(|state| {
-                    state
-                        .open_buffers
-                        .iter()
-                        .filter_map(|target| target.as_buffer())
-                        .filter(|id| {
-                            buffer_metadata
-                                .get(id)
-                                .and_then(BufferMetadata::virtual_mode)
-                                == Some("terminal")
-                        })
-                        .map(|id| {
-                            (
-                                id,
-                                buffer_metadata
-                                    .get(&id)
-                                    .map(|metadata| metadata.display_name.clone())
-                                    .unwrap_or_else(|| "Terminal".to_string()),
-                            )
-                        })
-                        .collect::<Vec<_>>()
+            live_terminal_sessions
+                .get(&split_id)
+                .into_iter()
+                .flatten()
+                .map(|id| {
+                    (
+                        *id,
+                        buffer_metadata
+                            .get(id)
+                            .map(|metadata| metadata.display_name.clone())
+                            .unwrap_or_else(|| "Terminal".to_string()),
+                    )
                 })
-                .unwrap_or_default()
+                .collect::<Vec<_>>()
         } else {
             Vec::new()
         };

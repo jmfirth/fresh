@@ -937,6 +937,21 @@ mod integration_tests {
         SocketPaths,
         std::path::PathBuf,
     ) {
+        setup_editor_server_e2e_with_token(test_name, None)
+    }
+
+    #[allow(clippy::type_complexity)]
+    fn setup_editor_server_e2e_with_token(
+        test_name: &str,
+        cmd_token: Option<String>,
+    ) -> (
+        ClientConnection,
+        Vec<u8>,
+        std::sync::Arc<std::sync::atomic::AtomicBool>,
+        thread::JoinHandle<std::io::Result<()>>,
+        SocketPaths,
+        std::path::PathBuf,
+    ) {
         use crate::config::Config;
         use crate::config_io::DirectoryContext;
         use crate::server::editor_server::{EditorServer, EditorServerConfig};
@@ -990,7 +1005,8 @@ mod integration_tests {
 
         // Connect
         let conn = ClientConnection::connect(&socket_paths).expect("Failed to connect");
-        let hello = ClientHello::new(TermSize::new(80, 24));
+        let mut hello = ClientHello::new(TermSize::new(80, 24));
+        hello.cmd_token = cmd_token;
         conn.write_control(&serde_json::to_string(&ClientControl::Hello(hello)).unwrap())
             .unwrap();
         let response = conn.read_control().unwrap().unwrap();
@@ -1049,6 +1065,95 @@ mod integration_tests {
             }
         }
         result
+    }
+
+    /// A real named EditorServer keeps both process-backed dock PTYs and their
+    /// nested presentation intact while the client detaches and reattaches.
+    /// Markers on both PTYs prove this is not merely restored tab metadata.
+    #[test]
+    #[cfg(not(windows))]
+    fn plural_terminal_rail_survives_named_daemon_detach_reattach() {
+        let token = crate::server::command_access::mint(crate::server::command_access::Grant::new(
+            None,
+            ["open_terminal_in_dock", "prev_buffer", "next_buffer"]
+                .into_iter()
+                .map(str::to_string),
+        ));
+        let (conn, mut all_output, shutdown_handle, server_handle, socket_paths, temp_dir) =
+            setup_editor_server_e2e_with_token("terminal-rail-detach", Some(token.clone()));
+
+        let run_command =
+            |conn: &ClientConnection, all_output: &mut Vec<u8>, command: &str, completion: &str| {
+                conn.write_control(
+                    &serde_json::to_string(&ClientControl::RunCommand {
+                        id: command.to_string(),
+                        args: std::collections::HashMap::new(),
+                    })
+                    .unwrap(),
+                )
+                .unwrap();
+                let response = conn.read_control().unwrap().unwrap();
+                assert!(matches!(
+                    serde_json::from_str::<ServerControl>(&response).unwrap(),
+                    ServerControl::CommandResult { ok: true, .. }
+                ));
+                let mut completion_phase = Vec::new();
+                read_until_contains(conn, &mut completion_phase, completion);
+                all_output.extend_from_slice(&completion_phase);
+            };
+
+        run_command(&conn, &mut all_output, "open_terminal_in_dock", "Terminal");
+        conn.write_data(b"printf 'DAEMON_FIRST\\n'\r").unwrap();
+        let mut first_marker = Vec::new();
+        read_until_contains(&conn, &mut first_marker, "DAEMON_FIRST");
+        all_output.extend_from_slice(&first_marker);
+
+        run_command(&conn, &mut all_output, "open_terminal_in_dock", "▸2");
+        conn.write_data(b"printf 'DAEMON_SECOND\\n'\r").unwrap();
+        let mut second_marker = Vec::new();
+        read_until_contains(&conn, &mut second_marker, "DAEMON_SECOND");
+        all_output.extend_from_slice(&second_marker);
+        let before_detach = vt100_screen_text(&all_output);
+        assert!(before_detach.contains("▸2"));
+        assert!(before_detach.contains("DAEMON_SECOND"));
+
+        conn.write_control(&serde_json::to_string(&ClientControl::Detach).unwrap())
+            .unwrap();
+        let mut teardown = Vec::new();
+        read_until_contains(&conn, &mut teardown, "\x1b[?1049l");
+
+        let conn2 = ClientConnection::connect(&socket_paths).expect("reattach named daemon");
+        let mut hello2 = ClientHello::new(TermSize::new(80, 24));
+        hello2.cmd_token = Some(token.clone());
+        conn2
+            .write_control(&serde_json::to_string(&ClientControl::Hello(hello2)).unwrap())
+            .unwrap();
+        let hello = conn2.read_control().unwrap().unwrap();
+        assert!(matches!(
+            serde_json::from_str::<ServerControl>(&hello).unwrap(),
+            ServerControl::Hello(_)
+        ));
+        let mut reattached_output = Vec::new();
+        read_until_contains(&conn2, &mut reattached_output, "▸2");
+        let reattached = vt100_screen_text(&reattached_output);
+        assert!(reattached.contains("▸2"));
+        assert!(reattached.contains("DAEMON_SECOND"));
+
+        run_command(&conn2, &mut reattached_output, "prev_buffer", "▸1");
+        let first_after_reattach = vt100_screen_text(&reattached_output);
+        assert!(first_after_reattach.contains("▸1"));
+        assert!(first_after_reattach.contains("DAEMON_FIRST"));
+        run_command(&conn2, &mut reattached_output, "next_buffer", "▸2");
+        assert!(vt100_screen_text(&reattached_output).contains("DAEMON_SECOND"));
+
+        teardown_editor_server_e2e(
+            conn2,
+            shutdown_handle,
+            server_handle,
+            socket_paths,
+            temp_dir,
+        );
+        crate::server::command_access::revoke(&token);
     }
 
     /// E2E regression test for issue #1089:

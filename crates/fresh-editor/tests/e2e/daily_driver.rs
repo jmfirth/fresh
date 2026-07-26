@@ -9,6 +9,8 @@ use crate::common::harness::EditorTestHarness;
 use crossterm::event::{KeyCode, KeyModifiers};
 use fresh::config::{Config, TerminalShellConfig};
 use fresh::test_api::Action;
+use fresh::view::ui::tabs::TabBarPresentation;
+use fresh::view::ui::FileExplorerLayout;
 use portable_pty::{native_pty_system, PtySize};
 use std::fs;
 
@@ -62,6 +64,34 @@ fn explorer_row(harness: &EditorTestHarness, filename: &str) -> u16 {
         .unwrap_or_else(|| panic!("{filename} is not rendered in Explorer"))
 }
 
+fn assert_desktop_explore_mode(harness: &EditorTestHarness) {
+    let shell = harness
+        .editor()
+        .shell_layout_for_tests()
+        .expect("rendered desktop shell");
+    let layout = FileExplorerLayout::desktop(
+        shell.file_explorer.expect("rendered desktop sidebar"),
+        harness.editor().active_window().file_explorer_side,
+        shell.desktop_chrome_height,
+    );
+    let screen = harness.screen_to_string();
+    let row = screen
+        .lines()
+        .nth(layout.mode_tab.y as usize)
+        .expect("Explore mode row");
+    let cells = row.chars().collect::<Vec<_>>();
+    let start = layout.mode_tab.x as usize;
+    let end = layout.mode_tab.right() as usize;
+    assert!(
+        cells[start..end]
+            .iter()
+            .collect::<String>()
+            .trim()
+            .starts_with("Explore"),
+        "authoritative sidebar mode rect must contain the Explore identity"
+    );
+}
+
 fn open_fixture(config: Config) -> EditorTestHarness {
     let mut harness = EditorTestHarness::with_temp_project_and_config(120, 35, config).unwrap();
     let project = harness.project_dir().unwrap();
@@ -96,17 +126,10 @@ fn desktop_default_composes_local_editing_navigation_and_splits() {
         desktop_initial, legacy_initial,
         "the default must render the desktop shell, not editor.legacy_shell"
     );
-    let desktop_explorer_row = desktop
-        .find_text_on_screen("File Explorer")
-        .expect("desktop Explorer title")
-        .1;
-    let legacy_explorer_row = legacy
-        .find_text_on_screen("File Explorer")
-        .expect("legacy Explorer title")
-        .1;
+    assert_desktop_explore_mode(&desktop);
     assert!(
-        desktop_explorer_row == 2 && legacy_explorer_row == 1,
-        "desktop default must render the quiet continuous sidebar while the legacy control renders its boxed title\ndesktop:\n{desktop_initial}\nlegacy:\n{legacy_initial}"
+        !desktop_initial.contains("File Explorer") && legacy_initial.contains("File Explorer"),
+        "desktop default must render the selected Explore local mode while the legacy control retains its boxed title\ndesktop:\n{desktop_initial}\nlegacy:\n{legacy_initial}"
     );
 
     // Single-click through the real Explorer mouse route: beta becomes preview.
@@ -163,6 +186,7 @@ fn desktop_default_composes_two_terminals_and_survival_restoration() {
     let mut harness = open_fixture(terminal_config());
 
     harness.api_mut().dispatch(Action::OpenTerminalInDock);
+    let first = harness.editor().active_buffer_id();
     harness
         .editor_mut()
         .active_window_mut()
@@ -172,6 +196,7 @@ fn desktop_default_composes_two_terminals_and_survival_restoration() {
         .unwrap();
 
     harness.api_mut().dispatch(Action::OpenTerminalInDock);
+    let second = harness.editor().active_buffer_id();
     harness
         .editor_mut()
         .active_window_mut()
@@ -180,10 +205,22 @@ fn desktop_default_composes_two_terminals_and_survival_restoration() {
         .wait_until(|h| h.screen_to_string().contains(SECOND_TERMINAL_MARKER))
         .unwrap();
     let roomy = harness.screen_to_string();
-    assert!(
-        roomy.contains("Terminal 0") && roomy.contains("Terminal 1") && roomy.contains("+ ▾"),
-        "both terminals and the desktop bottom-panel action rail must render\n{roomy}"
+    let rail = harness
+        .editor()
+        .split_tab_geometry_for_tests()
+        .into_iter()
+        .find(|geometry| geometry.presentation == TabBarPresentation::BottomPanel)
+        .and_then(|geometry| geometry.terminal_session_rail)
+        .expect("both terminals render behind Terminal mode");
+    assert_eq!(
+        rail.items
+            .iter()
+            .map(|item| item.buffer_id)
+            .collect::<Vec<_>>(),
+        vec![first, second]
     );
+    assert!(rail.items[1].active);
+    assert!(roomy.contains("+ ▾"));
 
     harness.resize(60, 16).unwrap();
     let survival = harness.screen_to_string();
@@ -191,27 +228,35 @@ fn desktop_default_composes_two_terminals_and_survival_restoration() {
         survival.contains("alpha original"),
         "editor must survive at 60x16\n{survival}"
     );
-    assert!(!survival.contains(SECOND_TERMINAL_MARKER));
+    assert_desktop_explore_mode(&harness);
     assert!(
-        survival.contains("File Explorer"),
-        "the default proportional sidebar still leaves the protected 40-column editor at 60x16\n{survival}"
+        !survival.contains(SECOND_TERMINAL_MARKER),
+        "60x16 editor-first survival removes the whole utility panel\n{survival}"
     );
 
     harness.resize(120, 35).unwrap();
     harness
         .wait_until(|h| h.screen_to_string().contains(SECOND_TERMINAL_MARKER))
         .unwrap();
-    harness
-        .send_key(KeyCode::Char(' '), KeyModifiers::CONTROL)
-        .unwrap();
-    let (first_tab_x, first_tab_y) = harness
-        .find_text_on_screen("Terminal 0")
-        .expect("first terminal tab must return with roomy geometry");
-    harness.mouse_click(first_tab_x, first_tab_y).unwrap();
+    let restored_rail = harness
+        .editor()
+        .split_tab_geometry_for_tests()
+        .into_iter()
+        .find(|geometry| geometry.presentation == TabBarPresentation::BottomPanel)
+        .and_then(|geometry| geometry.terminal_session_rail)
+        .expect("roomy geometry restores the live session rail");
+    let first_rect = restored_rail
+        .items
+        .iter()
+        .find(|item| item.buffer_id == first)
+        .expect("first live session restored")
+        .rect;
+    harness.mouse_click(first_rect.x, first_rect.y).unwrap();
+    assert_eq!(harness.editor().active_buffer_id(), first);
     harness
         .wait_until(|h| h.screen_to_string().contains(FIRST_TERMINAL_MARKER))
         .unwrap();
-    harness.assert_screen_contains("Terminal 0");
+    harness.assert_screen_contains("▸1");
 }
 
 /// A modal remains above a populated desktop frame at normal and constrained
@@ -243,6 +288,6 @@ fn desktop_default_composes_modal_pointer_and_constrained_frames() {
     harness.assert_screen_not_contains("Command Palette");
     harness.assert_screen_contains("alpha original");
     harness.resize(120, 35).unwrap();
-    harness.assert_screen_contains("File Explorer");
+    assert_desktop_explore_mode(&harness);
     harness.assert_screen_contains("alpha.txt");
 }

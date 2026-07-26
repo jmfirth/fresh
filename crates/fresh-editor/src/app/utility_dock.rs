@@ -39,11 +39,7 @@ impl Editor {
             })
             .is_some_and(|state| {
                 state.active_target().as_buffer().is_some_and(|buffer_id| {
-                    self.active_window()
-                        .buffer_metadata
-                        .get(&buffer_id)
-                        .and_then(crate::app::BufferMetadata::virtual_mode)
-                        == Some("terminal")
+                    self.active_window().is_live_terminal_buffer(buffer_id)
                 })
             })
     }
@@ -69,11 +65,18 @@ impl Editor {
                     let dock = manager.find_leaf_by_role(SplitRole::UtilityDock)?;
                     let state = states.get(&dock)?;
                     let active = state.active_target();
+                    let live_terminals = (mode == UtilityMode::Terminal)
+                        .then(|| self.active_window().live_terminal_sessions_for_leaf(dock));
                     let target = std::iter::once(active)
                         .chain(state.focus_history.iter().rev().copied())
                         .chain(state.open_buffers.iter().rev().copied())
                         .filter(|target| state.open_buffers.contains(target))
-                        .find(|target| self.utility_target_mode(*target) == mode)?;
+                        .find(|target| {
+                            self.utility_target_mode(*target) == mode
+                                && live_terminals.as_ref().is_none_or(|live| {
+                                    target.as_buffer().is_some_and(|id| live.contains(&id))
+                                })
+                        })?;
                     Some((dock, target))
                 })
         else {
@@ -94,16 +97,7 @@ impl Editor {
                 .and_then(|(manager, states)| {
                     let dock = manager.find_leaf_by_role(SplitRole::UtilityDock)?;
                     let state = states.get(&dock)?;
-                    let terminals = state
-                        .buffer_tab_ids()
-                        .filter(|buffer_id| {
-                            self.active_window()
-                                .buffer_metadata
-                                .get(buffer_id)
-                                .and_then(crate::app::BufferMetadata::virtual_mode)
-                                == Some("terminal")
-                        })
-                        .collect::<Vec<_>>();
+                    let terminals = self.active_window().live_terminal_sessions_for_leaf(dock);
                     if terminals.is_empty() {
                         return None;
                     }

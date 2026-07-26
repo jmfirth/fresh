@@ -524,7 +524,6 @@ impl Editor {
             .windows
             .get_mut(&active_window_id)
             .expect("active window must exist");
-        let __metadata_ref = &__win.buffer_metadata;
         // Copy out the preview buffer id (the single source of truth) so the
         // tab renderer can style the "(preview)" tab without holding a borrow
         // of `__win` across the `with_all_mut` closure below.
@@ -549,6 +548,8 @@ impl Editor {
                 .unwrap_or_default();
         let __utility_dock_presentation =
             __win.utility_dock_presentation_for_workbench(editor_content_area);
+        let __live_terminal_sessions = __win.live_terminal_sessions_by_leaf();
+        let __metadata_ref = &__win.buffer_metadata;
         let __event_logs_mut = &mut __win.event_logs;
         let __grouped_ref = &__win.grouped_subtrees;
         let __composite_buffers_mut = &mut __win.composite_buffers;
@@ -605,6 +606,7 @@ impl Editor {
                     __tab_bar_visible,
                     self.session_mode || !self.software_cursor_only,
                     &__scrollback_view_splits,
+                    &__live_terminal_sessions,
                     __cell_theme_map_mut,
                     size.width,
                     &mut pending_hardware_cursor,
@@ -2781,10 +2783,11 @@ impl Editor {
                         .collect()
                 })
                 .unwrap_or_default();
-        let __preview_metadata = &__win_for_preview.buffer_metadata;
         let __preview_buffer_id = __win_for_preview.preview.map(|(_, b)| b);
         let preview_utility_dock_presentation =
             __win_for_preview.utility_dock_presentation_for_workbench(inner);
+        let __preview_live_terminal_sessions = __win_for_preview.live_terminal_sessions_by_leaf();
+        let __preview_metadata = &__win_for_preview.buffer_metadata;
         let __preview_event_logs = &mut __win_for_preview.event_logs;
         let __preview_composite_buffers = &mut __win_for_preview.composite_buffers;
         let __preview_composite_view_states = &mut __win_for_preview.composite_view_states;
@@ -2846,6 +2849,7 @@ impl Editor {
                     preview_tab_bar_visible,
                     self.session_mode || !self.software_cursor_only,
                     &__preview_scrollback_splits,
+                    &__preview_live_terminal_sessions,
                     &mut scratch_cell_theme_map,
                     inner.width,
                     &mut scratch_pending_cursor,

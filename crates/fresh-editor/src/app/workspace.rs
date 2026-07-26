@@ -2294,10 +2294,42 @@ impl crate::app::window::Window {
     pub(crate) fn capture_workspace(&self) -> Workspace {
         tracing::debug!("Capturing workspace for {:?}", self.root);
 
+        let (mgr, view_states) = self
+            .buffers
+            .splits()
+            .expect("window must have a populated split layout");
+
+        // Terminal indices are durable tab identities, so derive them first
+        // from the split tree and each leaf's stable tab order. HashMap value
+        // iteration made plural dock terminals restore in arbitrary order.
+        // Append any detached/restorable terminal by terminal id so no valid
+        // session is lost merely because it is not currently attached.
+        let mut ordered_terminal_ids = Vec::new();
+        let mut ordered_seen = HashSet::new();
+        for leaf in mgr.root().leaf_split_ids() {
+            if let Some(state) = view_states.get(&leaf) {
+                for buffer_id in state.buffer_tab_ids() {
+                    if let Some(terminal) = self.terminal_buffers.get(&buffer_id) {
+                        if ordered_seen.insert(terminal.terminal_id) {
+                            ordered_terminal_ids.push(terminal.terminal_id);
+                        }
+                    }
+                }
+            }
+        }
+        let mut detached_terminal_ids = self
+            .terminal_buffers
+            .values()
+            .map(|terminal| terminal.terminal_id)
+            .filter(|terminal_id| !ordered_seen.contains(terminal_id))
+            .collect::<Vec<_>>();
+        detached_terminal_ids.sort_by_key(|terminal_id| terminal_id.0);
+        ordered_terminal_ids.extend(detached_terminal_ids);
+
         let mut terminals = Vec::new();
         let mut terminal_indices: HashMap<TerminalId, usize> = HashMap::new();
         let mut seen = HashSet::new();
-        for terminal_id in self.terminal_buffers.values().map(|tb| tb.terminal_id) {
+        for terminal_id in ordered_terminal_ids {
             if seen.insert(terminal_id) {
                 let command = self.terminal_commands.get(&terminal_id).cloned();
                 // Ephemeral terminals (plugin tool UIs, agent shells) are
@@ -2355,11 +2387,6 @@ impl crate::app::window::Window {
                 });
             }
         }
-
-        let (mgr, view_states) = self
-            .buffers
-            .splits()
-            .expect("window must have a populated split layout");
 
         // Serialization helpers only need the buffer→PTY-id association, not
         // the interaction mode, so project the terminal-buffer map down to it.

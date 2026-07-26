@@ -2472,6 +2472,50 @@ impl Window {
         self.terminal_buffer(buffer_id).is_some()
     }
 
+    /// Whether `buffer_id` still owns a process-backed PTY. Terminal metadata
+    /// and the scrollback buffer deliberately survive a normal process exit,
+    /// so neither of those is a truthful live-session authority.
+    pub(crate) fn is_live_terminal_buffer(&self, buffer_id: BufferId) -> bool {
+        self.terminal_buffer(buffer_id)
+            .and_then(|terminal| self.terminal_manager.get(terminal.terminal_id))
+            .is_some_and(|handle| handle.is_alive())
+    }
+
+    /// Live terminal buffers in one leaf's stable tab/creation order. This is
+    /// the sole policy used by Terminal-mode selection, rail paint/input, and
+    /// non-paint PTY relayout; exited scrollback never enters this projection.
+    pub(crate) fn live_terminal_sessions_for_leaf(&self, leaf: LeafId) -> Vec<BufferId> {
+        self.buffers
+            .splits()
+            .and_then(|(_, states)| states.get(&leaf))
+            .map(|state| {
+                state
+                    .buffer_tab_ids()
+                    .filter(|buffer_id| self.is_live_terminal_buffer(*buffer_id))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// Render-ready projection for every leaf. Kept as buffer identities so
+    /// labels remain presentation data owned by the renderer.
+    pub(crate) fn live_terminal_sessions_by_leaf(&self) -> HashMap<LeafId, Vec<BufferId>> {
+        self.buffers
+            .splits()
+            .map(|(manager, _)| {
+                manager
+                    .root()
+                    .leaf_split_ids()
+                    .into_iter()
+                    .filter_map(|leaf| {
+                        let sessions = self.live_terminal_sessions_for_leaf(leaf);
+                        (!sessions.is_empty()).then_some((leaf, sessions))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
     /// Terminal buffers never line-wrap (see `resolve_line_wrap_for_buffer`):
     /// their content is column-formatted, and wrapping a large scrollback turns
     /// the scrollbar's visual-row index into an O(all-lines) scan every frame,
