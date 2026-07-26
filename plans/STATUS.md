@@ -240,12 +240,16 @@
   right placement mirrors the same relationships, and no inert Find/Changes
   cells or additional vertical row were introduced. Deterministic review proof
   and independent/live acceptance remain before the task can close.
-- #VYAF has a source-complete first-class utility-mode candidate at
-  `f921360cf`. Stable `Output`, `Issues`, and `Terminal` selectors now project
+- #VYAF has a corrected source-complete first-class utility-mode candidate at
+  `57fe396eb`, with republished proof `26df2d862`. Stable `Output`, `Issues`,
+  and `Terminal` selectors now project
   over the singleton UtilityDock while named output channels, diagnostics, and
   live PTYs retain their existing nested identities and QPSD lifecycle. Shared
   paint/input/scene geometry covers the adaptive frame and action rail. A
-  directly inspected review matrix spans 120x35, Mosh-like 92x40, constrained
-  80x24, survival 60x16, opaque dark/light, and high-contrast themes. #VYAF
+  directly inspected 23-SVG review matrix spans 120x35, Mosh-like 92x40,
+  constrained 80x24, survival 60x16, opaque dark/light, and high-contrast
+  themes, plus honest named-Output empty/append/replace and real populated
+  diagnostics flows. Independent review's bounded MRU, append scalability,
+  hover, constrained allocation, and evidence defects are corrected. #VYAF
   remains active for independent review, integration, and live acceptance;
   vertical terminal-session presentation remains #CFCX.

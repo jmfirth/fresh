@@ -32,14 +32,20 @@ touches:
 - crates/fresh-editor/docs/visual-regression
 - docs/desktop-shell/visual-language.md
 - plans/STATUS.md
+- crates/fresh-editor/src/app/buffer_close.rs
+- crates/fresh-editor/src/app/virtual_buffers.rs
+- crates/fresh-editor/src/app/window/mod.rs
+- crates/fresh-editor/src/view/ui/split_rendering/mod.rs
 opened: 2026-07-25
 started: 2026-07-25T22:19:14.540914-04:00
 commits:
 - f921360cf
 - 4dbf9892e
+- 57fe396eb
+- 26df2d862
 tests:
-- view::ui::tabs::tests (16 passed)
-- layout_geometry (65 passed)
+- view::ui::tabs::tests (18 passed)
+- layout_geometry (68 passed)
 - scene_parity --features web (8 passed)
 - diagnostics_panel E2E (7 passed)
 - visual_regression (20 passed, 11 ignored)
@@ -85,10 +91,43 @@ Validation on the source-plus-evidence tree:
 
 - `cargo fmt -- --check`
 - `cargo check -p fresh-editor --all-targets`
-- 16 focused tab/unit tests
-- all 65 `layout_geometry` tests
+- 18 focused tab/unit tests
+- all 68 `layout_geometry` tests
 - all eight web-feature `scene_parity` tests
 - all seven diagnostics-panel E2E tests
 - 20 non-ignored visual-regression tests
 - the ignored #VYAF publisher replayed exactly against committed snapshots
 - `planner check` and `git diff --check`
+
+## Independent-review correction
+
+Independent review scored the direction 18/20 but returned REWORK on five
+bounded contract defects. Source correction `57fe396eb` and republished proof
+`26df2d862` address each one without changing the accepted silhouette:
+
+- Mode selection now treats the live active target as the first MRU entry,
+  making repeated selection idempotent. Two-Terminal and two-Output tests prove
+  newest-target return and live fallback after close.
+- Output append now inserts only the incoming suffix through the existing
+  piece-tree buffer primitive. It never converts or replaces accumulated
+  content. Explicit replace is a separate operation that retains channel
+  identity; background updates retain focus. A 256×4 KiB append witness covers
+  the scalability seam. No silent truncation or retention bound exists.
+- Utility-mode hit rectangles map to a semantic hover target. Active and
+  inactive selectors use the existing restrained tab-hover background, and
+  native paint plus scene export consume the same cached geometry.
+- Constrained allocation reserves the active mode's full label first, then
+  allocates peers in canonical Output/Issues/Terminal order. Rectangles narrower
+  than a padded meaningful glyph are neither painted as selectors nor exported
+  as hit targets; the action rail remains disjoint.
+- The proof pack now contains an honest named Build channel sequence showing
+  empty, appended, and replaced content, plus a populated Issues surface built
+  by the shipped diagnostics plugin from three real fake-LSP diagnostics with
+  navigation metadata. Broader size/Mosh/palette coverage remains intact and
+  its descriptions now distinguish intentionally empty fixture targets.
+
+Review against QPSD confirms References, Quickfix, Search/Replace, grouped
+targets, modified/writable close guards, and their close/MRU arbitration remain
+on the existing code paths. PTY creation, sizing, input translation, and live
+terminal ownership are unchanged. Terminal sessions remain nested scope for
+#CFCX.
