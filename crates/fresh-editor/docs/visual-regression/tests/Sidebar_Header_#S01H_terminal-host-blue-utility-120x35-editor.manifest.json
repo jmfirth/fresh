@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "flow_name": "Sidebar Header #S01H terminal-host-blue-utility-120x35-editor",
+  "category": "Workspace sidebar local-mode header review",
+  "description": "Explore is the only real sidebar mode and shares the accepted adaptive document-tab band, stable trailing action rail, and continuous application frame.",
+  "review_context": {
+    "before_commit": "b422894eb8d63bbfc0bf1ae8847fe557fe0528a4",
+    "after_commit": "528530572",
+    "cell_grid": {
+      "width": 120,
+      "height": 35
+    },
+    "scene": "#S01H terminal-host-blue-utility-120x35-editor",
+    "focus_owner": "editor",
+    "references": [
+      {
+        "kind": "identifier",
+        "value": "#24YA:R1-current-fresh-baseline"
+      },
+      {
+        "kind": "identifier",
+        "value": "#24YA:R2-scripted-state-sequence"
+      },
+      {
+        "kind": "url",
+        "value": "https://github.com/eugenioenko/ttt/blob/afe561de0ceb6160ee49958b2b4e527155f2ca4b/docs-web/public/demo/demo.tape"
+      },
+      {
+        "kind": "identifier",
+        "value": "docs/desktop-shell/visual-language.md#canonical-proof-scenes"
+      },
+      {
+        "kind": "identifier",
+        "value": "ttt.png sha256:16b21721ef5ec8fef3d82b5220e44aa3b2058378214332cf7a93a79f27414e5e"
+      },
+      {
+        "kind": "identifier",
+        "value": "docs/desktop-shell/visual-language.md#sidebar"
+      },
+      {
+        "kind": "identifier",
+        "value": "#7KVH:accepted-continuous-application-frame"
+      },
+      {
+        "kind": "identifier",
+        "value": "#S01H:explore-only-local-mode-header"
+      }
+    ],
+    "constitution_clauses": [
+      "Product silhouette",
+      "Hierarchy before decoration",
+      "Spacing and alignment",
+      "Focus grammar",
+      "Sidebar",
+      "Document tabs and splits",
+      "Editor-first survival policy"
+    ]
+  },
+  "artifacts": {
+    "output_root": ".",
+    "markdown": "docs/visual-regression/tests/Sidebar_Header_#S01H_terminal-host-blue-utility-120x35-editor.md",
+    "steps": [
+      {
+        "step_num": 1,
+        "name": "explore_mode",
+        "cell_grid": {
+          "width": 120,
+          "height": 35
+        },
+        "svg": "docs/visual-regression/screenshots/Sidebar_Header_#S01H_terminal-host-blue-utility-120x35-editor_01_explore_mode.svg",
+        "snapshot": "Sidebar Header #S01H terminal-host-blue-utility-120x35-editor__explore_mode",
+        "snapshot_path": "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Sidebar Header #S01H terminal-host-blue-utility-120x35-editor__explore_mode.snap",
+        "snapshot_settings": {
+          "snapshot_path": "snapshots",
+          "prepend_module_to_snapshot": true,
+          "snapshot_suffix": null
+        }
+      }
+    ]
+  }
+}
