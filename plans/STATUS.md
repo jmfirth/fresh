@@ -225,6 +225,12 @@
   same quiet structural color as the perimeter, with an exact regression
   witness. #7KVH closes. The accepted one-frame/menu/footer grammar is now the
   fixed foundation for #S01H sidebar modes and the subsequent utility modes.
+- #S01H closes after independent 20/20 review and Justin's live acceptance.
+  The sidebar now presents a real selected `Explore` local mode in the same
+  adaptive band as document tabs, borrows the continuous frame as its leading
+  edge, and keeps its close action on authoritative paint/input geometry. It
+  introduces no inert Find/Changes labels; those now land as real peers under
+  #QYFD and #K16H.
 - #S01H has a source candidate that replaces the floating `File Explorer`
   title with the real selected `Explore` local mode inside #7KVH's accepted
   adaptive band. Normal chrome shares document tabs' top/identity/open-baseline

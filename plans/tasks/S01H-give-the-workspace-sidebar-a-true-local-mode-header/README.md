@@ -1,7 +1,7 @@
 ---
 id: S01H
 title: Give the workspace sidebar a true local-mode header
-status: active
+status: complete
 priority: P0
 complexity: hard
 tracks:
@@ -23,6 +23,7 @@ touches:
 - plans/STATUS.md
 opened: 2026-07-25
 started: 2026-07-25T21:10:30.677077-04:00
+closed: 2026-07-25
 active_form: Reviewing the Explore local-mode header candidate
 commits:
 - 528530572
@@ -32,6 +33,7 @@ commits:
 - 8bfb58117
 - a2388638c
 - cd75228eb
+- 8483a964f
 tests:
 - view::ui::layout::tests (9 passed)
 - layout_geometry (63 passed)
@@ -108,3 +110,12 @@ inspected, reverted, and not committed. The full suite still passed 20/20 after
 the relevant comprehensive baseline update.
 
 Keep this task active for independent/root review and Justin's live acceptance.
+
+## Live acceptance
+
+Justin accepted the integrated root build on 2026-07-25: “so far so good!”
+The accepted header borrows the application frame/divider as its leading edge,
+keeps `Explore` and its real trailing action aligned with document chrome in
+normal and compact forms, and reserves no cells for modes that do not yet
+exist. #S01H is complete; #QYFD and #K16H must add working peers through this
+geometry rather than restoring a floating title or duplicating the tree engine.
