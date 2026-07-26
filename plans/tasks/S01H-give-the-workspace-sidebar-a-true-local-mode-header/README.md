@@ -27,16 +27,23 @@ active_form: Reviewing the Explore local-mode header candidate
 commits:
 - 528530572
 - 1632a95f7
+- 5b0099768
+- 1b511136e
+- 8bfb58117
+- a2388638c
+- cd75228eb
 tests:
 - view::ui::layout::tests (9 passed)
 - layout_geometry (63 passed)
-- focused Explore render/focus/compact/right/action E2E (4 passed)
+- focused Explore render/focus/compact/right/action/toggle E2E (5 passed)
+- failed-initialization authoritative-geometry E2E (passed twice)
 - slow-build placeholder chrome E2E (1 passed)
 - canonical palette-independent focus/boundary E2E (1 passed)
 - visual_regression (20 passed, 10 ignored)
 - sidebar_header_publish_review_pack (1 passed; ignored publisher run explicitly)
 - cargo fmt --all -- --check
 - cargo check -p fresh-editor --all-targets
+- cargo build -p fresh-editor --bin fresh
 - planner check
 ---
 Replace the floating File Explorer title treatment with a genuine TTT-inspired local mode header. Deliver a visible Explore mode, stable trailing actions, correct padding, focus, adaptive density, continuous baseline joints, and shared render/hit-test geometry. Preserve Fresh's superior tree behavior and do not add inert Find or Changes placeholders.
@@ -58,8 +65,9 @@ Replace the floating File Explorer title treatment with a genuine TTT-inspired l
 
 ## Evidence and validation
 
-Source `528530572` and proof `1632a95f7` publish 13 deterministic text/SVG
-steps with manifests. They record `ttt.png` SHA-256
+Source `528530572`, review correction `1b511136e`, and corrected proof
+`8bfb58117` publish 13 deterministic text/SVG steps with manifests. They
+record `ttt.png` SHA-256
 `16b21721ef5ec8fef3d82b5220e44aa3b2058378214332cf7a93a79f27414e5e`,
 the accepted #7KVH dependency, exact grid/theme/focus, and before/after
 provenance for 120x35, 92x40, 80x24, and 60x16 scenes. The matrix includes
@@ -77,5 +85,26 @@ side walls, the sidebar stays subordinate to editor content, and 60x16 removes
 the whole sidebar under the existing survival policy rather than clipping a
 partial header. No independent sidebar box or perimeter-heavy #56C4 grammar
 reappears.
+
+Independent review found two bounded issues and both are corrected. The
+failed-initialization test no longer hard-codes the pre-#7KVH width: it derives
+`FileExplorerLayout` from the rendered `ShellLayout` and proves the visible
+mode and both error strings inhabit the named authoritative rectangles. Raw
+`screen.contains("Explore")` readiness checks touched by this task now require
+the local-mode row's real trailing close action, so the global Explore menu
+cannot satisfy them. The normal selected mode also borrows the existing outer
+frame/divider as its leading edge, matching the first-document-tab grammar and
+removing the adjacent `┌┌`/`┬┌` corners without adding another geometry source.
+The comprehensive baseline and the task-specific matrix were regenerated, and
+direct review of normal-left, right/Mosh, and compact SVGs confirmed the single
+continuous axis.
+
+The full parallel visual suite consistently rewrites only the unrelated
+`Legacy_Migration_Terminal_Split_01_terminal_split.svg` `fn` cells with
+bold/underline style, while running that exact legacy test alone passes and
+leaves the artifact byte-clean. This is pre-existing cross-test/generated-style
+nondeterminism rather than an S01H pixel change; the unrelated rewrite was
+inspected, reverted, and not committed. The full suite still passed 20/20 after
+the relevant comprehensive baseline update.
 
 Keep this task active for independent/root review and Justin's live acceptance.
