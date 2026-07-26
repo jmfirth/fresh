@@ -296,3 +296,11 @@ source: manual
 model: gpt-5.6-sol/medium
 retries: 1
 notes: Initial composition was strong but independent review found MRU reversal, quadratic Output appends, missing selector hover, narrow-mode starvation, and synthetic blank evidence. One bounded correction resolved all five; final independent review passed 20/20 and root replay is green. Task remains active for Justin live acceptance.
+
+## CFCX
+recorded: 2026-07-26
+outcome: success
+source: manual
+model: gpt-5.6-sol/medium
+retries: 1
+notes: Corrected after independent re-review: centralized process-backed live session authority, exit collapse, exact plural restore and named daemon detach/reattach witnesses; reviewer PASS 19/20 visuals.
