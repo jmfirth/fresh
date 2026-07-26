@@ -13,6 +13,7 @@ blocked_by:
 - CFCX
 - QYFD
 - K16H
+- 8AKZ
 touches:
 - docs/desktop-shell/daily-driver-qualification.md
 - crates/fresh-editor/tests/e2e/daily_driver.rs
@@ -24,8 +25,8 @@ touches:
 opened: 2026-07-23
 started: 2026-07-25T03:25:14.544960-04:00
 active_form: Qualifying the desktop daily-driver candidate
-candidate_commit: d737190d23d1cd42f23ad5882c9e8d9d951e27a4
-deterministic_verdict: conditional-no-go
+candidate_commit: 01b23d3b7
+deterministic_verdict: no-go-product-defect
 ---
 Prove the default desktop shell can carry representative editing, navigation,
 LSP, terminal, utility, restore, constrained-size, and pointer journeys without
@@ -214,3 +215,33 @@ erased or promoted without reproduction. No human coding session or cutover GO
 is fabricated. #HSF1 therefore remains active and #3BDF blocked solely on the
 Tier-C substantive-session duration/defect threshold, the actual recorded
 desktop-default session, and Justin/root's explicit GO/NO-GO.
+
+## 2026-07-26 final accepted-shell refresh
+
+Qualification repinned to integrated product base `e814356d1` and test-only
+witness candidate `01b23d3b7`. Focused owners are green for the continuous
+frame, Explore, Find (14/14), Changes (8/8), Output/Issues/Terminal, the
+vertical terminal rail, layout geometry (69/69), and the 20 active visual
+journeys. Direct review covered the final #7KVH, #QYFD, #K16H, #VYAF, and #CFCX
+artifacts plus Justin's real populated Issues/TypeScript/LSP iPhone/Mosh
+screenshot. His integrated verdict “honestly, gd amazing” is recorded as real
+product acceptance, not silent permission to delete the rollback shell.
+
+Four bounded test-only commits refresh observers that still reconstructed
+pre-frame geometry, expected the removed flat Search/Replace utility tab,
+hard-coded the old Explorer viewport height, or waited for the removed literal
+`File Explorer` title. Production source and plugin bytes are unchanged.
+
+Two exact locked attempts are preserved but invalid: run
+`2ebaecf8-e218-4a13-8591-38470db59f63` was contaminated by concurrent focused
+recompilation and interrupted after 3,880/8,597; clean run
+`bfea5728-d03d-4e05-8704-21e3f5aa8518` was stopped after stale title waits held
+three tests beyond 120 seconds, at 3,834/8,597. Neither is claimed as a gate.
+
+The corrected 13-owner replay (run
+`b619ee4f-d196-46c7-ba1a-4c1796c8a386`) passed 11 and exposed two genuine
+Markdown compose overflow failures. One overflows the narrowed editor after
+opening the accepted sidebar at 90 columns; the other already overflows the
+continuous editor frame at 120 columns. #8AKZ owns the product correction and
+blocks HSF1. Verdict is **NO-GO**; do not dispatch #3BDF or claim a final exact
+gate until #8AKZ is integrated and the locked matrix is rerun alone.

@@ -327,3 +327,16 @@
   Output, Issues, Terminal, and the terminal-session rail now form the accepted
   daily-driver shell. #HSF1 is fully unblocked for the explicit cutover GO/NO-GO
   gate before #3BDF removes the legacy shell.
+- Final #HSF1 refresh preserves Justin's accepted shell judgment but returns
+  the deterministic verdict to **NO-GO**. Test-only witness maintenance now
+  consumes the accepted continuous-frame geometry, Explore/Find/Changes and
+  Output/Issues/Terminal grammars, rendered Explorer viewport, and semantic
+  sidebar visibility. Focused frame/sidebar/utility/rail/visual owners are
+  green. The corrected 13-owner replay passed 11 and exposed two real Markdown
+  compose width failures: tables overflow both the 120-column continuous
+  editor frame and the 90-column editor narrowed by the workspace sidebar.
+  #8AKZ owns the plugin/layout-cache or resize-notification diagnosis and now
+  blocks #HSF1. Two interrupted exact-gate attempts are explicitly invalid and
+  preserved in the qualification report; rerun the locked gate alone only
+  after #8AKZ integrates. #3BDF remains blocked and no legacy-shell deletion GO
+  is inferred from “honestly, gd amazing.”
