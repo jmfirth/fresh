@@ -1,11 +1,10 @@
 //! E2E witnesses for the Utility Dock interaction model.
 //!
-//! 1. **Quick Open routes new file into the dock.** With the Search/Replace
-//!    panel open in the bottom dock (which takes focus), pressing Ctrl+P
-//!    and selecting a file opens that file as a tab in the dock instead
-//!    of the main editor split above. The dock is intended for
-//!    panel-style content (search results, diagnostics, terminal,
-//!    quickfix); ordinary file buffers should never land there.
+//! 1. **Quick Open routes new files to the editor.** With Search/Replace
+//!    hosted in the bottom dock (which takes focus), pressing Ctrl+P and
+//!    selecting a file opens that file in the main editor split above. The
+//!    dock is intended for panel-style content (search results, diagnostics,
+//!    terminals, quickfix); ordinary file buffers should never land there.
 //!
 //! 2. **Maximize button targets the active split, not the clicked one.**
 //!    Each split's tab bar has a `□` maximize button. Clicking the top
@@ -108,8 +107,10 @@ fn test_quick_open_after_search_replace_opens_in_main_split() {
     // Open Search/Replace — splits the bottom dock and gives it focus.
     open_search_replace_panel(&mut harness);
 
-    // Sanity: dock and main split are distinct rows on screen.
-    let dock_row = row_of(&harness, "*Search/Replace*");
+    // Sanity: the stable UtilityDock mode header and main split are distinct
+    // rows. Search/Replace is hosted beneath these modes; it no longer owns a
+    // flat utility-buffer tab.
+    let dock_row = row_of(&harness, "Output  Issues  Terminal");
     let main_tab_row = row_of(&harness, "main.txt");
     assert!(
         main_tab_row < dock_row,
@@ -146,18 +147,16 @@ fn test_quick_open_after_search_replace_opens_in_main_split() {
 
     let screen = harness.screen_to_string();
 
-    // The dock's tab bar (the row containing "*Search/Replace*") must not
-    // host the newly opened ordinary file. Under the bug, this row reads
-    // " *Search/Replace* ×   other.txt ×", which is wrong: the dock is
-    // for utility panels, not file buffers.
-    let dock_tab_line = screen
+    // The stable utility-mode header must not host the newly opened ordinary
+    // file. The dock is for utility panels, not file buffers.
+    let dock_mode_line = screen
         .lines()
-        .find(|l| l.contains("*Search/Replace*"))
-        .unwrap_or_else(|| panic!("dock tab bar gone after open\nScreen:\n{screen}"));
+        .find(|l| l.contains("Output  Issues  Terminal"))
+        .unwrap_or_else(|| panic!("utility-mode header gone after open\nScreen:\n{screen}"));
     assert!(
-        !dock_tab_line.contains("other.txt"),
+        !dock_mode_line.contains("other.txt"),
         "Bug: ordinary file opened in the bottom dock instead of the main split.\n\
-         Dock tab line: '{dock_tab_line}'\nFull screen:\n{screen}"
+         Dock mode line: '{dock_mode_line}'\nFull screen:\n{screen}"
     );
 }
 
@@ -193,7 +192,7 @@ fn test_maximize_button_click_targets_clicked_split_not_active() {
         .find_text_on_screen("□")
         .expect("expected a '□' maximize button on the top split's tab bar");
     // Sanity: the button is on the main split's tab bar (above the dock).
-    let dock_row = row_of(&harness, "*Search/Replace*");
+    let dock_row = row_of(&harness, "Output  Issues  Terminal");
     assert!(
         (max_row as usize) < dock_row,
         "expected the first '□' button to belong to the top split (max_row={max_row}, \
@@ -212,12 +211,12 @@ fn test_maximize_button_click_targets_clicked_split_not_active() {
 
     let screen = harness.screen_to_string();
 
-    // After maximizing the top split, the dock's *Search/Replace* tab
-    // must no longer be visible — only one split is shown. Under the bug
-    // the dock gets maximized instead, so *Search/Replace* stays on
-    // screen and the main split's "main.txt" tab disappears.
+    // After maximizing the top split, the dock's Search/Replace content must
+    // no longer be visible — only one split is shown. Under the bug the dock
+    // gets maximized instead, so the Search field stays on screen and the main
+    // split's "main.txt" tab disappears.
     assert!(
-        !screen.contains("*Search/Replace*"),
+        !screen.contains("Search:"),
         "Bug: clicking the top split's maximize button maximized the dock instead. \
          The Search/Replace panel is still visible.\nScreen:\n{screen}"
     );
@@ -252,7 +251,7 @@ fn test_utility_dock_maximize_is_rejected_without_layout_or_focus_change() {
     open_search_replace_panel(&mut harness);
     let main_tab_row_before = row_of(&harness, "main.txt");
     let main_content_row_before = row_of(&harness, "main file content");
-    let dock_tab_row_before = row_of(&harness, "*Search/Replace*");
+    let dock_header_row_before = row_of(&harness, "Output  Issues  Terminal");
     let search_row_before = row_of(&harness, "Search:");
 
     // Invoke the public action through the real command palette while the
@@ -282,7 +281,8 @@ fn test_utility_dock_maximize_is_rejected_without_layout_or_focus_change() {
     let screen = harness.screen_to_string();
     assert!(
         screen.contains("main file content")
-            && screen.contains("*Search/Replace*")
+            && screen.contains("Output  Issues  Terminal")
+            && screen.contains("Search:")
             && screen.contains("□")
             && !screen.contains("⧉"),
         "Rejected dock maximize must leave both regions visible and unmaximized.\nScreen:\n{screen}"
@@ -292,7 +292,10 @@ fn test_utility_dock_maximize_is_rejected_without_layout_or_focus_change() {
         row_of(&harness, "main file content"),
         main_content_row_before
     );
-    assert_eq!(row_of(&harness, "*Search/Replace*"), dock_tab_row_before);
+    assert_eq!(
+        row_of(&harness, "Output  Issues  Terminal"),
+        dock_header_row_before
+    );
     assert_eq!(row_of(&harness, "Search:"), search_row_before);
 
     // Keyboard focus also returns to the dock field. If rejection moved focus

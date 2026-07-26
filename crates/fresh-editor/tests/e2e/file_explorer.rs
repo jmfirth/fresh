@@ -3381,21 +3381,23 @@ fn test_explore_mode_header_adapts_focus_density_and_side_with_live_action() {
 
     let (mode_x, mode_y) = rendered_explore_mode(&harness).expect("expanded Explore mode");
     assert_eq!(
-        harness.get_cell(mode_x - 2, mode_y - 1).as_deref(),
+        harness.get_cell(mode_x - 1, mode_y - 1).as_deref(),
         Some("┌")
     );
     assert_eq!(
-        harness.get_cell(mode_x + 8, mode_y - 1).as_deref(),
-        Some("┐")
+        harness.get_cell(mode_x + 7, mode_y - 1).as_deref(),
+        Some("┐"),
+        "expanded Explore top-right joint must close above the label. Screen:\n{}",
+        harness.screen_to_string()
     );
-    assert_eq!(harness.get_cell(mode_x - 2, mode_y).as_deref(), Some("│"));
-    assert_eq!(harness.get_cell(mode_x + 8, mode_y).as_deref(), Some("│"));
+    assert_eq!(harness.get_cell(mode_x - 1, mode_y).as_deref(), Some("│"));
+    assert_eq!(harness.get_cell(mode_x + 7, mode_y).as_deref(), Some("│"));
     assert_eq!(
-        harness.get_cell(mode_x - 2, mode_y + 1).as_deref(),
-        Some("├")
+        harness.get_cell(mode_x - 1, mode_y + 1).as_deref(),
+        Some("│")
     );
     assert_eq!(
-        harness.get_cell(mode_x + 8, mode_y + 1).as_deref(),
+        harness.get_cell(mode_x + 7, mode_y + 1).as_deref(),
         Some("└")
     );
     let focused = harness.get_cell_style(mode_x, mode_y).unwrap();
