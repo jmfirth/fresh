@@ -219,3 +219,9 @@
   defects from the first evidence pass: split-to-UtilityDock termination is
   `┴`, and the compact Explorer top divider is `┬`, with left/right-sidebar raw
   witnesses and regenerated/directly inspected review artifacts.
+- Justin accepted the integrated #7KVH frame in the real terminal as exactly
+  the intended composition. One live-found bright top-rule defect was traced
+  to unstyled gap glyphs and corrected in `750e76d09`; the top axis now uses the
+  same quiet structural color as the perimeter, with an exact regression
+  witness. #7KVH closes. The accepted one-frame/menu/footer grammar is now the
+  fixed foundation for #S01H sidebar modes and the subsequent utility modes.

@@ -1,7 +1,7 @@
 ---
 id: 7KVH
 title: Enclose the desktop shell in one continuous application frame
-status: active
+status: complete
 priority: P0
 complexity: epic
 tracks:
@@ -27,6 +27,7 @@ touches:
 - plans/STATUS.md
 opened: 2026-07-25
 started: 2026-07-25T19:08:44.417417-04:00
+closed: 2026-07-25
 active_form: Reviewing the continuous application-frame candidate
 commits:
 - 23cd8de49
@@ -34,6 +35,7 @@ commits:
 - ef57fc015
 - 474f05ffa
 - 12c0ca0bb
+- 750e76d09
 tests:
 - shell_layout unit tests (8 passed)
 - desktop_application_frame_shares_the_adaptive_chrome_top_axis (1 passed)
@@ -170,3 +172,14 @@ the resulting real connections: expanded header baselines meet side rails as
 `├`/`┤`, crossings use `┼`, and UtilityDock terminations use `┴`. The 120x35
 UtilityDock, compact 80x24, and mirrored 92x40 right-sidebar SVGs were directly
 inspected rather than accepted from snapshot output alone.
+
+### Live acceptance
+
+Justin accepted the rebuilt root candidate in the real terminal on 2026-07-25:
+“this was what I had in mind.” The first live capture exposed one final styling
+defect: quiet `─` cells inserted into the shared top axis inherited the
+terminal's bright default foreground. Commit `750e76d09` assigns those cells
+the same `split_separator_fg` structural style as the perimeter and adds an
+exact color witness. The corrected binary passed the targeted visual test and
+Justin's second live review. #7KVH is therefore complete; subsequent sidebar
+and utility modes must preserve this accepted frame grammar.
