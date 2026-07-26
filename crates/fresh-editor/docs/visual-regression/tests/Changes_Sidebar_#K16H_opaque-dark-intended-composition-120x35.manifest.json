@@ -5,7 +5,7 @@
   "description": "Real repository state projected through the persistent workspace sidebar with file-scoped safe index actions.",
   "review_context": {
     "before_commit": "6e63cac01",
-    "after_commit": "c9b96fa2a",
+    "after_commit": "8e9b69e80",
     "cell_grid": {
       "width": 120,
       "height": 35
