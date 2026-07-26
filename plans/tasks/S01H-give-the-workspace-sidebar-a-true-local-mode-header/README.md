@@ -1,7 +1,7 @@
 ---
 id: S01H
 title: Give the workspace sidebar a true local-mode header
-status: pending
+status: active
 priority: P0
 complexity: hard
 tracks:
@@ -22,5 +22,6 @@ touches:
 - docs/desktop-shell/visual-language.md
 - plans/STATUS.md
 opened: 2026-07-25
+started: 2026-07-25T21:10:30.677077-04:00
 ---
 Replace the floating File Explorer title treatment with a genuine TTT-inspired local mode header. Deliver a visible Explore mode, stable trailing actions, correct padding, focus, adaptive density, continuous baseline joints, and shared render/hit-test geometry. Preserve Fresh's superior tree behavior and do not add inert Find or Changes placeholders.
