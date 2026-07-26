@@ -2459,6 +2459,7 @@ fn seed_changes_visual_review(harness: &mut EditorTestHarness) {
     git_for_visual_review(&project, &["init", "-q"]);
     git_for_visual_review(&project, &["config", "user.email", "fresh@example.test"]);
     git_for_visual_review(&project, &["config", "user.name", "Fresh Review"]);
+    fs::write(project.join("src/changed.rs"), "// tracked baseline\n").unwrap();
     git_for_visual_review(&project, &["add", "--", "."]);
     git_for_visual_review(&project, &["commit", "-qm", "canonical baseline"]);
 
@@ -2469,8 +2470,8 @@ fn seed_changes_visual_review(harness: &mut EditorTestHarness) {
     .unwrap();
     git_for_visual_review(&project, &["add", "--", "README.md"]);
     fs::write(
-        project.join("src/workbench.rs"),
-        "pub fn workbench() {\n    // unstaged visual-review change\n}\n",
+        project.join("src/changed.rs"),
+        "pub fn changed() {\n    // unstaged visual-review change\n}\n",
     )
     .unwrap();
     fs::write(
