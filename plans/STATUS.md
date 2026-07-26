@@ -275,3 +275,13 @@
   120x35, Mosh-like 92x40, 80x24, 60x16 survival, terminal-native, opaque
   dark/light, high contrast, and overflow states. #CFCX remains active for
   independent review, integration, and Justin's live judgment.
+- Independent review scored #CFCX's visuals 19/20 but held the candidate
+  because dead scrollback metadata could still masquerade as a live terminal
+  session. Correction `011d14ac9` centralizes process-backed live-session
+  derivation across rail paint/input/scene, selection/cycling, close MRU, and
+  PTY relayout. Semantic tests now cover active and inactive process exit,
+  truthful 2→1 and 1→0 rail collapse, stale geometry removal, fresh PTY
+  creation after dead scrollback, exact plural workspace restore, and a real
+  named-daemon detach/reattach with both terminal identities intact. The
+  visual matrix reproduces without pixel changes and daily-driver is 3/3;
+  #CFCX remains active for corrected-candidate re-review and live acceptance.

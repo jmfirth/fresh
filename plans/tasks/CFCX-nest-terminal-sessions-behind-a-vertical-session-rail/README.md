@@ -12,6 +12,8 @@ blocked_by:
 touches:
 - crates/fresh-editor/src/app/terminal.rs
 - crates/fresh-editor/src/app/utility_dock.rs
+- crates/fresh-editor/src/app/async_dispatch.rs
+- crates/fresh-editor/src/app/window/mod.rs
 - crates/fresh-editor/src/app/mouse_input.rs
 - crates/fresh-editor/src/app/workspace.rs
 - crates/fresh-editor/src/workspace.rs
@@ -23,6 +25,9 @@ touches:
 - crates/fresh-editor/tests/e2e/terminal_panel.rs
 - crates/fresh-editor/tests/layout_geometry.rs
 - crates/fresh-editor/tests/scene_parity.rs
+- crates/fresh-editor/tests/e2e/daily_driver.rs
+- crates/fresh-editor/tests/workspace_virtual_buffer_clobber.rs
+- crates/fresh-editor/src/server/tests.rs
 - crates/fresh-editor/tests/common/snapshots
 - crates/fresh-editor/docs/visual-regression
 - docs/desktop-shell/visual-language.md
@@ -34,17 +39,22 @@ active_form: Reviewing the vertical Terminal session-rail candidate
 commits:
 - d0fcf659c
 - 4e22a687b
+- 011d14ac9
 tests:
 - terminal_session_rail unit tests (2 passed)
 - layout_geometry (69 passed)
 - scene_parity --features web (8 passed)
-- plural terminal rail pointer/palette E2E (1 passed)
+- terminal_panel lifecycle/pointer/palette E2E (2 passed)
 - terminal active-buffer restore E2E (1 passed)
-- durable UtilityDock terminal workspace restore (1 passed)
+- terminal exit retains scrollback E2E (1 passed)
+- workspace_virtual_buffer_clobber (37 passed)
+- named daemon plural-terminal detach/reattach (1 passed)
+- daily_driver (3 passed)
 - visual_regression (20 passed, 12 ignored)
 - terminal_session_rail_publish_review_pack (1 passed; ignored publisher run explicitly)
 - cargo fmt -- --check
 - cargo check -p fresh-editor --all-targets
+- cargo build -p fresh-editor --bin fresh
 - planner check
 ---
 Within the Terminal utility mode, move plural live PTYs from the top-level horizontal utility strip into a narrow vertical session-tab rail. Reuse existing PTY buffers and lifecycle state; support create, select, close, dirty/live survival, restore, mouse and keyboard access, narrow layouts, and exact shared painting/hit-test/PTY geometry.
@@ -88,4 +98,29 @@ The all-features clippy invocation reaches two pre-existing denied
 `let_underscore_must_use` findings in `app/utility_dock.rs` from parent commit
 `1bf2c53e49`; this task does not alter those expressions. The task remains
 active for independent source/visual review, integration, and live terminal
+acceptance.
+
+## Independent review correction
+
+Independent review scored the published visual evidence 19/20 but held the
+candidate for lifecycle correctness: the rail and selection paths were still
+able to infer sessions from terminal presentation metadata after a PTY had
+exited. Correction `011d14ac9` makes the process-backed terminal binding and
+live manager handle the single authority consumed by rail paint/input/scene,
+Terminal selection and cycling, close MRU, and non-paint PTY relayout.
+
+Semantic exit coverage now proves active 2→1, last-live 1→0, inactive exit,
+Output/Issues coexistence, stale-hit removal, and retained read-only dead
+scrollback. Explicit Show Terminal with only dead scrollback creates a fresh
+PTY. Persistence coverage restores three dock terminals in exact tab order
+with active identity, backing identities, geometry, and close MRU intact. A
+real named `EditorServer` witness opens plural terminals through the control
+channel, detaches, reconnects to the same daemon, and verifies both identities
+and navigation survived. Pointer proof now clicks cached rail geometry and
+asserts buffer identity rather than finding a UTF-8 glyph byte offset.
+
+The correction changes no intended pixels: the complete visual suite and the
+ignored #CFCX publisher pass against the existing eight-scene evidence pack.
+The previously stale daily-driver assertions were also repaired and now pass
+3/3. #CFCX remains active for re-review, integration, and Justin's live
 acceptance.
