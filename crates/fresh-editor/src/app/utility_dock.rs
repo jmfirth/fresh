@@ -47,12 +47,11 @@ impl Editor {
                 .and_then(|(manager, states)| {
                     let dock = manager.find_leaf_by_role(SplitRole::UtilityDock)?;
                     let state = states.get(&dock)?;
-                    let target = state
-                        .focus_history
-                        .iter()
-                        .rev()
-                        .chain(state.open_buffers.iter().rev())
-                        .copied()
+                    let active = state.active_target();
+                    let target = std::iter::once(active)
+                        .chain(state.focus_history.iter().rev().copied())
+                        .chain(state.open_buffers.iter().rev().copied())
+                        .filter(|target| state.open_buffers.contains(target))
                         .find(|target| self.utility_target_mode(*target) == mode)?;
                     Some((dock, target))
                 })
@@ -68,32 +67,17 @@ impl Editor {
     /// uses `show_output_channel`, preserving QPSD's no-focus-steal rule.
     pub(crate) fn append_output_channel(&mut self, channel: &str, text: &str, reveal: bool) {
         let buffer_id = self.ensure_output_channel(channel, reveal);
-        let current = self
-            .active_window()
-            .buffers
-            .get(&buffer_id)
-            .and_then(|state| state.buffer.to_string())
-            .unwrap_or_default();
-        let empty_marker = "No output yet.\n";
-        let mut body = if current.is_empty() {
-            format!("Channel: {channel}\n\n")
-        } else {
-            current
-        };
-        if text.is_empty() {
-            if body.ends_with("\n\n") {
-                body.push_str(empty_marker);
+        if !text.is_empty() {
+            let was_empty = self
+                .active_window_mut()
+                .output_channels_showing_empty
+                .remove(&buffer_id);
+            if was_empty {
+                self.set_output_channel_content(buffer_id, channel, text);
+            } else {
+                let _ = self.append_virtual_buffer_text(buffer_id, text);
             }
-        } else {
-            if body.ends_with(empty_marker) {
-                body.truncate(body.len().saturating_sub(empty_marker.len()));
-            }
-            body.push_str(text);
         }
-        let _ = self.set_virtual_buffer_content(
-            buffer_id,
-            vec![fresh_core::text_property::TextPropertyEntry::text(body)],
-        );
         if reveal {
             if let Some((dock, target)) = self.utility_dock_target_for_buffer(buffer_id) {
                 self.activate_utility_dock_target(
@@ -107,6 +91,44 @@ impl Editor {
 
     pub(crate) fn show_output_channel(&mut self, channel: &str) {
         self.append_output_channel(channel, "", true);
+    }
+
+    /// Replace a named Output channel atomically while preserving its stable
+    /// identity. Empty replacement restores the honest empty-state marker.
+    pub(crate) fn replace_output_channel(&mut self, channel: &str, text: &str, reveal: bool) {
+        let buffer_id = self.ensure_output_channel(channel, reveal);
+        self.set_output_channel_content(buffer_id, channel, text);
+        if reveal {
+            if let Some((dock, target)) = self.utility_dock_target_for_buffer(buffer_id) {
+                self.activate_utility_dock_target(
+                    dock,
+                    target,
+                    UtilityTargetActivation::RevealSelectFocus,
+                );
+            }
+        }
+    }
+
+    fn set_output_channel_content(&mut self, buffer_id: BufferId, channel: &str, text: &str) {
+        let empty = text.is_empty();
+        let body = if empty {
+            format!("Channel: {channel}\n\nNo output yet.\n")
+        } else {
+            format!("Channel: {channel}\n\n{text}")
+        };
+        let _ = self.set_virtual_buffer_content(
+            buffer_id,
+            vec![fresh_core::text_property::TextPropertyEntry::text(body)],
+        );
+        if empty {
+            self.active_window_mut()
+                .output_channels_showing_empty
+                .insert(buffer_id);
+        } else {
+            self.active_window_mut()
+                .output_channels_showing_empty
+                .remove(&buffer_id);
+        }
     }
 
     fn ensure_output_channel(&mut self, channel: &str, attach: bool) -> BufferId {
@@ -127,6 +149,7 @@ impl Editor {
             true,
         );
         self.panel_ids_mut().insert(panel_id, buffer_id);
+        self.set_output_channel_content(buffer_id, channel, "");
         if attach {
             self.attach_output_channel_to_dock(buffer_id);
         }

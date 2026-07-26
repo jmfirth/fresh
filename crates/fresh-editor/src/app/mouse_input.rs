@@ -1248,7 +1248,9 @@ impl Editor {
                 Some(TabHit::CollapsePanelButton) => {
                     return Some(HoverTarget::BottomPanelCollapse);
                 }
-                Some(TabHit::UtilityMode(_)) => {}
+                Some(TabHit::UtilityMode(mode)) => {
+                    return Some(HoverTarget::UtilityMode(mode, *split_id));
+                }
                 Some(TabHit::ScrollLeft)
                 | Some(TabHit::ScrollRight)
                 | Some(TabHit::BarBackground)

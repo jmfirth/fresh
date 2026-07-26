@@ -480,6 +480,9 @@ impl Editor {
         // if it was a panel buffer. Prevents stale entries when the
         // same panel_id is reused later.
         self.panel_ids_mut().retain(|_, &mut buf_id| buf_id != id);
+        self.active_window_mut()
+            .output_channels_showing_empty
+            .remove(&id);
 
         // Remove buffer from all splits' open_buffers lists and focus history
         for view_state in self

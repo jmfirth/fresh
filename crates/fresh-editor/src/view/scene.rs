@@ -284,6 +284,7 @@ pub struct UtilityModeView {
     pub mode: crate::view::ui::tabs::UtilityMode,
     pub label: &'static str,
     pub active: bool,
+    pub hovered: bool,
     pub rect: RectView,
 }
 
@@ -456,6 +457,8 @@ impl Editor {
                         mode: *mode,
                         label: mode.label(),
                         active: active_utility_mode == Some(*mode),
+                        hovered: self.active_window().mouse_state.hover_target.as_ref()
+                            == Some(&crate::app::types::HoverTarget::UtilityMode(*mode, leaf)),
                         rect: RectView::from(*rect),
                     })
                     .collect(),

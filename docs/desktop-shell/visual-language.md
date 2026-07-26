@@ -222,12 +222,26 @@ groups, MRU, lifecycle, viewport, and persistence remain attached to the one
 `UtilityDock` leaf. A later nested rail may expose plural terminal sessions
 without turning those sessions back into top-level modes.
 
+Selecting the already-active mode is idempotent; returning to a mode selects
+its newest live nested target. Named Output channels expose distinct append and
+replace operations. Append inserts only the incoming suffix into the existing
+piece tree and never materializes accumulated output; replace atomically
+rewrites the named channel while retaining its identity. Empty channels say
+`No output yet.` There is deliberately no silent retention bound or truncation
+policy in this slice—producers and users see every byte they append until they
+explicitly replace or close the channel.
+
 The trailing `×` closes only the selected nested target, `+` creates a live PTY,
 and `▾` collapses presentation nondestructively. Collapse, resize, mode
 selection, and trailing actions consume the same cached header geometry.
 Reveal, focus transfer, and restoration are intentional shell policy. The
 normal three-row and constrained one-row chrome grammars match document and
-sidebar headers; the utility region does not add another toolbar or box.
+sidebar headers; the utility region does not add another toolbar or box. Under
+horizontal pressure the active mode receives a meaningful/full label first,
+then remaining peers consume space in canonical Output/Issues/Terminal order;
+blank or border-only fragments never become pointer targets. Hover uses the
+same restrained tab-hover surface and the same cached selector rectangles as
+click and scene export.
 
 ### Status and command surfaces
 

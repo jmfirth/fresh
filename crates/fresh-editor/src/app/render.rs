@@ -452,6 +452,10 @@ impl Editor {
             }
             _ => None,
         };
+        let hovered_utility_mode = match &self.active_window_mut().mouse_state.hover_target {
+            Some(HoverTarget::UtilityMode(mode, split_id)) => Some((*mode, *split_id)),
+            _ => None,
+        };
 
         // Get hovered close split button
         let hovered_close_split = match &self.active_window_mut().mouse_state.hover_target {
@@ -579,6 +583,7 @@ impl Editor {
                     __grouped_ref,
                     hide_cursor,
                     hovered_tab,
+                    hovered_utility_mode,
                     hovered_bottom_panel_action,
                     hovered_close_split,
                     hovered_maximize_split,
@@ -2818,6 +2823,7 @@ impl Editor {
                     __preview_grouped_subtrees,
                     true, // hide_cursor — the active session owns the hardware caret
                     None, // no tab-hover routing in the preview
+                    None, // no utility-mode hover routing in the preview
                     None, // no bottom-panel action hover routing in the preview
                     None,
                     None,

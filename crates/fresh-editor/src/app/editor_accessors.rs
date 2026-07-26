@@ -873,6 +873,24 @@ impl Editor {
         self.append_output_channel(channel, text, reveal);
     }
 
+    /// Exercise the explicit host-owned Output replacement seam.
+    #[doc(hidden)]
+    pub fn replace_output_channel_for_tests(&mut self, channel: &str, text: &str, reveal: bool) {
+        self.replace_output_channel(channel, text, reveal);
+    }
+
+    /// Exercise explicit reveal of an existing or empty named Output channel.
+    #[doc(hidden)]
+    pub fn show_output_channel_for_tests(&mut self, channel: &str) {
+        self.show_output_channel(channel);
+    }
+
+    /// Last semantic hover target derived from cached paint geometry.
+    #[doc(hidden)]
+    pub fn hover_target_for_tests(&self) -> Option<crate::app::types::HoverTarget> {
+        self.active_window().mouse_state.hover_target.clone()
+    }
+
     /// Inject a panel_ids entry. Used by tests to populate the
     /// active session's dock occupancy without going through the
     /// async plugin command path.

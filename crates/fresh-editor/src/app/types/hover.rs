@@ -38,6 +38,8 @@ pub enum HoverTarget {
     TabName(crate::view::split::TabTarget, LeafId),
     /// Hovering over a tab close button (target, split_id)
     TabCloseButton(crate::view::split::TabTarget, LeafId),
+    /// Hovering over a stable utility-mode selector (mode, dock leaf).
+    UtilityMode(crate::view::ui::tabs::UtilityMode, LeafId),
     /// Hovering over the bottom-panel `+` action.
     BottomPanelNewTerminal,
     /// Pointer is over the selected utility-target close action.

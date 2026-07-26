@@ -572,6 +572,27 @@ fn web_scene_utility_target_selection_and_close_use_exported_tab_geometry() {
     assert_eq!(modes[1]["label"], "Issues");
     assert_eq!(modes[2]["label"], "Terminal");
 
+    apply_step(
+        &mut ed,
+        &json!({
+            "kind": "moved",
+            "col": modes[1]["rect"]["x"], "row": modes[1]["rect"]["y"],
+        }),
+    );
+    let hovered = scene_value(&mut ed, cols, rows);
+    let hovered_modes = hovered["regions"]["panes"]
+        .as_array()
+        .and_then(|panes| {
+            panes
+                .iter()
+                .find(|pane| pane["tabPresentation"] == "bottomPanel")
+        })
+        .and_then(|pane| pane["utilityModes"].as_array())
+        .expect("utility-mode hover remains semantic scene state");
+    assert_eq!(hovered_modes[0]["hovered"], false);
+    assert_eq!(hovered_modes[1]["hovered"], true);
+    assert_eq!(hovered_modes[2]["hovered"], false);
+
     // The browser selects Problems by using the exact semantic rectangle the
     // TUI laid out. No web-only tab model is allowed to change the target.
     apply_step(

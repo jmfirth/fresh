@@ -66,6 +66,41 @@ impl UtilityMode {
     }
 }
 
+const MIN_VISIBLE_UTILITY_MODE_WIDTH: u16 = 3;
+
+fn utility_mode_widths(available: u16, active: UtilityMode) -> [u16; 3] {
+    let desired = UtilityMode::ALL.map(|mode| str_width(mode.label()).saturating_add(2) as u16);
+    if desired.iter().copied().sum::<u16>() <= available {
+        return desired;
+    }
+
+    let mut widths = [0; 3];
+    let active_index = UtilityMode::ALL
+        .iter()
+        .position(|mode| *mode == active)
+        .expect("active utility mode belongs to canonical set");
+    let active_width = desired[active_index].min(available);
+    if active_width < MIN_VISIBLE_UTILITY_MODE_WIDTH {
+        return widths;
+    }
+    widths[active_index] = active_width;
+    let mut remaining = available.saturating_sub(active_width);
+
+    // Peers retain canonical Output / Issues / Terminal order, but only after
+    // the selected mode has enough cells to remain a meaningful target.
+    for index in 0..UtilityMode::ALL.len() {
+        if index == active_index || remaining < MIN_VISIBLE_UTILITY_MODE_WIDTH {
+            continue;
+        }
+        let width = desired[index].min(remaining);
+        if width >= MIN_VISIBLE_UTILITY_MODE_WIDTH {
+            widths[index] = width;
+            remaining = remaining.saturating_sub(width);
+        }
+    }
+    widths
+}
+
 /// Classify a dock buffer without taking ownership of its content runtime.
 pub fn utility_mode_for_metadata(metadata: Option<&BufferMetadata>) -> UtilityMode {
     match metadata.and_then(BufferMetadata::virtual_mode) {
@@ -1048,6 +1083,7 @@ impl TabsRenderer {
         active: UtilityMode,
         theme: &crate::view::theme::Theme,
         is_active_split: bool,
+        hovered: Option<UtilityMode>,
         mut rec: Option<&mut CellThemeRecorder>,
         draw: bool,
     ) -> TabLayout {
@@ -1072,17 +1108,16 @@ impl TabsRenderer {
             }
         }
 
+        let widths = utility_mode_widths(area.width, active);
         let mut x = area.x;
-        for mode in UtilityMode::ALL {
-            let wanted = str_width(mode.label()).saturating_add(2) as u16;
-            let width = wanted.min(area.right().saturating_sub(x));
-            if width == 0 {
-                break;
+        for (mode, width) in UtilityMode::ALL.into_iter().zip(widths) {
+            if width < MIN_VISIBLE_UTILITY_MODE_WIDTH {
+                continue;
             }
             let rect = Rect::new(x, label_y, width, 1);
             layout.utility_modes.push((mode, rect));
             let selected = mode == active;
-            let style = if selected {
+            let mut style = if selected {
                 Style::default()
                     .fg(if is_active_split {
                         theme.tab_active_fg
@@ -1100,6 +1135,9 @@ impl TabsRenderer {
                     .fg(theme.tab_inactive_fg)
                     .bg(theme.tab_inactive_bg)
             };
+            if hovered == Some(mode) {
+                style = style.bg(theme.tab_hover_bg);
+            }
             if draw {
                 let label = format!(" {} ", mode.label());
                 Paragraph::new(label).style(style).render(rect, buf);
@@ -1118,7 +1156,9 @@ impl TabsRenderer {
                     } else {
                         "ui.tab_inactive_fg"
                     }),
-                    Some(if selected {
+                    Some(if hovered == Some(mode) {
+                        "ui.tab_hover_bg"
+                    } else if selected {
                         if is_active_split {
                             "ui.tab_active_bg"
                         } else {
@@ -1993,6 +2033,7 @@ mod tests {
                 &theme,
                 true,
                 None,
+                None,
                 true,
             );
             assert_eq!(
@@ -2024,6 +2065,100 @@ mod tests {
                 assert_eq!(cells[(issues.x, area.bottom() - 1)].symbol(), "┘");
                 assert_eq!(cells[(issues.right() - 1, area.bottom() - 1)].symbol(), "└");
             }
+        }
+    }
+
+    #[test]
+    fn constrained_utility_modes_reserve_active_label_before_canonical_peers() {
+        let theme = crate::view::theme::Theme::from_json(
+            r#"{"name":"t","editor":{},"ui":{},"search":{},"diagnostic":{},"syntax":{}}"#,
+        )
+        .unwrap();
+        let cases = [
+            (
+                UtilityMode::Terminal,
+                vec![(UtilityMode::Output, 8), (UtilityMode::Terminal, 10)],
+            ),
+            (
+                UtilityMode::Issues,
+                vec![(UtilityMode::Output, 8), (UtilityMode::Issues, 8)],
+            ),
+            (
+                UtilityMode::Output,
+                vec![(UtilityMode::Output, 8), (UtilityMode::Issues, 8)],
+            ),
+        ];
+        for height in [1, 3] {
+            for (active, expected) in &cases {
+                let area = Rect::new(4, 6, 18, height);
+                let mut cells = ratatui::buffer::Buffer::empty(area);
+                let layout = TabsRenderer::render_utility_modes(
+                    &mut cells, area, *active, &theme, true, None, None, true,
+                );
+                assert_eq!(
+                    layout
+                        .utility_modes
+                        .iter()
+                        .map(|(mode, rect)| (*mode, rect.width))
+                        .collect::<Vec<_>>(),
+                    *expected
+                );
+                let active_rect = layout
+                    .utility_modes
+                    .iter()
+                    .find(|(mode, _)| mode == active)
+                    .expect("active mode remains visible")
+                    .1;
+                assert_eq!(active_rect.width, str_width(active.label()) as u16 + 2);
+                assert!(layout
+                    .utility_modes
+                    .iter()
+                    .all(|(_, rect)| rect.width >= MIN_VISIBLE_UTILITY_MODE_WIDTH));
+            }
+        }
+
+        let tiny = Rect::new(0, 0, 2, 1);
+        let mut cells = ratatui::buffer::Buffer::empty(tiny);
+        let layout = TabsRenderer::render_utility_modes(
+            &mut cells,
+            tiny,
+            UtilityMode::Terminal,
+            &theme,
+            true,
+            None,
+            None,
+            true,
+        );
+        assert!(layout.utility_modes.is_empty());
+        assert_eq!(layout.hit_test(0, 0), Some(TabHit::BarBackground));
+    }
+
+    #[test]
+    fn utility_mode_hover_uses_existing_restrained_tab_hover_background() {
+        let theme = crate::view::theme::Theme::from_json(
+            r#"{"name":"t","editor":{},"ui":{"tab_active_bg":[1,2,3],"tab_inactive_bg":[4,5,6],"tab_hover_bg":[7,8,9]},"search":{},"diagnostic":{},"syntax":{}}"#,
+        )
+        .unwrap();
+        for hovered in [UtilityMode::Output, UtilityMode::Issues] {
+            let area = Rect::new(0, 0, 32, 3);
+            let mut cells = ratatui::buffer::Buffer::empty(area);
+            let layout = TabsRenderer::render_utility_modes(
+                &mut cells,
+                area,
+                UtilityMode::Issues,
+                &theme,
+                true,
+                Some(hovered),
+                None,
+                true,
+            );
+            let rect = layout
+                .utility_modes
+                .iter()
+                .find(|(mode, _)| *mode == hovered)
+                .unwrap()
+                .1;
+            assert_eq!(cells[(rect.x + 1, rect.y)].bg, theme.tab_hover_bg);
         }
     }
 

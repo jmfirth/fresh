@@ -243,6 +243,13 @@ pub struct Window {
     /// with an empty dock and rebuilds on demand.
     pub panel_ids: HashMap<String, BufferId>,
 
+    /// Host-owned Output buffers currently showing the synthetic empty-state
+    /// marker. This is presentation metadata, not a second content store: real
+    /// bytes remain solely in `buffers`, and the flag lets the first append
+    /// replace only the constant-size marker without inspecting accumulated
+    /// output.
+    pub output_channels_showing_empty: std::collections::HashSet<BufferId>,
+
     /// Presentation policy for the existing singleton `UtilityDock` leaf.
     /// It owns user intent and never owns/destroys the leaf, its buffers, or
     /// terminal runtime.
@@ -1995,6 +2002,7 @@ impl Window {
             remote_reconnect_error: None,
             lsp,
             panel_ids: HashMap::new(),
+            output_channels_showing_empty: std::collections::HashSet::new(),
             bottom_panel: BottomPanelPresentation::default(),
             buffers: WindowBuffers::new(),
             buffer_metadata: HashMap::new(),

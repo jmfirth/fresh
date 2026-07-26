@@ -1308,6 +1308,198 @@ fn output_channels_append_in_background_and_reuse_identity_on_explicit_show() {
     );
 }
 
+#[test]
+fn utility_mode_selection_uses_current_then_truthful_nested_mru() {
+    let mut terminals = EditorTestHarness::new(120, 35).unwrap();
+    terminals.api_mut().dispatch(Action::OpenTerminalInDock);
+    let first_terminal = terminals.editor().active_buffer_id();
+    if terminals
+        .editor()
+        .active_window()
+        .get_terminal_id(first_terminal)
+        .is_none()
+    {
+        eprintln!("Skipping utility Terminal MRU test: terminal unavailable");
+    } else {
+        terminals.api_mut().dispatch(Action::OpenTerminalInDock);
+        let second_terminal = terminals.editor().active_buffer_id();
+        assert_ne!(first_terminal, second_terminal);
+        terminals.api_mut().dispatch(Action::ShowUtilityTerminal);
+        assert_eq!(
+            terminals.editor().active_buffer_id(),
+            second_terminal,
+            "selecting the already-active Terminal mode is idempotent"
+        );
+        terminals
+            .editor_mut()
+            .append_output_channel_for_tests("Build", "build\n", true);
+        terminals.api_mut().dispatch(Action::ShowUtilityTerminal);
+        assert_eq!(
+            terminals.editor().active_buffer_id(),
+            second_terminal,
+            "leaving and returning selects the newest live Terminal"
+        );
+        terminals.api_mut().dispatch(Action::CloseTab);
+        terminals.api_mut().dispatch(Action::ShowUtilityTerminal);
+        assert_eq!(
+            terminals.editor().active_buffer_id(),
+            first_terminal,
+            "closing the newest Terminal falls back to the newest remaining live Terminal"
+        );
+    }
+
+    let mut outputs = EditorTestHarness::new(120, 35).unwrap();
+    outputs
+        .editor_mut()
+        .append_output_channel_for_tests("Build", "build\n", true);
+    let first_output = outputs.editor().active_buffer_id();
+    outputs
+        .editor_mut()
+        .append_output_channel_for_tests("Tests", "tests\n", true);
+    let second_output = outputs.editor().active_buffer_id();
+    assert_ne!(first_output, second_output);
+    outputs.api_mut().dispatch(Action::ShowUtilityOutput);
+    assert_eq!(
+        outputs.editor().active_buffer_id(),
+        second_output,
+        "selecting the already-active Output mode is idempotent"
+    );
+    create_plugin_utility_mode(
+        &mut outputs,
+        "*Issues*",
+        "diagnostics-list",
+        "vyaf-mru-issues",
+    );
+    outputs.api_mut().dispatch(Action::ShowUtilityOutput);
+    assert_eq!(outputs.editor().active_buffer_id(), second_output);
+    outputs.api_mut().dispatch(Action::CloseTab);
+    outputs.api_mut().dispatch(Action::ShowUtilityOutput);
+    assert_eq!(
+        outputs.editor().active_buffer_id(),
+        first_output,
+        "closing the newest Output falls back to the newest remaining live channel"
+    );
+}
+
+#[test]
+fn output_channels_append_replace_and_scale_without_focus_theft() {
+    let mut harness = EditorTestHarness::new(120, 35).unwrap();
+    let editor_leaf = harness.editor().split_manager_for_tests().active_split();
+    harness.editor_mut().show_output_channel_for_tests("Build");
+    let output = harness.editor().active_buffer_id();
+    assert_eq!(
+        harness.get_buffer_content().as_deref(),
+        Some("Channel: Build\n\nNo output yet.\n")
+    );
+
+    harness.api_mut().dispatch(Action::ToggleUtilityDock);
+    assert_eq!(
+        harness.editor().split_manager_for_tests().active_split(),
+        editor_leaf
+    );
+    harness
+        .editor_mut()
+        .append_output_channel_for_tests("Build", "compile\n", false);
+    assert_eq!(
+        harness.editor().split_manager_for_tests().active_split(),
+        editor_leaf
+    );
+    harness
+        .editor_mut()
+        .append_output_channel_for_tests("Build", "link\n", false);
+    harness
+        .editor_mut()
+        .replace_output_channel_for_tests("Build", "finished\n", false);
+    assert_eq!(
+        harness
+            .editor()
+            .panel_ids_for_test()
+            .get("fresh.output.Build"),
+        Some(&output)
+    );
+    harness.editor_mut().show_output_channel_for_tests("Build");
+    assert_eq!(
+        harness.get_buffer_content().as_deref(),
+        Some("Channel: Build\n\nfinished\n")
+    );
+
+    let chunk = "x".repeat(4096);
+    for _ in 0..256 {
+        harness
+            .editor_mut()
+            .append_output_channel_for_tests("Load", &chunk, false);
+    }
+    let load = *harness
+        .editor()
+        .panel_ids_for_test()
+        .get("fresh.output.Load")
+        .expect("large background channel identity");
+    assert_eq!(
+        harness
+            .editor()
+            .active_window()
+            .buffers
+            .get(&load)
+            .unwrap()
+            .buffer
+            .total_bytes(),
+        "Channel: Load\n\n".len() + 256 * chunk.len(),
+        "repeated chunks append in order without rebuilding accumulated content"
+    );
+    assert_eq!(harness.editor().active_buffer_id(), output);
+}
+
+#[test]
+fn utility_mode_cached_hit_geometry_drives_hover_paint_and_stays_clear_of_actions() {
+    use fresh::app::types::HoverTarget;
+    use fresh::view::ui::tabs::UtilityMode;
+
+    let mut harness = EditorTestHarness::new(80, 24).unwrap();
+    harness.api_mut().dispatch(Action::ShowUtilityOutput);
+    harness.render().unwrap();
+    let dock = harness
+        .editor()
+        .split_manager_for_tests()
+        .find_leaf_by_role(SplitRole::UtilityDock)
+        .expect("utility dock leaf");
+    let panel = harness
+        .editor()
+        .split_tab_geometry_for_tests()
+        .into_iter()
+        .find(|geometry| geometry.presentation == TabBarPresentation::BottomPanel)
+        .expect("utility panel geometry");
+    let issues = panel
+        .utility_modes
+        .iter()
+        .find(|(mode, _)| *mode == UtilityMode::Issues)
+        .unwrap()
+        .1;
+    let action_left = panel
+        .close_utility
+        .into_iter()
+        .chain(panel.new_terminal)
+        .chain(panel.collapse_panel)
+        .map(|rect| rect.x)
+        .min()
+        .expect("action rail");
+    assert!(panel
+        .utility_modes
+        .iter()
+        .all(|(_, rect)| rect.right() <= action_left));
+
+    let before = harness.get_cell_style(issues.x + 1, issues.y).unwrap();
+    harness.mouse_move(issues.x + 1, issues.y).unwrap();
+    assert_eq!(
+        harness.editor().hover_target_for_tests(),
+        Some(HoverTarget::UtilityMode(UtilityMode::Issues, dock))
+    );
+    let after = harness.get_cell_style(issues.x + 1, issues.y).unwrap();
+    assert_ne!(
+        before.bg, after.bg,
+        "cached mode hit paints restrained hover"
+    );
+}
+
 fn create_writable_plugin_utility(harness: &mut EditorTestHarness, name: &str, panel_id: &str) {
     use fresh_core::api::PluginCommand;
 

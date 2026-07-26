@@ -102,6 +102,7 @@ pub(crate) fn render_content(
     grouped_subtrees: &HashMap<LeafId, crate::view::split::SplitNode>,
     hide_cursor: bool,
     hovered_tab: Option<(crate::view::split::TabTarget, LeafId, bool)>, // (target, split_id, is_close_button)
+    hovered_utility_mode: Option<(crate::view::ui::tabs::UtilityMode, LeafId)>,
     hovered_bottom_panel_action: Option<BottomPanelAction>,
     hovered_close_split: Option<LeafId>,
     hovered_maximize_split: Option<LeafId>,
@@ -320,6 +321,7 @@ pub(crate) fn render_content(
                 is_active && editor_focused,
                 tab_scroll_offset,
                 tab_hover_for_split,
+                hovered_utility_mode.and_then(|(mode, leaf)| (leaf == split_id).then_some(mode)),
                 tab_presentation,
                 hovered_bottom_panel_action,
                 preview_buffer,
@@ -766,6 +768,7 @@ fn render_split_tab_bar(
     is_active: bool,
     tab_scroll_offset: usize,
     tab_hover_for_split: Option<(crate::view::split::TabTarget, bool)>,
+    hovered_utility_mode: Option<crate::view::ui::tabs::UtilityMode>,
     presentation: TabBarPresentation,
     hovered_bottom_panel_action: Option<BottomPanelAction>,
     preview_buffer: Option<BufferId>,
@@ -842,6 +845,7 @@ fn render_split_tab_bar(
                 active_mode,
                 theme,
                 is_active,
+                hovered_utility_mode,
                 Some(&mut rec),
                 draw_tab_bar,
             )

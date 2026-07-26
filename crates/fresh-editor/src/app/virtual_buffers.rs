@@ -304,9 +304,43 @@ impl Editor {
         self.active_window_mut()
             .set_virtual_buffer_content(buffer_id, entries)
     }
+
+    /// Append unstyled text to a virtual buffer without materializing or
+    /// replacing its accumulated content. Existing text properties retain
+    /// their byte ranges; the appended suffix is deliberately unstyled.
+    pub(crate) fn append_virtual_buffer_text(
+        &mut self,
+        buffer_id: BufferId,
+        text: &str,
+    ) -> Result<(), String> {
+        self.active_window_mut()
+            .append_virtual_buffer_text(buffer_id, text)
+    }
 }
 
 impl crate::app::window::Window {
+    /// Owning-layer append for plain host output and similar virtual streams.
+    /// Cost is proportional to the appended chunk (plus piece-tree update),
+    /// never to the bytes already accumulated in the buffer.
+    pub(crate) fn append_virtual_buffer_text(
+        &mut self,
+        buffer_id: BufferId,
+        text: &str,
+    ) -> Result<(), String> {
+        if text.is_empty() {
+            return Ok(());
+        }
+        let state = self
+            .buffers
+            .get_mut(&buffer_id)
+            .ok_or_else(|| "Buffer not found".to_string())?;
+        let end = state.buffer.total_bytes();
+        state.buffer.insert(end, text);
+        state.buffer.clear_modified();
+        self.invalidate_layouts_for_buffer(buffer_id);
+        Ok(())
+    }
+
     /// Create a virtual buffer without attaching it to any split's tab list.
     ///
     /// Like [`Self::create_virtual_buffer`] but does **not** add the new
