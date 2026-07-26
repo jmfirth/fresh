@@ -46,6 +46,8 @@ commits:
 - 0a2398ce5
 - 11c88a3c0
 - 4fe9d22c4
+- 40e963dba
+- 3e6208f86
 review_artifacts:
 - crates/fresh-editor/docs/visual-regression/tests/Find_Sidebar_#QYFD_terminal-host-blue-intended-composition-120x35.md
 - crates/fresh-editor/docs/visual-regression/tests/Find_Sidebar_#QYFD_terminal-host-blue-mosh-composition-92x40.md
@@ -63,6 +65,10 @@ tests:
 - cargo fmt --all -- --check
 - jq empty crates/fresh-editor/locales/*.json
 - INSTA_UPDATE=always FRESH_QYFD_REVIEW_AFTER_COMMIT=a4adc86d7f0b087f0d9a9792bd29db64ddd021d6 cargo test -p fresh-editor --test e2e_tests find_sidebar_publish_review_pack -- --ignored --test-threads=1
+- cargo test -p fresh-plugin-runtime test_api_get_buffer_text_for_window_carries_origin_identity
+- cargo test -p fresh-editor --test e2e_tests workspace_find
+- cargo test -p fresh-editor --lib view::ui::layout::tests
+- INSTA_UPDATE=always FRESH_QYFD_REVIEW_AFTER_COMMIT=40e963dbafc4e1a44cc12041ebbf06243a985daf cargo test -p fresh-editor --test e2e_tests find_sidebar_publish_review_pack -- --ignored --test-threads=1
 ---
 Add a real Find mode to the workspace sidebar. Reuse Live Grep provider, cancellation, filtering, ignore, and result-navigation behavior rather than creating a second search engine. Keep query and results available while editing, route activation into the MRU editor, preserve keyboard/mouse access and constrained layouts, and make mode state honest across project/workspace changes. Do not ship an inert header label.
 
@@ -102,3 +108,24 @@ currently exits 101 on two existing denied `let_underscore_must_use` sites in
 `add_conceal`/`add_soft_break` was inaccurate: those are warnings under the
 repository command and do not stop the gate. QYFD emits no clippy error before
 the unrelated UtilityDock stop.
+
+The post-review hardening at `40e963dba` closes six additional edge cases.
+Modified-buffer text is now read through an explicit originating-window/root
+API after asynchronous provider work, and every eligible modified file wholly
+replaces its disk projection even when its current buffer has zero matches.
+PageUp/PageDown navigate the grouped display-row model (including headings),
+file headings consume double-clicks without activating a stale selection, and
+the heading marker is a non-disclosure hierarchy glyph. The `ag` fallback uses
+AckMate records while `ack` uses its documented grouped filename headings, so
+colons in either provider's paths are unambiguous. Constrained tabs reserve the
+frame-joint cells required to show the full active `Find` label without
+regressing the full `Explore` identity at normal sidebar widths.
+
+Focused correction validation is green: 14/14 workspace Find E2E tests, 5/5
+workspace-find state tests, the explicit plugin API transport test, 10/10
+layout tests, `cargo check` for the affected crates/all targets, and 20/20
+active visual-regression tests (14 publish-only tests ignored). The QYFD review
+pack was regenerated against the full source commit
+`40e963dbafc4e1a44cc12041ebbf06243a985daf`; populated, right-side utility, and
+survival scenes were directly inspected. The task remains active for the
+requested independent/live acceptance rather than being prematurely closed.
