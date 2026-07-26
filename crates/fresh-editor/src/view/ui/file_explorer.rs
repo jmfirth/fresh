@@ -50,15 +50,14 @@ impl FileExplorerRenderer {
         layout.presentation == crate::view::ui::ShellPresentation::Desktop
     }
 
-    /// Paint the desktop sidebar's single local header and its one shared
-    /// workbench-facing divider. The header is a quiet titled ownership rule,
-    /// not an independently filled toolbar; the same `resize_boundary` cached
-    /// for pointer input supplies every divider cell below it.
+    /// Paint the desktop sidebar's selected local mode and its one shared
+    /// workbench-facing divider. Explore owns the same adaptive band as the
+    /// active document tab; the same component layout is cached for input.
     fn render_desktop_chrome(
         frame: &mut Frame,
         layout: crate::view::ui::FileExplorerLayout,
-        title: String,
-        title_style: Style,
+        mode_context: String,
+        mode_style: Style,
         border_style: Style,
         theme: &Theme,
     ) {
@@ -102,49 +101,85 @@ impl FileExplorerRenderer {
             baseline,
         );
 
-        // The trailing action rail owns its cells exclusively. Prefer the
-        // full title, drop the keybinding suffix when it does not fit, then
-        // clip on grapheme boundaries as the final narrow-panel fallback.
-        let label_x = layout.header.x.saturating_add(u16::from(
-            layout.side == crate::config::FileExplorerSide::Right,
-        ));
-        let label_width = layout.actions.x.saturating_sub(label_x);
-        let full = format!(" {title} ");
-        let title_without_key = title
-            .rfind(" (")
-            .map(|cut| format!(" {} ", &title[..cut]))
-            .unwrap_or_else(|| full.clone());
-        let chosen = if str_width(&full) <= label_width as usize {
-            full
+        // Explore is a selected local mode, not title text floating above the
+        // tree. No cells are reserved for modes that do not exist yet.
+        if layout.mode_tab.width > 0 {
+            let mode_bg = mode_style.bg.unwrap_or(theme.tab_inactive_bg);
+            if separate_baseline {
+                let width = layout.mode_tab.width;
+                let top = match width {
+                    1 => "─".to_string(),
+                    2 => "┌┐".to_string(),
+                    _ => format!("┌{}┐", "─".repeat(width.saturating_sub(2) as usize)),
+                };
+                frame.render_widget(
+                    Paragraph::new(top)
+                        .style(Style::default().fg(theme.split_separator_fg).bg(mode_bg)),
+                    ratatui::layout::Rect::new(layout.mode_tab.x, layout.header.y, width, 1),
+                );
+                let opening = match width {
+                    1 => " ".to_string(),
+                    2 => "┘└".to_string(),
+                    _ => format!("┘{}└", " ".repeat(width.saturating_sub(2) as usize)),
+                };
+                frame.render_widget(
+                    Paragraph::new(opening)
+                        .style(Style::default().fg(theme.split_separator_fg).bg(mode_bg)),
+                    ratatui::layout::Rect::new(layout.mode_tab.x, baseline_row, width, 1),
+                );
+            }
+
+            let mode_text = if separate_baseline {
+                match layout.mode_tab.width {
+                    1 => "│".to_string(),
+                    2 => "││".to_string(),
+                    width => {
+                        let inner = width.saturating_sub(2) as usize;
+                        let label = " Explore ";
+                        let clipped = label.chars().take(inner).collect::<String>();
+                        format!("│{clipped:<inner$}│")
+                    }
+                }
+            } else {
+                let width = layout.mode_tab.width as usize;
+                let label = "Explore";
+                let left = width.saturating_sub(label.len()) / 2;
+                let right = width.saturating_sub(label.len()).saturating_sub(left);
+                format!("{}{label}{}", " ".repeat(left), " ".repeat(right))
+            };
+            frame.render_widget(
+                Paragraph::new(mode_text)
+                    .style(mode_style.bg(mode_bg).remove_modifier(Modifier::UNDERLINED)),
+                layout.mode_tab,
+            );
+        }
+
+        // Remote/filter context is subordinate to the selected mode and clips
+        // without moving the stable trailing action rail.
+        let chosen = if mode_context.is_empty() {
+            String::new()
         } else {
-            title_without_key
+            format!(" {mode_context} ")
         };
         let mut used = 0usize;
         let clipped = unicode_segmentation::UnicodeSegmentation::graphemes(chosen.as_str(), true)
             .take_while(|grapheme| {
                 let next = used.saturating_add(str_width(grapheme));
-                let fits = next <= label_width as usize;
+                let fits = next <= layout.mode_context.width as usize;
                 if fits {
                     used = next;
                 }
                 fits
             })
             .collect::<String>();
-        let clipped_width = str_width(&clipped).min(label_width as usize) as u16;
+        let clipped_width = str_width(&clipped).min(layout.mode_context.width as usize) as u16;
         frame.render_widget(
             Paragraph::new(clipped).style(
-                title_style
-                    .bg(theme.tab_separator_bg)
-                    .remove_modifier(Modifier::UNDERLINED)
-                    .patch(if separate_baseline {
-                        Style::default()
-                    } else {
-                        Style::default()
-                            .underline_color(theme.split_separator_fg)
-                            .add_modifier(Modifier::UNDERLINED)
-                    }),
+                crate::view::ui::tabs::tab_strip_label_style(theme, separate_baseline)
+                    .fg(theme.tab_inactive_fg)
+                    .bg(theme.tab_separator_bg),
             ),
-            ratatui::layout::Rect::new(label_x, label_row, clipped_width, 1),
+            ratatui::layout::Rect::new(layout.mode_context.x, label_row, clipped_width, 1),
         );
 
         // Paint the complete three-cell action group before the glyph-specific
@@ -186,10 +221,9 @@ impl FileExplorerRenderer {
         }
     }
 
-    /// Desktop chrome uses the region identity, not a popup-style title plus
-    /// shortcut hint. The close action already occupies the trailing rail and
-    /// the menu/keymap remain the discovery surface for its binding.
-    fn desktop_header_title(remote_connection: Option<&str>) -> String {
+    /// Context shown after the persistent Explore mode. Remote identity stays
+    /// visible without replacing the mode itself.
+    fn desktop_mode_context(remote_connection: Option<&str>) -> String {
         if let Some(host) = remote_connection {
             let hostname = host
                 .split('@')
@@ -200,7 +234,7 @@ impl FileExplorerRenderer {
                 .unwrap_or(host);
             format!("[{hostname}]")
         } else {
-            "File Explorer".to_string()
+            String::new()
         }
     }
 
@@ -227,8 +261,8 @@ impl FileExplorerRenderer {
         } else if is_focused {
             (
                 Style::default()
-                    .fg(theme.editor_fg)
-                    .bg(theme.tab_separator_bg)
+                    .fg(theme.tab_active_fg)
+                    .bg(theme.tab_active_bg)
                     .add_modifier(Modifier::BOLD),
                 // Focus is carried by the composed identity and selected-row
                 // cursor. The shared ownership edge stays quiet.
@@ -239,7 +273,9 @@ impl FileExplorerRenderer {
                 // Keep the local panel identity legible even when the editor
                 // owns focus. It shares the inactive-tab hierarchy rather than
                 // fading to gutter text or acquiring an opaque header slab.
-                Style::default().fg(theme.tab_inactive_fg),
+                Style::default()
+                    .fg(theme.tab_inactive_fg)
+                    .bg(theme.tab_inactive_bg),
                 Style::default().fg(theme.split_separator_fg),
             )
         }
@@ -303,7 +339,7 @@ impl FileExplorerRenderer {
             .map(|kb| format!(" ({})", kb))
             .unwrap_or_default();
         let title = if Self::is_desktop(layout) {
-            Self::desktop_header_title(remote_connection)
+            Self::desktop_mode_context(remote_connection)
         } else {
             Self::panel_title(remote_connection, &keybinding_suffix)
         };
@@ -311,14 +347,7 @@ impl FileExplorerRenderer {
             Self::panel_chrome_styles(remote_connection, is_focused, theme);
 
         if Self::is_desktop(layout) {
-            Self::render_desktop_chrome(
-                frame,
-                layout,
-                title.trim().to_string(),
-                title_style,
-                border_style,
-                theme,
-            );
+            Self::render_desktop_chrome(frame, layout, title, title_style, border_style, theme);
             let placeholder_text = init_error
                 .map(|error| format!("Explorer unavailable\n{error}"))
                 .unwrap_or_else(|| rust_i18n::t!("explorer.loading").to_string());
@@ -483,11 +512,16 @@ impl FileExplorerRenderer {
             .map(|kb| format!(" ({})", kb))
             .unwrap_or_default();
 
-        // Show search query in title when search is active
+        // An active tree filter is context within Explore, not a replacement
+        // for the local mode identity.
         let title = if search_active {
-            format!(" /{} ", view.search_query())
+            if Self::is_desktop(layout) {
+                format!("/{}", view.search_query())
+            } else {
+                format!(" /{} ", view.search_query())
+            }
         } else if Self::is_desktop(layout) {
-            Self::desktop_header_title(remote_connection)
+            Self::desktop_mode_context(remote_connection)
         } else {
             Self::panel_title(remote_connection, &keybinding_suffix)
         };
@@ -499,14 +533,7 @@ impl FileExplorerRenderer {
         let mut list =
             List::new(items).highlight_style(Self::selected_row_style(theme, is_focused));
         if Self::is_desktop(layout) {
-            Self::render_desktop_chrome(
-                frame,
-                layout,
-                title.trim().to_string(),
-                title_style,
-                border_style,
-                theme,
-            );
+            Self::render_desktop_chrome(frame, layout, title, title_style, border_style, theme);
         } else {
             list = list.block(
                 Block::default()

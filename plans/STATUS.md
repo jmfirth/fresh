@@ -225,3 +225,12 @@
   same quiet structural color as the perimeter, with an exact regression
   witness. #7KVH closes. The accepted one-frame/menu/footer grammar is now the
   fixed foundation for #S01H sidebar modes and the subsequent utility modes.
+- #S01H has a source candidate that replaces the floating `File Explorer`
+  title with the real selected `Explore` local mode inside #7KVH's accepted
+  adaptive band. Normal chrome shares document tabs' top/identity/open-baseline
+  grammar; compact chrome stays flat and one row; mode, optional remote/filter
+  context, and the pinned real close action have named geometry in the cached
+  `FileExplorerLayout`. The explorer tree engine and row behavior are unchanged,
+  right placement mirrors the same relationships, and no inert Find/Changes
+  cells or additional vertical row were introduced. Deterministic review proof
+  and independent/live acceptance remain before the task can close.

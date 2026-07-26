@@ -43,6 +43,7 @@ const TRANSIENT_SURFACES_REVIEW_SOURCE_COMMIT: &str = "0f539345c3fbf5300a91d1719
 const TRANSIENT_SURFACES_REVIEW_HANDOFF_COMMIT: &str = "be8ccdcec8ab2c96afedebe3bdb1bc7d84d55b46";
 const PERSISTENT_WORKBENCH_REVIEW_BEFORE_COMMIT: &str = "acce29b50cc504cb36eb337fe87d14586ab91960";
 const APPLICATION_FRAME_REVIEW_BEFORE_COMMIT: &str = "24831ecf4";
+const SIDEBAR_HEADER_REVIEW_BEFORE_COMMIT: &str = "b422894eb8d63bbfc0bf1ae8847fe557fe0528a4";
 const CUSTOM_BACKGROUND_THEME: &str = r#"{
   "name": "5jkr-opaque-rgb",
   "editor": {
@@ -691,7 +692,7 @@ fn desktop_application_frame_shares_the_adaptive_chrome_top_axis() {
             .screen_to_string()
             .lines()
             .nth(2)
-            .is_some_and(|row| row.contains("File Explorer") && row.contains("workbench.rs")),
+            .is_some_and(|row| row.contains("Explore") && row.contains("workbench.rs")),
         "the padded Explorer/document identities must remain on the row immediately below the shared top axis"
     );
 
@@ -884,7 +885,7 @@ fn selected_explorer_row_style(harness: &EditorTestHarness, selected_row: &str) 
 }
 
 fn explorer_title_style(harness: &EditorTestHarness) -> Style {
-    let (x, y) = find_text_in_file_explorer(harness, "File Explorer")
+    let (x, y) = find_text_in_file_explorer(harness, "Explore")
         .expect("canonical sidebar must render its title");
     harness
         .get_cell_style(x, y)
@@ -1194,9 +1195,17 @@ fn light_desktop_split_control_rail_owns_its_complete_surface() {
         assert_eq!(close, Rect::new(rail.x + 3, label_y, 1, 1));
         for y in rail.y..rail.bottom() {
             for x in rail.x..rail.right() {
+                // The accepted #7KVH perimeter shares the expanded chrome's
+                // top axis and owns otherwise-empty gaps on that row. Label
+                // and baseline rows remain the tab surface.
+                let expected_cell_bg = if rail.height >= 3 && y == rail.y {
+                    harness.editor().theme().editor_bg
+                } else {
+                    expected_bg
+                };
                 assert_eq!(
                     harness.get_cell_style(x, y).and_then(|style| style.bg),
-                    Some(expected_bg),
+                    Some(expected_cell_bg),
                     "every reserved control-rail cell must own the light tab surface at ({x}, {y})"
                 );
             }
@@ -1845,7 +1854,7 @@ fn terminal_mosh_composition_owns_header_and_opens_active_tabs() {
     );
 
     let (title_x, title_y) = harness
-        .find_text_on_screen("File Explorer")
+        .find_text_on_screen("Explore")
         .expect("owned Explorer header title");
     let title_style = harness
         .get_cell_style(title_x, title_y)
@@ -1968,7 +1977,7 @@ fn terminal_mosh_composition_owns_header_and_opens_active_tabs() {
         "production side toggle moves Explorer to the right of the workbench"
     );
     let (_, right_title_y) = harness
-        .find_text_on_screen("File Explorer")
+        .find_text_on_screen("Explore")
         .expect("right-side Explorer title remains owned by its header");
     assert_eq!(
         right_title_y,
@@ -2249,6 +2258,92 @@ fn application_frame_publish_review_pack() {
                     &mut flow,
                     "sidebar_right",
                     "Right-side Explorer mirrors the same joined perimeter and workbench-owned UtilityDock.",
+                )
+                .unwrap();
+        }
+
+        flow.try_finalize().unwrap();
+    }
+}
+
+#[test]
+#[ignore = "writes the #S01H workspace-sidebar local-mode review pack"]
+#[cfg_attr(windows, ignore)]
+fn sidebar_header_publish_review_pack() {
+    require_legacy_migration_terminal_support();
+    let after_commit = std::env::var("FRESH_S01H_REVIEW_AFTER_COMMIT")
+        .expect("set FRESH_S01H_REVIEW_AFTER_COMMIT to the source commit");
+    let host_background = ratatui::style::Color::Rgb(24, 42, 61);
+
+    for scenario in application_frame_review_scenarios() {
+        let mut context =
+            scenario.review_context(SIDEBAR_HEADER_REVIEW_BEFORE_COMMIT, after_commit.as_str());
+        context.scene = format!("#S01H {}", scenario.id);
+        context.references.extend([
+            ReviewReference::identifier(
+                "ttt.png sha256:16b21721ef5ec8fef3d82b5220e44aa3b2058378214332cf7a93a79f27414e5e",
+            ),
+            ReviewReference::identifier("docs/desktop-shell/visual-language.md#sidebar"),
+            ReviewReference::identifier("#7KVH:accepted-continuous-application-frame"),
+            ReviewReference::identifier("#S01H:explore-only-local-mode-header"),
+        ]);
+        context.constitution_clauses = vec![
+            "Product silhouette".into(),
+            "Hierarchy before decoration".into(),
+            "Spacing and alignment".into(),
+            "Focus grammar".into(),
+            "Sidebar".into(),
+            "Document tabs and splits".into(),
+            "Editor-first survival policy".into(),
+        ];
+        let mut flow = VisualFlow::new(
+            &format!("Sidebar Header #S01H {}", scenario.id),
+            "Workspace sidebar local-mode header review",
+            "Explore is the only real sidebar mode and shares the accepted adaptive document-tab band, stable trailing action rail, and continuous application frame.",
+        )
+        .with_host_background(host_background)
+        .with_review_context(context)
+        .unwrap();
+        let mut harness = realize_canonical_desktop_scenario(&scenario);
+        harness
+            .capture_visual_step(
+                &mut flow,
+                "explore_mode",
+                "The real Explore mode is composed as a selected local peer; no inert Find or Changes cells are reserved.",
+            )
+            .unwrap();
+
+        if scenario.theme == DesktopReviewTheme::Terminal
+            && scenario.scene == DesktopProofScene::IntendedComposition
+        {
+            harness.api_mut().dispatch(Action::FocusFileExplorer);
+            harness.render().unwrap();
+            harness
+                .capture_visual_step(
+                    &mut flow,
+                    "explore_focused",
+                    "Focused Explore gains restrained semantic emphasis while the tree cursor remains the immediate local target.",
+                )
+                .unwrap();
+            harness.api_mut().dispatch(Action::ToggleCompactChrome);
+            harness.render().unwrap();
+            harness
+                .capture_visual_step(
+                    &mut flow,
+                    "explore_compact",
+                    "Forced compact chrome keeps one flat padded Explore peer and the stable close action without consuming another row.",
+                )
+                .unwrap();
+        }
+
+        if scenario.id == "terminal-host-blue-mosh-composition-92x40" {
+            harness.api_mut().dispatch(Action::ToggleFileExplorerSide);
+            harness.render().unwrap();
+            harness
+                .capture_visual_step(
+                    &mut flow,
+                    "explore_right",
+                    "Right placement mirrors the same local-mode relationships and leaves the panel workbench-owned.",
                 )
                 .unwrap();
         }

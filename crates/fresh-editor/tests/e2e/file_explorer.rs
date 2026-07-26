@@ -23,16 +23,16 @@ fn test_file_explorer_toggle() {
     harness
         .wait_until(|h| {
             let screen = h.screen_to_string();
-            screen.contains("File Explorer")
+            screen.contains("Explore")
         })
         .unwrap();
 
     // Screen should show file explorer (check for the border or title)
     let screen_after = harness.screen_to_string();
 
-    // Should show "File Explorer" in the UI
+    // Should show "Explore" in the UI
     assert!(
-        screen_after.contains("File Explorer"),
+        screen_after.contains("Explore"),
         "Screen should show file explorer after toggle"
     );
 
@@ -42,11 +42,11 @@ fn test_file_explorer_toggle() {
         .unwrap();
     harness.render().unwrap();
 
-    // File Explorer text should no longer be visible
+    // Explore text should no longer be visible
     let screen_final = harness.screen_to_string();
-    if screen_before.contains("File Explorer") {
+    if screen_before.contains("Explore") {
         // If it was there before, it should still be there
-        assert!(screen_final.contains("File Explorer"));
+        assert!(screen_final.contains("Explore"));
     } else {
         // If it wasn't there before, check that the screen returned to normal
         // (allowing for status message changes)
@@ -206,7 +206,7 @@ fn test_file_explorer_open_file() {
     harness
         .wait_until(|h| {
             let screen = h.screen_to_string();
-            screen.contains("File Explorer")
+            screen.contains("Explore")
         })
         .unwrap();
 
@@ -214,7 +214,7 @@ fn test_file_explorer_open_file() {
 
     // Verify file explorer is showing
     assert!(
-        screen_with_explorer.contains("File Explorer"),
+        screen_with_explorer.contains("Explore"),
         "File explorer should be visible"
     );
 
@@ -599,7 +599,7 @@ fn test_file_explorer_git_change_indicator() {
 
     harness.editor_mut().toggle_file_explorer();
     harness
-        .wait_until(|h| h.screen_to_string().contains("File Explorer"))
+        .wait_until(|h| h.screen_to_string().contains("Explore"))
         .unwrap();
 
     harness
@@ -771,8 +771,8 @@ fn test_file_explorer_focus_after_delete() {
 
     // Verify file explorer is still visible
     assert!(
-        screen_after.contains("File Explorer"),
-        "File Explorer should still be visible after deletion"
+        screen_after.contains("Explore"),
+        "Explore should still be visible after deletion"
     );
 
     // Verify the deleted file is gone from the file explorer tree
@@ -915,7 +915,7 @@ fn test_enter_opens_file_and_switches_focus() {
 
     // File explorer should be visible and have focus
     assert!(
-        screen_before.contains("File Explorer"),
+        screen_before.contains("Explore"),
         "File explorer should be visible"
     );
 
@@ -1265,8 +1265,8 @@ fn test_tabs_above_editor_area_only() {
 
     let lines: Vec<&str> = screen.lines().collect();
 
-    // Find the line with File Explorer title
-    let explorer_line_idx = lines.iter().position(|l| l.contains("File Explorer"));
+    // Find the line with Explore title
+    let explorer_line_idx = lines.iter().position(|l| l.contains("Explore"));
 
     // Find lines with tab content (file1.txt, file2.txt)
     let tab_line_idx = lines
@@ -1288,12 +1288,12 @@ fn test_tabs_above_editor_area_only() {
         // This means they're only above the editor area, not spanning full width
         assert_eq!(
             tab_idx, explorer_idx,
-            "Tabs and File Explorer should be on the same line (tabs above editor area only)"
+            "Tabs and Explore should be on the same line (tabs above editor area only)"
         );
 
         // The line should contain both file explorer and tabs
         assert!(
-            tab_line.contains("File Explorer") && tab_line.contains("file1.txt"),
+            tab_line.contains("Explore") && tab_line.contains("file1.txt"),
             "Tab line should contain both file explorer and tab content"
         );
     } else {
@@ -1422,7 +1422,7 @@ fn test_file_explorer_sync_after_hide_and_tab_switch() {
     harness.render().unwrap();
 
     harness
-        .wait_until(|h| !h.screen_to_string().contains("File Explorer"))
+        .wait_until(|h| !h.screen_to_string().contains("Explore"))
         .unwrap();
 
     // Switch to file1.txt (while explorer is hidden)
@@ -1460,26 +1460,26 @@ fn test_file_explorer_shows_keybinding_in_title() {
         .send_key(KeyCode::Char('e'), KeyModifiers::CONTROL)
         .unwrap();
     harness
-        .wait_until(|h| h.screen_to_string().contains("File Explorer"))
+        .wait_until(|h| h.screen_to_string().contains("Explore"))
         .unwrap();
 
     let screen = harness.screen_to_string();
 
     // File explorer should show in the UI
     // If ToggleFileExplorer has a keybinding, it should appear in parentheses
-    // Otherwise, just "File Explorer" should appear
+    // Otherwise, just "Explore" should appear
     assert!(
-        screen.contains("File Explorer"),
+        screen.contains("Explore"),
         "File explorer title should be visible. Screen:\n{}",
         screen
     );
 
     // If a keybinding is shown, verify it's in the correct format
-    if screen.contains("File Explorer (") {
+    if screen.contains("Explore (") {
         // Keybinding format should be correct (e.g., "Ctrl+E", "Ctrl+Shift+B", etc.)
-        let has_valid_format = screen.contains("File Explorer (Ctrl+")
-            || screen.contains("File Explorer (Alt+")
-            || screen.contains("File Explorer (Shift+");
+        let has_valid_format = screen.contains("Explore (Ctrl+")
+            || screen.contains("Explore (Alt+")
+            || screen.contains("Explore (Shift+");
         assert!(
             has_valid_format,
             "File explorer keybinding should be in a valid format. Screen:\n{}",
@@ -1501,7 +1501,7 @@ fn test_file_explorer_keybinding_when_focused() {
     harness
         .wait_until(|h| {
             let screen = h.screen_to_string();
-            screen.contains("File Explorer")
+            screen.contains("Explore")
         })
         .unwrap();
 
@@ -1515,7 +1515,7 @@ fn test_file_explorer_keybinding_when_focused() {
 
     // File explorer should be visible when focused
     assert!(
-        screen.contains("File Explorer"),
+        screen.contains("Explore"),
         "File explorer title should be visible when focused. Screen:\n{}",
         screen
     );
@@ -1534,7 +1534,7 @@ fn test_file_explorer_keybinding_matches_behavior() {
     harness
         .wait_until(|h| {
             let screen = h.screen_to_string();
-            screen.contains("File Explorer")
+            screen.contains("Explore")
         })
         .unwrap();
 
@@ -1542,7 +1542,7 @@ fn test_file_explorer_keybinding_matches_behavior() {
 
     // File explorer should be visible
     assert!(
-        screen_with_explorer.contains("File Explorer"),
+        screen_with_explorer.contains("Explore"),
         "File explorer title should be visible after toggling on"
     );
 
@@ -1590,7 +1590,7 @@ fn test_ctrl_e_toggles_focus_between_explorer_and_editor() {
         .send_key(KeyCode::Char('e'), KeyModifiers::CONTROL)
         .unwrap();
     harness
-        .wait_until(|h| h.screen_to_string().contains("File Explorer"))
+        .wait_until(|h| h.screen_to_string().contains("Explore"))
         .unwrap();
 
     // File explorer should now be visible
@@ -1630,7 +1630,7 @@ fn test_ctrl_e_toggles_focus_between_explorer_and_editor() {
 
     // File explorer should still be visible
     assert!(
-        screen_after_typing.contains("File Explorer"),
+        screen_after_typing.contains("Explore"),
         "File explorer should still be visible after typing in editor"
     );
 }
@@ -1759,7 +1759,7 @@ fn test_close_last_buffer_focuses_file_explorer() {
     // Wait for file explorer to be visible AND rendered on screen
     harness
         .wait_until(|h| {
-            h.editor().file_explorer_visible() && h.screen_to_string().contains("File Explorer")
+            h.editor().file_explorer_visible() && h.screen_to_string().contains("Explore")
         })
         .unwrap();
 
@@ -1772,10 +1772,10 @@ fn test_close_last_buffer_focuses_file_explorer() {
         "File explorer should be visible after closing last buffer"
     );
 
-    // Should see File Explorer in the screen
+    // Should see Explore in the screen
     assert!(
-        screen_after_close.contains("File Explorer"),
-        "File Explorer should be visible on screen after closing last buffer. Screen:\n{}",
+        screen_after_close.contains("Explore"),
+        "Explore should be visible on screen after closing last buffer. Screen:\n{}",
         screen_after_close
     );
 }
@@ -2273,7 +2273,7 @@ fn test_file_explorer_rename_existing_file_keeps_focus() {
 
     // Verify 3: File explorer should still be visible
     assert!(
-        screen_after_rename.contains("File Explorer"),
+        screen_after_rename.contains("Explore"),
         "File explorer should still be visible. Screen:\n{}",
         screen_after_rename
     );
@@ -2309,7 +2309,7 @@ fn test_file_explorer_status_indicator_hover_tooltip() {
     let mut harness = EditorTestHarness::with_working_dir(120, 40, repo.path.clone()).unwrap();
 
     harness.editor_mut().toggle_file_explorer();
-    harness.wait_for_screen_contains("File Explorer").unwrap();
+    harness.wait_for_screen_contains("Explore").unwrap();
 
     // Wait for modified.txt with M indicator to appear (git status plugin async)
     harness
@@ -2363,7 +2363,7 @@ fn test_file_explorer_directory_status_indicator_hover_tooltip() {
     let mut harness = EditorTestHarness::with_working_dir(120, 40, repo.path.clone()).unwrap();
 
     harness.editor_mut().toggle_file_explorer();
-    harness.wait_for_screen_contains("File Explorer").unwrap();
+    harness.wait_for_screen_contains("Explore").unwrap();
 
     // Wait for subdir with ● indicator to appear (bubbled indicator for directory with changes)
     harness
@@ -2416,7 +2416,7 @@ fn test_file_explorer_search_basic() {
 
     // Toggle file explorer on
     harness.editor_mut().toggle_file_explorer();
-    harness.wait_for_screen_contains("File Explorer").unwrap();
+    harness.wait_for_screen_contains("Explore").unwrap();
 
     // The panel chrome (title) shows immediately with a "Loading…" body;
     // wait for the async tree build itself to land before driving the
@@ -2513,7 +2513,7 @@ fn test_file_explorer_search_highlight_positions() {
     fs::write(project_root.join("main.rs"), "fn main() {}").unwrap();
 
     harness.editor_mut().toggle_file_explorer();
-    harness.wait_for_screen_contains("File Explorer").unwrap();
+    harness.wait_for_screen_contains("Explore").unwrap();
 
     // The panel title shows immediately over a "Loading…" body; wait for
     // the async tree build itself to land before driving the search.
@@ -2604,7 +2604,7 @@ fn test_file_explorer_search_navigation() {
     fs::write(project_root.join("test3.rs"), "// test 3").unwrap();
 
     harness.editor_mut().toggle_file_explorer();
-    harness.wait_for_screen_contains("File Explorer").unwrap();
+    harness.wait_for_screen_contains("Explore").unwrap();
 
     // The panel title shows immediately over a "Loading…" body; wait for
     // the async tree build itself to land before driving the search.
@@ -2656,7 +2656,7 @@ fn test_file_explorer_escape_clears_search() {
     fs::write(project_root.join("file.txt"), "content").unwrap();
 
     harness.editor_mut().toggle_file_explorer();
-    harness.wait_for_screen_contains("File Explorer").unwrap();
+    harness.wait_for_screen_contains("Explore").unwrap();
 
     // The panel title shows immediately over a "Loading…" body; wait for
     // the async tree build itself to land before driving the search.
@@ -3151,6 +3151,36 @@ fn find_explorer_border_col(harness: &EditorTestHarness) -> u16 {
     }
 }
 
+/// Locate the rendered local-mode identity without confusing it with the
+/// global menu's Explore command. The same row must also own the real trailing
+/// close action.
+fn rendered_explore_mode(harness: &EditorTestHarness) -> Option<(u16, u16)> {
+    harness
+        .screen_to_string()
+        .lines()
+        .enumerate()
+        .find_map(|(row, line)| {
+            (line.contains('×'))
+                .then(|| {
+                    line.find("Explore")
+                        .map(|byte| (line[..byte].chars().count() as u16, row as u16))
+                })
+                .flatten()
+        })
+}
+
+fn rendered_explore_close(harness: &EditorTestHarness) -> Option<(u16, u16)> {
+    harness
+        .screen_to_string()
+        .lines()
+        .enumerate()
+        .find_map(|(row, line)| {
+            let mode = line.find("Explore")?;
+            let close = line[mode..].find('×')? + mode;
+            Some((line[..close].chars().count() as u16, row as u16))
+        })
+}
+
 #[test]
 fn failed_initialization_retains_sidebar_with_stable_error_message() {
     let mut harness = EditorTestHarness::with_temp_project(80, 24).unwrap();
@@ -3284,20 +3314,16 @@ fn test_file_explorer_rendered_close_button_click_closes_panel() {
     harness.render().unwrap();
 
     let screen = harness.screen_to_string();
-    let header = screen
-        .lines()
-        .find(|line| line.contains("File Explorer"))
-        .expect("the desktop explorer has a rendered title row");
-    assert!(header.contains("File Explorer") && !header.contains('─') && !header.contains('┐'));
+    let (title_col, title_row) =
+        rendered_explore_mode(&harness).expect("the desktop explorer has a rendered mode row");
+    let header = screen.lines().nth(title_row as usize).unwrap();
+    assert!(header.contains("Explore") && !header.contains('─') && !header.contains('┐'));
 
     let (close_col, close_row) = harness
         .find_text_on_screen("×")
         .expect("the rendered explorer header should contain a close glyph");
-    let (title_col, title_row) = harness
-        .find_text_on_screen("File Explorer")
-        .expect("the rendered explorer header should contain its title");
     assert_eq!(title_row, close_row);
-    for col in [title_col, close_col.saturating_sub(1), close_col] {
+    for col in [close_col.saturating_sub(1), close_col] {
         let style = harness
             .get_cell_style(col, close_row)
             .expect("header label cell");
@@ -3305,21 +3331,118 @@ fn test_file_explorer_rendered_close_button_click_closes_panel() {
             !style.add_modifier.contains(Modifier::UNDERLINED),
             "normal-height Explorer labels must sit above the true baseline at ({col}, {close_row})"
         );
-        assert_eq!(
-            harness.get_cell(col, close_row + 1).as_deref(),
-            Some("─"),
-            "the true Explorer baseline must continue below its label at ({col}, {})",
-            close_row + 1
-        );
+        assert_eq!(harness.get_cell(col, close_row + 1).as_deref(), Some("─"));
     }
+    assert_eq!(
+        harness.get_cell(title_col - 2, close_row).as_deref(),
+        Some("│")
+    );
+    assert_eq!(
+        harness.get_cell(title_col + 8, close_row).as_deref(),
+        Some("│")
+    );
+    assert_eq!(
+        harness.get_cell(title_col - 2, close_row + 1).as_deref(),
+        Some("┘")
+    );
+    assert_eq!(
+        harness.get_cell(title_col, close_row + 1).as_deref(),
+        Some(" ")
+    );
+    assert_eq!(
+        harness.get_cell(title_col + 8, close_row + 1).as_deref(),
+        Some("└")
+    );
     harness.mouse_click(close_col, close_row).unwrap();
     harness.render().unwrap();
 
     assert!(
-        !harness.screen_to_string().contains("File Explorer"),
+        rendered_explore_mode(&harness).is_none(),
         "clicking the rendered × must close the explorer. Screen:\n{}",
         harness.screen_to_string()
     );
+}
+
+/// Explore is the selected local mode in both honest density grammars. This
+/// rendered flow also proves the mirrored trailing action still consumes the
+/// same painted cell after density and side changes.
+#[test]
+fn test_explore_mode_header_adapts_focus_density_and_side_with_live_action() {
+    let mut harness = EditorTestHarness::with_temp_project(120, 40).unwrap();
+    fs::write(harness.project_dir().unwrap().join("hello.txt"), "hello").unwrap();
+    harness.editor_mut().focus_file_explorer();
+    harness.wait_for_file_explorer().unwrap();
+    harness.render().unwrap();
+
+    let (mode_x, mode_y) = rendered_explore_mode(&harness).expect("expanded Explore mode");
+    assert_eq!(
+        harness.get_cell(mode_x - 2, mode_y - 1).as_deref(),
+        Some("┌")
+    );
+    assert_eq!(
+        harness.get_cell(mode_x + 8, mode_y - 1).as_deref(),
+        Some("┐")
+    );
+    assert_eq!(harness.get_cell(mode_x - 2, mode_y).as_deref(), Some("│"));
+    assert_eq!(harness.get_cell(mode_x + 8, mode_y).as_deref(), Some("│"));
+    assert_eq!(
+        harness.get_cell(mode_x - 2, mode_y + 1).as_deref(),
+        Some("┘")
+    );
+    assert_eq!(
+        harness.get_cell(mode_x + 8, mode_y + 1).as_deref(),
+        Some("└")
+    );
+    let focused = harness.get_cell_style(mode_x, mode_y).unwrap();
+    assert!(focused.add_modifier.contains(Modifier::BOLD));
+
+    harness
+        .send_key(KeyCode::Char('e'), KeyModifiers::CONTROL)
+        .unwrap();
+    let (blurred_x, blurred_y) = rendered_explore_mode(&harness).unwrap();
+    assert_eq!((blurred_x, blurred_y), (mode_x, mode_y));
+    assert!(!harness
+        .get_cell_style(blurred_x, blurred_y)
+        .unwrap()
+        .add_modifier
+        .contains(Modifier::BOLD));
+
+    harness
+        .api_mut()
+        .dispatch(fresh::test_api::Action::ToggleCompactChrome);
+    harness.render().unwrap();
+    let (compact_x, compact_y) = rendered_explore_mode(&harness).expect("compact Explore mode");
+    assert!(
+        compact_y < mode_y,
+        "compact mode must consume one row, not three"
+    );
+    assert_eq!(
+        harness.get_cell(compact_x - 2, compact_y).as_deref(),
+        Some(" ")
+    );
+    assert_eq!(
+        harness.get_cell(compact_x + 8, compact_y).as_deref(),
+        Some(" ")
+    );
+    assert!(!harness
+        .get_cell_style(compact_x, compact_y)
+        .unwrap()
+        .add_modifier
+        .contains(Modifier::UNDERLINED));
+
+    harness
+        .api_mut()
+        .dispatch(fresh::test_api::Action::ToggleFileExplorerSide);
+    harness.render().unwrap();
+    let (right_x, _) = rendered_explore_mode(&harness).expect("right-side Explore mode");
+    assert!(
+        right_x > 80,
+        "right-side mode identity must mirror with the sidebar"
+    );
+    let (close_x, close_y) = rendered_explore_close(&harness).expect("real trailing close action");
+    harness.mouse_click(close_x, close_y).unwrap();
+    harness.render().unwrap();
+    assert!(rendered_explore_mode(&harness).is_none());
 }
 
 /// The resize boundary follows the workbench-adjacent painted edge. For a
@@ -3339,14 +3462,13 @@ fn test_file_explorer_right_side_left_border_drag_resizes() {
     harness.wait_for_file_explorer().unwrap();
     harness.render().unwrap();
 
-    let (title_col, title_row) = harness
-        .find_text_on_screen("File Explorer")
-        .expect("right-side explorer title should be rendered");
+    let (title_col, title_row) =
+        rendered_explore_mode(&harness).expect("right-side explorer title should be rendered");
     let left_border_before = find_explorer_border_col(&harness);
     assert_eq!(
         title_col,
-        left_border_before + 2,
-        "the right sidebar title must use the two-cell desktop header inset"
+        left_border_before + 3,
+        "the right sidebar mode must clear the shared divider, selected-tab edge, and padding"
     );
     let drag_row = title_row + 8;
     let drag_delta = 10;
@@ -3360,8 +3482,7 @@ fn test_file_explorer_right_side_left_border_drag_resizes() {
         .unwrap();
     harness.render().unwrap();
 
-    harness
-        .find_text_on_screen("File Explorer")
+    rendered_explore_mode(&harness)
         .expect("right-side explorer title should still be rendered after resize");
     let left_border_after = find_explorer_border_col(&harness);
     let actual_delta = left_border_before as i32 - left_border_after as i32;
@@ -3389,9 +3510,8 @@ fn test_file_explorer_rendered_body_wheel_scrolls_tree() {
     harness.wait_for_file_explorer_item("file_00.txt").unwrap();
     harness.render().unwrap();
 
-    let (title_col, title_row) = harness
-        .find_text_on_screen("File Explorer")
-        .expect("explorer title should locate the rendered sidebar");
+    let (title_col, title_row) =
+        rendered_explore_mode(&harness).expect("explorer title should locate the rendered sidebar");
     assert!(
         harness.screen_to_string().contains("file_00.txt"),
         "the first file should begin in the rendered viewport"
@@ -3432,7 +3552,7 @@ fn test_file_explorer_click_markdown_enter_does_not_modify_buffer() {
         .unwrap();
     harness.wait_for_file_explorer().unwrap();
     harness
-        .wait_until(|h| h.screen_to_string().contains("File Explorer"))
+        .wait_until(|h| h.screen_to_string().contains("Explore"))
         .unwrap();
 
     // Wait for the file to appear in the tree
@@ -3491,7 +3611,7 @@ fn test_file_explorer_git_markers_clear_after_external_commit() {
 
     harness.editor_mut().toggle_file_explorer();
     harness
-        .wait_until(|h| h.screen_to_string().contains("File Explorer"))
+        .wait_until(|h| h.screen_to_string().contains("Explore"))
         .unwrap();
 
     // Wait for "M" markers to appear on modified files
@@ -3956,7 +4076,7 @@ fn test_file_explorer_duplicate_refreshes_git_decorations() {
     let mut harness = EditorTestHarness::with_working_dir(120, 40, repo.path.clone()).unwrap();
 
     harness.editor_mut().toggle_file_explorer();
-    harness.wait_for_screen_contains("File Explorer").unwrap();
+    harness.wait_for_screen_contains("Explore").unwrap();
     harness.wait_for_file_explorer_item("alpha.txt").unwrap();
 
     // Drive the duplicate entirely through the mouse and observe only rendered
@@ -4017,7 +4137,7 @@ fn test_follow_active_buffer_syncs_explorer_on_tab_switch() {
     harness.editor_mut().toggle_file_explorer();
     harness.editor_mut().active_window_mut().focus_editor();
     harness
-        .wait_until(|h| h.screen_to_string().contains("File Explorer"))
+        .wait_until(|h| h.screen_to_string().contains("Explore"))
         .unwrap();
 
     // Opening file_a replaces the initial `[No Name]` buffer in place, so
@@ -4082,7 +4202,7 @@ fn test_file_explorer_custom_tree_indicators() {
         .send_key(KeyCode::Char('e'), KeyModifiers::CONTROL)
         .unwrap();
     harness
-        .wait_until(|h| h.screen_to_string().contains("File Explorer"))
+        .wait_until(|h| h.screen_to_string().contains("Explore"))
         .unwrap();
 
     // The root may or may not be auto-expanded depending on harness
@@ -4115,15 +4235,17 @@ fn test_file_explorer_custom_tree_indicators() {
     );
 }
 
-/// Locate the column of "File Explorer" in the screen output.
+/// Locate the column of "Explore" in the screen output.
 ///
 /// Returns the byte/column offset within the matching line. This is sufficient
 /// to compare relative positions because the file-explorer title is rendered
 /// with ASCII characters (1 byte = 1 column in the part we're matching).
 fn explorer_title_column(screen: &str) -> Option<usize> {
     for line in screen.lines() {
-        if let Some(idx) = line.find("File Explorer") {
-            return Some(idx);
+        if line.contains('×') {
+            if let Some(byte) = line.find("Explore") {
+                return Some(line[..byte].chars().count());
+            }
         }
     }
     None
@@ -4141,12 +4263,12 @@ fn test_toggle_file_explorer_side_moves_panel() {
     // Open the file explorer (defaults to the left).
     harness.editor_mut().toggle_file_explorer();
     harness
-        .wait_until(|h| h.screen_to_string().contains("File Explorer"))
+        .wait_until(|h| rendered_explore_mode(h).is_some())
         .unwrap();
 
     let screen_left = harness.screen_to_string();
     let col_left = explorer_title_column(&screen_left)
-        .unwrap_or_else(|| panic!("File Explorer title not found:\n{screen_left}"));
+        .unwrap_or_else(|| panic!("Explore title not found:\n{screen_left}"));
     assert!(
         col_left < 30,
         "Expected file explorer on left side (col={col_left}):\n{screen_left}"
@@ -4157,7 +4279,7 @@ fn test_toggle_file_explorer_side_moves_panel() {
     harness.render().unwrap();
     let screen_right = harness.screen_to_string();
     let col_right = explorer_title_column(&screen_right)
-        .unwrap_or_else(|| panic!("File Explorer title not found after toggle:\n{screen_right}"));
+        .unwrap_or_else(|| panic!("Explore title not found after toggle:\n{screen_right}"));
     assert!(
         col_right > col_left + 20,
         "Expected file explorer to move to the right (col_left={col_left}, col_right={col_right}):\n{screen_right}"
@@ -4167,9 +4289,8 @@ fn test_toggle_file_explorer_side_moves_panel() {
     harness.editor_mut().toggle_file_explorer_side();
     harness.render().unwrap();
     let screen_left2 = harness.screen_to_string();
-    let col_left2 = explorer_title_column(&screen_left2).unwrap_or_else(|| {
-        panic!("File Explorer title not found after second toggle:\n{screen_left2}")
-    });
+    let col_left2 = explorer_title_column(&screen_left2)
+        .unwrap_or_else(|| panic!("Explore title not found after second toggle:\n{screen_left2}"));
     assert_eq!(
         col_left, col_left2,
         "Second toggle should return the explorer to its original left position"
@@ -4230,7 +4351,7 @@ fn test_file_explorer_applies_custom_ignore_patterns() {
 /// the build landed. A slow `read_dir` reproduces the remote latency locally:
 /// it stalls only the async build, so when we render right after the toggle the
 /// tree is still `None` — yet the panel must already be on screen with its
-/// final chrome ("File Explorer" title) and a "Loading…" body, and the tree
+/// final chrome ("Explore" title) and a "Loading…" body, and the tree
 /// landing must change nothing but that body: no chrome pop, no layout shift.
 #[test]
 fn test_file_explorer_shows_placeholder_during_slow_build() {
@@ -4252,7 +4373,7 @@ fn test_file_explorer_shows_placeholder_during_slow_build() {
 
     // Desktop chrome is an open, continuous sidebar rather than the legacy
     // boxed panel. Its stable title row is the public visible witness.
-    let panel_drawn = |h: &EditorTestHarness| h.screen_to_string().contains("File Explorer");
+    let panel_drawn = |h: &EditorTestHarness| h.screen_to_string().contains("Explore");
 
     // Sanity: the explorer starts hidden (no sidebar panel).
     harness.render().unwrap();
@@ -4274,7 +4395,7 @@ fn test_file_explorer_shows_placeholder_during_slow_build() {
          in progress, not a blank gap; screen:\n{placeholder_frame}"
     );
     assert!(
-        placeholder_frame.contains("File Explorer"),
+        placeholder_frame.contains("Explore"),
         "the loading placeholder must already carry the panel's final title; \
          screen:\n{placeholder_frame}"
     );
@@ -4287,7 +4408,7 @@ fn test_file_explorer_shows_placeholder_during_slow_build() {
     // now and compare after the build lands.
     let chrome_row = |s: &str| {
         s.lines()
-            .find(|l| l.contains("File Explorer"))
+            .find(|l| l.contains("Explore"))
             .map(str::to_string)
             .unwrap_or_default()
     };
@@ -4362,7 +4483,7 @@ fn test_file_explorer_git_decorations_monorepo_subrepos() {
 
     harness.editor_mut().toggle_file_explorer();
     harness
-        .wait_until(|h| h.screen_to_string().contains("File Explorer"))
+        .wait_until(|h| h.screen_to_string().contains("Explore"))
         .unwrap();
 
     // Wait for git_explorer to discover sub-repos and apply decorations.

@@ -22,8 +22,16 @@ pub struct FileExplorerLayout {
     pub side: FileExplorerSide,
     /// Full bordered panel passed to Ratatui's list widget.
     pub outer: Rect,
-    /// The local title/border row.
+    /// The complete local-mode header band.
     pub header: Rect,
+    /// The selected local mode on the header's label row. This is a named
+    /// peer-sized region rather than title text painted into spare cells, so
+    /// later real sidebar modes can use the same geometry without changing
+    /// the explorer content engine.
+    pub mode_tab: Rect,
+    /// Secondary mode context (remote host or active tree filter) between the
+    /// selected mode and trailing actions. It may safely collapse to zero.
+    pub mode_context: Rect,
     /// Header action rail. It intentionally covers the historical three-cell
     /// close affordance: the × glyph, its padding, and the border corner.
     pub actions: Rect,
@@ -133,6 +141,35 @@ impl FileExplorerLayout {
         } else {
             actions
         };
+        let mode_x = outer.x.saturating_add(u16::from(
+            desktop && outer.width > 0 && side == FileExplorerSide::Right,
+        ));
+        let mode_available = if desktop {
+            actions.x.saturating_sub(mode_x)
+        } else {
+            0
+        };
+        // The two edge cells plus " Explore " are the complete normal-width
+        // selected-mode tab. It
+        // clips inside its own rect at extreme widths; the action rail never
+        // moves or yields cells to it.
+        let mode_tab = Rect::new(
+            mode_x,
+            desktop_chrome_label_y(header),
+            mode_available.min(11),
+            u16::from(header.height > 0 && mode_available > 0),
+        );
+        let context_x = mode_tab.right();
+        let mode_context = Rect::new(
+            context_x,
+            desktop_chrome_label_y(header),
+            if desktop {
+                actions.x.saturating_sub(context_x)
+            } else {
+                0
+            },
+            u16::from(desktop && header.height > 0 && actions.x > context_x),
+        );
 
         // Header actions exclusively own the top row. Starting the resize
         // boundary below it keeps even a three-column right sidebar's close
@@ -157,6 +194,8 @@ impl FileExplorerLayout {
             side,
             outer,
             header,
+            mode_tab,
+            mode_context,
             actions,
             close_button,
             content,
@@ -267,6 +306,8 @@ mod tests {
 
         assert_eq!(layout.outer, Rect::new(10, 4, 30, 12));
         assert_eq!(layout.header, Rect::new(10, 4, 30, 1));
+        assert_eq!(layout.mode_tab, Rect::new(10, 4, 0, 0));
+        assert_eq!(layout.mode_context, Rect::new(10, 4, 0, 0));
         assert_eq!(layout.actions, Rect::new(37, 4, 3, 1));
         assert_eq!(layout.close_button, Rect::new(38, 4, 1, 1));
         assert_eq!(layout.content, Rect::new(11, 5, 28, 10));
@@ -290,6 +331,8 @@ mod tests {
         let layout = FileExplorerLayout::new(Rect::new(90, 4, 30, 12), FileExplorerSide::Right);
 
         assert_eq!(layout.header, Rect::new(90, 4, 30, 1));
+        assert_eq!(layout.mode_tab, Rect::new(90, 4, 0, 0));
+        assert_eq!(layout.mode_context, Rect::new(90, 4, 0, 0));
         assert_eq!(layout.actions, Rect::new(117, 4, 3, 1));
         assert_eq!(layout.close_button, Rect::new(118, 4, 1, 1));
         assert_eq!(layout.content, Rect::new(91, 5, 28, 10));
@@ -304,6 +347,8 @@ mod tests {
     fn desktop_sidebar_aligns_its_adaptive_header_with_expanded_tabs() {
         let left = FileExplorerLayout::desktop(Rect::new(0, 1, 24, 33), FileExplorerSide::Left, 3);
         assert_eq!(left.header, Rect::new(0, 1, 24, 3));
+        assert_eq!(left.mode_tab, Rect::new(0, 2, 11, 1));
+        assert_eq!(left.mode_context, Rect::new(11, 2, 10, 1));
         assert_eq!(left.actions, Rect::new(21, 2, 3, 1));
         assert_eq!(left.content, Rect::new(0, 4, 23, 30));
         assert_eq!(left.resize_boundary, Rect::new(23, 4, 1, 30));
@@ -312,6 +357,8 @@ mod tests {
 
         let right =
             FileExplorerLayout::desktop(Rect::new(56, 1, 24, 22), FileExplorerSide::Right, 1);
+        assert_eq!(right.mode_tab, Rect::new(57, 1, 11, 1));
+        assert_eq!(right.mode_context, Rect::new(68, 1, 9, 1));
         assert_eq!(right.content, Rect::new(57, 2, 23, 21));
         assert_eq!(right.resize_boundary, Rect::new(56, 2, 1, 21));
         assert_eq!(right.content_origin, (58, 2));
