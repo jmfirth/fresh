@@ -44,6 +44,8 @@ commits:
 - d00cb9bab
 - f0ab8a3f7
 - 0a2398ce5
+- 11c88a3c0
+- 4fe9d22c4
 review_artifacts:
 - crates/fresh-editor/docs/visual-regression/tests/Find_Sidebar_#QYFD_terminal-host-blue-intended-composition-120x35.md
 - crates/fresh-editor/docs/visual-regression/tests/Find_Sidebar_#QYFD_terminal-host-blue-mosh-composition-92x40.md
@@ -57,6 +59,7 @@ tests:
 - cargo test -p fresh-plugin-runtime write_fresh_dts_file -- --ignored
 - cargo check -p fresh-editor --all-targets
 - 'cargo test -p fresh-editor --test e2e_tests workspace_find -- --test-threads=1'
+- cargo test -p fresh-editor --test e2e_tests visual_regression
 - cargo fmt --all -- --check
 - jq empty crates/fresh-editor/locales/*.json
 - INSTA_UPDATE=always FRESH_QYFD_REVIEW_AFTER_COMMIT=a4adc86d7f0b087f0d9a9792bd29db64ddd021d6 cargo test -p fresh-editor --test e2e_tests find_sidebar_publish_review_pack -- --ignored --test-threads=1

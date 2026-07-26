@@ -309,8 +309,9 @@
   grouped file/match rows. Adversarial tests now exercise simultaneous roots and
   fake authorities, query replacement and mode-close cancellation, overlay
   coexistence, Unicode/colon/space paths, non-Git fallback, no-result, and
-  provider-error behavior. Corrected source `f0ab8a3f7` and regenerated evidence
-  `0a2398ce5` are directly inspected; the eight-step pack includes a genuinely
-  populated grouped-results frame and a distinct completed no-result frame.
-  QYFD remains active pending independent review, integration, and Justin's
-  live acceptance.
+  provider-error behavior. Corrected source `f0ab8a3f7` plus adaptive-header
+  baseline repair `11c88a3c0`, and regenerated evidence `0a2398ce5` with final
+  provenance `4fe9d22c4`, are directly inspected. The eight-step pack includes
+  a genuinely populated grouped-results frame and a distinct completed
+  no-result frame; all 20 non-ignored visual-regression tests pass. QYFD remains
+  active pending independent review, integration, and Justin's live acceptance.
