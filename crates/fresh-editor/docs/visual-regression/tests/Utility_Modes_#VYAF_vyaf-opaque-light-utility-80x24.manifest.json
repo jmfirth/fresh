@@ -5,7 +5,7 @@
   "description": "Stable Output, Issues, and Terminal selectors over the singleton UtilityDock.",
   "review_context": {
     "before_commit": "2381088f60a63e3350bd65ea10847c2c4e3cd489",
-    "after_commit": "f921360cf",
+    "after_commit": "57fe396eb",
     "cell_grid": {
       "width": 80,
       "height": 24

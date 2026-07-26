@@ -10,13 +10,13 @@
 
 ![output](../screenshots/Utility_Modes_#VYAF_terminal-host-blue-utility-120x35-panel_01_output.svg)
 
-*Output is a stable peer; named channels and other utility producers retain their nested identity.*
+*Output is active over the fixture's intentionally empty References producer; nested identity is retained without invented content.*
 
 ## Step 2: issues
 
 ![issues](../screenshots/Utility_Modes_#VYAF_terminal-host-blue-utility-120x35-panel_02_issues.svg)
 
-*Issues selects the existing diagnostics target without adding a second panel or header row.*
+*Issues selects the fixture's intentionally empty diagnostics target without adding a second panel or header row.*
 
 ## Step 3: terminal
 

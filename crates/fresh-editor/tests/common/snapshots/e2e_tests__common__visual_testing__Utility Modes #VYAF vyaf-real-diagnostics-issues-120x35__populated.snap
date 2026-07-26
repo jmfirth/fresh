@@ -1,0 +1,39 @@
+---
+source: crates/fresh-editor/tests/common/visual_testing.rs
+expression: "&screen_text"
+---
+  File   Edit   View   Selection   Go   LSP   Help                                                                      
+┌┌──────────────────────────────┐──────────────────────────────────────────────────────────────────────────────────────┐
+││utility_modes_diagnostics.rs ×│  +                                                                               □ × │
+├┘                              └──────────────────────────────────────────────────────────────────────────────────────┤
+│● 1 │ line 00 content here                                                                                            │
+│● 2 │ line 01 content here                                                                                            │
+│  3 │ line 02 content here                                                                                            │
+│  4 │ line 03 content here                                                                                            │
+│  5 │ line 04 content here                                                                                            │
+│  6 │ line 05 content here                                                                                            │
+│  7 │ line 06 content here                                                                                            │
+│  8 │ line 07 content here                                                                                            │
+│  9 │ line 08 content here                                                                                            │
+│ 10 │ line 09 content here                                                                                            │
+│ 11 │ line 10 content here                                                                                            │
+│ 12 │ line 11 content here                                                                                            │
+│ 13 │ line 12 content here                                                                                            │
+│ 14 │ line 13 content here                                                                                            │
+│ 15 │ line 14 content here                                                                                            │
+│ 16 │ line 15 content here                                                                                            │
+│ 17 │ line 16 content here                                                                                            │
+│ 18 │ line 17 content here                                                                                            │
+├──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+│        ┌──────┐                                                                                                      │
+│ Output │Issues│ Terminal                                                                                       × + ▾ │
+│────────┘      └──────────────────────────────────────────────────────────────────────────────────────────────────────│
+│Diagnostics (Current File):                                                                                           │
+│                                                                                                                      │
+│utility_modes_diagnostics.rs:                                                                                         │
+│[E] 1:1 Error 0 from fake LSP                                                                                         │
+│[E] 1:11 Error 1 from fake LSP                                                                                        │
+│[E] 2:1 Error 2 from fake LSP                                                                                         │
+│                                                                                                                      │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+  Trusted  Local  Ln 1, Col 1    Diagnostics: 3 items | a: toggle filter | ...  [RO]  LF  UTF-8  Text  Palette: Ctrl+P

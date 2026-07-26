@@ -2,7 +2,8 @@
 // These two tests exercise as many UI states as possible in minimal screenshots
 // Additional functional tests preserve important assertions from original tests
 
-use crate::common::harness::EditorTestHarness;
+use crate::common::fake_lsp::FakeLspServer;
+use crate::common::harness::{copy_plugin, copy_plugin_lib, EditorTestHarness};
 use crate::common::tracing::init_tracing_from_env;
 use crate::common::visual_testing::{
     canonical_dark_desktop_scenarios, representative_light_desktop_scenarios,
@@ -39,7 +40,7 @@ const BOTTOM_PANEL_REVIEW_SOURCE_COMMIT: &str = "6284420c5";
 const UTILITY_POLICY_REVIEW_BEFORE_COMMIT: &str = "0c92614e5";
 const UTILITY_POLICY_REVIEW_SOURCE_COMMIT: &str = "f125e9778";
 const UTILITY_MODES_REVIEW_BEFORE_COMMIT: &str = "2381088f60a63e3350bd65ea10847c2c4e3cd489";
-const UTILITY_MODES_REVIEW_SOURCE_COMMIT: &str = "f921360cf";
+const UTILITY_MODES_REVIEW_SOURCE_COMMIT: &str = "57fe396eb";
 const TRANSIENT_SURFACES_REVIEW_BEFORE_COMMIT: &str = "c5925d5f992b39a0e89fbc5d84a63c1a7018cbbf";
 const TRANSIENT_SURFACES_REVIEW_SOURCE_COMMIT: &str = "0f539345c3fbf5300a91d17192ca6678cfebd357";
 const TRANSIENT_SURFACES_REVIEW_HANDOFF_COMMIT: &str = "be8ccdcec8ab2c96afedebe3bdb1bc7d84d55b46";
@@ -3030,7 +3031,11 @@ fn utility_modes_publish_review_pack() {
             .capture_visual_step(
                 &mut flow,
                 "output",
-                "Output is a stable peer; named channels and other utility producers retain their nested identity.",
+                if scenario.survival.is_some() {
+                    "At 60x16 the desired utility targets survive while the panel and its selectors are intentionally absent."
+                } else {
+                    "Output is active over the fixture's intentionally empty References producer; nested identity is retained without invented content."
+                },
             )
             .unwrap();
         if scenario.survival.is_none() {
@@ -3040,7 +3045,7 @@ fn utility_modes_publish_review_pack() {
                 .capture_visual_step(
                     &mut flow,
                     "issues",
-                    "Issues selects the existing diagnostics target without adding a second panel or header row.",
+                    "Issues selects the fixture's intentionally empty diagnostics target without adding a second panel or header row.",
                 )
                 .unwrap();
             harness.api_mut().dispatch(Action::ShowUtilityTerminal);
@@ -3065,6 +3070,124 @@ fn utility_modes_publish_review_pack() {
         }
         flow.try_finalize().unwrap();
     }
+
+    // Honest named-channel lifecycle: this uses the production Output seam and
+    // stable mode action, not a synthetic plugin buffer.
+    let mut output_scenario = find("terminal-host-blue-utility-120x35-panel");
+    output_scenario.id = "vyaf-named-output-lifecycle-120x35".into();
+    let mut output = realize_canonical_desktop_scenario(&output_scenario);
+    output
+        .editor_mut()
+        .replace_output_channel_for_tests("Build", "", true);
+    output.api_mut().dispatch(Action::ShowUtilityOutput);
+    output.render().unwrap();
+    let mut output_flow = utility_modes_review_flow(&output_scenario).unwrap();
+    output
+        .capture_visual_step(
+            &mut output_flow,
+            "empty",
+            "The named Build channel is selected through the real Output mode and states that it has no output yet.",
+        )
+        .unwrap();
+    output.editor_mut().append_output_channel_for_tests(
+        "Build",
+        "Compiling fresh-editor\nFinished dev profile in 4.2s\n",
+        false,
+    );
+    output.render().unwrap();
+    output
+        .capture_visual_step(
+            &mut output_flow,
+            "appended",
+            "A background append preserves the selected channel identity and displays the incoming suffix in order.",
+        )
+        .unwrap();
+    output.editor_mut().replace_output_channel_for_tests(
+        "Build",
+        "Build succeeded\n0 warnings, 0 errors\n",
+        false,
+    );
+    output.render().unwrap();
+    output
+        .capture_visual_step(
+            &mut output_flow,
+            "replaced",
+            "An explicit update replaces Build's body without changing its named channel or Output selection.",
+        )
+        .unwrap();
+    output_flow.try_finalize().unwrap();
+
+    // Real diagnostics producer: a fake language server publishes navigable
+    // diagnostics, and the shipped plugin creates/populates the Issues target.
+    let temp_dir = tempfile::TempDir::new().unwrap();
+    let _fake_server = FakeLspServer::spawn_many_diagnostics(temp_dir.path(), 3).unwrap();
+    let project_root = temp_dir.path().to_path_buf();
+    let plugins_dir = project_root.join("plugins");
+    fs::create_dir(&plugins_dir).unwrap();
+    copy_plugin(&plugins_dir, "diagnostics_panel");
+    copy_plugin_lib(&plugins_dir);
+    let test_file = project_root.join("utility_modes_diagnostics.rs");
+    fs::write(
+        &test_file,
+        (0..30)
+            .map(|line| format!("line {line:02} content here\n"))
+            .collect::<String>(),
+    )
+    .unwrap();
+    let mut config = Config::default();
+    config.editor.animations = false;
+    config.lsp.insert(
+        "rust".into(),
+        fresh::types::LspLanguageConfig::Multi(vec![fresh::services::lsp::LspServerConfig {
+            command: FakeLspServer::many_diagnostics_script_path(temp_dir.path())
+                .to_string_lossy()
+                .to_string(),
+            args: Some(Vec::new()),
+            enabled: true,
+            auto_start: true,
+            process_limits: fresh::services::process_limits::ProcessLimits::default(),
+            initialization_options: None,
+            env: Default::default(),
+            language_id_overrides: Default::default(),
+            root_markers: Default::default(),
+            name: None,
+            only_features: None,
+            except_features: None,
+        }]),
+    );
+    let mut issues =
+        EditorTestHarness::with_config_and_working_dir(120, 35, config, project_root).unwrap();
+    issues.open_file(&test_file).unwrap();
+    issues.render().unwrap();
+    issues
+        .wait_until(|h| {
+            let diagnostic_ns = fresh::services::lsp::diagnostics::lsp_diagnostic_namespace();
+            h.editor()
+                .active_state()
+                .overlays
+                .all()
+                .iter()
+                .any(|overlay| overlay.namespace.as_ref() == Some(&diagnostic_ns))
+        })
+        .unwrap();
+    issues.api_mut().dispatch(Action::ShowUtilityIssues);
+    issues
+        .wait_until(|h| {
+            let screen = h.screen_to_string();
+            screen.contains("Diagnostics (") && screen.contains("[E]")
+        })
+        .unwrap();
+    let mut issues_scenario = find("terminal-host-blue-utility-120x35-panel");
+    issues_scenario.id = "vyaf-real-diagnostics-issues-120x35".into();
+    let mut issues_flow = utility_modes_review_flow(&issues_scenario).unwrap();
+    issues
+        .capture_visual_step(
+            &mut issues_flow,
+            "populated",
+            "Issues is populated by the shipped diagnostics plugin from three real LSP diagnostics; each entry carries its source location for editor navigation.",
+        )
+        .unwrap();
+    issues_flow.try_finalize().unwrap();
 }
 
 /// A direct selection/close sequence provides visual evidence that all three
