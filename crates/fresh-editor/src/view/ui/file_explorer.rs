@@ -31,6 +31,16 @@ pub struct ExplorerDecorations<'a> {
 
 pub struct FileExplorerRenderer;
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum ActiveModeLeadingEdge {
+    // The tab starts on the sidebar perimeter and paints that shared edge.
+    OwnPerimeter,
+    // The tab starts one cell inside a perimeter already painted by the shell.
+    BorrowAdjacentPerimeter,
+    // The tab is a peer inside the header and paints both of its own edges.
+    Internal,
+}
+
 /// Inputs to [`FileExplorerRenderer::trailing_slot_screen_bounds`], grouped
 /// so the call takes one argument instead of eight.
 pub(crate) struct TrailingSlotBoundsCtx<'a> {
@@ -46,20 +56,31 @@ pub(crate) struct TrailingSlotBoundsCtx<'a> {
 }
 
 impl FileExplorerRenderer {
-    fn active_mode_frame(label: &str, width: u16, leading: bool) -> (String, String, String) {
+    fn active_mode_frame(
+        label: &str,
+        width: u16,
+        leading_edge: ActiveModeLeadingEdge,
+    ) -> (String, String, String) {
         let width = width as usize;
         if width == 0 {
             return (String::new(), String::new(), String::new());
         }
         if width == 1 {
-            return (
-                "┌".to_string(),
-                "│".to_string(),
-                if leading { "│" } else { "┘" }.to_string(),
-            );
+            return match leading_edge {
+                ActiveModeLeadingEdge::OwnPerimeter => {
+                    ("┌".to_string(), "│".to_string(), "│".to_string())
+                }
+                ActiveModeLeadingEdge::BorrowAdjacentPerimeter => {
+                    ("┐".to_string(), "│".to_string(), "└".to_string())
+                }
+                ActiveModeLeadingEdge::Internal => {
+                    ("┌".to_string(), "│".to_string(), "┘".to_string())
+                }
+            };
         }
 
-        let inner_width = width - 2;
+        let borrows_perimeter = leading_edge == ActiveModeLeadingEdge::BorrowAdjacentPerimeter;
+        let inner_width = width - if borrows_perimeter { 1 } else { 2 };
         let mut clipped = String::new();
         let mut used = 0usize;
         for grapheme in unicode_segmentation::UnicodeSegmentation::graphemes(label, true) {
@@ -73,11 +94,24 @@ impl FileExplorerRenderer {
         let remaining = inner_width.saturating_sub(used);
         let left = remaining.div_ceil(2);
         let right = remaining.saturating_sub(left);
-        let label_row = format!("│{}{clipped}{}│", " ".repeat(left), " ".repeat(right));
-        let top = format!("┌{}┐", "─".repeat(inner_width));
+        let label_row = format!(
+            "{}{}{clipped}{}│",
+            if borrows_perimeter { "" } else { "│" },
+            " ".repeat(left),
+            " ".repeat(right)
+        );
+        let top = format!(
+            "{}{}┐",
+            if borrows_perimeter { "" } else { "┌" },
+            "─".repeat(inner_width)
+        );
         let bottom = format!(
             "{}{}└",
-            if leading { "│" } else { "┘" },
+            match leading_edge {
+                ActiveModeLeadingEdge::OwnPerimeter => "│",
+                ActiveModeLeadingEdge::BorrowAdjacentPerimeter => "",
+                ActiveModeLeadingEdge::Internal => "┘",
+            },
             " ".repeat(inner_width)
         );
         (top, label_row, bottom)
@@ -162,11 +196,14 @@ impl FileExplorerRenderer {
                 theme.tab_separator_bg
             };
             let active_frame = active.then(|| {
-                Self::active_mode_frame(
-                    mode.label().as_ref(),
-                    rect.width,
-                    mode == crate::app::workspace_changes::WorkspaceSidebarMode::Explore,
-                )
+                let leading_edge = if rect.x == layout.outer.x {
+                    ActiveModeLeadingEdge::OwnPerimeter
+                } else if rect == layout.mode_tab && rect.x == layout.outer.x.saturating_add(1) {
+                    ActiveModeLeadingEdge::BorrowAdjacentPerimeter
+                } else {
+                    ActiveModeLeadingEdge::Internal
+                };
+                Self::active_mode_frame(mode.label().as_ref(), rect.width, leading_edge)
             });
             if separate_baseline && active {
                 let (top, _, opening) = active_frame.as_ref().expect("active frame");
@@ -1196,12 +1233,20 @@ mod tests {
 
     #[test]
     fn explore_active_frame_joins_perimeter_at_normal_and_constrained_widths() {
-        let normal = FileExplorerRenderer::active_mode_frame("Explore", 10, true);
+        let normal = FileExplorerRenderer::active_mode_frame(
+            "Explore",
+            10,
+            ActiveModeLeadingEdge::OwnPerimeter,
+        );
         assert_eq!(normal.0, "┌────────┐");
         assert_eq!(normal.1, "│ Explore│");
         assert_eq!(normal.2, "│        └");
 
-        let constrained = FileExplorerRenderer::active_mode_frame("Explore", 6, true);
+        let constrained = FileExplorerRenderer::active_mode_frame(
+            "Explore",
+            6,
+            ActiveModeLeadingEdge::OwnPerimeter,
+        );
         assert_eq!(constrained.0, "┌────┐");
         assert_eq!(constrained.1, "│Expl│");
         assert_eq!(constrained.2, "│    └");
@@ -1215,15 +1260,44 @@ mod tests {
 
     #[test]
     fn changes_active_frame_has_balanced_leading_and_trailing_joints() {
-        let normal = FileExplorerRenderer::active_mode_frame("Changes", 10, false);
+        let normal =
+            FileExplorerRenderer::active_mode_frame("Changes", 10, ActiveModeLeadingEdge::Internal);
         assert_eq!(normal.0, "┌────────┐");
         assert_eq!(normal.1, "│ Changes│");
         assert_eq!(normal.2, "┘        └");
 
-        let constrained = FileExplorerRenderer::active_mode_frame("Changes", 6, false);
+        let constrained =
+            FileExplorerRenderer::active_mode_frame("Changes", 6, ActiveModeLeadingEdge::Internal);
         assert_eq!(constrained.0, "┌────┐");
         assert_eq!(constrained.1, "│Chan│");
         assert_eq!(constrained.2, "┘    └");
+        for row in [normal.0, normal.1, normal.2] {
+            assert_eq!(str_width(&row), 10);
+        }
+        for row in [constrained.0, constrained.1, constrained.2] {
+            assert_eq!(str_width(&row), 6);
+        }
+    }
+
+    #[test]
+    fn right_explore_frame_borrows_adjacent_perimeter_at_all_widths() {
+        let normal = FileExplorerRenderer::active_mode_frame(
+            "Explore",
+            10,
+            ActiveModeLeadingEdge::BorrowAdjacentPerimeter,
+        );
+        assert_eq!(normal.0, "─────────┐");
+        assert_eq!(normal.1, " Explore │");
+        assert_eq!(normal.2, "         └");
+
+        let constrained = FileExplorerRenderer::active_mode_frame(
+            "Explore",
+            6,
+            ActiveModeLeadingEdge::BorrowAdjacentPerimeter,
+        );
+        assert_eq!(constrained.0, "─────┐");
+        assert_eq!(constrained.1, "Explo│");
+        assert_eq!(constrained.2, "     └");
         for row in [normal.0, normal.1, normal.2] {
             assert_eq!(str_width(&row), 10);
         }
