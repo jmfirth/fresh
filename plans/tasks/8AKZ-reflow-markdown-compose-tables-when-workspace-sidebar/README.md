@@ -1,7 +1,7 @@
 ---
 id: 8AKZ
 title: Reflow Markdown compose tables when workspace sidebar changes width
-status: active
+status: complete
 priority: P0
 complexity: medium
 tracks:
@@ -11,6 +11,13 @@ touches:
 - crates/fresh-editor/tests/e2e/markdown_compose.rs
 opened: 2026-07-26
 started: 2026-07-26T18:02:07.487506-04:00
+closed: 2026-07-26
+implementation_commit: 72d160e32
+tests:
+- exact owners 2/2
+- markdown compose 43/43
+- daily driver 3/3
+- cargo check -p fresh-editor --all-targets
 ---
 HSF1 final qualification uncovered a real rendered regression previously masked by a stale File Explorer title wait. Repro: run cargo test -p fresh-editor --test e2e_tests test_compose_mode_table_width_clamped_when_sidebar_opens -- --nocapture. At 90 columns, set Markdown compose width to 80, then open the accepted Explore/Find/Changes sidebar. The editor viewport narrows, but table column allocation remains at the old/configured width and separator/content rows wrap across the editor pane. The existing plugin effectiveComposeWidth() intends to clamp to the live viewport and app/file_explorer.rs calls relayout(), so trace whether the plugin resize hook, viewport width supplied to compose, or table layout cache fails to invalidate. Preserve the failing rendered-output witness; fix the owning layer and prove sidebar open/close plus width changes reflow without breaking compose-width behavior. This is a product defect and blocks HSF1 cutover qualification.
 
