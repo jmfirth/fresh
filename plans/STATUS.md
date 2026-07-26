@@ -313,5 +313,17 @@
   baseline repair `11c88a3c0`, and regenerated evidence `0a2398ce5` with final
   provenance `4fe9d22c4`, are directly inspected. The eight-step pack includes
   a genuinely populated grouped-results frame and a distinct completed
-  no-result frame; all 20 non-ignored visual-regression tests pass. QYFD remains
-  active pending independent review, integration, and Justin's live acceptance.
+  no-result frame; all 20 non-ignored visual-regression tests pass.
+- #QYFD closes after the hardened integrated candidate passed final independent
+  review at `2665f7ae1` and root validation on `desktop-shell`. The final pass
+  binds unsaved-buffer reads to the originating window/root across awaits,
+  wholly replaces disk projections for modified buffers, fixes grouped-row
+  paging and heading activation, preserves colon-bearing paths through ag/ack
+  fallbacks, and renders the complete framed `Find` identity on both sidebar
+  sides. Fourteen focused Find journeys, five state tests, API transport,
+  formatting, build, and the 20-test active visual suite are green; all eight
+  task SVGs passed direct review at 9/10. Justin's live judgment of the rebuilt
+  integrated result was **“honestly, gd amazing.”** Explore, Find, Changes,
+  Output, Issues, Terminal, and the terminal-session rail now form the accepted
+  daily-driver shell. #HSF1 is fully unblocked for the explicit cutover GO/NO-GO
+  gate before #3BDF removes the legacy shell.

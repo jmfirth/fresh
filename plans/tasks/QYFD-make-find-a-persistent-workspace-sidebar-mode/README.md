@@ -1,7 +1,7 @@
 ---
 id: QYFD
 title: Make Find a persistent workspace-sidebar mode
-status: active
+status: complete
 priority: P0
 complexity: hard
 tracks:
@@ -39,6 +39,7 @@ touches:
 - plans/STATUS.md
 opened: 2026-07-25
 started: 2026-07-26T14:34:05.257976-04:00
+closed: 2026-07-26
 commits:
 - a4adc86d7
 - d00cb9bab
@@ -60,7 +61,7 @@ tests:
 - 'cargo test -p fresh-editor --test e2e_tests workspace_find:: -- --test-threads=1'
 - cargo test -p fresh-plugin-runtime write_fresh_dts_file -- --ignored
 - cargo check -p fresh-editor --all-targets
-- 'cargo test -p fresh-editor --test e2e_tests workspace_find -- --test-threads=1'
+- cargo test -p fresh-editor --test e2e_tests workspace_find -- --test-threads=1
 - cargo test -p fresh-editor --test e2e_tests visual_regression
 - cargo fmt --all -- --check
 - jq empty crates/fresh-editor/locales/*.json
@@ -97,7 +98,7 @@ process seam, owns cancellable handles per window, keeps overlay and sidebar
 provider state separate, merges disk results with eligible modified file
 buffers, uses explicit UTF-8 byte columns and structured primary/fallback
 parsers, and groups match rows below file headings. The task stays active until
-independent/live acceptance are complete. The regenerated eight-step pack was
+independent/live acceptance were required before closure. The regenerated eight-step pack was
 directly inspected after generation: its populated scene shows grouped file
 headings, exact match rows, and the unsaved-source marker; its separate
 no-results scene no longer mistakes an in-flight `Searching…` frame for proof.
@@ -127,5 +128,8 @@ layout tests, `cargo check` for the affected crates/all targets, and 20/20
 active visual-regression tests (14 publish-only tests ignored). The QYFD review
 pack was regenerated against the full source commit
 `40e963dbafc4e1a44cc12041ebbf06243a985daf`; populated, right-side utility, and
-survival scenes were directly inspected. The task remains active for the
-requested independent/live acceptance rather than being prematurely closed.
+survival scenes were directly inspected. Final independent review passed at
+`2665f7ae1` with no material findings, 14/14 focused E2E tests, 5/5 state tests,
+the explicit plugin API transport test, and direct inspection of all eight
+SVGs. Justin accepted the integrated rebuilt binary as **“honestly, gd
+amazing”** on 2026-07-26. That closes the requested live product judgment.
