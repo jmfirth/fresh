@@ -610,6 +610,56 @@ mod tests {
     }
 
     #[test]
+    fn utility_mode_commands_remain_executable_from_non_editor_focus() {
+        use crate::config::Config;
+        use crate::input::keybindings::KeybindingResolver;
+
+        let registry = CommandRegistry::new();
+        let config = Config::default();
+        let keybindings = KeybindingResolver::new(&config);
+        let empty_contexts = std::collections::HashSet::new();
+        let commands = registry.get_all();
+        let utility_names = [
+            Action::ShowUtilityOutput,
+            Action::ShowUtilityIssues,
+            Action::ShowUtilityTerminal,
+        ]
+        .map(|action| {
+            commands
+                .iter()
+                .find(|command| command.action == action)
+                .expect("registered utility-mode command")
+                .get_localized_name()
+        });
+
+        for context in [
+            KeyContext::Terminal,
+            KeyContext::FileExplorer,
+            KeyContext::Dock,
+        ] {
+            let results = registry.filter(
+                "",
+                context.clone(),
+                &keybindings,
+                false,
+                &empty_contexts,
+                None,
+                true,
+            );
+            for name in &utility_names {
+                let suggestion = results
+                    .iter()
+                    .find(|suggestion| suggestion.text == *name)
+                    .unwrap_or_else(|| panic!("missing {name:?} in {context:?}"));
+                assert!(
+                    !suggestion.disabled,
+                    "{name:?} must execute from {context:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn test_get_all_merges_commands() {
         let registry = CommandRegistry::new();
         let initial_count = registry.total_command_count();
