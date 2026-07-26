@@ -104,6 +104,30 @@ impl Default for WorkspaceChangesState {
 }
 
 impl WorkspaceChangesState {
+    fn begin_refresh(&mut self) -> Option<u64> {
+        if self.refresh_pending {
+            self.refresh_again = true;
+            return None;
+        }
+        self.request_id = self.request_id.wrapping_add(1);
+        self.refresh_pending = true;
+        self.content = ChangesContent::Loading;
+        Some(self.request_id)
+    }
+
+    fn finish_refresh(
+        &mut self,
+        request_id: u64,
+        result: Result<WorkspaceChangesSnapshot, ChangesContent>,
+    ) -> Option<bool> {
+        if self.request_id != request_id {
+            return None;
+        }
+        let refresh_again = std::mem::take(&mut self.refresh_again);
+        self.install(result);
+        Some(refresh_again)
+    }
+
     pub fn selected_entry(&self) -> Option<&ChangeEntry> {
         self.entries.get(self.selected)
     }
@@ -400,26 +424,14 @@ impl Editor {
 
     pub(crate) fn refresh_workspace_changes(&mut self) {
         let window = self.active_window_id();
-        if self.active_window().workspace_changes.refresh_pending {
-            self.active_window_mut().workspace_changes.refresh_again = true;
-            return;
-        }
         let Some(runtime) = self.active_window().resources.tokio_runtime.clone() else {
             self.active_window_mut().workspace_changes.content =
                 ChangesContent::Error("async runtime unavailable".to_string());
             return;
         };
-        let request_id = self
-            .active_window()
-            .workspace_changes
-            .request_id
-            .wrapping_add(1);
-        {
-            let state = &mut self.active_window_mut().workspace_changes;
-            state.request_id = request_id;
-            state.refresh_pending = true;
-            state.content = ChangesContent::Loading;
-        }
+        let Some(request_id) = self.active_window_mut().workspace_changes.begin_refresh() else {
+            return;
+        };
         let spawner = self.authority().process_spawner.clone();
         let root = self.active_window().root.clone();
         let sender = self.active_window().bridge.sender();
@@ -445,11 +457,10 @@ impl Editor {
         let Some(target) = self.windows.get_mut(&window) else {
             return;
         };
-        if target.workspace_changes.request_id != request_id {
+        let Some(refresh_again) = target.workspace_changes.finish_refresh(request_id, result)
+        else {
             return;
-        }
-        let refresh_again = std::mem::take(&mut target.workspace_changes.refresh_again);
-        target.workspace_changes.install(result);
+        };
         if refresh_again && window == self.active_window_id() {
             self.refresh_workspace_changes();
         }
@@ -568,25 +579,7 @@ impl Editor {
         let sender = self.active_window().bridge.sender();
         let (verb, args) = mutation_command(&entry);
         runtime.spawn(async move {
-            let result = spawner
-                .spawn(
-                    "git".to_string(),
-                    args,
-                    Some(repo_root.to_string_lossy().into_owned()),
-                )
-                .await
-                .map_err(|error| error.to_string())
-                .and_then(|result| {
-                    if result.exit_code == 0 {
-                        Ok(verb.to_string())
-                    } else {
-                        Err(if result.stderr.trim().is_empty() {
-                            format!("git exited with {}", result.exit_code)
-                        } else {
-                            result.stderr.trim().to_string()
-                        })
-                    }
-                });
+            let result = execute_mutation(spawner, repo_root, args, verb).await;
             #[allow(clippy::let_underscore_must_use)]
             let _ = sender.send(
                 crate::services::async_bridge::AsyncMessage::WorkspaceChangeMutationFinished {
@@ -624,6 +617,33 @@ impl Editor {
             ),
         }
     }
+}
+
+async fn execute_mutation(
+    spawner: Arc<dyn ProcessSpawner>,
+    repo_root: PathBuf,
+    args: Vec<String>,
+    verb: &'static str,
+) -> Result<String, String> {
+    spawner
+        .spawn(
+            "git".to_string(),
+            args,
+            Some(repo_root.to_string_lossy().into_owned()),
+        )
+        .await
+        .map_err(|error| error.to_string())
+        .and_then(|result| {
+            if result.exit_code == 0 {
+                Ok(verb.to_string())
+            } else {
+                Err(if result.stderr.trim().is_empty() {
+                    format!("git exited with {}", result.exit_code)
+                } else {
+                    result.stderr.trim().to_string()
+                })
+            }
+        })
 }
 
 fn mutation_command(entry: &ChangeEntry) -> (&'static str, Vec<String>) {
@@ -887,6 +907,32 @@ mod tests {
         assert_eq!(state.scroll_offset, 0);
     }
 
+    #[test]
+    fn refresh_requests_coalesce_and_stale_results_cannot_overwrite_state() {
+        let mut state = WorkspaceChangesState::default();
+        assert_eq!(state.begin_refresh(), Some(1));
+        assert_eq!(state.begin_refresh(), None);
+        assert!(state.refresh_again);
+        assert_eq!(
+            state.finish_refresh(999, Err(ChangesContent::Error("stale".into()))),
+            None
+        );
+        assert!(matches!(state.content, ChangesContent::Loading));
+
+        let rerun = state
+            .finish_refresh(
+                1,
+                Ok(WorkspaceChangesSnapshot {
+                    repo_root: "/repo".into(),
+                    entries: vec![],
+                }),
+            )
+            .unwrap();
+        assert!(rerun);
+        assert!(matches!(state.content, ChangesContent::Clean));
+        assert_eq!(state.begin_refresh(), Some(2));
+    }
+
     #[tokio::test]
     async fn loader_uses_authority_spawner_and_resolved_repo_cwd() {
         let fake = Arc::new(FakeSpawner::with([
@@ -937,6 +983,32 @@ mod tests {
         assert!(
             matches!(error, Err(ChangesContent::Error(message)) if message.contains("git missing on authority"))
         );
+    }
+
+    #[tokio::test]
+    async fn mutation_failure_uses_authority_spawner_and_preserves_diagnostic() {
+        let fake = Arc::new(FakeSpawner::with([spawned(
+            "",
+            "fatal: index.lock: permission denied",
+            128,
+        )]));
+        let entry = ChangeEntry {
+            path: ":(glob)locked[1].rs".into(),
+            status: '?',
+            category: ChangeCategory::Untracked,
+            original_path: None,
+        };
+        let (verb, args) = mutation_command(&entry);
+        let result = execute_mutation(fake.clone(), "/remote/repo".into(), args, verb).await;
+        assert_eq!(
+            result,
+            Err("fatal: index.lock: permission denied".to_string())
+        );
+        let calls = fake.calls.lock().unwrap();
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0].0, "git");
+        assert_eq!(calls[0].1[0], "--literal-pathspecs");
+        assert_eq!(calls[0].2.as_deref(), Some("/remote/repo"));
     }
 
     #[test]
