@@ -1,7 +1,7 @@
 ---
 id: CFCX
 title: Nest terminal sessions behind a vertical session rail
-status: active
+status: complete
 priority: P0
 complexity: hard
 tracks:
@@ -32,9 +32,23 @@ touches:
 - crates/fresh-editor/docs/visual-regression
 - docs/desktop-shell/visual-language.md
 - plans/STATUS.md
-- crates/fresh-editor/src/app/buffer_close.rs,crates/fresh-editor/src/app/editor_accessors.rs,crates/fresh-editor/src/app/render.rs,crates/fresh-editor/src/app/types/hover.rs,crates/fresh-editor/src/app/types/layout.rs,crates/fresh-editor/src/input/command_registry.rs,crates/fresh-editor/src/input/commands.rs,crates/fresh-editor/src/view/scene.rs,crates/fresh-editor/src/view/ui/mod.rs,crates/fresh-editor/src/view/ui/split_rendering/layout.rs,crates/fresh-editor/src/view/ui/split_rendering/mod.rs,crates/fresh-editor/src/view/ui/split_rendering/orchestration/mod.rs,crates/fresh-editor/src/webui/mod.rs,crates/fresh-editor/tests/e2e/mod.rs,crates/fresh-editor/tests/e2e/terminal_panel.rs
+- crates/fresh-editor/src/app/buffer_close.rs
+- crates/fresh-editor/src/app/editor_accessors.rs
+- crates/fresh-editor/src/app/render.rs
+- crates/fresh-editor/src/app/types/hover.rs
+- crates/fresh-editor/src/app/types/layout.rs
+- crates/fresh-editor/src/input/command_registry.rs
+- crates/fresh-editor/src/input/commands.rs
+- crates/fresh-editor/src/view/scene.rs
+- crates/fresh-editor/src/view/ui/mod.rs
+- crates/fresh-editor/src/view/ui/split_rendering/layout.rs
+- crates/fresh-editor/src/view/ui/split_rendering/mod.rs
+- crates/fresh-editor/src/view/ui/split_rendering/orchestration/mod.rs
+- crates/fresh-editor/src/webui/mod.rs
+- crates/fresh-editor/tests/e2e/mod.rs
 opened: 2026-07-25
 started: 2026-07-26T00:33:24.452929-04:00
+closed: 2026-07-26
 active_form: Reviewing the vertical Terminal session-rail candidate
 commits:
 - d0fcf659c
