@@ -1,7 +1,7 @@
 ---
 id: QYFD
 title: Make Find a persistent workspace-sidebar mode
-status: complete
+status: active
 priority: P0
 complexity: hard
 tracks:
@@ -39,10 +39,11 @@ touches:
 - plans/STATUS.md
 opened: 2026-07-25
 started: 2026-07-26T14:34:05.257976-04:00
-closed: 2026-07-26
 commits:
 - a4adc86d7
 - d00cb9bab
+- f0ab8a3f7
+- 0a2398ce5
 review_artifacts:
 - crates/fresh-editor/docs/visual-regression/tests/Find_Sidebar_#QYFD_terminal-host-blue-intended-composition-120x35.md
 - crates/fresh-editor/docs/visual-regression/tests/Find_Sidebar_#QYFD_terminal-host-blue-mosh-composition-92x40.md
@@ -51,16 +52,18 @@ review_artifacts:
 - crates/fresh-editor/docs/visual-regression/tests/Find_Sidebar_#QYFD_opaque-light-focus-80x24.md
 tests:
 - cargo test -p fresh-editor workspace_find --lib
-- "cargo test -p fresh-editor view::ui::layout::tests:: --lib"
-- "cargo test -p fresh-editor --test e2e_tests workspace_find:: -- --test-threads=1"
+- 'cargo test -p fresh-editor view::ui::layout::tests:: --lib'
+- 'cargo test -p fresh-editor --test e2e_tests workspace_find:: -- --test-threads=1'
 - cargo test -p fresh-plugin-runtime write_fresh_dts_file -- --ignored
 - cargo check -p fresh-editor --all-targets
+- 'cargo test -p fresh-editor --test e2e_tests workspace_find -- --test-threads=1'
+- cargo fmt --all -- --check
 - jq empty crates/fresh-editor/locales/*.json
 - INSTA_UPDATE=always FRESH_QYFD_REVIEW_AFTER_COMMIT=a4adc86d7f0b087f0d9a9792bd29db64ddd021d6 cargo test -p fresh-editor --test e2e_tests find_sidebar_publish_review_pack -- --ignored --test-threads=1
 ---
 Add a real Find mode to the workspace sidebar. Reuse Live Grep provider, cancellation, filtering, ignore, and result-navigation behavior rather than creating a second search engine. Keep query and results available while editing, route activation into the MRU editor, preserve keyboard/mouse access and constrained layouts, and make mode state honest across project/workspace changes. Do not ship an inert header label.
 
-## Outcome
+## Current correction candidate
 
 Find is now a real third workspace-sidebar mode beside Explore and Changes.
 Per-window Rust state retains its query, result list, selection, and scroll
@@ -76,9 +79,23 @@ Activation enters the exact line and column in the MRU editor leaf. Empty,
 searching, no-result, and provider-error states are explicit, and all new
 strings are translated across the 14 locales.
 
-The five-scene review pack contains seven directly inspected SVG steps spanning
-120x35 results, 92x40 right-sidebar/utility coexistence, 80x24 utility and light
-theme, and 60x16 editor-first survival. The TypeScript plugin declaration is
-generated from the new typed core API. The repository-wide strict-clippy probe
-is still stopped by the pre-existing `add_conceal` and `add_soft_break`
-argument-count warnings; no QYFD diagnostic was emitted before that stop.
+Independent review rejected the original closure because asynchronous searches
+could drift to the active window's authority, cancellation was token-only,
+overlay globals leaked into sidebar execution, workspace scope and columns were
+underspecified, and the flat result rows were not the intended hierarchy. The
+active correction gives every request an originating window/root/authority
+process seam, owns cancellable handles per window, keeps overlay and sidebar
+provider state separate, merges disk results with eligible modified file
+buffers, uses explicit UTF-8 byte columns and structured primary/fallback
+parsers, and groups match rows below file headings. The task stays active until
+independent/live acceptance are complete. The regenerated eight-step pack was
+directly inspected after generation: its populated scene shows grouped file
+headings, exact match rows, and the unsaved-source marker; its separate
+no-results scene no longer mistakes an in-flight `Searching…` frame for proof.
+
+Validation ledger correction: `cargo clippy --all-features --all-targets`
+currently exits 101 on two existing denied `let_underscore_must_use` sites in
+`app/utility_dock.rs` (lines 136 and 177). The earlier note blaming
+`add_conceal`/`add_soft_break` was inaccurate: those are warnings under the
+repository command and do not stop the gate. QYFD emits no clippy error before
+the unrelated UtilityDock stop.

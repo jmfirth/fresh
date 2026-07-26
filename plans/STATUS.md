@@ -301,15 +301,16 @@
   frame with directly inspected Review Diff evidence. Commit, discard, and
   revert remain deliberately absent; integration and Justin's live judgment
   remain before #K16H closes.
-- #QYFD closes with source `a4adc86d7` and evidence `d00cb9bab`. Find is now
-  the third real workspace-sidebar peer beside Explore and Changes, backed by
-  the existing Live Grep provider/search path rather than a second engine.
-  Query, results, selection, and scroll state persist per window; root,
-  request-generation, and window identities reject stale asynchronous results,
-  while authority swaps invalidate old project state. Keyboard entry including
-  spaces, navigation, refresh, exact MRU-editor activation, mouse selection,
-  double-click, wheel scrolling, left/right placement, and constrained geometry
-  are covered through the cached sidebar layout. All new strings are translated
-  in 14 locales. The directly inspected seven-step SVG pack spans populated
-  120x35 results, Mosh-like right-sidebar/utility coexistence, 80x24 utility and
-  light scenes, and 60x16 editor-first survival.
+- #QYFD returned to active after independent review rejected its premature
+  closure. The correction candidate gives each request an explicit originating
+  window/root/authority process context, real debounce and cancellable process
+  ownership, separate overlay/sidebar provider state, structured rg/git/grep
+  parsing with UTF-8 byte columns, disk-plus-eligible-unsaved-buffer scope, and
+  grouped file/match rows. Adversarial tests now exercise simultaneous roots and
+  fake authorities, query replacement and mode-close cancellation, overlay
+  coexistence, Unicode/colon/space paths, non-Git fallback, no-result, and
+  provider-error behavior. Corrected source `f0ab8a3f7` and regenerated evidence
+  `0a2398ce5` are directly inspected; the eight-step pack includes a genuinely
+  populated grouped-results frame and a distinct completed no-result frame.
+  QYFD remains active pending independent review, integration, and Justin's
+  live acceptance.
