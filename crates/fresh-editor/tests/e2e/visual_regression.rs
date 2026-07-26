@@ -41,6 +41,8 @@ const UTILITY_POLICY_REVIEW_BEFORE_COMMIT: &str = "0c92614e5";
 const UTILITY_POLICY_REVIEW_SOURCE_COMMIT: &str = "f125e9778";
 const UTILITY_MODES_REVIEW_BEFORE_COMMIT: &str = "2381088f60a63e3350bd65ea10847c2c4e3cd489";
 const UTILITY_MODES_REVIEW_SOURCE_COMMIT: &str = "57fe396eb";
+const TERMINAL_RAIL_REVIEW_BEFORE_COMMIT: &str = "eb64cdc073b9c6a5ce9df1300e29c8833ca9de7c";
+const TERMINAL_RAIL_REVIEW_SOURCE_COMMIT: &str = "d0fcf659c";
 const TRANSIENT_SURFACES_REVIEW_BEFORE_COMMIT: &str = "c5925d5f992b39a0e89fbc5d84a63c1a7018cbbf";
 const TRANSIENT_SURFACES_REVIEW_SOURCE_COMMIT: &str = "0f539345c3fbf5300a91d17192ca6678cfebd357";
 const TRANSIENT_SURFACES_REVIEW_HANDOFF_COMMIT: &str = "be8ccdcec8ab2c96afedebe3bdb1bc7d84d55b46";
@@ -412,6 +414,33 @@ fn utility_modes_review_flow(scenario: &CanonicalDesktopScenario) -> anyhow::Res
         &format!("Utility Modes #VYAF {}", scenario.id),
         "Utility Modes #VYAF Review",
         "Stable Output, Issues, and Terminal selectors over the singleton UtilityDock.",
+    )
+    .with_review_context(review_context)
+    .map_err(Into::into)
+}
+
+fn terminal_rail_review_flow(scenario: &CanonicalDesktopScenario) -> anyhow::Result<VisualFlow> {
+    let mut review_context = scenario.review_context(
+        TERMINAL_RAIL_REVIEW_BEFORE_COMMIT,
+        TERMINAL_RAIL_REVIEW_SOURCE_COMMIT,
+    );
+    review_context.scene = format!("#CFCX {}", review_context.scene);
+    review_context.references.extend([
+        ReviewReference::identifier("#CFCX:vertical-terminal-session-rail"),
+        ReviewReference::identifier(
+            "ttt.mp4 sha256:fe09fd0f2315bad5e16cb79034647b2e11337a984b911a9b0d8ef383f1b4ec72 timestamps:15.500,16.500,17.500",
+        ),
+    ]);
+    review_context.constitution_clauses.extend([
+        "Bottom panel".into(),
+        "Border budget".into(),
+        "Hierarchy before decoration".into(),
+        "Editor-first survival policy".into(),
+    ]);
+    VisualFlow::new(
+        &format!("Terminal Rail #CFCX {}", scenario.id),
+        "Terminal Rail #CFCX Review",
+        "Plural live PTYs nested behind the fixed Terminal mode using one content-local rail.",
     )
     .with_review_context(review_context)
     .map_err(Into::into)
@@ -3188,6 +3217,113 @@ fn utility_modes_publish_review_pack() {
         )
         .unwrap();
     issues_flow.try_finalize().unwrap();
+}
+
+#[test]
+#[ignore = "writes the #CFCX vertical terminal-session rail review pack"]
+#[cfg_attr(windows, ignore)]
+fn terminal_session_rail_publish_review_pack() {
+    require_legacy_migration_terminal_support();
+    let application = application_frame_review_scenarios();
+    let find = |id: &str| {
+        application
+            .iter()
+            .find(|scenario| scenario.id == id)
+            .unwrap_or_else(|| panic!("missing canonical scenario {id}"))
+            .clone()
+    };
+    let base = find("terminal-host-blue-utility-120x35-panel");
+    let mut dark = base.clone();
+    dark.id = "cfcx-opaque-dark-utility-120x35".into();
+    dark.theme = DesktopReviewTheme::Dark;
+    let mut light = find("terminal-host-blue-utility-80x24");
+    light.id = "cfcx-opaque-light-utility-80x24".into();
+    light.theme = DesktopReviewTheme::Light;
+    let mut contrast = light.clone();
+    contrast.id = "cfcx-high-contrast-utility-80x24".into();
+    contrast.theme = DesktopReviewTheme::HighContrast;
+    let scenarios = vec![
+        base.clone(),
+        find("terminal-host-blue-mosh-composition-92x40"),
+        find("terminal-host-blue-utility-80x24"),
+        find("terminal-host-blue-survival-60x16"),
+        dark,
+        light,
+        contrast,
+    ];
+
+    for scenario in scenarios {
+        let mut harness = realize_utility_policy_scenario(&scenario);
+        harness.api_mut().dispatch(Action::ShowUtilityTerminal);
+        harness.api_mut().dispatch(Action::OpenTerminalInDock);
+        harness.render().unwrap();
+        if scenario.survival.is_none() {
+            let rail = harness
+                .editor()
+                .split_tab_geometry_for_tests()
+                .into_iter()
+                .find(|geometry| {
+                    geometry.presentation == fresh::view::ui::tabs::TabBarPresentation::BottomPanel
+                })
+                .and_then(|geometry| geometry.terminal_session_rail)
+                .expect("visible plural Terminal fixture publishes its rail");
+            assert_eq!(rail.items.len(), 2);
+            assert!(rail.items[1].active);
+        } else {
+            assert!(harness
+                .editor()
+                .split_tab_geometry_for_tests()
+                .iter()
+                .all(|geometry| geometry.presentation
+                    != fresh::view::ui::tabs::TabBarPresentation::BottomPanel));
+        }
+        let mut flow = terminal_rail_review_flow(&scenario).unwrap();
+        harness
+            .capture_visual_step(
+                &mut flow,
+                "two_sessions",
+                if scenario.survival.is_some() {
+                    "At 60x16 both live PTYs survive while editor-first policy hides the complete utility projection and exposes no stale rail target."
+                } else {
+                    "Two live PTYs remain nested behind fixed Output/Issues/Terminal modes; the selected ordinal opens directly into the inset PTY grid."
+                },
+            )
+            .unwrap();
+        flow.try_finalize().unwrap();
+    }
+
+    // Overflow is a separate 120x35 composition so the canonical two-session
+    // captures remain easy to compare. The active final session must stay in
+    // view and only the truthful upward overflow affordance is painted.
+    let mut overflow_scenario = base;
+    overflow_scenario.id = "cfcx-overflow-utility-120x35".into();
+    let mut overflow = realize_utility_policy_scenario(&overflow_scenario);
+    overflow.api_mut().dispatch(Action::ShowUtilityTerminal);
+    for _ in 0..9 {
+        overflow.api_mut().dispatch(Action::OpenTerminalInDock);
+    }
+    overflow.render().unwrap();
+    let rail = overflow
+        .editor()
+        .split_tab_geometry_for_tests()
+        .into_iter()
+        .find(|geometry| {
+            geometry.presentation == fresh::view::ui::tabs::TabBarPresentation::BottomPanel
+        })
+        .and_then(|geometry| geometry.terminal_session_rail)
+        .expect("overflow fixture publishes the terminal rail");
+    assert!(rail.scroll_up.is_some());
+    assert!(rail.scroll_down.is_none());
+    assert!(rail.items.iter().any(|item| item.active));
+    let mut overflow_flow = terminal_rail_review_flow(&overflow_scenario).unwrap();
+    overflow
+        .capture_visual_step(
+            &mut overflow_flow,
+            "active_visible",
+            "Ten live PTYs overflow the rail; the active final session remains visible and the upward marker truthfully identifies hidden earlier sessions.",
+        )
+        .unwrap();
+    overflow_flow.try_finalize().unwrap();
 }
 
 /// A direct selection/close sequence provides visual evidence that all three

@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "flow_name": "Terminal Rail #CFCX terminal-host-blue-mosh-composition-92x40",
+  "category": "Terminal Rail #CFCX Review",
+  "description": "Plural live PTYs nested behind the fixed Terminal mode using one content-local rail.",
+  "review_context": {
+    "before_commit": "eb64cdc073b9c6a5ce9df1300e29c8833ca9de7c",
+    "after_commit": "d0fcf659c",
+    "cell_grid": {
+      "width": 92,
+      "height": 40
+    },
+    "scene": "#CFCX terminal-host-blue-mosh-composition-92x40",
+    "focus_owner": "bottom-panel",
+    "references": [
+      {
+        "kind": "identifier",
+        "value": "#24YA:R1-current-fresh-baseline"
+      },
+      {
+        "kind": "identifier",
+        "value": "#24YA:R2-scripted-state-sequence"
+      },
+      {
+        "kind": "url",
+        "value": "https://github.com/eugenioenko/ttt/blob/afe561de0ceb6160ee49958b2b4e527155f2ca4b/docs-web/public/demo/demo.tape"
+      },
+      {
+        "kind": "identifier",
+        "value": "docs/desktop-shell/visual-language.md#canonical-proof-scenes"
+      },
+      {
+        "kind": "identifier",
+        "value": "#CFCX:vertical-terminal-session-rail"
+      },
+      {
+        "kind": "identifier",
+        "value": "ttt.mp4 sha256:fe09fd0f2315bad5e16cb79034647b2e11337a984b911a9b0d8ef383f1b4ec72 timestamps:15.500,16.500,17.500"
+      }
+    ],
+    "constitution_clauses": [
+      "Product silhouette",
+      "Canonical proof scenes",
+      "Hierarchy before decoration",
+      "Bottom panel",
+      "Focus grammar",
+      "Border budget",
+      "Bottom panel",
+      "Border budget",
+      "Hierarchy before decoration",
+      "Editor-first survival policy"
+    ]
+  },
+  "artifacts": {
+    "output_root": ".",
+    "markdown": "docs/visual-regression/tests/Terminal_Rail_#CFCX_terminal-host-blue-mosh-composition-92x40.md",
+    "steps": [
+      {
+        "step_num": 1,
+        "name": "two_sessions",
+        "cell_grid": {
+          "width": 92,
+          "height": 40
+        },
+        "svg": "docs/visual-regression/screenshots/Terminal_Rail_#CFCX_terminal-host-blue-mosh-composition-92x40_01_two_sessions.svg",
+        "snapshot": "Terminal Rail #CFCX terminal-host-blue-mosh-composition-92x40__two_sessions",
+        "snapshot_path": "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Terminal Rail #CFCX terminal-host-blue-mosh-composition-92x40__two_sessions.snap",
+        "snapshot_settings": {
+          "snapshot_path": "snapshots",
+          "prepend_module_to_snapshot": true,
+          "snapshot_suffix": null
+        }
+      }
+    ]
+  }
+}
