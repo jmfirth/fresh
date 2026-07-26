@@ -183,7 +183,7 @@
   <rect x="90" y="18" width="9" height="18" fill="#1c1d1f"/>
   <text x="91" y="32" fill="#393c42" class="terminal" style="">─</text>
   <rect x="99" y="18" width="9" height="18" fill="#1c1d1f"/>
-  <text x="100" y="32" fill="#393c42" class="terminal" style="">─</text>
+  <text x="100" y="32" fill="#393c42" class="terminal" style="">┌</text>
   <rect x="108" y="18" width="9" height="18" fill="#1c1d1f"/>
   <text x="109" y="32" fill="#393c42" class="terminal" style="">─</text>
   <rect x="117" y="18" width="9" height="18" fill="#1c1d1f"/>
@@ -420,21 +420,22 @@
   <rect x="81" y="36" width="9" height="18" fill="#18191b"/>
   <rect x="90" y="36" width="9" height="18" fill="#18191b"/>
   <rect x="99" y="36" width="9" height="18" fill="#1c1d1f"/>
+  <text x="100" y="50" fill="#ebecee" class="terminal" style="font-weight:bold;">│</text>
   <rect x="108" y="36" width="9" height="18" fill="#1c1d1f"/>
-  <text x="109" y="50" fill="#ebecee" class="terminal" style="font-weight:bold;">C</text>
   <rect x="117" y="36" width="9" height="18" fill="#1c1d1f"/>
-  <text x="118" y="50" fill="#ebecee" class="terminal" style="font-weight:bold;">h</text>
+  <text x="118" y="50" fill="#ebecee" class="terminal" style="font-weight:bold;">C</text>
   <rect x="126" y="36" width="9" height="18" fill="#1c1d1f"/>
-  <text x="127" y="50" fill="#ebecee" class="terminal" style="font-weight:bold;">a</text>
+  <text x="127" y="50" fill="#ebecee" class="terminal" style="font-weight:bold;">h</text>
   <rect x="135" y="36" width="9" height="18" fill="#1c1d1f"/>
-  <text x="136" y="50" fill="#ebecee" class="terminal" style="font-weight:bold;">n</text>
+  <text x="136" y="50" fill="#ebecee" class="terminal" style="font-weight:bold;">a</text>
   <rect x="144" y="36" width="9" height="18" fill="#1c1d1f"/>
-  <text x="145" y="50" fill="#ebecee" class="terminal" style="font-weight:bold;">g</text>
+  <text x="145" y="50" fill="#ebecee" class="terminal" style="font-weight:bold;">n</text>
   <rect x="153" y="36" width="9" height="18" fill="#1c1d1f"/>
-  <text x="154" y="50" fill="#ebecee" class="terminal" style="font-weight:bold;">e</text>
+  <text x="154" y="50" fill="#ebecee" class="terminal" style="font-weight:bold;">g</text>
   <rect x="162" y="36" width="9" height="18" fill="#1c1d1f"/>
-  <text x="163" y="50" fill="#ebecee" class="terminal" style="font-weight:bold;">s</text>
+  <text x="163" y="50" fill="#ebecee" class="terminal" style="font-weight:bold;">e</text>
   <rect x="171" y="36" width="9" height="18" fill="#1c1d1f"/>
+  <text x="172" y="50" fill="#ebecee" class="terminal" style="font-weight:bold;">s</text>
   <rect x="180" y="36" width="9" height="18" fill="#1c1d1f"/>
   <text x="181" y="50" fill="#ebecee" class="terminal" style="font-weight:bold;">│</text>
   <rect x="189" y="36" width="9" height="18" fill="#18191b"/>
@@ -601,6 +602,7 @@
   <rect x="90" y="54" width="9" height="18" fill="#18191b"/>
   <text x="91" y="68" fill="#393c42" class="terminal" style="">─</text>
   <rect x="99" y="54" width="9" height="18" fill="#1c1d1f"/>
+  <text x="100" y="68" fill="#393c42" class="terminal" style="">┘</text>
   <rect x="108" y="54" width="9" height="18" fill="#1c1d1f"/>
   <rect x="117" y="54" width="9" height="18" fill="#1c1d1f"/>
   <rect x="126" y="54" width="9" height="18" fill="#1c1d1f"/>
