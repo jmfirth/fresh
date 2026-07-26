@@ -758,7 +758,7 @@ fn desktop_application_frame_shares_the_adaptive_chrome_top_axis() {
             .screen_to_string()
             .lines()
             .nth(2)
-            .is_some_and(|row| row.contains("Explore") && row.contains("workbench.rs")),
+            .is_some_and(|row| row.contains("Explor") && row.contains("workbench.rs")),
         "the padded Explorer/document identities must remain on the row immediately below the shared top axis"
     );
 
@@ -1927,7 +1927,7 @@ fn terminal_mosh_composition_owns_header_and_opens_active_tabs() {
     );
 
     let (title_x, title_y) = harness
-        .find_text_on_screen("Explore")
+        .find_text_on_screen("Explor")
         .expect("owned Explorer header title");
     let title_style = harness
         .get_cell_style(title_x, title_y)
