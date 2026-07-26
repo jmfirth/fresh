@@ -8,7 +8,6 @@ tracks:
 - daily-driver-cutover
 touches:
 - crates/fresh-editor/plugins/markdown_compose.ts
-- crates/fresh-editor/src/app/file_explorer.rs
 - crates/fresh-editor/tests/e2e/markdown_compose.rs
 opened: 2026-07-26
 started: 2026-07-26T18:02:07.487506-04:00
@@ -28,3 +27,45 @@ cargo nextest run -j=1 --no-fail-fast -p fresh-editor --test e2e_tests \
 HSF1 run `b619ee4f-d196-46c7-ba1a-4c1796c8a386` preserved both rendered
 failures. Acceptance requires both to pass without weakening their one-line
 fit oracle, followed by the exact locked HSF1 gate.
+
+## 2026-07-26 implementation and evidence
+
+The defect was a renderer-boundary off-by-one, not stale viewport delivery or
+table caching. `editor.getViewport().width` followed the live split rectangle
+through sidebar open/close and terminal resize, and the File Explorer toggle
+already called `relayout()`. However, Rust's compose wrapping path reserves one
+final content cell for the end-of-line cursor while `allocatedFor()` spent the
+plugin's full reported width on table delimiters and cells. The closing table
+border therefore wrapped by exactly one cell. Table allocation now mirrors the
+renderer reservation before distributing column widths.
+
+The two rendered owners still require a complete multi-column table frame and
+one-line separator. Their coverage now also proves that closing the sidebar
+restores the original allocation, terminal narrowing shrinks it, terminal
+restoration grows it again, and an explicit compose width remains an upper
+bound rather than a stale fixed width. The accepted continuous application
+frame exposed several old assertions that counted shell borders, scrollbar
+cells, or framed padding as Markdown content; those observers were scoped to
+the editor row and split geometry without changing product behavior or the
+table-fit oracle.
+
+Evidence:
+
+- Untouched-base reproduction: nextest run
+  `89f6b0a5-196f-4497-8ba3-24b32fb8ab87`, 0/2 owners passed.
+- Corrected exact owners: run `1fb688d4-b3f5-4290-bcea-51f93e1c32c6`, 2/2
+  passed.
+- Full Markdown compose module: run
+  `06e1fa7e-cb92-4198-8a50-59de93a62558`, 43/43 passed.
+- Source-neutral daily-driver journeys: run
+  `1f283e79-48d2-4e90-a4ca-874dac2bcef0`, 3/3 passed.
+- `cargo check -p fresh-editor --all-targets` passed; `cargo fmt --all --
+  --check` and `git diff --check` passed.
+- The checked-in `check-types.sh markdown_compose.ts` stopped before reading
+  the plugin because its `--moduleResolution node` flag is incompatible with
+  the environment's fetched TypeScript 7.0.2 (`TS5108`). The same strict
+  TypeScript 7.0.2 invocation with the repository's `bundler` resolution
+  passed for `markdown_compose.ts`. No plugin API or generated type changed.
+
+The exact locked all-features HSF1 qualification remains an integration-tree
+gate owned by HSF1/root; this task does not claim or alter that product verdict.

@@ -151,7 +151,15 @@ function tableCells(content: string): string[] {
 function allocatedFor(maxW: number[]): number[] {
   const viewport = editor.getViewport();
   const composeW = effectiveComposeWidth(viewport ? viewport.width : 80);
-  const available = composeW - (maxW.length + 1);
+  // The renderer's wrapping pipeline reserves the final compose-content cell
+  // for the end-of-line cursor. `getViewport().width` intentionally reports
+  // the full content rectangle, so a table that spends all of it is wrapped
+  // one cell before its closing border. Paragraph soft-break layout mirrors
+  // this reservation below; table cells must do the same before distributing
+  // their widths. Delimiters consume one cell at each edge and between every
+  // column (`maxW.length + 1`).
+  const rendererReserve = 1;
+  const available = composeW - rendererReserve - (maxW.length + 1);
   return distributeColumnWidths(maxW, available);
 }
 

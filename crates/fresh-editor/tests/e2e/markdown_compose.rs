@@ -1,6 +1,61 @@
 use crate::common::harness::EditorTestHarness;
 use std::path::PathBuf;
 
+/// Remove the desktop shell's outer vertical frame from a rendered row.
+///
+/// Compose assertions care about editor text and table glyphs. The shell frame
+/// is intentionally painted in the same continuous terminal buffer, so raw
+/// `screen_to_string` rows may have one extra `│` at each edge.
+fn without_outer_frame(line: &str) -> String {
+    let line = line.trim_end();
+    let line = line.strip_suffix('│').unwrap_or(line);
+    let line = line.strip_prefix('│').unwrap_or(line);
+    line.trim().to_string()
+}
+
+fn longest_x_runs(screen: &str) -> Vec<usize> {
+    screen
+        .lines()
+        .filter_map(|line| {
+            let max_run = line
+                .chars()
+                .fold((0usize, 0usize), |(max, current), character| {
+                    if character == 'x' {
+                        (max.max(current + 1), current + 1)
+                    } else {
+                        (max, 0)
+                    }
+                })
+                .0;
+            (max_run >= 10).then_some(max_run)
+        })
+        .collect()
+}
+
+/// Find cursor-styled cells inside the active editor viewport.
+///
+/// The generic harness scans the full terminal width for secondary cursors.
+/// With the desktop shell, the split's scrollbar and right frame can share the
+/// inactive cursor background, so exclude those two structural columns from
+/// this compose regression's cursor count.
+fn editor_cursors(harness: &mut EditorTestHarness) -> Vec<(u16, u16, String, bool)> {
+    let active_buffer = harness.editor().active_buffer();
+    let content_right = harness
+        .editor()
+        .get_split_areas()
+        .iter()
+        .find(|(_, buffer_id, _, _, _, _)| *buffer_id == active_buffer)
+        .map(|(_, _, content, _, _, _)| content.right().saturating_sub(2));
+    harness
+        .find_all_cursors()
+        .into_iter()
+        .filter(|(x, _, _, is_primary)| {
+            *is_primary
+                || content_right.is_none_or(|first_structural_col| *x < first_structural_col)
+        })
+        .collect()
+}
+
 /// Regression test for compose mode typing flicker.
 ///
 /// Loads the real `markdown_compose` plugin, enables compose mode on a document
@@ -1423,8 +1478,9 @@ End of table test.
     // The cursor row is intentionally unpadded (raw text shown for correct
     // cursor positioning), so exclude it from alignment checks.
     // Data rows use │, separator uses ├/┼/┤ — extract positions of all of these.
-    let all_table_rows: Vec<&str> = screen
+    let all_table_rows: Vec<String> = screen
         .lines()
+        .map(without_outer_frame)
         .filter(|l| l.contains('┼') || l.chars().filter(|c| *c == '│').count() >= 3)
         .collect();
     assert!(
@@ -1587,7 +1643,7 @@ Text below the table.
     // from table conceals must not look like cursors.
     harness.render().unwrap();
 
-    let cursors = harness.find_all_cursors();
+    let cursors = editor_cursors(&mut harness);
     assert_eq!(
         cursors.len(),
         1,
@@ -1605,7 +1661,7 @@ Text below the table.
             .wait_until_stable(|h| h.screen_to_string().contains("│"))
             .unwrap();
 
-        let cursors = harness.find_all_cursors();
+        let cursors = editor_cursors(&mut harness);
         // eprintln!("Cursors on {}: {:?}", row_label, cursors);
         assert_eq!(
             cursors.len(),
@@ -2065,9 +2121,8 @@ fn test_compose_mode_emphasis_auto_expose() {
         screen
             .lines()
             .find(|l| l.contains("hello"))
-            .unwrap_or("")
-            .trim()
-            .to_string()
+            .map(without_outer_frame)
+            .unwrap_or_default()
     };
 
     // Navigate to the emphasis line and move right through every position.
@@ -2388,11 +2443,11 @@ End.
 
     // Collect all visual lines that contain box-drawing column separators.
     // This includes data rows, wrapped continuation lines, and separator rows.
-    let table_lines: Vec<(usize, &str)> = screen
+    let table_lines: Vec<(usize, String)> = screen
         .lines()
         .enumerate()
-        .filter(|(_, l)| {
-            let t = l.trim();
+        .map(|(line_number, line)| (line_number, without_outer_frame(line)))
+        .filter(|(_, t)| {
             t.contains('┼') || t.contains('├') || t.chars().filter(|c| *c == '│').count() >= 3
         })
         .collect();
@@ -3671,7 +3726,7 @@ Done.
         }
 
         let (col, row) = harness.screen_cursor_position();
-        let cursors = harness.find_all_cursors();
+        let cursors = editor_cursors(&mut harness);
 
         // Check: exactly 1 cursor visible on screen
         if cursors.len() != 1 {
@@ -4061,18 +4116,6 @@ fn test_compose_mode_set_width_via_command_palette() {
     harness.open_file(&md_path).unwrap();
     harness.render().unwrap();
 
-    // Helper: collect lengths of all x-only lines
-    let x_line_lengths = |screen: &str| -> Vec<usize> {
-        screen
-            .lines()
-            .filter(|l| {
-                let trimmed = l.trim();
-                !trimmed.is_empty() && trimmed.chars().all(|c| c == 'x')
-            })
-            .map(|l| l.trim().len())
-            .collect::<Vec<_>>()
-    };
-
     // Helper: open command palette and run a command by name
     let run_command = |h: &mut EditorTestHarness, name: &str| {
         h.send_key(KeyCode::Char('p'), KeyModifiers::CONTROL)
@@ -4099,7 +4142,7 @@ fn test_compose_mode_set_width_via_command_palette() {
     settle(&mut harness);
 
     let screen_default = harness.screen_to_string();
-    let default_lengths = x_line_lengths(&screen_default);
+    let default_lengths = longest_x_runs(&screen_default);
     println!("=== DEFAULT (no compose width set) ===");
     println!("x-line lengths: {:?}", default_lengths);
     println!("{}", screen_default);
@@ -4115,7 +4158,7 @@ fn test_compose_mode_set_width_via_command_palette() {
     settle(&mut harness);
 
     let screen_40 = harness.screen_to_string();
-    let w40_lengths = x_line_lengths(&screen_40);
+    let w40_lengths = longest_x_runs(&screen_40);
     println!("=== AFTER SET WIDTH TO 40 ===");
     println!("x-line lengths: {:?}", w40_lengths);
     println!("{}", screen_40);
@@ -4139,7 +4182,7 @@ fn test_compose_mode_set_width_via_command_palette() {
     settle(&mut harness);
 
     let screen_reconfirm = harness.screen_to_string();
-    let reconfirm_lengths = x_line_lengths(&screen_reconfirm);
+    let reconfirm_lengths = longest_x_runs(&screen_reconfirm);
     println!("=== AFTER RE-CONFIRMING (should still be 40) ===");
     println!("x-line lengths: {:?}", reconfirm_lengths);
     println!("{}", screen_reconfirm);
@@ -4161,7 +4204,7 @@ fn test_compose_mode_set_width_via_command_palette() {
     settle(&mut harness);
 
     let screen_60 = harness.screen_to_string();
-    let w60_lengths = x_line_lengths(&screen_60);
+    let w60_lengths = longest_x_runs(&screen_60);
     println!("=== AFTER SET WIDTH TO 60 ===");
     println!("x-line lengths: {:?}", w60_lengths);
     println!("{}", screen_60);
@@ -4415,7 +4458,7 @@ fn test_toggle_compose_all_affects_all_buffers() {
     // Both should start in source mode (line numbers visible)
     let screen = harness.screen_to_string();
     assert!(
-        screen.contains("│"),
+        screen.contains(" │ "),
         "Source mode should show line number separator: {}",
         screen
     );
@@ -4451,7 +4494,7 @@ fn test_toggle_compose_all_affects_all_buffers() {
         .collect();
     for line in &content_lines {
         assert!(
-            !line.contains("│"),
+            !line.contains(" │ "),
             "Compose mode should hide line numbers, but got: {}",
             line
         );
@@ -4471,7 +4514,7 @@ fn test_toggle_compose_all_affects_all_buffers() {
         .collect();
     for line in &content_lines {
         assert!(
-            !line.contains("│"),
+            !line.contains(" │ "),
             "one.md should also be in compose mode after toggle all ON, but got: {}",
             line
         );
@@ -4510,7 +4553,7 @@ fn test_toggle_compose_all_affects_all_buffers() {
     let screen = harness.screen_to_string();
     let content_lines: Vec<&str> = screen.lines().filter(|l| l.contains("File Two")).collect();
     assert!(
-        content_lines.iter().any(|l| l.contains("│")),
+        content_lines.iter().any(|l| l.contains(" │ ")),
         "two.md should be back in source mode with line numbers after toggle all OFF: {}",
         screen
     );
@@ -4525,7 +4568,7 @@ fn test_toggle_compose_all_affects_all_buffers() {
     let screen = harness.screen_to_string();
     let content_lines: Vec<&str> = screen.lines().filter(|l| l.contains("File One")).collect();
     assert!(
-        content_lines.iter().any(|l| l.contains("│")),
+        content_lines.iter().any(|l| l.contains(" │ ")),
         "one.md should also be back in source mode after toggle all OFF: {}",
         screen
     );
@@ -4697,17 +4740,74 @@ fn test_compose_mode_table_width_respects_file_explorer() {
          and wraps.\nScreen:\n{}",
         screen_after,
     );
+
+    // Closing the sidebar must restore the original allocation. This proves
+    // the table follows the live editor viewport in both directions rather
+    // than ratcheting its width downward after the first resize hook.
+    harness.editor_mut().toggle_file_explorer();
+    harness
+        .wait_until(|h| {
+            let screen = h.screen_to_string();
+            if !separator_row_fits(&screen) {
+                return false;
+            }
+            let (min, max) = table_column_span_on_content_rows(&screen);
+            max - min > width_after
+        })
+        .unwrap();
+    let screen_restored = harness.screen_to_string();
+    let (min_restored, max_restored) = table_column_span_on_content_rows(&screen_restored);
+    let width_restored = max_restored - min_restored;
+    assert_eq!(
+        width_restored, width_before,
+        "Closing the sidebar must restore the original table allocation. \
+         Before={width_before}, restored={width_restored}.\nScreen:\n{screen_restored}"
+    );
+
+    // A terminal resize travels through the same authoritative viewport hook.
+    // Narrowing without a sidebar must shrink the table and keep both frame
+    // joints on one line; restoring the terminal must restore its allocation.
+    harness.resize(90, 30).unwrap();
+    harness
+        .wait_until(|h| {
+            let screen = h.screen_to_string();
+            if !separator_row_fits(&screen) {
+                return false;
+            }
+            let (min, max) = table_column_span_on_content_rows(&screen);
+            max - min < width_restored
+        })
+        .unwrap();
+    let screen_narrow = harness.screen_to_string();
+    assert!(
+        separator_row_fits(&screen_narrow),
+        "Terminal narrowing must retain a one-line table frame.\nScreen:\n{screen_narrow}"
+    );
+
+    harness.resize(120, 30).unwrap();
+    harness
+        .wait_until(|h| {
+            let screen = h.screen_to_string();
+            if !separator_row_fits(&screen) {
+                return false;
+            }
+            let (min, max) = table_column_span_on_content_rows(&screen);
+            max - min == width_restored
+        })
+        .unwrap();
 }
 
 /// (leftmost, rightmost) column of table delimiters. We use the table's
-/// top/bottom borders (rows containing the table-only glyphs `┬` or `┴`)
-/// — these never appear in the File Explorer pane, whose vertical border
-/// uses only `│` `┌` `┐` `└` `┘` `─`.
+/// top/bottom borders, which have one internal `┬`/`┴` joint per adjacent
+/// column. The desktop application frame now also uses these glyphs where the
+/// sidebar and editor meet, so require at least two internal joints to exclude
+/// that single shell subdivision from the table measurement.
 fn table_column_span_on_content_rows(screen: &str) -> (usize, usize) {
     let mut min_col = usize::MAX;
     let mut max_col = 0usize;
     for line in screen.lines() {
-        let is_table_border = line.contains('┬') || line.contains('┴');
+        let internal_joints = line.matches(['┬', '┴']).count();
+        let is_table_border = internal_joints >= 2;
         if !is_table_border {
             continue;
         }
@@ -4730,14 +4830,14 @@ fn table_column_span_on_content_rows(screen: &str) -> (usize, usize) {
 }
 
 /// True iff every inter-row separator of the table fits on a single
-/// screen line. Each separator row opens with `├`; a well-rendered one
-/// also closes with `┤` on the same line. If the separator overflows the
-/// viewport it gets wrapped onto a second line, and the closing `┤`
-/// appears on the next line — the opening line has `├` but no `┤`.
+/// screen line. A table separator has at least two internal `┼` joints; this
+/// excludes the continuous frame's sidebar/editor subdivision. A
+/// well-rendered separator also closes with `┤` on the same line. If it
+/// overflows, the closing `┤` wraps onto the next line.
 fn separator_row_fits(screen: &str) -> bool {
     let mut any = false;
     for line in screen.lines() {
-        if line.contains('├') {
+        if line.contains('├') && line.matches('┼').count() >= 2 {
             any = true;
             if !line.contains('┤') {
                 return false;
@@ -4874,5 +4974,32 @@ fn test_compose_mode_table_width_clamped_when_sidebar_opens() {
          compose width (80) instead of clamping it to the smaller \
          editor area.\nScreen:\n{}",
         screen,
+    );
+
+    let (min_sidebar, max_sidebar) = table_column_span_on_content_rows(&screen);
+    let width_sidebar = max_sidebar - min_sidebar;
+
+    // Closing the sidebar grows the live viewport, but the configured compose
+    // width remains an upper bound. This distinguishes viewport restoration
+    // from accidentally discarding the user's width setting.
+    harness.editor_mut().toggle_file_explorer();
+    harness
+        .wait_until(|h| {
+            let restored = h.screen_to_string();
+            if !separator_row_fits(&restored) {
+                return false;
+            }
+            let (min, max) = table_column_span_on_content_rows(&restored);
+            max - min > width_sidebar
+        })
+        .unwrap();
+    let screen_restored = harness.screen_to_string();
+    let (min_restored, max_restored) = table_column_span_on_content_rows(&screen_restored);
+    let width_restored = max_restored - min_restored;
+    assert!(
+        width_restored < 80,
+        "Closing the sidebar must retain configured compose width 80 rather \
+         than expanding to the full terminal. Width={width_restored}.\n\
+         Screen:\n{screen_restored}"
     );
 }
