@@ -3,15 +3,15 @@ source: crates/fresh-editor/tests/common/visual_testing.rs
 expression: "&screen_text"
 ---
   File   Edit   View   Selection   Go   LSP   Explorer   Help                                                           
-┌────────┌───┐──────────┬───────────────────────────────┌──────────────┐───────────────────────────────────────────────┐
-│Explore │Fin│Changes  ×│ README.md ×   commands.rs● ×  │workbench.rs ×│  +                                            │
-├────────┘   └──────────┼───────────────────────────────┘              └───────────────────────────────────────────────┤
+┌────────┌────┐─────────┬───────────────────────────────┌──────────────┐───────────────────────────────────────────────┐
+│Explore │Find│Changes ×│ README.md ×   commands.rs● ×  │workbench.rs ×│  +                                            │
+├────────┘    └─────────┼───────────────────────────────┘              └───────────────────────────────────────────────┤
 │› desktop review       │▾ 1 │ pub fn workbench_axes() -> (u16, u16) {                                                 │
-│▾ README.md  1         │  2 │     (40, 8)                                                                             │
+│┬ README.md  1         │  2 │     (40, 8)                                                                             │
 │  1:9  # Fresh desktop │  3 │ }                                                                                       │
-│▾ src/commands.rs  2   │  4 │                                                                                         │
-│  2:6  "desktop review"│                                                                                              │
+│┬ src/commands.rs  1   │  4 │                                                                                         │
 │  ● 3:6  "desktop revie│                                                                                              │
+│                       │                                                                                              │
 │                       │                                                                                              │
 │                       │                                                                                              │
 │                       │                                                                                              │

@@ -5,7 +5,7 @@
   "description": "Persistent workspace search projected through the shared sidebar frame and Fresh's existing Live Grep providers.",
   "review_context": {
     "before_commit": "f8fcde4935395122eb7963d7b0096d5b9fe0d0af",
-    "after_commit": "11c88a3c0b384a4856abfe3c2dd9da306163e377",
+    "after_commit": "40e963dbafc4e1a44cc12041ebbf06243a985daf",
     "cell_grid": {
       "width": 120,
       "height": 35
