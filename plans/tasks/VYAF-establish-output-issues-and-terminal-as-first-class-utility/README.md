@@ -34,6 +34,19 @@ touches:
 - plans/STATUS.md
 opened: 2026-07-25
 started: 2026-07-25T22:19:14.540914-04:00
+commits:
+- f921360cf
+- 4dbf9892e
+tests:
+- view::ui::tabs::tests (16 passed)
+- layout_geometry (65 passed)
+- scene_parity --features web (8 passed)
+- diagnostics_panel E2E (7 passed)
+- visual_regression (20 passed, 11 ignored)
+- utility_modes_publish_review_pack (1 passed; ignored publisher run explicitly)
+- cargo fmt -- --check
+- cargo check -p fresh-editor --all-targets
+- planner check
 ---
 Replace the flat UtilityDock buffer strip with stable top-level Output, Issues, and Terminal modes. Issues must present linter and LSP diagnostics coherently; Output must be a real host-owned surface with honest channel/update semantics; Terminal selects the existing live PTY collection. Preserve QPSD identity, reveal, focus, close, MRU, and persistence behavior without duplicating editor or terminal runtimes.
 
