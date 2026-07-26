@@ -280,3 +280,11 @@ source: manual
 model: gpt-5.6-sol/medium
 retries: 1
 notes: Independent review found two junction-arm defects; author corrected them, republished evidence, and final review passed 20/20. Root replay passed layout, visual, scene-parity, build, and planner gates; live acceptance remains.
+
+## S01H
+recorded: 2026-07-25
+outcome: success
+source: manual
+model: gpt-5.6-sol/medium
+retries: 1
+notes: Author delivered the Explore local-mode header; independent review requested one bounded geometry/test correction and removal of doubled perimeter contours. Corrected source/evidence passed 20/20 review and root replay; task remains active for Justin live acceptance.
