@@ -109,8 +109,7 @@ impl FileExplorerRenderer {
                 let width = layout.mode_tab.width;
                 let top = match width {
                     1 => "─".to_string(),
-                    2 => "┌┐".to_string(),
-                    _ => format!("┌{}┐", "─".repeat(width.saturating_sub(2) as usize)),
+                    _ => format!("{}┐", "─".repeat(width.saturating_sub(1) as usize)),
                 };
                 frame.render_widget(
                     Paragraph::new(top)
@@ -119,8 +118,7 @@ impl FileExplorerRenderer {
                 );
                 let opening = match width {
                     1 => " ".to_string(),
-                    2 => "┘└".to_string(),
-                    _ => format!("┘{}└", " ".repeat(width.saturating_sub(2) as usize)),
+                    _ => format!("{}└", " ".repeat(width.saturating_sub(1) as usize)),
                 };
                 frame.render_widget(
                     Paragraph::new(opening)
@@ -132,12 +130,11 @@ impl FileExplorerRenderer {
             let mode_text = if separate_baseline {
                 match layout.mode_tab.width {
                     1 => "│".to_string(),
-                    2 => "││".to_string(),
                     width => {
-                        let inner = width.saturating_sub(2) as usize;
+                        let inner = width.saturating_sub(1) as usize;
                         let label = " Explore ";
                         let clipped = label.chars().take(inner).collect::<String>();
-                        format!("│{clipped:<inner$}│")
+                        format!("{clipped:<inner$}│")
                     }
                 }
             } else {

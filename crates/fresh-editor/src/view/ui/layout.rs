@@ -149,14 +149,14 @@ impl FileExplorerLayout {
         } else {
             0
         };
-        // The two edge cells plus " Explore " are the complete normal-width
-        // selected-mode tab. It
+        // The existing frame/divider is the selected mode's leading edge;
+        // these cells hold " Explore " plus its trailing edge. The tab
         // clips inside its own rect at extreme widths; the action rail never
         // moves or yields cells to it.
         let mode_tab = Rect::new(
             mode_x,
             desktop_chrome_label_y(header),
-            mode_available.min(11),
+            mode_available.min(10),
             u16::from(header.height > 0 && mode_available > 0),
         );
         let context_x = mode_tab.right();
@@ -347,8 +347,8 @@ mod tests {
     fn desktop_sidebar_aligns_its_adaptive_header_with_expanded_tabs() {
         let left = FileExplorerLayout::desktop(Rect::new(0, 1, 24, 33), FileExplorerSide::Left, 3);
         assert_eq!(left.header, Rect::new(0, 1, 24, 3));
-        assert_eq!(left.mode_tab, Rect::new(0, 2, 11, 1));
-        assert_eq!(left.mode_context, Rect::new(11, 2, 10, 1));
+        assert_eq!(left.mode_tab, Rect::new(0, 2, 10, 1));
+        assert_eq!(left.mode_context, Rect::new(10, 2, 11, 1));
         assert_eq!(left.actions, Rect::new(21, 2, 3, 1));
         assert_eq!(left.content, Rect::new(0, 4, 23, 30));
         assert_eq!(left.resize_boundary, Rect::new(23, 4, 1, 30));
@@ -357,8 +357,8 @@ mod tests {
 
         let right =
             FileExplorerLayout::desktop(Rect::new(56, 1, 24, 22), FileExplorerSide::Right, 1);
-        assert_eq!(right.mode_tab, Rect::new(57, 1, 11, 1));
-        assert_eq!(right.mode_context, Rect::new(68, 1, 9, 1));
+        assert_eq!(right.mode_tab, Rect::new(57, 1, 10, 1));
+        assert_eq!(right.mode_context, Rect::new(67, 1, 10, 1));
         assert_eq!(right.content, Rect::new(57, 2, 23, 21));
         assert_eq!(right.resize_boundary, Rect::new(56, 2, 1, 21));
         assert_eq!(right.content_origin, (58, 2));

@@ -13,7 +13,7 @@ fn test_file_explorer_toggle() {
 
     // Initially file explorer should not be visible
     harness.render().unwrap();
-    let screen_before = harness.screen_to_string();
+    let explorer_before = rendered_explore_mode(&harness).is_some();
 
     // Toggle file explorer on with Ctrl+E
     harness
@@ -21,18 +21,12 @@ fn test_file_explorer_toggle() {
         .unwrap();
     // Wait for file explorer to appear
     harness
-        .wait_until(|h| {
-            let screen = h.screen_to_string();
-            screen.contains("Explore")
-        })
+        .wait_until(|h| rendered_explore_mode(h).is_some())
         .unwrap();
 
     // Screen should show file explorer (check for the border or title)
-    let screen_after = harness.screen_to_string();
-
-    // Should show "Explore" in the UI
     assert!(
-        screen_after.contains("Explore"),
+        rendered_explore_mode(&harness).is_some(),
         "Screen should show file explorer after toggle"
     );
 
@@ -43,18 +37,11 @@ fn test_file_explorer_toggle() {
     harness.render().unwrap();
 
     // Explore text should no longer be visible
-    let screen_final = harness.screen_to_string();
-    if screen_before.contains("Explore") {
+    if explorer_before {
         // If it was there before, it should still be there
-        assert!(screen_final.contains("Explore"));
+        assert!(rendered_explore_mode(&harness).is_some());
     } else {
-        // If it wasn't there before, check that the screen returned to normal
-        // (allowing for status message changes)
-        assert_eq!(
-            screen_before.lines().count(),
-            screen_final.lines().count(),
-            "Screen should return to similar state when file explorer is toggled off"
-        );
+        assert!(rendered_explore_mode(&harness).is_none());
     }
 }
 
@@ -3194,9 +3181,26 @@ fn failed_initialization_retains_sidebar_with_stable_error_message() {
     harness.render().unwrap();
 
     let shell = harness.editor().shell_layout_for_tests().unwrap();
-    assert_eq!(shell.file_explorer.unwrap().width, 24);
-    harness.assert_screen_contains("Explorer unavailable");
-    harness.assert_screen_contains("remote directory");
+    let layout = fresh::view::ui::FileExplorerLayout::desktop(
+        shell.file_explorer.expect("rendered error-state sidebar"),
+        harness.editor().active_window().file_explorer_side,
+        shell.desktop_chrome_height,
+    );
+    let (mode_x, mode_y) = rendered_explore_mode(&harness).expect("rendered Explore identity");
+    assert!(fresh::view::ui::point_in_rect(
+        layout.mode_tab,
+        mode_x,
+        mode_y
+    ));
+    for visible_error in ["Explorer unavailable", "remote directory"] {
+        let (x, y) = harness
+            .find_text_on_screen(visible_error)
+            .unwrap_or_else(|| panic!("missing visible error {visible_error:?}"));
+        assert!(
+            fresh::view::ui::point_in_rect(layout.content, x, y),
+            "visible error {visible_error:?} must remain inside authoritative sidebar content {layout:?}"
+        );
+    }
 }
 
 /// Test that hovering on the file explorer right border highlights that border
@@ -3343,7 +3347,7 @@ fn test_file_explorer_rendered_close_button_click_closes_panel() {
     );
     assert_eq!(
         harness.get_cell(title_col - 2, close_row + 1).as_deref(),
-        Some("┘")
+        Some("├")
     );
     assert_eq!(
         harness.get_cell(title_col, close_row + 1).as_deref(),
@@ -3387,7 +3391,7 @@ fn test_explore_mode_header_adapts_focus_density_and_side_with_live_action() {
     assert_eq!(harness.get_cell(mode_x + 8, mode_y).as_deref(), Some("│"));
     assert_eq!(
         harness.get_cell(mode_x - 2, mode_y + 1).as_deref(),
-        Some("┘")
+        Some("├")
     );
     assert_eq!(
         harness.get_cell(mode_x + 8, mode_y + 1).as_deref(),
@@ -3417,7 +3421,7 @@ fn test_explore_mode_header_adapts_focus_density_and_side_with_live_action() {
         "compact mode must consume one row, not three"
     );
     assert_eq!(
-        harness.get_cell(compact_x - 2, compact_y).as_deref(),
+        harness.get_cell(compact_x - 1, compact_y).as_deref(),
         Some(" ")
     );
     assert_eq!(
@@ -3467,8 +3471,8 @@ fn test_file_explorer_right_side_left_border_drag_resizes() {
     let left_border_before = find_explorer_border_col(&harness);
     assert_eq!(
         title_col,
-        left_border_before + 3,
-        "the right sidebar mode must clear the shared divider, selected-tab edge, and padding"
+        left_border_before + 2,
+        "the right sidebar mode must borrow the shared divider and retain one-cell padding"
     );
     let drag_row = title_row + 8;
     let drag_delta = 10;
@@ -4373,7 +4377,7 @@ fn test_file_explorer_shows_placeholder_during_slow_build() {
 
     // Desktop chrome is an open, continuous sidebar rather than the legacy
     // boxed panel. Its stable title row is the public visible witness.
-    let panel_drawn = |h: &EditorTestHarness| h.screen_to_string().contains("Explore");
+    let panel_drawn = |h: &EditorTestHarness| rendered_explore_mode(h).is_some();
 
     // Sanity: the explorer starts hidden (no sidebar panel).
     harness.render().unwrap();
@@ -4395,7 +4399,7 @@ fn test_file_explorer_shows_placeholder_during_slow_build() {
          in progress, not a blank gap; screen:\n{placeholder_frame}"
     );
     assert!(
-        placeholder_frame.contains("Explore"),
+        rendered_explore_mode(&harness).is_some(),
         "the loading placeholder must already carry the panel's final title; \
          screen:\n{placeholder_frame}"
     );
@@ -4408,7 +4412,7 @@ fn test_file_explorer_shows_placeholder_during_slow_build() {
     // now and compare after the build lands.
     let chrome_row = |s: &str| {
         s.lines()
-            .find(|l| l.contains("Explore"))
+            .find(|line| line.contains("Explore") && line.contains('×'))
             .map(str::to_string)
             .unwrap_or_default()
     };
