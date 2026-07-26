@@ -54,6 +54,7 @@ commits:
 - ae24746d4
 - dfec62e38
 - 24f1221b1
+- b500aaba9
 review_artifacts:
 - crates/fresh-editor/docs/visual-regression/tests/Changes_Sidebar_#K16H_terminal-host-blue-intended-composition-120x35.md
 - crates/fresh-editor/docs/visual-regression/tests/Changes_Sidebar_#K16H_terminal-host-blue-mosh-composition-92x40.md
@@ -81,6 +82,9 @@ tests:
 - cargo test -p fresh-editor --test e2e_tests workspace_changes::changes_header_and_file_rows_use_real_mouse_geometry -- --test-threads=1
 - cargo test -p fresh-editor --test e2e_tests workspace_changes::constrained_sidebar_keeps_balanced_mode_tab_joints -- --test-threads=1
 - INSTA_UPDATE=always FRESH_K16H_REVIEW_AFTER_COMMIT=dfec62e38 cargo test -p fresh-editor --test e2e_tests changes_sidebar_publish_review_pack -- --ignored
+- cargo test -p fresh-editor view::ui::file_explorer::tests::right_explore_frame_borrows_adjacent_perimeter_at_all_widths --lib
+- cargo test -p fresh-editor --test e2e_tests right_sidebar_mode_tabs_join_cached_perimeter -- --test-threads=1
+- INSTA_UPDATE=always FRESH_K16H_REVIEW_AFTER_COMMIT=b500aaba9470531969c479099df4a9e64e79299a cargo test -p fresh-editor --test e2e_tests changes_sidebar_publish_review_pack -- --ignored
 ---
 Add a real Changes mode to the workspace sidebar. Present staged, unstaged, and untracked repository files with status and refresh behavior; open the existing diff/editor journey from selection; support safe file-level stage and unstage; and reuse ProcessSpawner, filesystem, diff, and plugin seams. Defer commit UI and destructive discard/revert actions. Preserve remote-aware authority and never shell out through std::process.
 
@@ -105,3 +109,13 @@ the sidebar perimeter with `│…└`; both open into one shared baseline. Unit
 rendered tests pin Explore-active and Changes-active cells at normal and
 constrained widths. Evidence `24f1221b1` was regenerated against the corrected
 source, and the terminal-native 120x35 SVG was directly inspected.
+
+Mirrored-side correction `b500aaba9` now selects the leading frame treatment
+from the cached tab and sidebar rectangles instead of the Explore enum. A
+right-side Explore tab borrows the shell perimeter at `outer.x`, so its header
+uses the existing `┬`, `│`, and `┼` joints without painting a doubled vertical
+one cell inward; Changes remains a balanced internal peer on either side.
+Rendered cell-exact witnesses cover Explore-active and Changes-active states at
+normal and 14-column constrained widths on both sides. Regenerating the K16H
+review pack changed only source-provenance manifests; all SVG and snapshot bytes
+remained stable.
