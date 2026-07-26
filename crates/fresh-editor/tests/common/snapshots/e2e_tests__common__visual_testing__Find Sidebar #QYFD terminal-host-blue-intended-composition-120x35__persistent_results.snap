@@ -3,15 +3,15 @@ source: crates/fresh-editor/tests/common/visual_testing.rs
 expression: "&screen_text"
 ---
   File   Edit   View   Selection   Go   LSP   Explorer   Help                                                           
-┌────────┌────┐─────────┬───────────────────────────────┌──────────────┐───────────────────────────────────────────────┐
-│Explore │Find│Changes ×│ README.md ×   commands.rs● ×  │workbench.rs ×│  +                                            │
-├────────┘    └─────────┼───────────────────────────────┘              └───────────────────────────────────────────────┤
+┌────────┌───┐──────────┬───────────────────────────────┌──────────────┐───────────────────────────────────────────────┐
+│Explore │Fin│Changes  ×│ README.md ×   commands.rs● ×  │workbench.rs ×│  +                                            │
+├────────┘   └──────────┼───────────────────────────────┘              └───────────────────────────────────────────────┤
 │› desktop review       │▾ 1 │ pub fn workbench_axes() -> (u16, u16) {                                                 │
-│ src/commands.rs:2:6 "d│  2 │     (40, 8)                                                                             │
-│ README.md:1:9 # Fresh │  3 │ }                                                                                       │
-│ /private/var/folders/0│  4 │                                                                                         │
-│                       │                                                                                              │
-│                       │                                                                                              │
+│▾ README.md  1         │  2 │     (40, 8)                                                                             │
+│  1:9  # Fresh desktop │  3 │ }                                                                                       │
+│▾ src/commands.rs  2   │  4 │                                                                                         │
+│  2:6  "desktop review"│                                                                                              │
+│  ● 3:6  "desktop revie│                                                                                              │
 │                       │                                                                                              │
 │                       │                                                                                              │
 │                       │                                                                                              │

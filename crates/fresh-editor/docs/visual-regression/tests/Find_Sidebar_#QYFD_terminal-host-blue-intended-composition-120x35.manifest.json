@@ -5,7 +5,7 @@
   "description": "Persistent workspace search projected through the shared sidebar frame and Fresh's existing Live Grep providers.",
   "review_context": {
     "before_commit": "f8fcde4935395122eb7963d7b0096d5b9fe0d0af",
-    "after_commit": "a4adc86d7f0b087f0d9a9792bd29db64ddd021d6",
+    "after_commit": "f0ab8a3f757b665f33988900cc9cfde58d4a05d8",
     "cell_grid": {
       "width": 120,
       "height": 35
@@ -81,6 +81,22 @@
         "svg": "docs/visual-regression/screenshots/Find_Sidebar_#QYFD_terminal-host-blue-intended-composition-120x35_02_persistent_results.svg",
         "snapshot": "Find Sidebar #QYFD terminal-host-blue-intended-composition-120x35__persistent_results",
         "snapshot_path": "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Find Sidebar #QYFD terminal-host-blue-intended-composition-120x35__persistent_results.snap",
+        "snapshot_settings": {
+          "snapshot_path": "snapshots",
+          "prepend_module_to_snapshot": true,
+          "snapshot_suffix": null
+        }
+      },
+      {
+        "step_num": 3,
+        "name": "no_results",
+        "cell_grid": {
+          "width": 120,
+          "height": 35
+        },
+        "svg": "docs/visual-regression/screenshots/Find_Sidebar_#QYFD_terminal-host-blue-intended-composition-120x35_03_no_results.svg",
+        "snapshot": "Find Sidebar #QYFD terminal-host-blue-intended-composition-120x35__no_results",
+        "snapshot_path": "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Find Sidebar #QYFD terminal-host-blue-intended-composition-120x35__no_results.snap",
         "snapshot_settings": {
           "snapshot_path": "snapshots",
           "prepend_module_to_snapshot": true,
