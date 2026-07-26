@@ -38,6 +38,8 @@ const BOTTOM_PANEL_REVIEW_BEFORE_COMMIT: &str = "d24cbd733";
 const BOTTOM_PANEL_REVIEW_SOURCE_COMMIT: &str = "6284420c5";
 const UTILITY_POLICY_REVIEW_BEFORE_COMMIT: &str = "0c92614e5";
 const UTILITY_POLICY_REVIEW_SOURCE_COMMIT: &str = "f125e9778";
+const UTILITY_MODES_REVIEW_BEFORE_COMMIT: &str = "2381088f60a63e3350bd65ea10847c2c4e3cd489";
+const UTILITY_MODES_REVIEW_SOURCE_COMMIT: &str = "f921360cf";
 const TRANSIENT_SURFACES_REVIEW_BEFORE_COMMIT: &str = "c5925d5f992b39a0e89fbc5d84a63c1a7018cbbf";
 const TRANSIENT_SURFACES_REVIEW_SOURCE_COMMIT: &str = "0f539345c3fbf5300a91d17192ca6678cfebd357";
 const TRANSIENT_SURFACES_REVIEW_HANDOFF_COMMIT: &str = "be8ccdcec8ab2c96afedebe3bdb1bc7d84d55b46";
@@ -386,6 +388,32 @@ fn utility_policy_arbitration_review_flow(
         "Dark terminal, Problems, and References selection/close sequence.",
     )
     .with_review_context(review_context)?)
+}
+
+fn utility_modes_review_flow(scenario: &CanonicalDesktopScenario) -> anyhow::Result<VisualFlow> {
+    let mut review_context = scenario.review_context(
+        UTILITY_MODES_REVIEW_BEFORE_COMMIT,
+        UTILITY_MODES_REVIEW_SOURCE_COMMIT,
+    );
+    review_context.scene = format!("#VYAF {}", review_context.scene);
+    review_context.references.extend([
+        ReviewReference::identifier("#VYAF:output-issues-terminal-modes"),
+        ReviewReference::identifier(
+            "ttt.png sha256:16b21721ef5ec8fef3d82b5220e44aa3b2058378214332cf7a93a79f27414e5e",
+        ),
+    ]);
+    review_context.constitution_clauses.extend([
+        "Bottom panel".into(),
+        "Adaptive desktop tabs".into(),
+        "Hierarchy before decoration".into(),
+    ]);
+    VisualFlow::new(
+        &format!("Utility Modes #VYAF {}", scenario.id),
+        "Utility Modes #VYAF Review",
+        "Stable Output, Issues, and Terminal selectors over the singleton UtilityDock.",
+    )
+    .with_review_context(review_context)
+    .map_err(Into::into)
 }
 
 /// The migration witness is expected to run on supported Unix CI/dev hosts.
@@ -2954,6 +2982,87 @@ fn utility_policy_publish_review_pack() {
                 ),
             )
             .unwrap();
+        flow.try_finalize().unwrap();
+    }
+}
+
+/// Publish the first-class utility-mode matrix with normal, Mosh-like,
+/// constrained, survival, and representative opaque palettes. Each visible
+/// panel captures all three real selections through production actions.
+#[test]
+#[ignore = "writes the #VYAF first-class utility-mode review pack"]
+#[cfg_attr(windows, ignore)]
+fn utility_modes_publish_review_pack() {
+    require_legacy_migration_terminal_support();
+    let application = application_frame_review_scenarios();
+    let find = |id: &str| {
+        application
+            .iter()
+            .find(|scenario| scenario.id == id)
+            .unwrap_or_else(|| panic!("missing canonical scenario {id}"))
+            .clone()
+    };
+    let terminal_panel = find("terminal-host-blue-utility-120x35-panel");
+    let mut dark_panel = terminal_panel.clone();
+    dark_panel.id = "vyaf-opaque-dark-utility-120x35".into();
+    dark_panel.theme = DesktopReviewTheme::Dark;
+    let mut light_panel = find("terminal-host-blue-utility-80x24");
+    light_panel.id = "vyaf-opaque-light-utility-80x24".into();
+    light_panel.theme = DesktopReviewTheme::Light;
+    let mut contrast_panel = light_panel.clone();
+    contrast_panel.id = "vyaf-high-contrast-utility-80x24".into();
+    contrast_panel.theme = DesktopReviewTheme::HighContrast;
+
+    let scenarios = vec![
+        terminal_panel,
+        find("terminal-host-blue-mosh-composition-92x40"),
+        find("terminal-host-blue-utility-80x24"),
+        find("terminal-host-blue-survival-60x16"),
+        dark_panel,
+        light_panel,
+        contrast_panel,
+    ];
+
+    for scenario in scenarios {
+        let mut harness = realize_utility_policy_scenario(&scenario);
+        let mut flow = utility_modes_review_flow(&scenario).unwrap();
+        harness
+            .capture_visual_step(
+                &mut flow,
+                "output",
+                "Output is a stable peer; named channels and other utility producers retain their nested identity.",
+            )
+            .unwrap();
+        if scenario.survival.is_none() {
+            harness.api_mut().dispatch(Action::ShowUtilityIssues);
+            harness.render().unwrap();
+            harness
+                .capture_visual_step(
+                    &mut flow,
+                    "issues",
+                    "Issues selects the existing diagnostics target without adding a second panel or header row.",
+                )
+                .unwrap();
+            harness.api_mut().dispatch(Action::ShowUtilityTerminal);
+            harness.render().unwrap();
+            harness
+                .capture_visual_step(
+                    &mut flow,
+                    "terminal",
+                    "Terminal selects the existing live PTY collection; sessions remain nested for #CFCX.",
+                )
+                .unwrap();
+        } else {
+            assert!(
+                harness
+                    .editor()
+                    .split_tab_geometry_for_tests()
+                    .iter()
+                    .all(|geometry| geometry.presentation
+                        != fresh::view::ui::tabs::TabBarPresentation::BottomPanel),
+                "60x16 survival keeps targets while hiding panel presentation"
+            );
+        }
         flow.try_finalize().unwrap();
     }
 }

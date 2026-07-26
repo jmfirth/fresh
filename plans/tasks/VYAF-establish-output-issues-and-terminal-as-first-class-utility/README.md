@@ -10,17 +10,21 @@ tracks:
 blocked_by:
 - S01H
 touches:
-- crates/fresh-core/src/hooks.rs
+- crates/fresh-editor/locales
+- crates/fresh-editor/src/app/editor_accessors.rs
+- crates/fresh-editor/src/app/input.rs
+- crates/fresh-editor/src/app/mouse_input.rs
+- crates/fresh-editor/src/app/render.rs
+- crates/fresh-editor/src/app/types/hover.rs
+- crates/fresh-editor/src/app/types/layout.rs
 - crates/fresh-editor/src/app/utility_dock.rs
-- crates/fresh-editor/src/app/types/bottom_panel.rs
-- crates/fresh-editor/src/app/lsp_requests.rs
-- crates/fresh-editor/src/app/plugin_dispatch.rs
-- crates/fresh-editor/src/app/workspace.rs
-- crates/fresh-editor/src/workspace.rs
-- crates/fresh-editor/src/view/split.rs
+- crates/fresh-editor/src/input/actions.rs
+- crates/fresh-editor/src/input/commands.rs
+- crates/fresh-editor/src/input/keybindings.rs
+- crates/fresh-editor/src/view/scene.rs
+- crates/fresh-editor/src/view/ui/split_rendering/orchestration/mod.rs
 - crates/fresh-editor/src/view/ui/tabs.rs
-- crates/fresh-editor/src/view/ui/shell_layout.rs
-- crates/fresh-editor/plugins/diagnostics_panel.ts
+- crates/fresh-editor/src/webui/mod.rs
 - crates/fresh-editor/tests/e2e
 - crates/fresh-editor/tests/layout_geometry.rs
 - crates/fresh-editor/tests/scene_parity.rs
@@ -32,3 +36,46 @@ opened: 2026-07-25
 started: 2026-07-25T22:19:14.540914-04:00
 ---
 Replace the flat UtilityDock buffer strip with stable top-level Output, Issues, and Terminal modes. Issues must present linter and LSP diagnostics coherently; Output must be a real host-owned surface with honest channel/update semantics; Terminal selects the existing live PTY collection. Preserve QPSD identity, reveal, focus, close, MRU, and persistence behavior without duplicating editor or terminal runtimes.
+
+## Source-complete candidate awaiting review
+
+Source commit `f921360cf` replaces the UtilityDock's flat target strip with
+stable `Output`, `Issues`, and `Terminal` selectors while retaining one dock
+leaf and the existing buffer/PTY identities beneath it.
+
+- `Output` has a host-owned named-channel seam with stable identity,
+  append/update behavior, an honest empty state, background writes that do not
+  steal focus, and explicit reveal through the existing QPSD policy.
+- `Issues` selects the MRU diagnostics target and otherwise invokes Fresh's
+  existing diagnostics producer; selecting an issue still navigates into the
+  MRU editor through the existing diagnostics machinery.
+- `Terminal` selects the MRU live PTY already owned by Fresh and creates a
+  terminal only when none exists. Session presentation remains nested work for
+  #CFCX; this slice does not duplicate the terminal runtime.
+- Paint, pointer hit-testing, hover, close, add-terminal, collapse, scene
+  projection, and compact/normal chrome consume shared mode geometry. The
+  selected mode uses the accepted adaptive baseline-opening grammar.
+- The command palette exposes all three modes and localized action labels.
+
+The deterministic review pack covers 120x35, Mosh-like 92x40, constrained
+80x24, survival 60x16, opaque dark/light, and high-contrast themes. Every
+visible-panel scenario captures all three real selections through production
+actions. The generated manifests and SVGs live under
+`crates/fresh-editor/docs/visual-regression/`; their snapshots live under
+`crates/fresh-editor/tests/common/snapshots/`.
+
+The source candidate and review artifacts have been directly inspected. The
+task remains active for independent source/visual review, integration, and
+Justin's live terminal acceptance.
+
+Validation on the source-plus-evidence tree:
+
+- `cargo fmt -- --check`
+- `cargo check -p fresh-editor --all-targets`
+- 16 focused tab/unit tests
+- all 65 `layout_geometry` tests
+- all eight web-feature `scene_parity` tests
+- all seven diagnostics-panel E2E tests
+- 20 non-ignored visual-regression tests
+- the ignored #VYAF publisher replayed exactly against committed snapshots
+- `planner check` and `git diff --check`
