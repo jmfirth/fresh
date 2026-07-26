@@ -50,6 +50,8 @@ commits:
 - 36e8b0059
 - c9b96fa2a
 - 088785e61
+- 8e9b69e80
+- ae24746d4
 review_artifacts:
 - crates/fresh-editor/docs/visual-regression/tests/Changes_Sidebar_#K16H_terminal-host-blue-intended-composition-120x35.md
 - crates/fresh-editor/docs/visual-regression/tests/Changes_Sidebar_#K16H_terminal-host-blue-mosh-composition-92x40.md
@@ -71,17 +73,20 @@ tests:
 - cargo test -p fresh-editor workspace_changes --lib
 - cargo test -p fresh-editor --test e2e_tests workspace_changes -- --test-threads=1
 - cargo check -p fresh-editor --all-targets
-- INSTA_UPDATE=always FRESH_K16H_REVIEW_AFTER_COMMIT=c9b96fa2a cargo test -p fresh-editor --test e2e_tests changes_sidebar_publish_review_pack -- --ignored --nocapture
+- INSTA_UPDATE=always FRESH_K16H_REVIEW_AFTER_COMMIT=8e9b69e80 cargo test -p fresh-editor --test e2e_tests changes_sidebar_publish_review_pack -- --ignored
 ---
 Add a real Changes mode to the workspace sidebar. Present staged, unstaged, and untracked repository files with status and refresh behavior; open the existing diff/editor journey from selection; support safe file-level stage and unstage; and reuse ProcessSpawner, filesystem, diff, and plugin seams. Defer commit UI and destructive discard/revert actions. Preserve remote-aware authority and never shell out through std::process.
 
-Corrected candidate `c9b96fa2a` with review evidence `088785e61` is ready for
+Corrected candidate `8e9b69e80` with review evidence `088785e61` and final
+provenance manifests `ae24746d4` is ready for
 integration and live judgment. Activation now enters the existing Review Diff
 composite on the exact selected Git identity and returns to the MRU editor leaf;
 the replacement evidence frame proves deleted-file old-side truth. Literal
 pathspec mutations have real-Git coverage for metacharacter names, rename/copy,
 deletion, dual state, and unborn branches. Wheel input consumes cached sidebar
 geometry, authority/error behavior is covered with a fake ProcessSpawner, and
-all new UI strings are translated across the 14 locales. The replacement SVG
-was inspected directly; the stale raw-preview SVG/snapshot were removed. The
-task intentionally remains active until integration and Justin's live judgment.
+coalesced refreshes, stale results, and mutation failures have direct seam
+tests. All new UI strings are translated across the 14 locales. The replacement
+SVG was inspected directly; the stale raw-preview SVG/snapshot were removed.
+The task intentionally remains active until integration and Justin's live
+judgment.
