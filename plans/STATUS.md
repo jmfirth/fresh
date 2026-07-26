@@ -264,3 +264,14 @@
   peers and the editor composition stays coherent. #VYAF closes and unblocks
   #CFCX; terminal sessions must now nest behind Terminal rather than returning
   to the former flat utility-buffer strip.
+- #CFCX has a source-complete vertical Terminal session-rail candidate at
+  `d0fcf659c`, with proof `4e22a687b`. Zero/one PTY consumes no rail; plural
+  PTYs use one quiet six-cell inset whose cached geometry jointly drives paint,
+  pointer, scene export, horizontal scrollbar placement, and PTY grid/mouse
+  coordinates.
+  Stable ordinals, MRU close fallback, nested palette navigation, truthful
+  ten-session overflow, collapse/grow behavior, and existing workspace restore
+  are covered by source tests. A directly inspected eight-scene pack spans
+  120x35, Mosh-like 92x40, 80x24, 60x16 survival, terminal-native, opaque
+  dark/light, high contrast, and overflow states. #CFCX remains active for
+  independent review, integration, and Justin's live judgment.
