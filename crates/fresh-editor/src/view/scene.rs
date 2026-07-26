@@ -288,6 +288,26 @@ pub struct UtilityModeView {
     pub rect: RectView,
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TerminalSessionView {
+    pub buffer_id: usize,
+    pub label: String,
+    pub ordinal: usize,
+    pub active: bool,
+    pub hovered: bool,
+    pub rect: RectView,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TerminalSessionRailView {
+    pub rect: RectView,
+    pub sessions: Vec<TerminalSessionView>,
+    pub scroll_up_rect: Option<RectView>,
+    pub scroll_down_rect: Option<RectView>,
+}
+
 /// A pane's tab bar: the bar rect (when laid out) and its tabs.
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -295,6 +315,7 @@ pub struct TabBarView {
     pub bar: Option<RectView>,
     pub tabs: Vec<TabView>,
     pub utility_modes: Vec<UtilityModeView>,
+    pub terminal_session_rail: Option<TerminalSessionRailView>,
     /// Whether this is a document bar or the existing utility leaf presented
     /// as the desktop bottom-panel header.
     pub presentation: crate::view::ui::tabs::TabBarPresentation,
@@ -462,6 +483,29 @@ impl Editor {
                         rect: RectView::from(*rect),
                     })
                     .collect(),
+                terminal_session_rail: tl.terminal_session_rail.as_ref().map(|rail| {
+                    TerminalSessionRailView {
+                        rect: RectView::from(rail.area),
+                        sessions: rail
+                            .items
+                            .iter()
+                            .map(|item| TerminalSessionView {
+                                buffer_id: item.buffer_id.0,
+                                label: item.label.clone(),
+                                ordinal: item.ordinal,
+                                active: item.active,
+                                hovered: self.active_window().mouse_state.hover_target.as_ref()
+                                    == Some(&crate::app::types::HoverTarget::TerminalSession(
+                                        item.buffer_id,
+                                        leaf,
+                                    )),
+                                rect: RectView::from(item.rect),
+                            })
+                            .collect(),
+                        scroll_up_rect: rail.scroll_up.map(RectView::from),
+                        scroll_down_rect: rail.scroll_down.map(RectView::from),
+                    }
+                }),
                 tabs: tl
                     .tabs
                     .iter()

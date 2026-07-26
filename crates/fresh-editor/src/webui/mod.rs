@@ -1557,6 +1557,7 @@ fn scene_json(editor: &mut Editor, cols: u16, rows: u16) -> Value {
                     "tabBar": serde_json::to_value(tb.bar).unwrap_or(Value::Null),
                     "tabs": serde_json::to_value(tb.tabs).unwrap_or_else(|_| json!([])),
                     "utilityModes": serde_json::to_value(tb.utility_modes).unwrap_or_else(|_| json!([])),
+                    "terminalSessionRail": serde_json::to_value(tb.terminal_session_rail).unwrap_or(Value::Null),
                     // The terminal-native renderer owns this presentation and
                     // every action rect. The browser receives the decision;
                     // it never infers a bottom panel from pane position.

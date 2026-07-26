@@ -151,6 +151,10 @@ impl SplitRenderer {
         hide_cursor: bool,
         hovered_tab: Option<(crate::view::split::TabTarget, LeafId, bool)>,
         hovered_utility_mode: Option<(crate::view::ui::tabs::UtilityMode, LeafId)>,
+        hovered_terminal_session: Option<(
+            crate::view::ui::terminal_session_rail::TerminalSessionRailHit,
+            LeafId,
+        )>,
         hovered_bottom_panel_action: Option<crate::view::ui::tabs::BottomPanelAction>,
         hovered_close_split: Option<LeafId>,
         hovered_maximize_split: Option<LeafId>,
@@ -199,6 +203,7 @@ impl SplitRenderer {
             hide_cursor,
             hovered_tab,
             hovered_utility_mode,
+            hovered_terminal_session,
             hovered_bottom_panel_action,
             hovered_close_split,
             hovered_maximize_split,

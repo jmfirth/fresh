@@ -45,6 +45,8 @@ pub mod status_bar;
 pub mod suggestions;
 #[cfg(feature = "runtime")]
 pub mod tabs;
+#[cfg(feature = "runtime")]
+pub mod terminal_session_rail;
 
 // Re-export main types for convenience
 pub use crate::primitives::text_edit::TextEdit;

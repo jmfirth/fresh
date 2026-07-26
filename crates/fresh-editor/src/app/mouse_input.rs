@@ -552,6 +552,12 @@ impl Editor {
         {
             // The dock swallows the wheel whenever the pointer is over
             // its column (never leaks to the window beneath).
+        } else if self.active_layout().tab_layouts.values().any(|tabs| {
+            tabs.terminal_session_rail
+                .as_ref()
+                .is_some_and(|rail| in_rect(col, row, rail.area))
+        }) {
+            self.cycle_terminal_session(if delta < 0 { -1 } else { 1 })?;
         } else if self
             .active_window()
             .split_at_position(col, row)
@@ -1250,6 +1256,12 @@ impl Editor {
                 }
                 Some(TabHit::UtilityMode(mode)) => {
                     return Some(HoverTarget::UtilityMode(mode, *split_id));
+                }
+                Some(TabHit::TerminalSession(buffer_id)) => {
+                    return Some(HoverTarget::TerminalSession(buffer_id, *split_id));
+                }
+                Some(TabHit::TerminalSessionScroll(delta)) => {
+                    return Some(HoverTarget::TerminalSessionScroll(delta, *split_id));
                 }
                 Some(TabHit::ScrollLeft)
                 | Some(TabHit::ScrollRight)
@@ -2822,6 +2834,11 @@ impl Editor {
                 };
                 Some(self.handle_action(action))
             }
+            TabHit::TerminalSession(buffer_id) => {
+                self.focus_split(split_id, buffer_id);
+                Some(Ok(()))
+            }
+            TabHit::TerminalSessionScroll(delta) => Some(self.cycle_terminal_session(delta)),
             TabHit::BarBackground => None,
         }
     }

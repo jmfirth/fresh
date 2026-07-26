@@ -27,6 +27,27 @@ pub(crate) enum UtilityTargetActivation {
 }
 
 impl Editor {
+    pub(crate) fn active_terminal_utility_mode(&self) -> bool {
+        self.active_window()
+            .buffers
+            .splits()
+            .and_then(|(manager, states)| {
+                let active = manager.active_split();
+                (manager.leaf_role(active) == Some(SplitRole::UtilityDock))
+                    .then(|| states.get(&active))
+                    .flatten()
+            })
+            .is_some_and(|state| {
+                state.active_target().as_buffer().is_some_and(|buffer_id| {
+                    self.active_window()
+                        .buffer_metadata
+                        .get(&buffer_id)
+                        .and_then(crate::app::BufferMetadata::virtual_mode)
+                        == Some("terminal")
+                })
+            })
+    }
+
     fn utility_target_mode(&self, target: TabTarget) -> UtilityMode {
         match target {
             TabTarget::Buffer(buffer_id) => {
@@ -60,6 +81,49 @@ impl Editor {
         };
         self.activate_utility_dock_target(dock, target, UtilityTargetActivation::RevealSelectFocus);
         true
+    }
+
+    /// Cycle the live PTYs nested behind Terminal in stable creation order.
+    /// The existing dock target and focus history remain authoritative; this
+    /// command is only a keyboard/palette presentation path over them.
+    pub(crate) fn cycle_terminal_session(&mut self, delta: i8) -> anyhow::Result<()> {
+        let Some((dock, target)) =
+            self.active_window()
+                .buffers
+                .splits()
+                .and_then(|(manager, states)| {
+                    let dock = manager.find_leaf_by_role(SplitRole::UtilityDock)?;
+                    let state = states.get(&dock)?;
+                    let terminals = state
+                        .buffer_tab_ids()
+                        .filter(|buffer_id| {
+                            self.active_window()
+                                .buffer_metadata
+                                .get(buffer_id)
+                                .and_then(crate::app::BufferMetadata::virtual_mode)
+                                == Some("terminal")
+                        })
+                        .collect::<Vec<_>>();
+                    if terminals.is_empty() {
+                        return None;
+                    }
+                    let current = state
+                        .active_target()
+                        .as_buffer()
+                        .and_then(|active| terminals.iter().position(|id| *id == active))
+                        .unwrap_or_else(|| terminals.len().saturating_sub(1));
+                    let next = if delta < 0 {
+                        current.checked_sub(1).unwrap_or(terminals.len() - 1)
+                    } else {
+                        (current + 1) % terminals.len()
+                    };
+                    Some((dock, TabTarget::Buffer(terminals[next])))
+                })
+        else {
+            return Ok(());
+        };
+        self.activate_utility_dock_target(dock, target, UtilityTargetActivation::RevealSelectFocus);
+        Ok(())
     }
 
     /// Append text to a stable, host-owned named Output channel.

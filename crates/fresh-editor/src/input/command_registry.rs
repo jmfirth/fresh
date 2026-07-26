@@ -620,6 +620,7 @@ mod tests {
         let empty_contexts = std::collections::HashSet::new();
         let commands = registry.get_all();
         let utility_names = [
+            Action::OpenTerminalInDock,
             Action::ShowUtilityOutput,
             Action::ShowUtilityIssues,
             Action::ShowUtilityTerminal,

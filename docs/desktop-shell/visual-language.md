@@ -243,6 +243,26 @@ blank or border-only fragments never become pointer targets. Hover uses the
 same restrained tab-hover surface and the same cached selector rectangles as
 click and scene export.
 
+When Terminal owns the utility content and at least two PTYs remain live, a
+six-cell vertical session rail subdivides the content at its leading edge. It
+is not a fourth utility mode, another toolbar, or a second terminal model. A
+bold `▸` plus stable creation-order ordinal identifies the selected session;
+unselected ordinals remain quiet, and overflow arrows appear only where hidden
+sessions actually exist. The rail inherits the content background and spends
+one restrained separator column, avoiding both a nested box and a bright slab.
+One or zero sessions, content shorter than four rows, and content too narrow to
+retain twenty PTY columns spend no rail cells.
+
+The existing `Next Buffer` / `Previous Buffer` keyboard and palette commands
+cycle only live sessions while a dock Terminal owns input. Pointer selection
+and wheel/overflow navigation consume the last-painted rail geometry. The
+existing top-level `×`, `+`, and `▾` remain the sole close, create, and collapse
+controls. Rail inset, PTY rows/columns, scrollbar placement, cursor, selection,
+links, mouse translation, hover, and scene export all derive from the same
+split-content partition. Closing a terminal prefers the MRU surviving terminal
+before falling back to another utility mode; collapse and constrained survival
+remain nondestructive, and growth derives the rail again from restored targets.
+
 ### Status and command surfaces
 
 Persistent status owns the shell's bottom row. It uses left/right priority and

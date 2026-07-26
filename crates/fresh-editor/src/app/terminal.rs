@@ -29,7 +29,7 @@ use crate::model::event::LeafId;
 use crate::services::authority::TerminalWrapper;
 use crate::services::terminal::TerminalId;
 use crate::state::EditorState;
-use crate::view::split::SplitViewState;
+use crate::view::split::{SplitRole, SplitViewState};
 use rust_i18n::t;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -1692,6 +1692,46 @@ impl Window {
             .into_iter()
             .map(|(split_id, buffer_id, split_area)| {
                 let is_terminal = self.terminal_buffers.contains_key(&buffer_id);
+                let terminal_session_count = if is_terminal
+                    && self.buffers.splits().is_some_and(|(manager, _)| {
+                        manager.leaf_role(split_id) == Some(SplitRole::UtilityDock)
+                    }) {
+                    view_states
+                        .get(&split_id)
+                        .map(|state| {
+                            state
+                                .buffer_tab_ids()
+                                .filter(|id| self.terminal_buffers.contains_key(id))
+                                .count()
+                        })
+                        .unwrap_or(0)
+                } else {
+                    0
+                };
+                let tabs_height = if tab_bar_visible
+                    && !view_states
+                        .get(&split_id)
+                        .is_some_and(|view| view.suppress_chrome)
+                {
+                    shell_layout.desktop_chrome_height.min(split_area.height)
+                } else {
+                    0
+                };
+                let prospective_height = split_area
+                    .height
+                    .saturating_sub(tabs_height)
+                    .saturating_sub(u16::from(
+                        show_horizontal_scrollbar
+                            && self
+                                .buffers
+                                .get(&buffer_id)
+                                .is_none_or(|state| state.scrollable),
+                    ));
+                let leading_content_inset = crate::view::ui::terminal_session_rail::width_for(
+                    split_area.width,
+                    prospective_height,
+                    terminal_session_count,
+                );
                 let layout = crate::view::ui::split_rendering::split_content_layout(
                     crate::view::ui::split_rendering::SplitContentLayoutInputs {
                         split_area,
@@ -1708,6 +1748,7 @@ impl Window {
                             && !self.split_terminal_scrollback(split_id, buffer_id),
                         show_vertical_scrollbar,
                         show_horizontal_scrollbar,
+                        leading_content_inset,
                     },
                 );
                 (split_id, buffer_id, layout.content_rect)

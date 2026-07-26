@@ -36,6 +36,7 @@ pub(super) struct ComposeLayout {
 /// horizontal scrollbar.
 pub(crate) struct SplitLayout {
     pub(crate) tabs_rect: Rect,
+    pub(crate) leading_rail_rect: Rect,
     pub(crate) content_rect: Rect,
     pub(crate) scrollbar_rect: Rect,
     pub(crate) horizontal_scrollbar_rect: Rect,
@@ -57,6 +58,9 @@ pub(crate) struct SplitContentLayoutInputs {
     pub(crate) terminal_showing_live_grid: bool,
     pub(crate) show_vertical_scrollbar: bool,
     pub(crate) show_horizontal_scrollbar: bool,
+    /// Cells consumed by a content-local leading subdivision, currently the
+    /// plural terminal-session rail inside a UtilityDock Terminal mode.
+    pub(crate) leading_content_inset: u16,
 }
 
 /// Partition a regular split leaf using the renderer's effective chrome
@@ -74,6 +78,7 @@ pub(crate) fn split_content_layout(inputs: SplitContentLayoutInputs) -> SplitLay
         inputs.tab_bar_height,
         vertical_scrollbar_visible,
         horizontal_scrollbar_visible,
+        inputs.leading_content_inset,
     )
 }
 
@@ -98,6 +103,7 @@ pub(super) fn split_layout(
     requested_tab_height: u16,
     show_vertical_scrollbar: bool,
     show_horizontal_scrollbar: bool,
+    requested_leading_inset: u16,
 ) -> SplitLayout {
     let tabs_height = if tab_bar_visible {
         requested_tab_height.min(split_area.height)
@@ -110,12 +116,23 @@ pub(super) fn split_layout(
     } else {
         0u16
     };
+    let available_content_width = split_area.width.saturating_sub(scrollbar_width);
+    let leading_inset = requested_leading_inset.min(available_content_width);
 
     let tabs_rect = Rect::new(split_area.x, split_area.y, split_area.width, tabs_height);
-    let content_rect = Rect::new(
+    let leading_rail_rect = Rect::new(
         split_area.x,
         split_area.y + tabs_height,
-        split_area.width.saturating_sub(scrollbar_width),
+        leading_inset,
+        // The rail also owns the cells left of an optional horizontal
+        // scrollbar. Leaving that footer outside every painter would expose
+        // stale content after scrollback/theme transitions.
+        split_area.height.saturating_sub(tabs_height),
+    );
+    let content_rect = Rect::new(
+        split_area.x + leading_inset,
+        split_area.y + tabs_height,
+        available_content_width.saturating_sub(leading_inset),
         split_area
             .height
             .saturating_sub(tabs_height)
@@ -131,14 +148,15 @@ pub(super) fn split_layout(
             .saturating_sub(hscrollbar_height),
     );
     let horizontal_scrollbar_rect = Rect::new(
-        split_area.x,
+        split_area.x + leading_inset,
         split_area.y + split_area.height.saturating_sub(hscrollbar_height),
-        split_area.width.saturating_sub(scrollbar_width),
+        available_content_width.saturating_sub(leading_inset),
         hscrollbar_height,
     );
 
     SplitLayout {
         tabs_rect,
+        leading_rail_rect,
         content_rect,
         scrollbar_rect,
         horizontal_scrollbar_rect,
@@ -427,6 +445,7 @@ mod tests {
             terminal_showing_live_grid: true,
             show_vertical_scrollbar: true,
             show_horizontal_scrollbar: false,
+            leading_content_inset: 0,
         }
     }
 
@@ -461,5 +480,18 @@ mod tests {
 
         assert_eq!(layout.tabs_rect.height, 0);
         assert_eq!(layout.content_rect, Rect::new(24, 1, 96, 33));
+    }
+
+    #[test]
+    fn leading_session_rail_insets_content_and_horizontal_scrollbar_together() {
+        let layout = split_content_layout(SplitContentLayoutInputs {
+            leading_content_inset: 6,
+            show_horizontal_scrollbar: true,
+            ..terminal_inputs()
+        });
+
+        assert_eq!(layout.leading_rail_rect, Rect::new(24, 3, 6, 31));
+        assert_eq!(layout.content_rect, Rect::new(30, 3, 90, 30));
+        assert_eq!(layout.horizontal_scrollbar_rect, Rect::new(30, 33, 90, 1));
     }
 }

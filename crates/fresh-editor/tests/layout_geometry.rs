@@ -421,6 +421,23 @@ fn terminal_panel_mouse_forwards_only_first_and_last_content_cells() {
         .wait_until(|h| h.screen_to_string().contains("PANEL_MOUSE_READY"))
         .unwrap();
 
+    // Add a second real PTY so Terminal gains its nested rail, then return to
+    // the mouse-reporting first session through the rail's painted hit cell.
+    harness.api_mut().dispatch(Action::OpenTerminalInDock);
+    harness.render().unwrap();
+    let rail = harness
+        .editor()
+        .split_tab_geometry_for_tests()
+        .into_iter()
+        .find(|geometry| geometry.presentation == TabBarPresentation::BottomPanel)
+        .and_then(|geometry| geometry.terminal_session_rail)
+        .expect("plural PTYs publish the nested rail");
+    let first_session = rail.items[0].rect;
+    harness
+        .mouse_click(first_session.x, first_session.y)
+        .unwrap();
+    harness.render().unwrap();
+
     let (_, painted_buffer, content_rect, _, _, _) = harness
         .editor()
         .get_split_areas()
@@ -488,6 +505,7 @@ fn terminal_panel_mouse_forwards_only_first_and_last_content_cells() {
     let chrome_cells = [
         ("header", panel.bar.x, panel.bar.y),
         ("action", new_terminal.x, new_terminal.y),
+        ("session rail", rail.area.x, rail.area.y),
         ("separator", separator_x, separator_y),
     ];
     for (_, column, row) in chrome_cells {
@@ -1378,6 +1396,138 @@ fn utility_mode_selection_uses_current_then_truthful_nested_mru() {
         outputs.editor().active_buffer_id(),
         first_output,
         "closing the newest Output falls back to the newest remaining live channel"
+    );
+}
+
+#[test]
+fn plural_terminal_sessions_use_one_cached_inset_rail_for_paint_pointer_and_pty() {
+    let mut harness = EditorTestHarness::new(120, 35).unwrap();
+    harness.api_mut().dispatch(Action::OpenTerminalInDock);
+    let first = harness.editor().active_buffer_id();
+    if harness
+        .editor()
+        .active_window()
+        .get_terminal_id(first)
+        .is_none()
+    {
+        eprintln!("Skipping terminal-session rail test: terminal unavailable");
+        return;
+    }
+    harness.render().unwrap();
+    assert!(
+        harness
+            .editor()
+            .split_tab_geometry_for_tests()
+            .into_iter()
+            .find(|geometry| geometry.presentation == TabBarPresentation::BottomPanel)
+            .and_then(|geometry| geometry.terminal_session_rail)
+            .is_none(),
+        "one terminal keeps every PTY cell instead of painting a redundant rail"
+    );
+    harness.api_mut().dispatch(Action::OpenTerminalInDock);
+    let second = harness.editor().active_buffer_id();
+    harness.render().unwrap();
+
+    let panel = harness
+        .editor()
+        .split_tab_geometry_for_tests()
+        .into_iter()
+        .find(|geometry| geometry.presentation == TabBarPresentation::BottomPanel)
+        .expect("utility panel geometry");
+    let rail = panel
+        .terminal_session_rail
+        .expect("plural Terminal mode publishes a nested rail");
+    assert_eq!(rail.items.len(), 2);
+    assert_eq!(rail.items[0].buffer_id, first);
+    assert_eq!(rail.items[1].buffer_id, second);
+    assert!(!rail.items[0].active);
+    assert!(rail.items[1].active);
+
+    let (_, painted, content, _, _, _) = harness
+        .editor()
+        .get_split_areas()
+        .iter()
+        .find(|(_, buffer_id, _, _, _, _)| *buffer_id == second)
+        .copied()
+        .expect("active PTY content geometry");
+    assert_eq!(painted, second);
+    assert_eq!(content.x, rail.area.right());
+    assert_eq!(content.y, rail.area.y);
+    assert_eq!(content.height, rail.area.height);
+    assert_visible_terminal_ptys_match_rendered_content(&harness);
+
+    for (width, height) in [(92, 40), (80, 24)] {
+        harness.resize(width, height).unwrap();
+        harness.render().unwrap();
+        let constrained = harness
+            .editor()
+            .split_tab_geometry_for_tests()
+            .into_iter()
+            .find(|geometry| geometry.presentation == TabBarPresentation::BottomPanel)
+            .and_then(|geometry| geometry.terminal_session_rail)
+            .unwrap_or_else(|| panic!("plural rail survives meaningful {width}x{height} panel"));
+        let (_, _, constrained_content, _, _, _) = harness
+            .editor()
+            .get_split_areas()
+            .iter()
+            .find(|(_, buffer_id, _, _, _, _)| *buffer_id == second)
+            .copied()
+            .unwrap();
+        assert_eq!(constrained_content.x, constrained.area.right());
+        assert_visible_terminal_ptys_match_rendered_content(&harness);
+    }
+    harness.resize(60, 16).unwrap();
+    harness.render().unwrap();
+    assert!(
+        harness
+            .editor()
+            .split_tab_geometry_for_tests()
+            .iter()
+            .all(|geometry| geometry.presentation != TabBarPresentation::BottomPanel),
+        "60x16 survival hides the complete panel rather than exposing stale sessions"
+    );
+    harness.resize(120, 35).unwrap();
+    harness.render().unwrap();
+    let rail = harness
+        .editor()
+        .split_tab_geometry_for_tests()
+        .into_iter()
+        .find(|geometry| geometry.presentation == TabBarPresentation::BottomPanel)
+        .and_then(|geometry| geometry.terminal_session_rail)
+        .expect("growth restores the same plural presentation");
+
+    let first_hit = rail.items[0].rect;
+    harness.mouse_click(first_hit.x, first_hit.y).unwrap();
+    assert_eq!(harness.editor().active_buffer_id(), first);
+    harness.api_mut().dispatch(Action::NextBuffer);
+    assert_eq!(
+        harness.editor().active_buffer_id(),
+        second,
+        "existing keyboard/palette Next Buffer stays inside Terminal sessions"
+    );
+
+    harness
+        .editor_mut()
+        .append_output_channel_for_tests("Build", "ok\n", true);
+    harness.api_mut().dispatch(Action::ShowUtilityTerminal);
+    assert_eq!(harness.editor().active_buffer_id(), second);
+    harness.api_mut().dispatch(Action::CloseTab);
+    assert_eq!(
+        harness.editor().active_buffer_id(),
+        first,
+        "closing an active PTY stays in Terminal and uses live-session MRU fallback"
+    );
+    harness.api_mut().dispatch(Action::ShowUtilityOutput);
+    harness.render().unwrap();
+    let panel = harness
+        .editor()
+        .split_tab_geometry_for_tests()
+        .into_iter()
+        .find(|geometry| geometry.presentation == TabBarPresentation::BottomPanel)
+        .unwrap();
+    assert!(
+        panel.terminal_session_rail.is_none(),
+        "Output must never inherit Terminal's nested presentation"
     );
 }
 

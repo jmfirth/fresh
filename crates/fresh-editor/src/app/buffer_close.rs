@@ -813,23 +813,64 @@ impl Editor {
             }
             TabTarget::Group(group) => self.active_window().grouped_subtrees.contains_key(&group),
         };
-        let replacement = focus_history
-            .iter()
-            .rev()
-            .copied()
-            .find(|target| targets.contains(target) && is_live_target(*target))
-            .or_else(|| {
-                targets[..closing_index]
+        let closing_is_terminal = self
+            .active_window()
+            .buffer_metadata
+            .get(&buffer_id)
+            .and_then(crate::app::BufferMetadata::virtual_mode)
+            == Some("terminal");
+        let is_live_terminal = |target: TabTarget| {
+            is_live_target(target)
+                && target.as_buffer().is_some_and(|candidate| {
+                    self.active_window()
+                        .buffer_metadata
+                        .get(&candidate)
+                        .and_then(crate::app::BufferMetadata::virtual_mode)
+                        == Some("terminal")
+                })
+        };
+        let terminal_replacement = closing_is_terminal
+            .then(|| {
+                focus_history
                     .iter()
                     .rev()
                     .copied()
-                    .find(|target| is_live_target(*target))
+                    .find(|target| targets.contains(target) && is_live_terminal(*target))
+                    .or_else(|| {
+                        targets[..closing_index]
+                            .iter()
+                            .rev()
+                            .copied()
+                            .find(|target| is_live_terminal(*target))
+                    })
+                    .or_else(|| {
+                        targets[closing_index + 1..]
+                            .iter()
+                            .copied()
+                            .find(|target| is_live_terminal(*target))
+                    })
             })
+            .flatten();
+        let replacement = terminal_replacement
             .or_else(|| {
-                targets[closing_index + 1..]
+                focus_history
                     .iter()
+                    .rev()
                     .copied()
-                    .find(|target| is_live_target(*target))
+                    .find(|target| targets.contains(target) && is_live_target(*target))
+                    .or_else(|| {
+                        targets[..closing_index]
+                            .iter()
+                            .rev()
+                            .copied()
+                            .find(|target| is_live_target(*target))
+                    })
+                    .or_else(|| {
+                        targets[closing_index + 1..]
+                            .iter()
+                            .copied()
+                            .find(|target| is_live_target(*target))
+                    })
             })
             .expect("a non-final utility dock has a remaining target");
 
@@ -1230,11 +1271,19 @@ impl Editor {
 
     /// Switch to next buffer in current split's tabs
     pub fn next_buffer(&mut self) {
+        if self.active_terminal_utility_mode() {
+            self.cycle_terminal_session(1).ok();
+            return;
+        }
         self.cycle_tab(1);
     }
 
     /// Switch to previous buffer in current split's tabs
     pub fn prev_buffer(&mut self) {
+        if self.active_terminal_utility_mode() {
+            self.cycle_terminal_session(-1).ok();
+            return;
+        }
         self.cycle_tab(-1);
     }
 

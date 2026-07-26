@@ -501,6 +501,38 @@ fn web_scene_exports_bottom_panel_presentation_and_cached_action_cells() {
         ed.terminal_manager().next_terminal_id().0 > terminal_id_before_new_terminal,
         "the cached web new-terminal cell must add one live PTY beneath Terminal mode"
     );
+    let session_rail = &panel_after_new_terminal["terminalSessionRail"];
+    assert_eq!(session_rail["sessions"].as_array().map(Vec::len), Some(2));
+    let active = session_rail["sessions"]
+        .as_array()
+        .and_then(|sessions| sessions.iter().find(|session| session["active"] == true))
+        .expect("scene exports the active nested PTY identity");
+    assert_eq!(active["ordinal"], 2);
+    let first = &session_rail["sessions"][0];
+    apply_step(
+        &mut ed,
+        &json!({
+            "kind": "moved",
+            "col": first["rect"]["x"],
+            "row": first["rect"]["y"],
+        }),
+    );
+    let hovered_scene = scene_value(&mut ed, cols, rows);
+    let hovered_sessions = hovered_scene["regions"]["panes"]
+        .as_array()
+        .and_then(|panes| {
+            panes
+                .iter()
+                .find(|pane| pane["tabPresentation"] == "bottomPanel")
+        })
+        .and_then(|pane| pane["terminalSessionRail"]["sessions"].as_array())
+        .expect("scene retains session semantics after native hover routing");
+    assert_eq!(hovered_sessions[0]["hovered"], true);
+    assert_eq!(
+        panel_after_new_terminal["content"]["x"],
+        session_rail["rect"]["x"].as_u64().unwrap() + session_rail["rect"]["w"].as_u64().unwrap(),
+        "scene content starts after the same inset rail the TUI painted"
+    );
     let collapse_after_new_terminal = &panel_after_new_terminal["bottomPanelActions"]["collapse"];
 
     // Drive the browser's exact collapse cell through the shared web mouse

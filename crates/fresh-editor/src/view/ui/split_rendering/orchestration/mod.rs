@@ -103,6 +103,10 @@ pub(crate) fn render_content(
     hide_cursor: bool,
     hovered_tab: Option<(crate::view::split::TabTarget, LeafId, bool)>, // (target, split_id, is_close_button)
     hovered_utility_mode: Option<(crate::view::ui::tabs::UtilityMode, LeafId)>,
+    hovered_terminal_session: Option<(
+        crate::view::ui::terminal_session_rail::TerminalSessionRailHit,
+        LeafId,
+    )>,
     hovered_bottom_panel_action: Option<BottomPanelAction>,
     hovered_close_split: Option<LeafId>,
     hovered_maximize_split: Option<LeafId>,
@@ -248,10 +252,59 @@ pub(crate) fn render_content(
         let panel_show_vscroll =
             show_vertical_scrollbar && !is_non_scrollable && !terminal_showing_live_grid;
 
+        let terminal_sessions = if !is_inner_group_leaf
+            && split_manager.leaf_role(split_id) == Some(SplitRole::UtilityDock)
+            && active_buf_is_terminal
+        {
+            split_view_states
+                .as_deref()
+                .and_then(|states| states.get(&split_id))
+                .map(|state| {
+                    state
+                        .open_buffers
+                        .iter()
+                        .filter_map(|target| target.as_buffer())
+                        .filter(|id| {
+                            buffer_metadata
+                                .get(id)
+                                .and_then(BufferMetadata::virtual_mode)
+                                == Some("terminal")
+                        })
+                        .map(|id| {
+                            (
+                                id,
+                                buffer_metadata
+                                    .get(&id)
+                                    .map(|metadata| metadata.display_name.clone())
+                                    .unwrap_or_else(|| "Terminal".to_string()),
+                            )
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        let effective_tabs_height = if split_tab_bar_visible {
+            tab_bar_height.min(split_area.height)
+        } else {
+            0
+        };
+        let prospective_content_height = split_area
+            .height
+            .saturating_sub(effective_tabs_height)
+            .saturating_sub(u16::from(show_horizontal_scrollbar && !is_non_scrollable));
+        let leading_content_inset = crate::view::ui::terminal_session_rail::width_for(
+            split_area.width,
+            prospective_content_height,
+            terminal_sessions.len(),
+        );
+
         let layout = if is_inner_group_leaf {
             // Inner leaf: split_area IS the content rect already.
             SplitLayout {
                 tabs_rect: Rect::new(split_area.x, split_area.y, 0, 0),
+                leading_rail_rect: Rect::new(split_area.x, split_area.y, 0, 0),
                 content_rect: Rect::new(
                     split_area.x,
                     split_area.y,
@@ -281,6 +334,7 @@ pub(crate) fn render_content(
                 terminal_showing_live_grid,
                 show_vertical_scrollbar,
                 show_horizontal_scrollbar,
+                leading_content_inset,
             })
         };
         let (split_buffers, tab_scroll_offset) = if is_inner_group_leaf {
@@ -336,6 +390,30 @@ pub(crate) fn render_content(
                 &mut close_split_areas,
                 &mut maximize_split_areas,
             );
+        }
+
+        if leading_content_inset > 0 {
+            let rail_layout = crate::view::ui::terminal_session_rail::layout(
+                layout.leading_rail_rect,
+                &terminal_sessions,
+                buffer_id,
+            );
+            let mut rail_runs = Vec::new();
+            {
+                let mut rec = crate::app::types::CellThemeRecorder::new(&mut rail_runs);
+                crate::view::ui::terminal_session_rail::render(
+                    buf,
+                    &rail_layout,
+                    theme,
+                    hovered_terminal_session
+                        .and_then(|(hit, leaf)| (leaf == split_id).then_some(hit)),
+                    Some(&mut rec),
+                );
+            }
+            crate::app::types::apply_theme_runs(cell_theme_map, screen_width, &rail_runs);
+            if let Some(tab_layout) = tab_layouts.get_mut(&split_id) {
+                tab_layout.terminal_session_rail = Some(rail_layout);
+            }
         }
 
         // For GroupTabBarOnly entries we've already rendered the tab bar;
@@ -721,6 +799,7 @@ fn expand_visible_buffers(
             tab_bar_height,
             show_vertical_scrollbar,
             show_horizontal_scrollbar,
+            0,
         );
         let inner_leaves = grouped.get_leaves_with_rects(main_layout.content_rect);
         visible_buffers.push((
@@ -1157,6 +1236,7 @@ fn render_grouped_separators(
             tab_bar_height,
             show_vertical_scrollbar,
             show_horizontal_scrollbar,
+            0,
         );
         if let crate::view::split::SplitNode::Grouped { layout, .. } = grouped {
             for (id, direction, x, y, length) in
@@ -1256,6 +1336,7 @@ pub(crate) fn compute_content_layout(
             tab_bar_height,
             show_vertical_scrollbar,
             show_horizontal_scrollbar,
+            0,
         );
 
         let state = match buffers.get_mut(&buffer_id) {

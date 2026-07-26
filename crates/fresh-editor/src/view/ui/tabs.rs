@@ -184,6 +184,10 @@ pub struct TabLayout {
     pub collapse_area: Option<Rect>,
     /// Stable utility-mode selectors painted in a bottom-panel header.
     pub utility_modes: Vec<(UtilityMode, Rect)>,
+    /// Plural PTYs nested inside the selected Terminal mode. This consumes
+    /// content cells rather than adding another header row.
+    pub terminal_session_rail:
+        Option<crate::view::ui::terminal_session_rail::TerminalSessionRailLayout>,
 }
 
 /// Hit test result for tab interactions
@@ -209,6 +213,8 @@ pub enum TabHit {
     CollapsePanelButton,
     /// Select one of the stable desktop utility modes.
     UtilityMode(UtilityMode),
+    TerminalSession(BufferId),
+    TerminalSessionScroll(i8),
 }
 
 impl TabLayout {
@@ -225,11 +231,26 @@ impl TabLayout {
             close_utility_area: None,
             collapse_area: None,
             utility_modes: Vec::new(),
+            terminal_session_rail: None,
         }
     }
 
     /// Perform a hit test to determine what element is at the given position
     pub fn hit_test(&self, x: u16, y: u16) -> Option<TabHit> {
+        if let Some(hit) = self
+            .terminal_session_rail
+            .as_ref()
+            .and_then(|rail| rail.hit_test(x, y))
+        {
+            return Some(match hit {
+                crate::view::ui::terminal_session_rail::TerminalSessionRailHit::Session(id) => {
+                    TabHit::TerminalSession(id)
+                }
+                crate::view::ui::terminal_session_rail::TerminalSessionRailHit::Scroll(delta) => {
+                    TabHit::TerminalSessionScroll(delta)
+                }
+            });
+        }
         // The panel rail is painted on top of the trailing tab-bar cells, so
         // it owns hit-testing before overflow controls or tabs.
         if let Some(area) = self.new_terminal_area {

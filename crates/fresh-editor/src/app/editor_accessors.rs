@@ -1073,6 +1073,7 @@ impl Editor {
                     close_utility: tabs.close_utility_area,
                     collapse_panel: tabs.collapse_area,
                     utility_modes: tabs.utility_modes.clone(),
+                    terminal_session_rail: tabs.terminal_session_rail.clone(),
                     maximize_split: control_rect(&layout.maximize_split_areas),
                     close_split: control_rect(&layout.close_split_areas),
                 }

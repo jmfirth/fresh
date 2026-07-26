@@ -2840,6 +2840,7 @@ impl Window {
                                 .config()
                                 .editor
                                 .show_horizontal_scrollbar,
+                            leading_content_inset: 0,
                         },
                     )
                     .content_rect

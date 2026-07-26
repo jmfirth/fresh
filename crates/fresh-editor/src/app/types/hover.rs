@@ -40,6 +40,10 @@ pub enum HoverTarget {
     TabCloseButton(crate::view::split::TabTarget, LeafId),
     /// Hovering over a stable utility-mode selector (mode, dock leaf).
     UtilityMode(crate::view::ui::tabs::UtilityMode, LeafId),
+    /// Hovering a nested PTY identity in Terminal mode.
+    TerminalSession(crate::model::event::BufferId, LeafId),
+    /// Hovering a terminal-session overflow control (direction, dock leaf).
+    TerminalSessionScroll(i8, LeafId),
     /// Hovering over the bottom-panel `+` action.
     BottomPanelNewTerminal,
     /// Pointer is over the selected utility-target close action.

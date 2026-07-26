@@ -37,6 +37,8 @@ pub struct SplitTabGeometrySnapshot {
     pub close_utility: Option<Rect>,
     pub collapse_panel: Option<Rect>,
     pub utility_modes: Vec<(crate::view::ui::tabs::UtilityMode, Rect)>,
+    pub terminal_session_rail:
+        Option<crate::view::ui::terminal_session_rail::TerminalSessionRailLayout>,
     pub maximize_split: Option<Rect>,
     pub close_split: Option<Rect>,
 }

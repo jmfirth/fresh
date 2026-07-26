@@ -1554,7 +1554,7 @@ static COMMAND_DEFS: &[CommandDef] = &[
         name_key: "cmd.open_terminal_in_dock",
         desc_key: "cmd.open_terminal_in_dock_desc",
         action: || Action::OpenTerminalInDock,
-        contexts: &[Normal],
+        contexts: &[],
         custom_contexts: &[],
     },
     CommandDef {
