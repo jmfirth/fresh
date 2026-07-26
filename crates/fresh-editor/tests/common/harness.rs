@@ -2458,12 +2458,8 @@ impl EditorTestHarness {
     /// cached split rectangle used by painting and mouse input rather than a
     /// fixed menu/tab offset.
     pub fn content_area_rows(&self) -> (usize, usize) {
-        let active_buffer = self.editor.active_buffer();
-        self.editor
-            .get_split_areas()
-            .iter()
-            .find(|(_, buffer_id, _, _, _, _)| *buffer_id == active_buffer)
-            .map(|(_, _, content, _, _, _)| {
+        self.active_content_area()
+            .map(|content| {
                 (
                     content.y as usize,
                     content.bottom().saturating_sub(1) as usize,
@@ -2474,6 +2470,30 @@ impl EditorTestHarness {
                 let content_last = layout::content_end_row(terminal_height).saturating_sub(1);
                 (layout::TAB_BAR_ROW.saturating_add(1), content_last)
             })
+    }
+
+    /// Get the active split's cached rendered content rectangle.
+    ///
+    /// Desktop-shell chrome is adaptive on both axes. Semantic witnesses must
+    /// consume this rectangle rather than treating terminal edges as editor
+    /// content (the continuous frame itself contains gutter-like `│` glyphs).
+    pub fn active_content_area(&self) -> Option<ratatui::layout::Rect> {
+        let active_buffer = self.editor.active_buffer();
+        self.editor
+            .get_split_areas()
+            .iter()
+            .find(|(_, buffer_id, _, _, _, _)| *buffer_id == active_buffer)
+            .map(|(_, _, content, _, _, _)| *content)
+    }
+
+    /// Get the first split's cached vertical-scrollbar rectangle.
+    /// This is the same rectangle production painting and mouse routing use.
+    pub fn primary_scrollbar_area(&self) -> Option<ratatui::layout::Rect> {
+        self.editor
+            .get_split_areas()
+            .first()
+            .map(|(_, _, _, scrollbar, _, _)| *scrollbar)
+            .filter(|scrollbar| scrollbar.width > 0 && scrollbar.height > 0)
     }
 
     /// Cached workspace-sidebar geometry used by both painting and input.

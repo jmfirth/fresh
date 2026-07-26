@@ -158,6 +158,10 @@ pub struct LayoutScenario {
     /// `None` ⇒ skip the check.
     #[serde(default)]
     pub expected_scrollbar_at_column: Option<u16>,
+    /// Optional final assertion that the primary split's cached vertical
+    /// scrollbar rectangle contains painted thumb or track cells.
+    #[serde(default)]
+    pub expected_primary_scrollbar_visible: Option<bool>,
     /// Optional final assertion: NO column on the bottom-most
     /// content row carries a scrollbar (track or thumb). Used by
     /// migrated_horizontal_scrollbar anti-tests that drop the
@@ -743,12 +747,27 @@ pub fn check_layout_scenario(s: LayoutScenario) -> Result<(), ScenarioFailure> {
                 to_row,
             } => (*from_col, *from_row, *to_col, *to_row),
             MouseDragSpec::VerticalScrollbarFullRange => {
-                let scrollbar_col = width.saturating_sub(1);
-                let (first, last) = harness.content_area_rows();
-                (scrollbar_col, first as u16, scrollbar_col, last as u16)
+                let scrollbar = harness.primary_scrollbar_area().ok_or_else(|| {
+                    ScenarioFailure::InputProjectionFailed {
+                        description: s.description.clone(),
+                        reason: "VerticalScrollbarFullRange: no scrollbar geometry cached".into(),
+                    }
+                })?;
+                (
+                    scrollbar.x,
+                    scrollbar.y,
+                    scrollbar.x,
+                    scrollbar.bottom().saturating_sub(1),
+                )
             }
             MouseDragSpec::HorizontalOnPrimaryThumb { left_by } => {
-                let scrollbar_col = width.saturating_sub(1);
+                let scrollbar_col = harness
+                    .primary_scrollbar_area()
+                    .ok_or_else(|| ScenarioFailure::InputProjectionFailed {
+                        description: s.description.clone(),
+                        reason: "HorizontalOnPrimaryThumb: no scrollbar rectangle cached".into(),
+                    })?
+                    .x;
                 let geom = harness
                     .api_mut()
                     .primary_scrollbar_geometry()
@@ -935,6 +954,22 @@ pub fn check_layout_scenario(s: LayoutScenario) -> Result<(), ScenarioFailure> {
             });
         }
     }
+    if let Some(want) = s.expected_primary_scrollbar_visible {
+        let found = harness.primary_scrollbar_area().is_some_and(|scrollbar| {
+            (scrollbar.y..scrollbar.bottom()).any(|row| {
+                harness.is_scrollbar_thumb_at(scrollbar.x, row)
+                    || harness.is_scrollbar_track_at(scrollbar.x, row)
+            })
+        });
+        if found != want {
+            return Err(ScenarioFailure::SnapshotFieldMismatch {
+                description: s.description.clone(),
+                field: "primary_scrollbar_visible".into(),
+                expected: want.to_string(),
+                actual: found.to_string(),
+            });
+        }
+    }
 
     // Horizontal scrollbar visibility: probe the natural slots
     // (last content row, or the row below it). True ⇒ at least
@@ -980,13 +1015,16 @@ pub fn check_layout_scenario(s: LayoutScenario) -> Result<(), ScenarioFailure> {
         // reads ratatui's TestBackend, so the column is in
         // terminal coords (matches the original e2e's contract).
         let gutter = harness.api_mut().margin_left_total_width() as u16;
-        let expected_col = gutter + offset;
+        let content_x = harness.active_content_area().map_or(0, |area| area.x);
+        let expected_col = content_x + gutter + offset;
         let (col, _) = harness.screen_cursor_position();
         if col != expected_col {
             return Err(ScenarioFailure::SnapshotFieldMismatch {
                 description: s.description.clone(),
                 field: "cursor_col_equals_margin_plus".into(),
-                expected: format!("col {expected_col} (gutter {gutter} + {offset})"),
+                expected: format!(
+                    "col {expected_col} (content x {content_x} + gutter {gutter} + {offset})"
+                ),
                 actual: format!("col {col}"),
             });
         }
@@ -1284,6 +1322,52 @@ fn dispatch_layout_event(
                 });
             }
             Ok(())
+        }
+        InputEvent::PrimaryScrollbarClick { row_offset } => {
+            let scrollbar = harness.primary_scrollbar_area().ok_or_else(|| {
+                ScenarioFailure::InputProjectionFailed {
+                    description: description.into(),
+                    reason: "PrimaryScrollbarClick: no scrollbar geometry cached".into(),
+                }
+            })?;
+            let row = scrollbar.y
+                + (*row_offset).min(scrollbar.height.saturating_sub(1));
+            dispatch_layout_event(
+                harness,
+                &InputEvent::Mouse(CtxMouseEvent::Click {
+                    row,
+                    col: scrollbar.x,
+                    button: CtxMouseButton::Left,
+                }),
+                description,
+                composite_handle,
+                recorded_rows,
+            )
+        }
+        InputEvent::PrimaryScrollbarDrag {
+            from_row_offset,
+            to_row_offset,
+        } => {
+            let scrollbar = harness.primary_scrollbar_area().ok_or_else(|| {
+                ScenarioFailure::InputProjectionFailed {
+                    description: description.into(),
+                    reason: "PrimaryScrollbarDrag: no scrollbar geometry cached".into(),
+                }
+            })?;
+            let last_offset = scrollbar.height.saturating_sub(1);
+            dispatch_layout_event(
+                harness,
+                &InputEvent::Mouse(CtxMouseEvent::Drag {
+                    from_row: scrollbar.y + (*from_row_offset).min(last_offset),
+                    from_col: scrollbar.x,
+                    to_row: scrollbar.y + (*to_row_offset).min(last_offset),
+                    to_col: scrollbar.x,
+                    button: CtxMouseButton::Left,
+                }),
+                description,
+                composite_handle,
+                recorded_rows,
+            )
         }
         InputEvent::Mouse(CtxMouseEvent::Click { row, col, button }) => {
             let xbutton = match button {

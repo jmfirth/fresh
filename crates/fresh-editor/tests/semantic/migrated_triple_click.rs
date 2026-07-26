@@ -16,11 +16,12 @@ use crate::common::scenario::buffer_scenario::{
 use crate::common::scenario::context::{MouseButton, MouseEvent};
 use crate::common::scenario::input_event::InputEvent;
 
-/// Row of the first content line in BufferScenario's fixed 80×24 desktop
-/// fixture: menu row, one-row compact chrome band, then content. Spelling it
-/// out keeps this declarative scenario self-contained; variable-size E2E tests
-/// consume the rendered split rectangle through `content_area_rows()`.
+/// First content row and a text column in BufferScenario's fixed 80×24 desktop
+/// fixture. The continuous frame contributes one leading cell; variable-size
+/// E2E tests consume the cached split rectangle instead of these fixture
+/// constants.
 const CONTENT_FIRST_ROW: u16 = 2;
+const CONTENT_WORD_COL: u16 = 13;
 
 fn click(row: u16, col: u16) -> InputEvent {
     InputEvent::Mouse(MouseEvent::Click {
@@ -44,7 +45,11 @@ fn triple_click_at(
     BufferScenario {
         description: description.into(),
         initial_text: initial_text.into(),
-        events: vec![click(row, 12), click(row, 12), click(row, 12)],
+        events: vec![
+            click(row, CONTENT_WORD_COL),
+            click(row, CONTENT_WORD_COL),
+            click(row, CONTENT_WORD_COL),
+        ],
         expected_text: initial_text.into(),
         expected_primary: CursorExpect::default(), // ignored — wildcarded below
         expected_selection_text: Some(expected_selection.into()),
@@ -105,7 +110,7 @@ fn migrated_double_click_selects_word_not_line() {
     assert_buffer_scenario(BufferScenario {
         description: "Double-click selects the word under the cursor, not the line".into(),
         initial_text: "hello world test\n".into(),
-        events: vec![click(row, 12), click(row, 12)],
+        events: vec![click(row, CONTENT_WORD_COL), click(row, CONTENT_WORD_COL)],
         expected_text: "hello world test\n".into(),
         // "hello " spans bytes 0..6; "world" spans 6..11.
         expected_primary: CursorExpect::range(6, 11),
@@ -132,7 +137,7 @@ fn anti_triple_click_dropping_third_click_does_not_select_full_line() {
     assert_buffer_scenario(BufferScenario {
         description: "anti: two clicks (no third) yield SelectWord ('line'), NOT SelectLine".into(),
         initial_text: "First line here\nSecond line here\nThird line here\n".into(),
-        events: vec![click(row, 12), click(row, 12)],
+        events: vec![click(row, CONTENT_WORD_COL), click(row, CONTENT_WORD_COL)],
         expected_text: "First line here\nSecond line here\nThird line here\n".into(),
         // "First " spans bytes 0..6; "line" spans 6..10.
         expected_primary: CursorExpect::range(6, 10),

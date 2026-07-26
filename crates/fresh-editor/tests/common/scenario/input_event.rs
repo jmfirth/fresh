@@ -101,6 +101,18 @@ pub enum InputEvent {
 
     // ── Input scenarios (Phase 9) ─────────────────────────────────
     Mouse(MouseEvent),
+    /// Click the primary split's vertical scrollbar at a row offset from the
+    /// cached scrollbar rectangle's top. This remains stable when shell chrome
+    /// moves the scrollbar away from the terminal's right edge.
+    PrimaryScrollbarClick {
+        row_offset: u16,
+    },
+    /// Drag on the primary split's vertical scrollbar between two row offsets
+    /// within its cached rectangle.
+    PrimaryScrollbarDrag {
+        from_row_offset: u16,
+        to_row_offset: u16,
+    },
     /// Multi-step IME composition seq, e.g. dead-key + base char.
     Compose(Vec<char>),
 

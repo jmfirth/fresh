@@ -138,7 +138,7 @@ fn migrated_toggle_vertical_scrollbar_via_action() {
                 },
             },
         ],
-        expected_scrollbar_at_column: Some(79),
+        expected_primary_scrollbar_visible: Some(true),
         expected_status_message: Some("Vertical scrollbar shown".into()),
         ..Default::default()
     });

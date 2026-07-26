@@ -51,7 +51,7 @@
 //! Source: `tests/e2e/line_wrap_scroll_bugs.rs` (8 tests migrated;
 //! 0 deferred).
 
-use crate::common::scenario::context::{MouseButton, MouseEvent};
+use crate::common::scenario::context::MouseEvent;
 use crate::common::scenario::input_event::InputEvent;
 use crate::common::scenario::layout_scenario::{
     assert_layout_scenario, check_layout_scenario, LayoutScenario, MouseDragSpec,
@@ -259,11 +259,7 @@ fn migrated_scrollbar_click_with_multiline_file_one_long_line() {
         // is row 21 (24 - 1 status - 1 separator - 1 tabline ≈),
         // so we click at row 19 (= content_last_row - 3 in the
         // original e2e test).
-        events: vec![InputEvent::Mouse(MouseEvent::Click {
-            row: 19,
-            col: TERMINAL_WIDTH_80 - 1,
-            button: MouseButton::Left,
-        })],
+        events: vec![InputEvent::PrimaryScrollbarClick { row_offset: 17 }],
         config_overrides: config_wrap_on(),
         expected_snapshot: RenderSnapshotExpect {
             row_checks: vec![RowMatch::NoRowContains("Short line 1".into())],

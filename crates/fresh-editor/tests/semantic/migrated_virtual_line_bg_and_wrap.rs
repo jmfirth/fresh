@@ -71,8 +71,12 @@ fn migrated_long_virtual_line_wraps_under_line_wrap_default() {
         }],
         expected_snapshot: RenderSnapshotExpect {
             row_checks: vec![
-                RowMatch::AnyRowContains(head.into()),
-                RowMatch::AnyRowContains(tail.into()),
+                // The desktop frame narrows the 40-cell fixture, so either
+                // 32-cell half can itself cross a visual-row boundary. A
+                // 16-cell sentinel from each half still proves both sides of
+                // the injected line were rendered through wrapping.
+                RowMatch::AnyRowContains("AAAAAAAAAAAAAAAA".into()),
+                RowMatch::AnyRowContains("BBBBBBBBBBBBBBBB".into()),
             ],
             ..Default::default()
         },

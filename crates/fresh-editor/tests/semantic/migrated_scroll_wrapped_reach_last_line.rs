@@ -270,14 +270,15 @@ fn bug1_scrollbar_drag_scenario(width: u16, height: u16) -> Outcome {
         Ok(h) => h,
         Err(e) => return Outcome::SetupSkipped(e),
     };
-    let scrollbar_col = width - 1;
-    let (content_first_row, content_last_row) = harness.content_area_rows();
+    let Some(scrollbar) = harness.primary_scrollbar_area() else {
+        return Outcome::SetupSkipped("no scrollbar geometry cached".into());
+    };
     if harness
         .mouse_drag(
-            scrollbar_col,
-            content_first_row as u16,
-            scrollbar_col,
-            content_last_row as u16,
+            scrollbar.x,
+            scrollbar.y,
+            scrollbar.x,
+            scrollbar.bottom().saturating_sub(1),
         )
         .is_err()
     {
@@ -413,14 +414,15 @@ fn bug2_scrollbar_drag_scenario(width: u16, height: u16) -> Outcome {
         Ok(h) => h,
         Err(e) => return Outcome::SetupSkipped(e),
     };
-    let scrollbar_col = width - 1;
-    let (content_first_row, content_last_row) = harness.content_area_rows();
+    let Some(scrollbar) = harness.primary_scrollbar_area() else {
+        return Outcome::SetupSkipped("no scrollbar geometry cached".into());
+    };
     if harness
         .mouse_drag(
-            scrollbar_col,
-            content_first_row as u16,
-            scrollbar_col,
-            content_last_row as u16,
+            scrollbar.x,
+            scrollbar.y,
+            scrollbar.x,
+            scrollbar.bottom().saturating_sub(1),
         )
         .is_err()
     {

@@ -6,13 +6,17 @@ priority: P0
 tracks:
 - daily-driver-cutover
 touches:
+- crates/fresh-editor/src/view/ui/file_explorer.rs
 - crates/fresh-editor/tests/common/harness.rs
+- crates/fresh-editor/tests/common/scenario/input_event.rs
+- crates/fresh-editor/tests/common/scenario/layout_scenario.rs
+- crates/fresh-editor/tests/common/scenario/render_snapshot.rs
 - crates/fresh-editor/tests/e2e
+- crates/fresh-editor/tests/semantic
 - crates/fresh-editor/tests/semantic_tests.rs
 - crates/fresh-editor/tests/integration_tests.rs
 - docs/desktop-shell/daily-driver-qualification.md
 - plans/STATUS.md
-- crates/fresh-editor/src/view/ui/file_explorer.rs
 opened: 2026-07-26
 started: 2026-07-26T19:29:36.328786-04:00
 ---
@@ -39,3 +43,29 @@ background already painted by production.
 Focused Explorer rerun `4cab28c3-5a82-4915-910b-d11bb7a107c8` passed 8/8;
 unit rerun `142fc493-8bab-4b4d-bd73-d6cec5073d60` passed 1/1. No production
 behavior changed.
+
+The wrapped-content semantic cluster had the same two shared stale
+assumptions. Rendered-row witnesses excluded adaptive chrome vertically but
+still admitted the continuous left/right perimeter, so gutter matchers treated
+the frame `│` as the line-number separator. The snapshot projection now masks
+cells outside the cached active content rectangle on both axes while preserving
+terminal-absolute row/column indices. Mouse witnesses also targeted
+`terminal_width - 1`; that cell is now the frame, not the vertical scrollbar.
+The scenario DSL now resolves primary-scrollbar clicks, drags, and visibility
+against the cached painted scrollbar rectangle. Cursor/margin parity includes
+the cached content origin, and the fixed 80×24 triple-click fixture accounts for
+the one-cell desktop perimeter. The 40-column virtual-line witness uses shorter
+sentinels from both halves because the frame legitimately makes either 32-cell
+half cross a wrap boundary.
+
+Focused semantic evidence:
+
+- `33773ab4-31db-4b77-a517-cc01b5fe796e`: hanging-wrap cluster 5/5.
+- `01f38af7-957f-4b23-84b6-03e0dadb9c57`: diagnostic cluster run before the
+  scrollbar projection fix, 65/85, preserving the exact remaining failures.
+- `522fb159-ec44-4b43-9e20-af372cc3a836`: 78/81 after the shared projection
+  fix; its three remaining direct-harness/raw-near-top witnesses were then
+  rebased on the same cached rectangle.
+- `b8dfa6b5-8685-4791-98a7-d958e2fbb0e0`: those final 3/3 passed.
+
+No production behavior changed in this cluster.

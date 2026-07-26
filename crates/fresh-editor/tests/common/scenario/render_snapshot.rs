@@ -15,6 +15,7 @@
 use crate::common::harness::EditorTestHarness;
 use crate::common::scenario::observable::Observable;
 use serde::{Deserialize, Serialize};
+use unicode_width::UnicodeWidthChar;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct RenderSnapshot {
@@ -135,17 +136,23 @@ impl RenderSnapshot {
         let observed_cursor = harness.render_observing_cursor().ok().flatten();
         let _ = harness.render_real();
         let screen = harness.vt100_screen_to_string();
+        let content_area = harness.active_content_area();
         let (first_content_row, last_content_row) = harness.content_area_rows();
-        // Keep terminal-relative row indices stable for cursor and explicit-row
-        // assertions, but do not expose desktop shell chrome as editor content.
-        // In particular, tab borders contain `│` and were previously mistaken
-        // for wrapped buffer rows by the semantic row matchers.
+        // Keep terminal-relative row and column indices stable for cursor and
+        // explicit-cell assertions, but do not expose desktop shell chrome as
+        // editor content. The continuous perimeter contains `│` glyphs that
+        // gutter-aware semantic matchers would otherwise mistake for the line
+        // number separator. Blank cells outside the renderer's cached active
+        // content rectangle rather than inferring offsets from glyphs.
         let rendered_rows: Vec<String> = screen
             .split('\n')
             .enumerate()
             .map(|(row, text)| {
                 if (first_content_row as usize..=last_content_row as usize).contains(&row) {
-                    text.to_string()
+                    content_area.map_or_else(
+                        || text.to_string(),
+                        |area| mask_outside_columns(text, area.x, area.right()),
+                    )
                 } else {
                     String::new()
                 }
@@ -183,6 +190,36 @@ impl RenderSnapshot {
             status_message,
         }
     }
+}
+
+/// Replace terminal cells outside `[start, end)` with spaces while preserving
+/// absolute cell coordinates. This lets semantic matchers inspect only editor
+/// content without shifting cursor columns or assuming one byte per cell.
+fn mask_outside_columns(text: &str, start: u16, end: u16) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut col = 0usize;
+    let start = start as usize;
+    let end = end as usize;
+
+    for ch in text.chars() {
+        let width = UnicodeWidthChar::width(ch).unwrap_or(1);
+        if width == 0 {
+            if (start..end).contains(&col) {
+                out.push(ch);
+            }
+            continue;
+        }
+
+        let char_end = col.saturating_add(width);
+        if col >= start && char_end <= end {
+            out.push(ch);
+        } else {
+            out.extend(std::iter::repeat_n(' ', width));
+        }
+        col = char_end;
+    }
+
+    out
 }
 
 /// Per-row text matcher. Used by `RenderSnapshotExpect.row_checks`.

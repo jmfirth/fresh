@@ -34,7 +34,7 @@
 //! Source: `tests/e2e/side_by_side_diff_scroll.rs` (10 tests
 //! migrated; no tests deferred).
 
-use crate::common::scenario::context::{MouseButton, MouseEvent};
+use crate::common::scenario::context::MouseEvent;
 use crate::common::scenario::input_event::InputEvent;
 use crate::common::scenario::layout_scenario::{
     assert_layout_scenario, check_layout_scenario, CompositeBufferSpec, LayoutScenario,
@@ -157,11 +157,7 @@ fn migrated_side_by_side_diff_scrollbar_click_jump() {
         width: 120,
         height: 40,
         composite_buffer: Some(diff_spec(200, 10)),
-        events: vec![InputEvent::Mouse(MouseEvent::Click {
-            col: 119,
-            row: 30,
-            button: MouseButton::Left,
-        })],
+        events: vec![InputEvent::PrimaryScrollbarClick { row_offset: 28 }],
         expected_snapshot: RenderSnapshotExpect {
             row_checks: vec![RowMatch::NoRowContains("Line 1 original".into())],
             ..Default::default()
@@ -173,11 +169,7 @@ fn migrated_side_by_side_diff_scrollbar_click_jump() {
 #[test]
 fn migrated_side_by_side_diff_scrollbar_click_near_top() {
     let mut events = wheel_down(60, 20, 20);
-    events.push(InputEvent::Mouse(MouseEvent::Click {
-        col: 119,
-        row: 4,
-        button: MouseButton::Left,
-    }));
+    events.push(InputEvent::PrimaryScrollbarClick { row_offset: 0 });
     assert_layout_scenario(LayoutScenario {
         description: "after scroll-down, click near top of scrollbar brings Line 1 back".into(),
         width: 120,
@@ -199,13 +191,10 @@ fn migrated_side_by_side_diff_scrollbar_drag_down() {
         width: 120,
         height: 40,
         composite_buffer: Some(diff_spec(200, 10)),
-        events: vec![InputEvent::Mouse(MouseEvent::Drag {
-            from_col: 119,
-            from_row: 4,
-            to_col: 119,
-            to_row: 20,
-            button: MouseButton::Left,
-        })],
+        events: vec![InputEvent::PrimaryScrollbarDrag {
+            from_row_offset: 2,
+            to_row_offset: 18,
+        }],
         expected_snapshot: RenderSnapshotExpect {
             row_checks: vec![RowMatch::NoRowContains("Line 1 original".into())],
             ..Default::default()
@@ -220,13 +209,10 @@ fn migrated_side_by_side_diff_scrollbar_drag_up() {
     // Sleep past the double-click window (harness default is 10ms,
     // so 25ms is safe). Mirrors the e2e wait between drags.
     events.push(InputEvent::SleepMs(25));
-    events.push(InputEvent::Mouse(MouseEvent::Drag {
-        from_col: 119,
-        from_row: 20,
-        to_col: 119,
-        to_row: 0,
-        button: MouseButton::Left,
-    }));
+    events.push(InputEvent::PrimaryScrollbarDrag {
+        from_row_offset: 18,
+        to_row_offset: 0,
+    });
     assert_layout_scenario(LayoutScenario {
         description: "drag scrollbar thumb back up brings Line 1 visible again".into(),
         width: 120,
@@ -248,7 +234,7 @@ fn migrated_side_by_side_diff_scrollbar_visible() {
         width: 120,
         height: 40,
         composite_buffer: Some(diff_spec(100, 5)),
-        expected_scrollbar_at_column: Some(119),
+        expected_primary_scrollbar_visible: Some(true),
         ..Default::default()
     });
 }
