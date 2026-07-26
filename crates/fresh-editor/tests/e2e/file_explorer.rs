@@ -1126,11 +1126,6 @@ fn test_scroll_allows_cursor_to_top() {
     let initial_screen = harness.screen_to_string();
     println!("Initial screen:\n{}", initial_screen);
 
-    // Get the viewport height (number of visible rows in file explorer)
-    // Terminal height is 10, minus menu bar (1), status bar (1), prompt line (1), tab bar (1) = 6 main area
-    // File explorer has borders (1 top) and may share space, so content area is ~5 rows
-    let viewport_height = 7;
-
     // Navigate down to the bottom of the list
     // This will cause the explorer to scroll down
     for _ in 0..25 {
@@ -1168,10 +1163,17 @@ fn test_scroll_allows_cursor_to_top() {
 
     let initial_visible = get_visible_files(&screen_at_bottom);
     println!("Initially visible files: {:?}", initial_visible);
+    assert!(
+        initial_visible.len() > 1,
+        "the test fixture must expose multiple explorer rows"
+    );
 
-    // Press Up multiple times (less than viewport_height times)
+    // Press Up once for every row between the selected bottom row and the
+    // visible top row. Derive this from rendered output: the desktop chrome
+    // owns the available height, so a hard-coded pre-shell row count is not an
+    // authoritative viewport measurement.
     // The visible files should stay the same (no scrolling yet)
-    for i in 0..(viewport_height - 1) {
+    for i in 0..(initial_visible.len() - 1) {
         harness
             .send_key(KeyCode::Up, KeyModifiers::empty())
             .unwrap();
