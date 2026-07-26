@@ -14,6 +14,7 @@ blocked_by:
 - QYFD
 - K16H
 - 8AKZ
+- TNBM
 touches:
 - docs/desktop-shell/daily-driver-qualification.md
 - crates/fresh-editor/tests/e2e/daily_driver.rs

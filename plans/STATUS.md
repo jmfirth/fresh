@@ -327,6 +327,19 @@
   Output, Issues, Terminal, and the terminal-session rail now form the accepted
   daily-driver shell. #HSF1 is fully unblocked for the explicit cutover GO/NO-GO
   gate before #3BDF removes the legacy shell.
+- #8AKZ closes the first HSF1 product blocker: Markdown compose tables now
+  reserve the renderer-owned final EOL-cursor cell, reflow through sidebar
+  open/close and terminal resize, and retain configured width bounds. Final
+  independent review passed after tightening cursor evidence to the exact
+  cached content rectangle; 44 compose tests and all three daily-driver
+  journeys pass. The subsequent clean locked run
+  `4f26e95b-2f09-4683-91a6-b14004903db4` scheduled 8,598 tests: 8,444 passed,
+  146 failed, eight timed out, and 171 were skipped. Failures cluster across
+  pre-frame rendered-coordinate witnesses (Explorer, gutters/folding,
+  scrollbars/wrapping, settings trees, rulers, and migrated semantic fixtures),
+  not the corrected compose owners. #TNBM now owns the shared geometry/witness
+  rebase and blocks #HSF1; genuine product failures found during that work must
+  split into their owning follow-ups. #3BDF remains NO-GO.
 - Final #HSF1 refresh preserves Justin's accepted shell judgment but returns
   the deterministic verdict to **NO-GO**. Test-only witness maintenance now
   consumes the accepted continuous-frame geometry, Explore/Find/Changes and
