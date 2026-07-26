@@ -99,6 +99,7 @@ fn bottom_panel_header_actions_share_cached_geometry_and_collapse_is_nondestruct
         .find(|geometry| geometry.presentation == TabBarPresentation::BottomPanel)
         .expect("the utility leaf must publish bottom-panel tab geometry");
     let new_terminal = panel.new_terminal.expect("fixed panel + action");
+    let close_utility = panel.close_utility.expect("fixed panel × action");
     let collapse = panel.collapse_panel.expect("fixed panel collapse action");
     let label_y = if panel.bar.height >= 3 {
         panel.bar.bottom() - 2
@@ -108,6 +109,10 @@ fn bottom_panel_header_actions_share_cached_geometry_and_collapse_is_nondestruct
     assert_eq!(
         new_terminal,
         Rect::new(panel.bar.right() - 4, label_y, 1, 1)
+    );
+    assert_eq!(
+        close_utility,
+        Rect::new(panel.bar.right() - 6, label_y, 1, 1)
     );
     assert_eq!(collapse, Rect::new(panel.bar.right() - 2, label_y, 1, 1));
     assert_eq!(
@@ -147,30 +152,28 @@ fn bottom_panel_header_actions_share_cached_geometry_and_collapse_is_nondestruct
         "panel + must retain the singleton utility leaf"
     );
 
-    // Per-tab × is destructive, while the separate rail action is not. Close
-    // the original tab through its cached tab-close rect, then collapse the
-    // presentation and prove the remaining leaf/tab survives hidden.
+    // The mode header's × is destructive for the selected nested target,
+    // while collapse remains nondestructive. Close the newly selected PTY,
+    // then prove the original session survives collapse.
     let panel_after_new_terminal = harness
         .editor()
         .split_tab_geometry_for_tests()
         .into_iter()
         .find(|geometry| geometry.presentation == TabBarPresentation::BottomPanel)
         .expect("bottom panel remains rendered after adding a terminal");
-    let close_original = panel_after_new_terminal
-        .tabs
-        .iter()
-        .find_map(|(_, close)| (close.width > 0).then_some(*close))
-        .expect("terminal tab exposes its destructive close cell");
+    let close_selected = panel_after_new_terminal
+        .close_utility
+        .expect("mode header exposes its destructive close cell");
     harness
-        .mouse_click(close_original.x, close_original.y)
+        .mouse_click(close_selected.x, close_selected.y)
         .unwrap();
     assert!(
-        !harness
+        harness
             .editor()
             .split_view_state_for_tests(dock_leaf)
             .expect("utility leaf survives a tab close")
             .has_buffer(first_buffer),
-        "per-tab × must close the selected terminal tab"
+        "mode-header × must close only the selected terminal and retain the prior session"
     );
 
     let collapse = harness
@@ -685,17 +688,19 @@ fn bottom_panel_overflow_and_modal_precedence_leave_action_rail_unambiguous() {
         .expect("panel remains visible at 80x24");
     let new_terminal = panel.new_terminal.expect("fixed new-terminal rail cell");
     let collapse = panel.collapse_panel.expect("fixed collapse rail cell");
-    assert!(
-        panel.left_scroll.is_some() || panel.right_scroll.is_some(),
-        "six terminal tabs must pressure the panel strip into overflow"
+    assert_eq!(panel.left_scroll, None);
+    assert_eq!(panel.right_scroll, None);
+    assert_eq!(panel.utility_modes.len(), 3);
+    assert_eq!(
+        harness
+            .editor()
+            .split_view_state_for_tests(dock_leaf)
+            .expect("dock target state")
+            .buffer_tab_count(),
+        6,
+        "plural PTYs remain live beneath the stable Terminal mode"
     );
-    for rect in panel
-        .tabs
-        .iter()
-        .flat_map(|(tab, close)| [*tab, *close])
-        .chain(panel.left_scroll)
-        .chain(panel.right_scroll)
-    {
+    for rect in panel.utility_modes.iter().map(|(_, rect)| *rect) {
         assert!(!rects_intersect(rect, new_terminal));
         assert!(!rects_intersect(rect, collapse));
     }
@@ -1168,6 +1173,141 @@ fn create_plugin_utility_with_scrollability(
         .unwrap();
 }
 
+fn create_plugin_utility_mode(
+    harness: &mut EditorTestHarness,
+    name: &str,
+    mode: &str,
+    panel_id: &str,
+) {
+    use fresh_core::api::PluginCommand;
+
+    harness
+        .editor_mut()
+        .handle_plugin_command(PluginCommand::CreateVirtualBufferInSplit {
+            name: name.into(),
+            mode: mode.into(),
+            read_only: true,
+            entries: Vec::new(),
+            ratio: 0.7,
+            direction: Some("horizontal".into()),
+            panel_id: Some(panel_id.into()),
+            show_line_numbers: false,
+            show_cursors: false,
+            editing_disabled: true,
+            line_wrap: Some(false),
+            before: false,
+            role: Some("utility_dock".into()),
+            scrollable: Some(true),
+            request_id: None,
+        })
+        .unwrap();
+}
+
+#[test]
+fn utility_modes_select_real_targets_and_publish_one_cached_header() {
+    use fresh::view::ui::tabs::UtilityMode;
+
+    let mut harness = EditorTestHarness::new(120, 35).unwrap();
+    harness.api_mut().dispatch(Action::ShowUtilityOutput);
+    let output = harness.editor().active_buffer_id();
+    assert_eq!(
+        harness.editor().active_window().buffer_metadata[&output].virtual_mode(),
+        Some("output-channel")
+    );
+
+    create_plugin_utility_mode(&mut harness, "*Issues*", "diagnostics-list", "vyaf-issues");
+    let issues = harness.editor().active_buffer_id();
+    harness.render().unwrap();
+    let panel = harness
+        .editor()
+        .split_tab_geometry_for_tests()
+        .into_iter()
+        .find(|geometry| geometry.presentation == TabBarPresentation::BottomPanel)
+        .expect("utility panel geometry");
+    assert_eq!(
+        panel
+            .utility_modes
+            .iter()
+            .map(|(mode, _)| *mode)
+            .collect::<Vec<_>>(),
+        UtilityMode::ALL
+    );
+    assert!(
+        panel.tabs.is_empty(),
+        "nested targets must not masquerade as peer modes"
+    );
+    let screen = harness.screen_to_string();
+    assert!(screen.contains("Output"));
+    assert!(screen.contains("Issues"));
+    assert!(screen.contains("Terminal"));
+
+    harness.api_mut().dispatch(Action::ShowUtilityOutput);
+    assert_eq!(harness.editor().active_buffer_id(), output);
+    harness.api_mut().dispatch(Action::ShowUtilityIssues);
+    assert_eq!(harness.editor().active_buffer_id(), issues);
+
+    harness.api_mut().dispatch(Action::ShowUtilityOutput);
+    harness.render().unwrap();
+    let panel = harness
+        .editor()
+        .split_tab_geometry_for_tests()
+        .into_iter()
+        .find(|geometry| geometry.presentation == TabBarPresentation::BottomPanel)
+        .unwrap();
+    let issues_rect = panel
+        .utility_modes
+        .iter()
+        .find(|(mode, _)| *mode == UtilityMode::Issues)
+        .unwrap()
+        .1;
+    harness
+        .mouse_click(issues_rect.x + 1, issues_rect.y)
+        .unwrap();
+    assert_eq!(harness.editor().active_buffer_id(), issues);
+}
+
+#[test]
+fn output_channels_append_in_background_and_reuse_identity_on_explicit_show() {
+    let mut harness = EditorTestHarness::new(120, 35).unwrap();
+    let editor_leaf = harness.editor().split_manager_for_tests().active_split();
+    harness
+        .editor_mut()
+        .append_output_channel_for_tests("Build", "first\n", false);
+    let output = *harness
+        .editor()
+        .panel_ids_for_test()
+        .get("fresh.output.Build")
+        .expect("background append creates a named channel identity");
+    assert_eq!(
+        harness
+            .editor()
+            .split_manager_for_tests()
+            .find_leaf_by_role(SplitRole::UtilityDock),
+        None,
+        "background append must not reveal or select a dock"
+    );
+    assert_eq!(
+        harness.editor().split_manager_for_tests().active_split(),
+        editor_leaf
+    );
+
+    harness
+        .editor_mut()
+        .append_output_channel_for_tests("Build", "second\n", true);
+    assert_eq!(
+        harness
+            .editor()
+            .panel_ids_for_test()
+            .get("fresh.output.Build"),
+        Some(&output),
+        "named channel update reuses stable identity"
+    );
+    assert_eq!(
+        harness.get_buffer_content().as_deref(),
+        Some("Channel: Build\n\nfirst\nsecond\n")
+    );
+}
+
 fn create_writable_plugin_utility(harness: &mut EditorTestHarness, name: &str, panel_id: &str) {
     use fresh_core::api::PluginCommand;
 
@@ -1361,8 +1501,8 @@ fn utility_dock_group_close_uses_target_arbitration_for_command_and_header() {
         "the closed group is removed only after its replacement is selected"
     );
 
-    // Header close of an inactive group preserves the visible selected target
-    // while still removing only that atomic group tab.
+    // Header close removes the selected nested group and restores the MRU
+    // Output target; inactive nested targets are no longer peer tab actions.
     let mut header = EditorTestHarness::new(120, 35).unwrap();
     create_plugin_utility(&mut header, "*References*", "qpsd-group-header-references");
     let header_dock = header
@@ -1392,12 +1532,6 @@ fn utility_dock_group_close_uses_target_arbitration_for_command_and_header() {
         .next()
         .and_then(|group| group.representative_split)
         .expect("group has an atomic dock target");
-    header
-        .editor_mut()
-        .handle_plugin_command(PluginCommand::ShowBuffer {
-            buffer_id: references,
-        })
-        .unwrap();
     header.render().unwrap();
     let group_close = header
         .editor()
@@ -1405,11 +1539,8 @@ fn utility_dock_group_close_uses_target_arbitration_for_command_and_header() {
         .into_iter()
         .find(|geometry| geometry.presentation == TabBarPresentation::BottomPanel)
         .expect("dock header geometry")
-        .tabs
-        .get(1)
-        .map(|(_, close)| *close)
-        .filter(|close| close.width > 0)
-        .expect("inactive group exposes a close cell");
+        .close_utility
+        .expect("selected group exposes the mode-header close cell");
     header.mouse_click(group_close.x, group_close.y).unwrap();
     assert_eq!(
         header
@@ -1418,7 +1549,7 @@ fn utility_dock_group_close_uses_target_arbitration_for_command_and_header() {
             .expect("dock remains after inactive group close")
             .active_target(),
         TabTarget::Buffer(references),
-        "inactive group close must not replace the user's selected dock target"
+        "selected group close returns to the newest live dock target"
     );
     assert!(
         !header
@@ -1501,11 +1632,16 @@ fn modified_utility_target_close_guards_precede_header_or_command_mutation() {
         .expect("first panel id");
     nonfinal.type_text("modified A").unwrap();
     create_writable_plugin_utility(&mut nonfinal, "*Writable B*", "qpsd-writable-b");
-    let second = *nonfinal
+    let _second = *nonfinal
         .editor()
         .panel_ids_for_test()
         .get("qpsd-writable-b")
         .expect("second panel id");
+    nonfinal.render().unwrap();
+    nonfinal
+        .editor_mut()
+        .handle_plugin_command(fresh_core::api::PluginCommand::ShowBuffer { buffer_id: first })
+        .unwrap();
     nonfinal.render().unwrap();
     let first_close = nonfinal
         .editor()
@@ -1513,11 +1649,8 @@ fn modified_utility_target_close_guards_precede_header_or_command_mutation() {
         .into_iter()
         .find(|geometry| geometry.presentation == TabBarPresentation::BottomPanel)
         .expect("dock header geometry")
-        .tabs
-        .first()
-        .map(|(_, close)| *close)
-        .filter(|close| close.width > 0)
-        .expect("first writable target exposes header close cell");
+        .close_utility
+        .expect("selected writable target exposes header close cell");
     nonfinal.mouse_click(first_close.x, first_close.y).unwrap();
     nonfinal.wait_for_prompt().unwrap();
     assert!(
@@ -1533,7 +1666,7 @@ fn modified_utility_target_close_guards_precede_header_or_command_mutation() {
             .editor()
             .split_manager_for_tests()
             .buffer_for_split(dock),
-        Some(second),
+        Some(first),
         "rejected header close must not select an MRU replacement"
     );
     nonfinal.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();

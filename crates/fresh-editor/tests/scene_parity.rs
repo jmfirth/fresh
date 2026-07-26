@@ -480,10 +480,7 @@ fn web_scene_exports_bottom_panel_presentation_and_cached_action_cells() {
     // must remain panel-shaped and gain a tab in the existing utility leaf;
     // web must not synthesize a different split or a document-bar new-tab
     // action from pixel position.
-    let tab_count_before_new_terminal = panel["tabs"]
-        .as_array()
-        .expect("panel scene exposes its terminal tabs")
-        .len();
+    let terminal_id_before_new_terminal = ed.terminal_manager().next_terminal_id().0;
     apply_step(
         &mut ed,
         &json!({
@@ -500,13 +497,9 @@ fn web_scene_exports_bottom_panel_presentation_and_cached_action_cells() {
                 .find(|pane| pane["tabPresentation"] == "bottomPanel")
         })
         .expect("the cached web new-terminal cell keeps the panel rendered");
-    assert_eq!(
-        panel_after_new_terminal["tabs"]
-            .as_array()
-            .expect("panel scene exposes tabs after new-terminal click")
-            .len(),
-        tab_count_before_new_terminal + 1,
-        "the cached web new-terminal cell must add one terminal tab to the utility leaf"
+    assert!(
+        ed.terminal_manager().next_terminal_id().0 > terminal_id_before_new_terminal,
+        "the cached web new-terminal cell must add one live PTY beneath Terminal mode"
     );
     let collapse_after_new_terminal = &panel_after_new_terminal["bottomPanelActions"]["collapse"];
 
@@ -538,13 +531,13 @@ fn web_scene_utility_target_selection_and_close_use_exported_tab_geometry() {
     let mut ed =
         build_editor(cols, rows, &[manifest_file("src/view/scene.rs")]).expect("build editor");
 
-    for (name, panel_id) in [
-        ("*Problems*", "scene-parity-problems"),
-        ("*References*", "scene-parity-references"),
+    for (name, mode, panel_id) in [
+        ("*Issues*", "diagnostics-list", "scene-parity-problems"),
+        ("*References*", "references-list", "scene-parity-references"),
     ] {
         ed.handle_plugin_command(PluginCommand::CreateVirtualBufferInSplit {
             name: name.into(),
-            mode: "scene-parity-utility".into(),
+            mode: mode.into(),
             read_only: true,
             entries: Vec::new(),
             ratio: 0.3,
@@ -571,12 +564,13 @@ fn web_scene_utility_target_selection_and_close_use_exported_tab_geometry() {
         })
         .cloned()
         .expect("web scene exports the UtilityDock tab geometry");
-    let tabs = panel["tabs"]
+    let modes = panel["utilityModes"]
         .as_array()
-        .expect("panel exposes utility tabs");
-    assert_eq!(tabs.len(), 2);
-    assert_eq!(tabs[0]["label"], "*Problems*");
-    assert_eq!(tabs[1]["label"], "*References*");
+        .expect("panel exposes stable utility modes");
+    assert_eq!(modes.len(), 3);
+    assert_eq!(modes[0]["label"], "Output");
+    assert_eq!(modes[1]["label"], "Issues");
+    assert_eq!(modes[2]["label"], "Terminal");
 
     // The browser selects Problems by using the exact semantic rectangle the
     // TUI laid out. No web-only tab model is allowed to change the target.
@@ -584,7 +578,7 @@ fn web_scene_utility_target_selection_and_close_use_exported_tab_geometry() {
         &mut ed,
         &json!({
             "kind": "down", "button": "left",
-            "col": tabs[0]["rect"]["x"], "row": tabs[0]["rect"]["y"],
+            "col": modes[1]["rect"]["x"], "row": modes[1]["rect"]["y"],
         }),
     );
     let selected = scene_value(&mut ed, cols, rows);
@@ -596,14 +590,14 @@ fn web_scene_utility_target_selection_and_close_use_exported_tab_geometry() {
                 .find(|pane| pane["tabPresentation"] == "bottomPanel")
         })
         .expect("utility dock remains rendered after web tab selection");
-    let selected_tabs = selected_panel["tabs"]
+    let selected_modes = selected_panel["utilityModes"]
         .as_array()
-        .expect("utility tabs after select");
-    assert_eq!(selected_tabs[0]["active"], true);
-    assert_eq!(selected_tabs[1]["active"], false);
+        .expect("utility modes after select");
+    assert_eq!(selected_modes[0]["active"], false);
+    assert_eq!(selected_modes[1]["active"], true);
     assert!(
-        render_tui_cells(&mut ed, cols, rows).contains("*Problems*"),
-        "the TUI must reflect the utility target selected through web geometry"
+        render_tui_cells(&mut ed, cols, rows).contains("Issues"),
+        "the TUI must reflect the utility mode selected through shared geometry"
     );
 
     // Close inactive References through its exported × rectangle. The active
@@ -612,7 +606,7 @@ fn web_scene_utility_target_selection_and_close_use_exported_tab_geometry() {
         &mut ed,
         &json!({
             "kind": "down", "button": "left",
-            "col": selected_tabs[1]["closeRect"]["x"], "row": selected_tabs[1]["closeRect"]["y"],
+            "col": selected_panel["closeUtilityRect"]["x"], "row": selected_panel["closeUtilityRect"]["y"],
         }),
     );
     let closed = scene_value(&mut ed, cols, rows);
@@ -624,12 +618,11 @@ fn web_scene_utility_target_selection_and_close_use_exported_tab_geometry() {
                 .find(|pane| pane["tabPresentation"] == "bottomPanel")
         })
         .expect("closing one utility leaves the dock rendered");
-    let closed_tabs = closed_panel["tabs"]
+    let closed_modes = closed_panel["utilityModes"]
         .as_array()
-        .expect("utility tabs after close");
-    assert_eq!(closed_tabs.len(), 1);
-    assert_eq!(closed_tabs[0]["label"], "*Problems*");
-    assert_eq!(closed_tabs[0]["active"], true);
+        .expect("utility modes after close");
+    assert_eq!(closed_modes.len(), 3);
+    assert_eq!(closed_modes[0]["active"], true);
 }
 
 #[test]

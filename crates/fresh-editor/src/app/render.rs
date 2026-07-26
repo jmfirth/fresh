@@ -441,6 +441,9 @@ impl Editor {
         };
 
         let hovered_bottom_panel_action = match &self.active_window_mut().mouse_state.hover_target {
+            Some(HoverTarget::BottomPanelClose) => {
+                Some(crate::view::ui::tabs::BottomPanelAction::Close)
+            }
             Some(HoverTarget::BottomPanelNewTerminal) => {
                 Some(crate::view::ui::tabs::BottomPanelAction::NewTerminal)
             }

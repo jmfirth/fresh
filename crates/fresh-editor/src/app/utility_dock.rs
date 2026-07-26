@@ -6,6 +6,7 @@
 
 use crate::model::event::{BufferId, LeafId};
 use crate::view::split::{SplitRole, TabTarget};
+use crate::view::ui::tabs::{utility_mode_for_metadata, UtilityMode};
 
 use super::Editor;
 
@@ -26,6 +27,166 @@ pub(crate) enum UtilityTargetActivation {
 }
 
 impl Editor {
+    fn utility_target_mode(&self, target: TabTarget) -> UtilityMode {
+        match target {
+            TabTarget::Buffer(buffer_id) => {
+                utility_mode_for_metadata(self.active_window().buffer_metadata.get(&buffer_id))
+            }
+            TabTarget::Group(_) => UtilityMode::Output,
+        }
+    }
+
+    /// Select the MRU live target belonging to a stable utility mode.
+    /// Returns false when the mode has no target yet, leaving creation to the
+    /// mode's owning producer (diagnostics, output channel, or PTY).
+    pub(crate) fn select_utility_mode(&mut self, mode: UtilityMode) -> bool {
+        let Some((dock, target)) =
+            self.active_window()
+                .buffers
+                .splits()
+                .and_then(|(manager, states)| {
+                    let dock = manager.find_leaf_by_role(SplitRole::UtilityDock)?;
+                    let state = states.get(&dock)?;
+                    let target = state
+                        .focus_history
+                        .iter()
+                        .rev()
+                        .chain(state.open_buffers.iter().rev())
+                        .copied()
+                        .find(|target| self.utility_target_mode(*target) == mode)?;
+                    Some((dock, target))
+                })
+        else {
+            return false;
+        };
+        self.activate_utility_dock_target(dock, target, UtilityTargetActivation::RevealSelectFocus);
+        true
+    }
+
+    /// Append text to a stable, host-owned named Output channel.
+    /// Background producers use `reveal = false`; explicit user selection
+    /// uses `show_output_channel`, preserving QPSD's no-focus-steal rule.
+    pub(crate) fn append_output_channel(&mut self, channel: &str, text: &str, reveal: bool) {
+        let buffer_id = self.ensure_output_channel(channel, reveal);
+        let current = self
+            .active_window()
+            .buffers
+            .get(&buffer_id)
+            .and_then(|state| state.buffer.to_string())
+            .unwrap_or_default();
+        let empty_marker = "No output yet.\n";
+        let mut body = if current.is_empty() {
+            format!("Channel: {channel}\n\n")
+        } else {
+            current
+        };
+        if text.is_empty() {
+            if body.ends_with("\n\n") {
+                body.push_str(empty_marker);
+            }
+        } else {
+            if body.ends_with(empty_marker) {
+                body.truncate(body.len().saturating_sub(empty_marker.len()));
+            }
+            body.push_str(text);
+        }
+        let _ = self.set_virtual_buffer_content(
+            buffer_id,
+            vec![fresh_core::text_property::TextPropertyEntry::text(body)],
+        );
+        if reveal {
+            if let Some((dock, target)) = self.utility_dock_target_for_buffer(buffer_id) {
+                self.activate_utility_dock_target(
+                    dock,
+                    target,
+                    UtilityTargetActivation::RevealSelectFocus,
+                );
+            }
+        }
+    }
+
+    pub(crate) fn show_output_channel(&mut self, channel: &str) {
+        self.append_output_channel(channel, "", true);
+    }
+
+    fn ensure_output_channel(&mut self, channel: &str, attach: bool) -> BufferId {
+        let panel_id = format!("fresh.output.{channel}");
+        if let Some(buffer_id) = self.panel_ids().get(&panel_id).copied() {
+            if self.active_window().buffers.contains_key(&buffer_id) {
+                if attach && self.utility_dock_target_for_buffer(buffer_id).is_none() {
+                    self.attach_output_channel_to_dock(buffer_id);
+                }
+                return buffer_id;
+            }
+            self.panel_ids_mut().remove(&panel_id);
+        }
+
+        let buffer_id = self.active_window_mut().create_virtual_buffer_detached(
+            format!("*Output: {channel}*"),
+            "output-channel".to_string(),
+            true,
+        );
+        self.panel_ids_mut().insert(panel_id, buffer_id);
+        if attach {
+            self.attach_output_channel_to_dock(buffer_id);
+        }
+        buffer_id
+    }
+
+    fn attach_output_channel_to_dock(&mut self, buffer_id: BufferId) {
+        let existing = self
+            .active_window()
+            .buffers
+            .splits()
+            .and_then(|(manager, _)| manager.find_leaf_by_role(SplitRole::UtilityDock));
+        let dock = if let Some(dock) = existing {
+            if let Some(state) = self
+                .active_window_mut()
+                .split_view_states_mut()
+                .and_then(|states| states.get_mut(&dock))
+            {
+                state.add_buffer(buffer_id);
+                state.ensure_buffer_state(buffer_id);
+            }
+            dock
+        } else {
+            let dock = self
+                .split_manager_mut()
+                .split_root_positioned(
+                    crate::model::event::SplitDirection::Horizontal,
+                    buffer_id,
+                    0.7,
+                    false,
+                )
+                .expect("root editor split can host the utility dock");
+            let mut state = crate::view::split::SplitViewState::with_buffer(
+                self.terminal_width,
+                self.terminal_height,
+                buffer_id,
+            );
+            state.apply_config_defaults(crate::view::split::ViewConfigDefaults {
+                line_numbers: false,
+                highlight_current_line: false,
+                line_wrap: false,
+                wrap_indent: self.config.editor.wrap_indent,
+                wrap_column: self
+                    .active_window()
+                    .resolve_wrap_column_for_buffer(buffer_id),
+                rulers: Vec::new(),
+                scroll_offset: 0,
+            });
+            self.active_window_mut()
+                .split_view_states_mut()
+                .expect("active window has split state")
+                .insert(dock, state);
+            self.split_manager_mut()
+                .set_leaf_role(dock, Some(SplitRole::UtilityDock));
+            dock
+        };
+        self.select_utility_dock_target_without_focus(dock, TabTarget::Buffer(buffer_id));
+        self.relayout();
+    }
+
     /// Return the dock leaf and tab target that owns `buffer_id`.
     ///
     /// A grouped utility remains one atomic tab. Its inner buffer is never

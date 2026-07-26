@@ -1606,5 +1606,11 @@
   "action.show_read_only_menu": "Show read-only menu",
   "read_only.menu.title": "Read-only buffer",
   "read_only.menu.enable_editing": "Enable editing",
-  "read_only.menu.cancel": "Cancel"
+  "read_only.menu.cancel": "Cancel",
+  "cmd.show_utility_output": "Show Utility Output",
+  "cmd.show_utility_output_desc": "Show the named output channels in the bottom utility panel",
+  "cmd.show_utility_issues": "Show Utility Issues",
+  "cmd.show_utility_issues_desc": "Show linter and language-server diagnostics in the bottom utility panel",
+  "cmd.show_utility_terminal": "Show Utility Terminal",
+  "cmd.show_utility_terminal_desc": "Show the most recently used terminal in the bottom utility panel"
 }

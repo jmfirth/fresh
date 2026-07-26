@@ -1242,9 +1242,13 @@ impl Editor {
                 Some(TabHit::NewTerminalButton) => {
                     return Some(HoverTarget::BottomPanelNewTerminal);
                 }
+                Some(TabHit::CloseActiveUtilityButton) => {
+                    return Some(HoverTarget::BottomPanelClose);
+                }
                 Some(TabHit::CollapsePanelButton) => {
                     return Some(HoverTarget::BottomPanelCollapse);
                 }
+                Some(TabHit::UtilityMode(_)) => {}
                 Some(TabHit::ScrollLeft)
                 | Some(TabHit::ScrollRight)
                 | Some(TabHit::BarBackground)
@@ -2786,9 +2790,35 @@ impl Editor {
                 Some(Ok(()))
             }
             TabHit::NewTerminalButton => Some(self.handle_action(Action::OpenTerminalInDock)),
+            TabHit::CloseActiveUtilityButton => {
+                let target = self
+                    .active_window()
+                    .buffers
+                    .splits()
+                    .and_then(|(_, states)| states.get(&split_id))
+                    .map(|state| state.active_target());
+                match target {
+                    Some(crate::view::split::TabTarget::Buffer(buffer_id)) => {
+                        self.close_tab_in_split(buffer_id, split_id);
+                    }
+                    Some(crate::view::split::TabTarget::Group(group_leaf)) => {
+                        self.close_utility_dock_group_tab(group_leaf, split_id);
+                    }
+                    None => {}
+                }
+                Some(Ok(()))
+            }
             TabHit::CollapsePanelButton => {
                 self.collapse_bottom_panel();
                 Some(Ok(()))
+            }
+            TabHit::UtilityMode(mode) => {
+                let action = match mode {
+                    crate::view::ui::tabs::UtilityMode::Output => Action::ShowUtilityOutput,
+                    crate::view::ui::tabs::UtilityMode::Issues => Action::ShowUtilityIssues,
+                    crate::view::ui::tabs::UtilityMode::Terminal => Action::ShowUtilityTerminal,
+                };
+                Some(self.handle_action(action))
             }
             TabHit::BarBackground => None,
         }

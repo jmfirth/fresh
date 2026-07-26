@@ -1606,5 +1606,11 @@
   "action.prompt_promote_macro": "将宏提升为 init.ts 命令（提示输入寄存器）",
   "macro.init_write_failed": "写入 init.ts 失败：%{error}",
   "macro.promoted_to_init": "已将宏 '%{key}' 提升为 init.ts 中的可编辑命令（已重新加载）",
-  "macro.saved_to_init": "已将宏 '%{key}' 保存到 init.ts（已重新加载）"
+  "macro.saved_to_init": "已将宏 '%{key}' 保存到 init.ts（已重新加载）",
+  "cmd.show_utility_output": "显示输出",
+  "cmd.show_utility_output_desc": "在底部实用工具面板中显示命名输出通道",
+  "cmd.show_utility_issues": "显示问题",
+  "cmd.show_utility_issues_desc": "在底部实用工具面板中显示检查器和语言服务器诊断",
+  "cmd.show_utility_terminal": "显示终端",
+  "cmd.show_utility_terminal_desc": "在底部实用工具面板中显示最近使用的终端"
 }

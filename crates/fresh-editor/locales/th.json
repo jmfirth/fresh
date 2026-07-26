@@ -1606,5 +1606,11 @@
   "action.prompt_promote_macro": "เลื่อนมาโครเป็นคำสั่ง init.ts (ถามรีจิสเตอร์)",
   "macro.init_write_failed": "เขียน init.ts ไม่สำเร็จ: %{error}",
   "macro.promoted_to_init": "เลื่อนมาโคร '%{key}' เป็นคำสั่งที่แก้ไขได้ใน init.ts แล้ว (โหลดใหม่แล้ว)",
-  "macro.saved_to_init": "บันทึกมาโคร '%{key}' ไปยัง init.ts แล้ว (โหลดใหม่แล้ว)"
+  "macro.saved_to_init": "บันทึกมาโคร '%{key}' ไปยัง init.ts แล้ว (โหลดใหม่แล้ว)",
+  "cmd.show_utility_output": "แสดงผลลัพธ์",
+  "cmd.show_utility_output_desc": "แสดงช่องผลลัพธ์ที่มีชื่อในแผงเครื่องมือด้านล่าง",
+  "cmd.show_utility_issues": "แสดงปัญหา",
+  "cmd.show_utility_issues_desc": "แสดงการวินิจฉัยจากลินเตอร์และเซิร์ฟเวอร์ภาษาในแผงด้านล่าง",
+  "cmd.show_utility_terminal": "แสดงเทอร์มินัล",
+  "cmd.show_utility_terminal_desc": "แสดงเทอร์มินัลที่ใช้ล่าสุดในแผงด้านล่าง"
 }

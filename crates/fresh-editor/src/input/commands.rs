@@ -1557,6 +1557,27 @@ static COMMAND_DEFS: &[CommandDef] = &[
         contexts: &[Normal],
         custom_contexts: &[],
     },
+    CommandDef {
+        name_key: "cmd.show_utility_output",
+        desc_key: "cmd.show_utility_output_desc",
+        action: || Action::ShowUtilityOutput,
+        contexts: &[Normal],
+        custom_contexts: &[],
+    },
+    CommandDef {
+        name_key: "cmd.show_utility_issues",
+        desc_key: "cmd.show_utility_issues_desc",
+        action: || Action::ShowUtilityIssues,
+        contexts: &[Normal],
+        custom_contexts: &[],
+    },
+    CommandDef {
+        name_key: "cmd.show_utility_terminal",
+        desc_key: "cmd.show_utility_terminal_desc",
+        action: || Action::ShowUtilityTerminal,
+        contexts: &[Normal],
+        custom_contexts: &[],
+    },
     // Workspace trust — a single command that opens the trust dialog; the
     // dialog itself is where the level is chosen.
     CommandDef {

@@ -1606,5 +1606,11 @@
   "action.prompt_promote_macro": "매크로를 init.ts 명령으로 승격 (레지스터 입력)",
   "macro.init_write_failed": "init.ts 쓰기에 실패했습니다: %{error}",
   "macro.promoted_to_init": "매크로 '%{key}'을(를) init.ts의 편집 가능한 명령으로 승격했습니다 (다시 불러옴)",
-  "macro.saved_to_init": "매크로 '%{key}'을(를) init.ts에 저장했습니다 (다시 불러옴)"
+  "macro.saved_to_init": "매크로 '%{key}'을(를) init.ts에 저장했습니다 (다시 불러옴)",
+  "cmd.show_utility_output": "출력 표시",
+  "cmd.show_utility_output_desc": "아래 유틸리티 패널에 이름이 지정된 출력 채널을 표시합니다",
+  "cmd.show_utility_issues": "문제 표시",
+  "cmd.show_utility_issues_desc": "아래 유틸리티 패널에 린터 및 언어 서버 진단을 표시합니다",
+  "cmd.show_utility_terminal": "터미널 표시",
+  "cmd.show_utility_terminal_desc": "아래 유틸리티 패널에 최근 사용한 터미널을 표시합니다"
 }

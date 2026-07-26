@@ -1556,6 +1556,7 @@ fn scene_json(editor: &mut Editor, cols: u16, rows: u16) -> Value {
                     "cells": cells_json(&buf, text_rect),
                     "tabBar": serde_json::to_value(tb.bar).unwrap_or(Value::Null),
                     "tabs": serde_json::to_value(tb.tabs).unwrap_or_else(|_| json!([])),
+                    "utilityModes": serde_json::to_value(tb.utility_modes).unwrap_or_else(|_| json!([])),
                     // The terminal-native renderer owns this presentation and
                     // every action rect. The browser receives the decision;
                     // it never infers a bottom panel from pane position.
@@ -1564,8 +1565,10 @@ fn scene_json(editor: &mut Editor, cols: u16, rows: u16) -> Value {
                     "bottomPanelBoundaryFocused": tb.bottom_panel_boundary_focused,
                     "bottomPanelActions": {
                         "newTerminal": serde_json::to_value(tb.new_terminal_rect).unwrap_or(Value::Null),
+                        "closeUtility": serde_json::to_value(tb.close_utility_rect).unwrap_or(Value::Null),
                         "collapse": serde_json::to_value(tb.collapse_rect).unwrap_or(Value::Null),
                     },
+                    "closeUtilityRect": serde_json::to_value(tb.close_utility_rect).unwrap_or(Value::Null),
                     "vscroll": rect_json(*scrollbar_rect),
                     "thumbStart": thumb_s,
                     "thumbEnd": thumb_e,

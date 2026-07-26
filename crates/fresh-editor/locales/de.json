@@ -1606,5 +1606,11 @@
   "action.prompt_promote_macro": "Makro zu init.ts-Befehl hochstufen (fragt nach Register)",
   "macro.init_write_failed": "init.ts konnte nicht geschrieben werden: %{error}",
   "macro.promoted_to_init": "Makro '%{key}' zu einem bearbeitbaren Befehl in init.ts hochgestuft (neu geladen)",
-  "macro.saved_to_init": "Makro '%{key}' in init.ts gespeichert (neu geladen)"
+  "macro.saved_to_init": "Makro '%{key}' in init.ts gespeichert (neu geladen)",
+  "cmd.show_utility_output": "Ausgabe anzeigen",
+  "cmd.show_utility_output_desc": "Benannte Ausgabekanäle im unteren Dienstprogrammbereich anzeigen",
+  "cmd.show_utility_issues": "Probleme anzeigen",
+  "cmd.show_utility_issues_desc": "Diagnosen von Linter und Sprachserver im unteren Dienstprogrammbereich anzeigen",
+  "cmd.show_utility_terminal": "Terminal anzeigen",
+  "cmd.show_utility_terminal_desc": "Das zuletzt verwendete Terminal im unteren Dienstprogrammbereich anzeigen"
 }

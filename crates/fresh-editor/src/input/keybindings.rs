@@ -561,6 +561,13 @@ pub enum Action {
     /// focused, focus it. If it is focused, return focus to the
     /// previously active editor split.
     ToggleUtilityDock,
+    /// Select the stable Output utility mode, creating its default channel
+    /// only when no Output producer exists yet.
+    ShowUtilityOutput,
+    /// Select the stable Issues utility mode through the diagnostics owner.
+    ShowUtilityIssues,
+    /// Select the MRU dock PTY, creating one only when none exists.
+    ShowUtilityTerminal,
     /// Open a terminal inside the Utility Dock (creates the dock if
     /// absent; otherwise swaps the active dock buffer to a terminal).
     OpenTerminalInDock,
@@ -1094,6 +1101,9 @@ impl Action {
             "resume_live_grep" => ResumeLiveGrep,
             "toggle_utility_dock" => ToggleUtilityDock,
             "open_terminal_in_dock" => OpenTerminalInDock,
+            "show_utility_output" => ShowUtilityOutput,
+            "show_utility_issues" => ShowUtilityIssues,
+            "show_utility_terminal" => ShowUtilityTerminal,
             "cycle_live_grep_provider" => CycleLiveGrepProvider,
             "toggle_line_wrap" => ToggleLineWrap,
             "toggle_current_line_highlight" => ToggleCurrentLineHighlight,
@@ -1875,6 +1885,9 @@ impl KeybindingResolver {
                 | Action::ResumeLiveGrep
                 | Action::ToggleUtilityDock
                 | Action::OpenTerminalInDock
+                | Action::ShowUtilityOutput
+                | Action::ShowUtilityIssues
+                | Action::ShowUtilityTerminal
                 | Action::ToggleDockFocus
                 | Action::CycleLiveGrepProvider
                 | Action::OpenSettings
@@ -2625,6 +2638,9 @@ impl KeybindingResolver {
             Action::ResumeLiveGrep => t!("action.resume_live_grep"),
             Action::ToggleUtilityDock => t!("action.toggle_utility_dock"),
             Action::OpenTerminalInDock => t!("action.open_terminal_in_dock"),
+            Action::ShowUtilityOutput => "Show Utility Output".into(),
+            Action::ShowUtilityIssues => "Show Utility Issues".into(),
+            Action::ShowUtilityTerminal => "Show Utility Terminal".into(),
             Action::CycleLiveGrepProvider => t!("action.cycle_live_grep_provider"),
             Action::InspectThemeAtCursor => t!("action.inspect_theme_at_cursor"),
             Action::ToggleLineWrap => t!("action.toggle_line_wrap"),

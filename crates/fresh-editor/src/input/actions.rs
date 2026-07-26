@@ -3178,6 +3178,9 @@ pub fn action_to_events(
         | Action::ResumeLiveGrep
         | Action::ToggleUtilityDock
         | Action::OpenTerminalInDock
+        | Action::ShowUtilityOutput
+        | Action::ShowUtilityIssues
+        | Action::ShowUtilityTerminal
         | Action::CycleLiveGrepProvider
         | Action::ShowHelp
         | Action::ToggleLineWrap

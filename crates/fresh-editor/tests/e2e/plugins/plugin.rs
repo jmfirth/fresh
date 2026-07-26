@@ -419,8 +419,8 @@ fn test_diagnostics_panel_plugin_loads() {
     );
     // The plugin uses background highlighting for selection, not a '>' marker
     assert!(
-        final_screen.contains("*Diagnostics*"),
-        "Expected to see buffer name '*Diagnostics*' in status bar"
+        final_screen.contains("Issues"),
+        "Expected diagnostics to occupy the stable Issues utility mode"
     );
     // Verify horizontal split view (separator line should be visible)
     assert!(

@@ -407,11 +407,16 @@ fn require_legacy_migration_terminal_support() {
 }
 
 fn create_utility_policy_target(harness: &mut EditorTestHarness, name: &str, panel_id: &str) {
+    let mode = if name.contains("Problems") || name.contains("Issues") {
+        "diagnostics-list"
+    } else {
+        "utility-policy-review"
+    };
     harness
         .editor_mut()
         .handle_plugin_command(PluginCommand::CreateVirtualBufferInSplit {
             name: name.into(),
-            mode: "utility-policy-review".into(),
+            mode: mode.into(),
             read_only: true,
             entries: Vec::new(),
             ratio: 0.7,
@@ -1297,7 +1302,12 @@ fn canonical_desktop_panel_focus_uses_surface_depth_and_local_cursor() {
             geometry.presentation == fresh::view::ui::tabs::TabBarPresentation::BottomPanel
         })
         .expect("focused panel publishes its document-style header");
-    let (active_tab, _) = panel_header.tabs.first().expect("panel has a terminal tab");
+    let active_tab = panel_header
+        .utility_modes
+        .iter()
+        .find(|(mode, _)| *mode == fresh::view::ui::tabs::UtilityMode::Terminal)
+        .map(|(_, rect)| *rect)
+        .expect("panel has a Terminal mode");
     let editor_header = editor
         .editor()
         .split_tab_geometry_for_tests()
@@ -1306,10 +1316,12 @@ fn canonical_desktop_panel_focus_uses_surface_depth_and_local_cursor() {
             geometry.presentation == fresh::view::ui::tabs::TabBarPresentation::BottomPanel
         })
         .expect("editor-focused scene retains the panel header");
-    let (inactive_tab, _) = editor_header
-        .tabs
-        .first()
-        .expect("panel has a terminal tab");
+    let inactive_tab = editor_header
+        .utility_modes
+        .iter()
+        .find(|(mode, _)| *mode == fresh::view::ui::tabs::UtilityMode::Terminal)
+        .map(|(_, rect)| *rect)
+        .expect("panel has a Terminal mode");
     let active_label_x = active_tab.x.saturating_add(1);
     assert!(
         !panel.buffer()[(active_label_x, active_tab.y)]
@@ -1883,18 +1895,29 @@ fn terminal_mosh_composition_owns_header_and_opens_active_tabs() {
     );
 
     for geometry in &geometries {
-        let (tab, close) = geometry
-            .tabs
-            .iter()
-            .find(|(tab, close)| {
-                harness.get_cell(tab.x, tab.y).as_deref() == Some("│")
-                    && harness
-                        .get_cell(close.right().saturating_sub(1), close.y)
-                        .as_deref()
-                        == Some("│")
-            })
-            .expect("each region's active label row has both side walls");
-        let right_joint = close.right().saturating_sub(1);
+        let (tab, right_joint) =
+            if geometry.presentation == fresh::view::ui::tabs::TabBarPresentation::BottomPanel {
+                let rect = geometry
+                    .utility_modes
+                    .iter()
+                    .find(|(mode, _)| *mode == fresh::view::ui::tabs::UtilityMode::Terminal)
+                    .map(|(_, rect)| *rect)
+                    .expect("utility header has Terminal mode");
+                (rect, rect.right().saturating_sub(1))
+            } else {
+                let (tab, close) = geometry
+                    .tabs
+                    .iter()
+                    .find(|(tab, close)| {
+                        harness.get_cell(tab.x, tab.y).as_deref() == Some("│")
+                            && harness
+                                .get_cell(close.right().saturating_sub(1), close.y)
+                                .as_deref()
+                                == Some("│")
+                    })
+                    .expect("document active label row has both side walls");
+                (*tab, close.right().saturating_sub(1))
+            };
         let baseline_y = tab.y + 1;
         assert_eq!(harness.get_cell(tab.x, baseline_y).as_deref(), Some("┘"));
         assert_eq!(
@@ -1950,9 +1973,14 @@ fn terminal_mosh_composition_owns_header_and_opens_active_tabs() {
         .find(|geometry| {
             geometry.presentation == fresh::view::ui::tabs::TabBarPresentation::BottomPanel
         })
-        .and_then(|geometry| geometry.tabs.first())
-        .map(|(tab, _)| *tab)
-        .expect("UtilityDock tab pointer target");
+        .and_then(|geometry| {
+            geometry
+                .utility_modes
+                .iter()
+                .find(|(mode, _)| *mode == fresh::view::ui::tabs::UtilityMode::Terminal)
+        })
+        .map(|(_, rect)| *rect)
+        .expect("UtilityDock Terminal-mode pointer target");
     harness.mouse_click(panel_tab.x + 1, panel_tab.y).unwrap();
     assert!(
         harness
@@ -2898,7 +2926,7 @@ fn utility_policy_publish_review_pack() {
                     "60x16 hides presentation without discarding utility targets"
                 );
             } else {
-                for label in ["Terminal 0", "Problems", "References"] {
+                for label in ["Output", "Issues", "Terminal"] {
                     harness.assert_screen_contains(label);
                 }
             }

@@ -1606,5 +1606,11 @@
   "action.prompt_promote_macro": "Nâng macro thành lệnh init.ts (hỏi thanh ghi)",
   "macro.init_write_failed": "Không thể ghi init.ts: %{error}",
   "macro.promoted_to_init": "Đã nâng macro '%{key}' thành lệnh có thể chỉnh sửa trong init.ts (đã tải lại)",
-  "macro.saved_to_init": "Đã lưu macro '%{key}' vào init.ts (đã tải lại)"
+  "macro.saved_to_init": "Đã lưu macro '%{key}' vào init.ts (đã tải lại)",
+  "cmd.show_utility_output": "Hiện đầu ra",
+  "cmd.show_utility_output_desc": "Hiện các kênh đầu ra có tên trong bảng tiện ích phía dưới",
+  "cmd.show_utility_issues": "Hiện vấn đề",
+  "cmd.show_utility_issues_desc": "Hiện chẩn đoán của trình kiểm tra và máy chủ ngôn ngữ trong bảng phía dưới",
+  "cmd.show_utility_terminal": "Hiện thiết bị đầu cuối",
+  "cmd.show_utility_terminal_desc": "Hiện thiết bị đầu cuối được dùng gần nhất trong bảng phía dưới"
 }

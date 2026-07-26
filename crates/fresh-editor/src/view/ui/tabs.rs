@@ -30,15 +30,55 @@ pub enum TabBarPresentation {
     BottomPanel,
 }
 
-/// Fixed width of the bottom-panel action rail. It paints as `" + ▾ "`:
+/// Fixed width of the bottom-panel action rail. It paints as `" × + ▾ "`:
 /// one-cell actions with breathing room on both sides and between them.
-pub const BOTTOM_PANEL_ACTION_RAIL_WIDTH: u16 = 5;
+pub const BOTTOM_PANEL_ACTION_RAIL_WIDTH: u16 = 7;
 
 /// One actionable cell in the bottom-panel's fixed trailing rail.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BottomPanelAction {
+    Close,
     NewTerminal,
     Collapse,
+}
+
+/// Stable top-level identities in the desktop utility region.
+///
+/// These are selectors over targets already owned by the singleton
+/// `UtilityDock`; they are deliberately not another buffer or panel model.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum UtilityMode {
+    Output,
+    Issues,
+    Terminal,
+}
+
+impl UtilityMode {
+    pub const ALL: [Self; 3] = [Self::Output, Self::Issues, Self::Terminal];
+
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Output => "Output",
+            Self::Issues => "Issues",
+            Self::Terminal => "Terminal",
+        }
+    }
+}
+
+/// Classify a dock buffer without taking ownership of its content runtime.
+pub fn utility_mode_for_metadata(metadata: Option<&BufferMetadata>) -> UtilityMode {
+    match metadata.and_then(BufferMetadata::virtual_mode) {
+        Some("terminal") => UtilityMode::Terminal,
+        Some(mode)
+            if mode.contains("diagnostic")
+                || mode.contains("problem")
+                || mode.contains("issue") =>
+        {
+            UtilityMode::Issues
+        }
+        _ => UtilityMode::Output,
+    }
 }
 
 /// Returns true iff `t` is the editor's single preview tab. `preview_buffer`
@@ -102,9 +142,13 @@ pub struct TabLayout {
     /// Hit area for the bottom-panel `+` action. This creates a terminal in
     /// the existing utility leaf, unlike the document-bar new-tab menu.
     pub new_terminal_area: Option<Rect>,
+    /// Hit area for closing the selected nested utility target.
+    pub close_utility_area: Option<Rect>,
     /// Hit area for the bottom-panel `▾` action. This collapses presentation
     /// only and never closes a tab, buffer, or PTY.
     pub collapse_area: Option<Rect>,
+    /// Stable utility-mode selectors painted in a bottom-panel header.
+    pub utility_modes: Vec<(UtilityMode, Rect)>,
 }
 
 /// Hit test result for tab interactions
@@ -124,8 +168,12 @@ pub enum TabHit {
     NewTabButton,
     /// Hit the bottom-panel `+` action.
     NewTerminalButton,
+    /// Close the selected target while retaining any other utility targets.
+    CloseActiveUtilityButton,
     /// Hit the bottom-panel presentation-collapse action.
     CollapsePanelButton,
+    /// Select one of the stable desktop utility modes.
+    UtilityMode(UtilityMode),
 }
 
 impl TabLayout {
@@ -139,7 +187,9 @@ impl TabLayout {
             right_scroll_area: None,
             new_tab_area: None,
             new_terminal_area: None,
+            close_utility_area: None,
             collapse_area: None,
+            utility_modes: Vec::new(),
         }
     }
 
@@ -152,9 +202,19 @@ impl TabLayout {
                 return Some(TabHit::NewTerminalButton);
             }
         }
+        if let Some(area) = self.close_utility_area {
+            if point_in_rect(area, x, y) {
+                return Some(TabHit::CloseActiveUtilityButton);
+            }
+        }
         if let Some(area) = self.collapse_area {
             if point_in_rect(area, x, y) {
                 return Some(TabHit::CollapsePanelButton);
+            }
+        }
+        for (mode, area) in &self.utility_modes {
+            if point_in_rect(*area, x, y) {
+                return Some(TabHit::UtilityMode(*mode));
             }
         }
         // Check scroll buttons first (they're at the edges)
@@ -979,6 +1039,164 @@ fn map_tab_hit_areas(
 }
 
 impl TabsRenderer {
+    /// Paint the stable Output / Issues / Terminal selector for the singleton
+    /// utility leaf. The leaf's ordinary targets remain intact underneath;
+    /// this is only the desktop shell's semantic projection of them.
+    pub fn render_utility_modes(
+        buf: &mut ratatui::buffer::Buffer,
+        area: Rect,
+        active: UtilityMode,
+        theme: &crate::view::theme::Theme,
+        is_active_split: bool,
+        mut rec: Option<&mut CellThemeRecorder>,
+        draw: bool,
+    ) -> TabLayout {
+        let mut layout = TabLayout::new(area);
+        layout.presentation = TabBarPresentation::BottomPanel;
+        let label_y = crate::view::ui::layout::desktop_chrome_label_y(area);
+        if draw {
+            Block::default()
+                .style(Style::default().bg(theme.tab_separator_bg))
+                .render(area, buf);
+        }
+        if let Some(r) = rec.as_deref_mut() {
+            for row in area.y..area.bottom() {
+                r.run(
+                    area.x,
+                    row,
+                    area.width,
+                    None,
+                    Some("ui.tab_separator_bg"),
+                    "Utility Modes",
+                );
+            }
+        }
+
+        let mut x = area.x;
+        for mode in UtilityMode::ALL {
+            let wanted = str_width(mode.label()).saturating_add(2) as u16;
+            let width = wanted.min(area.right().saturating_sub(x));
+            if width == 0 {
+                break;
+            }
+            let rect = Rect::new(x, label_y, width, 1);
+            layout.utility_modes.push((mode, rect));
+            let selected = mode == active;
+            let style = if selected {
+                Style::default()
+                    .fg(if is_active_split {
+                        theme.tab_active_fg
+                    } else {
+                        theme.tab_inactive_fg
+                    })
+                    .bg(if is_active_split {
+                        theme.tab_active_bg
+                    } else {
+                        theme.tab_inactive_bg
+                    })
+                    .add_modifier(Modifier::BOLD)
+            } else {
+                tab_strip_label_style(theme, area.height >= 3)
+                    .fg(theme.tab_inactive_fg)
+                    .bg(theme.tab_inactive_bg)
+            };
+            if draw {
+                let label = format!(" {} ", mode.label());
+                Paragraph::new(label).style(style).render(rect, buf);
+            }
+            if let Some(r) = rec.as_deref_mut() {
+                r.run(
+                    rect.x,
+                    rect.y,
+                    rect.width,
+                    Some(if selected {
+                        if is_active_split {
+                            "ui.tab_active_fg"
+                        } else {
+                            "ui.tab_inactive_fg"
+                        }
+                    } else {
+                        "ui.tab_inactive_fg"
+                    }),
+                    Some(if selected {
+                        if is_active_split {
+                            "ui.tab_active_bg"
+                        } else {
+                            "ui.tab_inactive_bg"
+                        }
+                    } else {
+                        "ui.tab_inactive_bg"
+                    }),
+                    "Utility Modes",
+                );
+            }
+            x = x.saturating_add(width);
+        }
+
+        if area.height > 1 {
+            if let Some((_, selected)) = layout
+                .utility_modes
+                .iter()
+                .find(|(mode, _)| *mode == active)
+            {
+                let width = selected.width;
+                if width > 0 && draw {
+                    let top = match width {
+                        1 => "─".to_string(),
+                        2 => "┌┐".to_string(),
+                        _ => format!("┌{}┐", "─".repeat(width.saturating_sub(2) as usize)),
+                    };
+                    Paragraph::new(top)
+                        .style(Style::default().fg(theme.split_separator_fg).bg(
+                            if is_active_split {
+                                theme.tab_active_bg
+                            } else {
+                                theme.tab_inactive_bg
+                            },
+                        ))
+                        .render(Rect::new(selected.x, area.y, width, 1), buf);
+                    if width >= 2 {
+                        buf[(selected.x, label_y)].set_symbol("│");
+                        buf[(selected.right().saturating_sub(1), label_y)].set_symbol("│");
+                    }
+                }
+            }
+        }
+
+        if area.height >= 3 && draw {
+            let baseline_y = crate::view::ui::layout::desktop_chrome_baseline_y(area);
+            let baseline_style = Style::default()
+                .fg(theme.split_separator_fg)
+                .bg(theme.tab_separator_bg);
+            Paragraph::new("─".repeat(area.width as usize))
+                .style(baseline_style)
+                .render(Rect::new(area.x, baseline_y, area.width, 1), buf);
+            if let Some((_, selected)) = layout
+                .utility_modes
+                .iter()
+                .find(|(mode, _)| *mode == active)
+            {
+                if selected.width >= 2 {
+                    let opening = format!(
+                        "┘{}└",
+                        " ".repeat(selected.width.saturating_sub(2) as usize)
+                    );
+                    Paragraph::new(opening)
+                        .style(Style::default().fg(theme.split_separator_fg).bg(
+                            if is_active_split {
+                                theme.tab_active_bg
+                            } else {
+                                theme.tab_inactive_bg
+                            },
+                        ))
+                        .render(Rect::new(selected.x, baseline_y, selected.width, 1), buf);
+                }
+            }
+        }
+
+        layout
+    }
+
     /// Paint and publish the fixed bottom-panel action rail.
     ///
     /// This is deliberately adjacent to tab layout rather than a shell
@@ -997,8 +1215,10 @@ impl TabsRenderer {
         layout.presentation = TabBarPresentation::BottomPanel;
         let label_y = crate::view::ui::layout::desktop_chrome_label_y(rail);
         let label_area = Rect::new(rail.x, label_y, rail.width, u16::from(rail.height > 0));
-        let new_terminal = (rail.width >= 2).then_some(Rect::new(rail.x + 1, label_y, 1, 1));
-        let collapse = (rail.width >= 4).then_some(Rect::new(rail.x + 3, label_y, 1, 1));
+        let close = (rail.width >= 2).then_some(Rect::new(rail.x + 1, label_y, 1, 1));
+        let new_terminal = (rail.width >= 4).then_some(Rect::new(rail.x + 3, label_y, 1, 1));
+        let collapse = (rail.width >= 6).then_some(Rect::new(rail.x + 5, label_y, 1, 1));
+        layout.close_utility_area = close;
         layout.new_terminal_area = new_terminal;
         layout.collapse_area = collapse;
 
@@ -1007,7 +1227,9 @@ impl TabsRenderer {
             Block::default()
                 .style(Style::default().bg(theme.tab_separator_bg))
                 .render(rail, buf);
-            Paragraph::new(" + ▾ ").style(base).render(label_area, buf);
+            Paragraph::new(" × + ▾ ")
+                .style(base)
+                .render(label_area, buf);
             if rail.height >= 3 {
                 let baseline_y = crate::view::ui::layout::desktop_chrome_baseline_y(rail);
                 Paragraph::new("─".repeat(rail.width as usize))
@@ -1017,6 +1239,16 @@ impl TabsRenderer {
                             .bg(theme.tab_separator_bg),
                     )
                     .render(Rect::new(rail.x, baseline_y, rail.width, 1), buf);
+            }
+            if let Some(area) = close {
+                let style = if hovered == Some(BottomPanelAction::Close) {
+                    Style::default()
+                        .fg(theme.tab_close_hover_fg)
+                        .bg(theme.tab_inactive_bg)
+                } else {
+                    base.fg(theme.line_number_fg)
+                };
+                Paragraph::new("×").style(style).render(area, buf);
             }
             if let Some(area) = new_terminal {
                 let style = if hovered == Some(BottomPanelAction::NewTerminal) {
@@ -1744,5 +1976,75 @@ mod tests {
 
         // Outside everything
         assert_eq!(layout.hit_test(50, 5), None);
+    }
+
+    #[test]
+    fn utility_modes_are_stable_and_share_adaptive_geometry_with_hits() {
+        let theme = crate::view::theme::Theme::from_json(
+            r#"{"name":"t","editor":{},"ui":{},"search":{},"diagnostic":{},"syntax":{}}"#,
+        )
+        .unwrap();
+        for area in [Rect::new(2, 3, 32, 3), Rect::new(2, 3, 32, 1)] {
+            let mut cells = ratatui::buffer::Buffer::empty(area);
+            let layout = TabsRenderer::render_utility_modes(
+                &mut cells,
+                area,
+                UtilityMode::Issues,
+                &theme,
+                true,
+                None,
+                true,
+            );
+            assert_eq!(
+                layout
+                    .utility_modes
+                    .iter()
+                    .map(|(mode, _)| *mode)
+                    .collect::<Vec<_>>(),
+                UtilityMode::ALL
+            );
+            for (mode, rect) in &layout.utility_modes {
+                assert_eq!(
+                    layout.hit_test(rect.x + 1, rect.y),
+                    Some(TabHit::UtilityMode(*mode))
+                );
+            }
+            assert!(
+                layout.tabs.is_empty(),
+                "buffer tabs are nested content identity, not peer modes"
+            );
+            if area.height == 3 {
+                let issues = layout
+                    .utility_modes
+                    .iter()
+                    .find(|(mode, _)| *mode == UtilityMode::Issues)
+                    .unwrap()
+                    .1;
+                assert_eq!(cells[(issues.x, area.y)].symbol(), "┌");
+                assert_eq!(cells[(issues.x, area.bottom() - 1)].symbol(), "┘");
+                assert_eq!(cells[(issues.right() - 1, area.bottom() - 1)].symbol(), "└");
+            }
+        }
+    }
+
+    #[test]
+    fn utility_mode_classification_keeps_existing_runtimes() {
+        let terminal = BufferMetadata::virtual_buffer("t".into(), "terminal".into(), false);
+        let diagnostics =
+            BufferMetadata::virtual_buffer("d".into(), "diagnostics-list".into(), true);
+        let references = BufferMetadata::virtual_buffer("r".into(), "references-list".into(), true);
+        assert_eq!(
+            utility_mode_for_metadata(Some(&terminal)),
+            UtilityMode::Terminal
+        );
+        assert_eq!(
+            utility_mode_for_metadata(Some(&diagnostics)),
+            UtilityMode::Issues
+        );
+        assert_eq!(
+            utility_mode_for_metadata(Some(&references)),
+            UtilityMode::Output
+        );
+        assert_eq!(utility_mode_for_metadata(None), UtilityMode::Output);
     }
 }

@@ -1606,5 +1606,11 @@
   "action.prompt_promote_macro": "Преобразовать макрос в команду init.ts (запрашивает регистр)",
   "macro.init_write_failed": "Не удалось записать init.ts: %{error}",
   "macro.promoted_to_init": "Макрос '%{key}' преобразован в редактируемую команду в init.ts (перезагружено)",
-  "macro.saved_to_init": "Макрос '%{key}' сохранён в init.ts (перезагружено)"
+  "macro.saved_to_init": "Макрос '%{key}' сохранён в init.ts (перезагружено)",
+  "cmd.show_utility_output": "Показать вывод",
+  "cmd.show_utility_output_desc": "Показать именованные каналы вывода в нижней служебной панели",
+  "cmd.show_utility_issues": "Показать проблемы",
+  "cmd.show_utility_issues_desc": "Показать диагностику линтера и языкового сервера в нижней панели",
+  "cmd.show_utility_terminal": "Показать терминал",
+  "cmd.show_utility_terminal_desc": "Показать последний использованный терминал в нижней панели"
 }

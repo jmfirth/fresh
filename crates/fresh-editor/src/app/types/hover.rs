@@ -40,6 +40,8 @@ pub enum HoverTarget {
     TabCloseButton(crate::view::split::TabTarget, LeafId),
     /// Hovering over the bottom-panel `+` action.
     BottomPanelNewTerminal,
+    /// Pointer is over the selected utility-target close action.
+    BottomPanelClose,
     /// Hovering over the bottom-panel presentation-collapse action.
     BottomPanelCollapse,
     /// Hovering over a close split button (split_id)

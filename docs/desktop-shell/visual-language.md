@@ -212,14 +212,22 @@ it has no default shortcut or persisted configuration setting.
 
 ### Bottom panel
 
-A utility leaf has exactly one local tab/mode surface. Desktop presentation
-adapts the existing utility leaf's tab strip into the shared adaptive chrome
-band; it
-does not stack a shell mode bar over normal split tabs. Terminal, Problems,
-References, Output, and later utilities remain existing buffers/views attached
-to the `UtilityDock` leaf. Collapse, resize, and trailing actions share that
-header's rendered geometry. Reveal, focus transfer, and restoration are
-intentional shell policy.
+A utility leaf has exactly one local mode surface. Desktop presentation projects
+the existing utility leaf into three stable peers—**Output**, **Issues**, and
+**Terminal**—inside the shared adaptive chrome band. These are real selectors,
+not labels or a second panel model: Terminal selects the existing live PTY
+collection, Issues selects the existing diagnostics view, and Output selects
+host-owned named channels plus the remaining utility producers. Their buffers,
+groups, MRU, lifecycle, viewport, and persistence remain attached to the one
+`UtilityDock` leaf. A later nested rail may expose plural terminal sessions
+without turning those sessions back into top-level modes.
+
+The trailing `×` closes only the selected nested target, `+` creates a live PTY,
+and `▾` collapses presentation nondestructively. Collapse, resize, mode
+selection, and trailing actions consume the same cached header geometry.
+Reveal, focus transfer, and restoration are intentional shell policy. The
+normal three-row and constrained one-row chrome grammars match document and
+sidebar headers; the utility region does not add another toolbar or box.
 
 ### Status and command surfaces
 

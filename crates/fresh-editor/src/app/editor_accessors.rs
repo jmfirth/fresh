@@ -866,6 +866,13 @@ impl Editor {
         self.panel_ids()
     }
 
+    /// Exercise the host-owned Output producer seam without inventing a
+    /// plugin or process runtime in geometry tests.
+    #[doc(hidden)]
+    pub fn append_output_channel_for_tests(&mut self, channel: &str, text: &str, reveal: bool) {
+        self.append_output_channel(channel, text, reveal);
+    }
+
     /// Inject a panel_ids entry. Used by tests to populate the
     /// active session's dock occupancy without going through the
     /// async plugin command path.
@@ -1045,7 +1052,9 @@ impl Editor {
                     right_scroll: tabs.right_scroll_area,
                     new_tab: tabs.new_tab_area,
                     new_terminal: tabs.new_terminal_area,
+                    close_utility: tabs.close_utility_area,
                     collapse_panel: tabs.collapse_area,
+                    utility_modes: tabs.utility_modes.clone(),
                     maximize_split: control_rect(&layout.maximize_split_areas),
                     close_split: control_rect(&layout.close_split_areas),
                 }

@@ -1418,6 +1418,21 @@ impl Editor {
             Action::OpenTerminalInDock => {
                 self.handle_open_terminal_in_dock()?;
             }
+            Action::ShowUtilityOutput => {
+                if !self.select_utility_mode(crate::view::ui::tabs::UtilityMode::Output) {
+                    self.show_output_channel("Fresh");
+                }
+            }
+            Action::ShowUtilityIssues => {
+                if !self.select_utility_mode(crate::view::ui::tabs::UtilityMode::Issues) {
+                    self.handle_action(Action::PluginAction("show_diagnostics_panel".to_string()))?;
+                }
+            }
+            Action::ShowUtilityTerminal => {
+                if !self.select_utility_mode(crate::view::ui::tabs::UtilityMode::Terminal) {
+                    self.handle_open_terminal_in_dock()?;
+                }
+            }
             Action::ToggleLineWrap => {
                 let new_value = !self.config.editor.line_wrap;
                 self.config_mut().editor.line_wrap = new_value;

@@ -1606,5 +1606,11 @@
   "action.prompt_promote_macro": "Promouvoir la macro en commande init.ts (demande le registre)",
   "macro.init_write_failed": "Échec de l'écriture de init.ts : %{error}",
   "macro.promoted_to_init": "Macro '%{key}' promue en commande modifiable dans init.ts (rechargée)",
-  "macro.saved_to_init": "Macro '%{key}' enregistrée dans init.ts (rechargée)"
+  "macro.saved_to_init": "Macro '%{key}' enregistrée dans init.ts (rechargée)",
+  "cmd.show_utility_output": "Afficher la sortie",
+  "cmd.show_utility_output_desc": "Afficher les canaux de sortie nommés dans le panneau utilitaire inférieur",
+  "cmd.show_utility_issues": "Afficher les problèmes",
+  "cmd.show_utility_issues_desc": "Afficher les diagnostics du linter et du serveur de langage dans le panneau inférieur",
+  "cmd.show_utility_terminal": "Afficher le terminal",
+  "cmd.show_utility_terminal_desc": "Afficher le terminal le plus récemment utilisé dans le panneau inférieur"
 }

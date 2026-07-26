@@ -1606,5 +1606,11 @@
   "action.prompt_promote_macro": "マクロを init.ts コマンドに昇格（レジスタを入力）",
   "macro.init_write_failed": "init.ts の書き込みに失敗しました: %{error}",
   "macro.promoted_to_init": "マクロ '%{key}' を init.ts の編集可能なコマンドに昇格しました（再読み込み）",
-  "macro.saved_to_init": "マクロ '%{key}' を init.ts に保存しました（再読み込み）"
+  "macro.saved_to_init": "マクロ '%{key}' を init.ts に保存しました（再読み込み）",
+  "cmd.show_utility_output": "出力を表示",
+  "cmd.show_utility_output_desc": "下部ユーティリティパネルに名前付き出力チャンネルを表示します",
+  "cmd.show_utility_issues": "問題を表示",
+  "cmd.show_utility_issues_desc": "下部ユーティリティパネルにリンターと言語サーバーの診断を表示します",
+  "cmd.show_utility_terminal": "ターミナルを表示",
+  "cmd.show_utility_terminal_desc": "下部ユーティリティパネルに最後に使用したターミナルを表示します"
 }

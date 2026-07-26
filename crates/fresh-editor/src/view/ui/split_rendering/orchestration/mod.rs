@@ -39,7 +39,8 @@ use crate::state::EditorState;
 use crate::view::folding::FoldManager;
 use crate::view::split::{SplitManager, SplitRole, UtilityDockPresentation};
 use crate::view::ui::tabs::{
-    BottomPanelAction, TabBarPresentation, TabsRenderer, BOTTOM_PANEL_ACTION_RAIL_WIDTH,
+    utility_mode_for_metadata, BottomPanelAction, TabBarPresentation, TabsRenderer,
+    BOTTOM_PANEL_ACTION_RAIL_WIDTH,
 };
 use ratatui::layout::Rect;
 use ratatui::style::Style;
@@ -826,24 +827,44 @@ fn render_split_tab_bar(
     let mut tab_runs: Vec<crate::app::types::ThemeRun> = Vec::new();
     let mut tab_layout = {
         let mut rec = crate::app::types::CellThemeRecorder::new(&mut tab_runs);
-        TabsRenderer::render_for_split(
-            buf,
-            tabs_rect,
-            split_buffers,
-            buffers,
-            buffer_metadata,
-            composite_buffers,
-            active_target,
-            theme,
-            is_active,
-            tab_scroll_offset,
-            tab_hover_for_split,
-            &group_names,
-            preview_buffer,
-            Some(&mut rec),
-            presentation == TabBarPresentation::Document,
-            draw_tab_bar,
-        )
+        if presentation == TabBarPresentation::BottomPanel {
+            let active_mode = match active_target {
+                crate::view::split::TabTarget::Buffer(buffer_id) => {
+                    utility_mode_for_metadata(buffer_metadata.get(&buffer_id))
+                }
+                crate::view::split::TabTarget::Group(_) => {
+                    crate::view::ui::tabs::UtilityMode::Output
+                }
+            };
+            TabsRenderer::render_utility_modes(
+                buf,
+                tabs_rect,
+                active_mode,
+                theme,
+                is_active,
+                Some(&mut rec),
+                draw_tab_bar,
+            )
+        } else {
+            TabsRenderer::render_for_split(
+                buf,
+                tabs_rect,
+                split_buffers,
+                buffers,
+                buffer_metadata,
+                composite_buffers,
+                active_target,
+                theme,
+                is_active,
+                tab_scroll_offset,
+                tab_hover_for_split,
+                &group_names,
+                preview_buffer,
+                Some(&mut rec),
+                true,
+                draw_tab_bar,
+            )
+        }
     };
     if presentation == TabBarPresentation::BottomPanel {
         let rail_width = layout.tabs_rect.width.min(BOTTOM_PANEL_ACTION_RAIL_WIDTH);

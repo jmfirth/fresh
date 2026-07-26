@@ -1606,5 +1606,11 @@
   "action.prompt_promote_macro": "Povýšit makro na příkaz init.ts (vyžádá si registr)",
   "macro.init_write_failed": "Nepodařilo se zapsat init.ts: %{error}",
   "macro.promoted_to_init": "Makro '%{key}' povýšeno na upravitelný příkaz v init.ts (znovu načteno)",
-  "macro.saved_to_init": "Makro '%{key}' uloženo do init.ts (znovu načteno)"
+  "macro.saved_to_init": "Makro '%{key}' uloženo do init.ts (znovu načteno)",
+  "cmd.show_utility_output": "Zobrazit výstup",
+  "cmd.show_utility_output_desc": "Zobrazit pojmenované kanály výstupu v dolním panelu",
+  "cmd.show_utility_issues": "Zobrazit problémy",
+  "cmd.show_utility_issues_desc": "Zobrazit diagnostiku linteru a jazykového serveru v dolním panelu",
+  "cmd.show_utility_terminal": "Zobrazit terminál",
+  "cmd.show_utility_terminal_desc": "Zobrazit naposledy použitý terminál v dolním panelu"
 }

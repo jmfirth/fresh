@@ -1606,5 +1606,11 @@
   "action.prompt_promote_macro": "Підвищити макрос до команди init.ts (запитує регістр)",
   "macro.init_write_failed": "Не вдалося записати init.ts: %{error}",
   "macro.promoted_to_init": "Макрос '%{key}' підвищено до редагованої команди в init.ts (перезавантажено)",
-  "macro.saved_to_init": "Макрос '%{key}' збережено в init.ts (перезавантажено)"
+  "macro.saved_to_init": "Макрос '%{key}' збережено в init.ts (перезавантажено)",
+  "cmd.show_utility_output": "Показати вивід",
+  "cmd.show_utility_output_desc": "Показати іменовані канали виводу в нижній службовій панелі",
+  "cmd.show_utility_issues": "Показати проблеми",
+  "cmd.show_utility_issues_desc": "Показати діагностику лінтера й мовного сервера в нижній панелі",
+  "cmd.show_utility_terminal": "Показати термінал",
+  "cmd.show_utility_terminal_desc": "Показати останній використаний термінал у нижній панелі"
 }

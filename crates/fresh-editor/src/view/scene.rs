@@ -276,12 +276,24 @@ pub struct TabView {
     pub close_rect: RectView,
 }
 
+/// One stable top-level utility mode. Content targets remain nested in the
+/// host-owned dock and are intentionally not flattened into this selector.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UtilityModeView {
+    pub mode: crate::view::ui::tabs::UtilityMode,
+    pub label: &'static str,
+    pub active: bool,
+    pub rect: RectView,
+}
+
 /// A pane's tab bar: the bar rect (when laid out) and its tabs.
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TabBarView {
     pub bar: Option<RectView>,
     pub tabs: Vec<TabView>,
+    pub utility_modes: Vec<UtilityModeView>,
     /// Whether this is a document bar or the existing utility leaf presented
     /// as the desktop bottom-panel header.
     pub presentation: crate::view::ui::tabs::TabBarPresentation,
@@ -292,6 +304,8 @@ pub struct TabBarView {
     pub bottom_panel_boundary_focused: bool,
     /// Exact painted geometry for the panel's `+` action.
     pub new_terminal_rect: Option<RectView>,
+    /// Exact painted geometry for closing the selected nested target.
+    pub close_utility_rect: Option<RectView>,
     /// Exact painted geometry for the panel's non-destructive collapse action.
     pub collapse_rect: Option<RectView>,
 }
@@ -409,6 +423,20 @@ impl Editor {
             .buffers
             .splits()
             .is_some_and(|(manager, _)| manager.active_split() == leaf);
+        let active_target = self
+            .active_window()
+            .buffers
+            .splits()
+            .and_then(|(_, states)| states.get(&leaf))
+            .map(|state| state.active_target());
+        let active_utility_mode = active_target.map(|target| match target {
+            crate::view::split::TabTarget::Buffer(buffer_id) => {
+                crate::view::ui::tabs::utility_mode_for_metadata(
+                    self.active_window().buffer_metadata.get(&buffer_id),
+                )
+            }
+            crate::view::split::TabTarget::Group(_) => crate::view::ui::tabs::UtilityMode::Output,
+        });
         let layout = self.active_layout();
         match layout.tab_layouts.get(&leaf) {
             None => TabBarView::default(),
@@ -419,7 +447,18 @@ impl Editor {
                 bottom_panel_boundary_focused: focused
                     && tl.presentation == crate::view::ui::tabs::TabBarPresentation::BottomPanel,
                 new_terminal_rect: tl.new_terminal_area.map(RectView::from),
+                close_utility_rect: tl.close_utility_area.map(RectView::from),
                 collapse_rect: tl.collapse_area.map(RectView::from),
+                utility_modes: tl
+                    .utility_modes
+                    .iter()
+                    .map(|(mode, rect)| UtilityModeView {
+                        mode: *mode,
+                        label: mode.label(),
+                        active: active_utility_mode == Some(*mode),
+                        rect: RectView::from(*rect),
+                    })
+                    .collect(),
                 tabs: tl
                     .tabs
                     .iter()
