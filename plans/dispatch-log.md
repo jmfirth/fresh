@@ -320,3 +320,11 @@ source: manual
 model: sol-medium
 retries: 2
 notes: Initial premature closure rejected; two bounded correction reviews closed authority, cancellation, buffer-overlay, grouped-input, fallback-path, and tab-geometry findings; integrated and live accepted.
+
+## 8AKZ
+recorded: 2026-07-26
+outcome: success
+source: manual
+model: sol-medium
+retries: 1
+notes: Qualification found one-cell compose overflow; production fix passed 44 compose and daily-driver tests; bounded reviewer correction restored exact cursor witness geometry.
