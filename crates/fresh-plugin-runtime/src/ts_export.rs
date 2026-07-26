@@ -26,6 +26,7 @@ use fresh_core::api::{
     ReplaceResult, ScreenSize, SearchTakeResult, SpawnResult, SplitSnapshot, TerminalResult,
     TextPropertiesAtCursor, TokenColor, TsHighlightSpan, ViewTokenStyle, ViewTokenWire,
     ViewTokenWireKind, ViewportInfo, VirtualBufferResult, WindowInfo, WorkspaceFindResult,
+    WorkspaceFindSource,
 };
 use fresh_core::command::Suggestion;
 use fresh_core::file_explorer::{
@@ -68,6 +69,7 @@ fn get_type_decl(type_name: &str) -> Option<String> {
         // Grep/Replace types
         "GrepMatch" => Some(GrepMatch::decl(&cfg)),
         "WorkspaceFindResult" => Some(WorkspaceFindResult::decl(&cfg)),
+        "WorkspaceFindSource" => Some(WorkspaceFindSource::decl(&cfg)),
         "ReplaceResult" => Some(ReplaceResult::decl(&cfg)),
         "SearchTakeResult" => Some(SearchTakeResult::decl(&cfg)),
         // SearchHandle is the JS-side wrapper over a numeric handle id.
@@ -383,6 +385,7 @@ const DEPENDENCY_TYPES: &[&str] = &[
     "SearchHandle",
     // Durable desktop-shell Find sidebar result rows.
     "WorkspaceFindResult",
+    "WorkspaceFindSource",
     // Replace result (referenced via ts_raw on replaceInFile)
     "ReplaceResult",
 ];
@@ -647,6 +650,7 @@ interface HookEventMap {
     root: string;
     query: string;
   };
+  workspace_find_cancelled: { window_id: number; request_id: number };
 
   // ── mouse ────────────────────────────────────────────────────────────────
   mouse_click: MouseClickHookArgs;

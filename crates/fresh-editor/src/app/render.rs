@@ -217,10 +217,11 @@ impl Editor {
                 .file_explorer
                 .map(|outer| match shell_layout.presentation {
                     crate::view::ui::ShellPresentation::Desktop => {
-                        crate::view::ui::FileExplorerLayout::desktop(
+                        crate::view::ui::FileExplorerLayout::desktop_with_mode(
                             outer,
                             self.active_window().file_explorer_side,
                             shell_layout.desktop_chrome_height,
+                            self.active_window().workspace_sidebar_mode,
                         )
                     }
                     crate::view::ui::ShellPresentation::Legacy => {

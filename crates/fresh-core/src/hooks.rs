@@ -15,16 +15,27 @@ use crate::{BufferId, CursorId, SplitId};
 #[serde(untagged)]
 pub enum HookArgs {
     /// Before a file is opened
-    BeforeFileOpen { path: PathBuf },
+    BeforeFileOpen {
+        path: PathBuf,
+    },
 
     /// After a file is successfully opened
-    AfterFileOpen { buffer_id: BufferId, path: PathBuf },
+    AfterFileOpen {
+        buffer_id: BufferId,
+        path: PathBuf,
+    },
 
     /// Before a buffer is saved to disk
-    BeforeFileSave { buffer_id: BufferId, path: PathBuf },
+    BeforeFileSave {
+        buffer_id: BufferId,
+        path: PathBuf,
+    },
 
     /// After a buffer is successfully saved
-    AfterFileSave { buffer_id: BufferId, path: PathBuf },
+    AfterFileSave {
+        buffer_id: BufferId,
+        path: PathBuf,
+    },
 
     /// The file explorer mutated the filesystem (paste, duplicate, ...)
     /// without going through a buffer save. Plugins that surface
@@ -33,10 +44,14 @@ pub enum HookArgs {
     /// fire `BeforeFileSave`/`AfterFileSave`. `path` is one of the
     /// affected paths; for batch operations (multi-paste) the hook
     /// fires once per refresh, not once per file.
-    AfterFileExplorerChange { path: PathBuf },
+    AfterFileExplorerChange {
+        path: PathBuf,
+    },
 
     /// A buffer was closed
-    BufferClosed { buffer_id: BufferId },
+    BufferClosed {
+        buffer_id: BufferId,
+    },
 
     /// Before text is inserted
     BeforeInsert {
@@ -100,10 +115,14 @@ pub enum HookArgs {
     },
 
     /// Buffer became active
-    BufferActivated { buffer_id: BufferId },
+    BufferActivated {
+        buffer_id: BufferId,
+    },
 
     /// Buffer was deactivated
-    BufferDeactivated { buffer_id: BufferId },
+    BufferDeactivated {
+        buffer_id: BufferId,
+    },
 
     /// LSP diagnostics were updated for a file
     DiagnosticsUpdated {
@@ -114,13 +133,19 @@ pub enum HookArgs {
     },
 
     /// Before a command/action is executed
-    PreCommand { action: Action },
+    PreCommand {
+        action: Action,
+    },
 
     /// After a command/action was executed
-    PostCommand { action: Action },
+    PostCommand {
+        action: Action,
+    },
 
     /// Editor has been idle for N milliseconds (no input)
-    Idle { milliseconds: u64 },
+    Idle {
+        milliseconds: u64,
+    },
 
     /// Editor is initializing
     EditorInitialized {},
@@ -145,7 +170,9 @@ pub enum HookArgs {
     /// transition triggers a full editor restart that re-runs plugin
     /// init from scratch; this hook lets plugins react inline
     /// without that, which keeps the harness in sync too.
-    AuthorityChanged { label: String },
+    AuthorityChanged {
+        label: String,
+    },
 
     /// The workspace trust level changed (e.g. Restricted → Trusted) via the
     /// trust modal, the status-bar trust pill, or a plugin-dispatched trust
@@ -156,10 +183,14 @@ pub enum HookArgs {
     /// activation flow the moment a folder is trusted, instead of waiting for
     /// the next window switch or editor restart. Deliberately a lightweight
     /// hook, *not* an editor rebuild (which would reset other sessions).
-    TrustChanged { level: String },
+    TrustChanged {
+        level: String,
+    },
 
     /// Rendering is starting for a buffer (called once per buffer before render_line hooks)
-    RenderStart { buffer_id: BufferId },
+    RenderStart {
+        buffer_id: BufferId,
+    },
 
     /// A line is being rendered (called during the rendering pass)
     RenderLine {
@@ -184,7 +215,10 @@ pub enum HookArgs {
     },
 
     /// Prompt input changed (user typed/edited)
-    PromptChanged { prompt_type: String, input: String },
+    PromptChanged {
+        prompt_type: String,
+        input: String,
+    },
 
     /// Prompt was confirmed (user pressed Enter)
     PromptConfirmed {
@@ -194,7 +228,10 @@ pub enum HookArgs {
     },
 
     /// Prompt was cancelled (user pressed Escape/Ctrl+G)
-    PromptCancelled { prompt_type: String, input: String },
+    PromptCancelled {
+        prompt_type: String,
+        input: String,
+    },
 
     /// Prompt suggestion selection changed (user navigated with Up/Down)
     PromptSelectionChanged {
@@ -211,9 +248,15 @@ pub enum HookArgs {
         root: String,
         query: String,
     },
+    WorkspaceFindCancelled {
+        window_id: u64,
+        request_id: u64,
+    },
 
     /// Request keyboard shortcuts data (key, action) for the help buffer
-    KeyboardShortcuts { bindings: Vec<(String, String)> },
+    KeyboardShortcuts {
+        bindings: Vec<(String, String)>,
+    },
 
     /// LSP find references response received
     LspReferences {
@@ -408,7 +451,9 @@ pub enum HookArgs {
     /// An editor session was closed and its state dropped. The id
     /// is still valid in the payload but is no longer present in
     /// `editor.listWindows()`.
-    WindowClosed { id: u64 },
+    WindowClosed {
+        id: u64,
+    },
 
     /// The active session changed. Fires after the editor's UI has
     /// retargeted (file tree, working_dir, snapshot). Plugins
@@ -509,7 +554,10 @@ pub enum HookArgs {
     },
 
     /// Terminal was resized
-    Resize { width: u16, height: u16 },
+    Resize {
+        width: u16,
+        height: u16,
+    },
 
     /// Terminal focus was gained (e.g. user switched back to the editor)
     FocusGained {},

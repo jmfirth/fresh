@@ -1,9 +1,15 @@
 use crate::common::harness::EditorTestHarness;
 use crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use fresh::config::{Config, ExplorerWidth, FileExplorerSide};
+use fresh::services::authority::Authority;
+use fresh::services::env_provider::EnvProvider;
+use fresh::services::remote::{ProcessSpawner, SpawnError, SpawnResult};
+use fresh::services::workspace_trust::WorkspaceTrust;
 use fresh::test_api::Action;
 use std::fs;
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 
 fn git(project: &std::path::Path, args: &[&str]) {
     let output = Command::new("git")
@@ -48,7 +54,10 @@ fn find_query_results_survive_mode_switch_and_enter_opens_exact_match() {
     harness.render().unwrap();
     harness.assert_screen_contains("Type to search");
     harness.type_text("persistent-sidebar-needle").unwrap();
-    harness.wait_for_screen_contains("needle.txt:2:1").unwrap();
+    harness.wait_for_screen_contains("needle.txt  1").unwrap();
+    harness
+        .wait_for_screen_contains("2:1  persistent-sidebar-needle")
+        .unwrap();
 
     let geometry = harness.workspace_sidebar_geometry().unwrap();
     harness
@@ -59,7 +68,7 @@ fn find_query_results_survive_mode_switch_and_enter_opens_exact_match() {
     harness
         .mouse_click(geometry[5].x + 1, geometry[5].y)
         .unwrap();
-    harness.wait_for_screen_contains("needle.txt:2:1").unwrap();
+    harness.wait_for_screen_contains("needle.txt  1").unwrap();
     harness.assert_screen_contains("persistent-sidebar-needle");
 
     harness
@@ -75,7 +84,10 @@ fn find_query_results_survive_mode_switch_and_enter_opens_exact_match() {
 
     harness.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();
     harness.type_text("ordinary line").unwrap();
-    harness.wait_for_screen_contains("needle.txt:1:1").unwrap();
+    harness.wait_for_screen_contains("needle.txt  1").unwrap();
+    harness
+        .wait_for_screen_contains("1:1  ordinary line")
+        .unwrap();
 }
 
 #[test]
@@ -91,10 +103,11 @@ fn find_mouse_activation_and_right_constrained_header_use_cached_geometry() {
     harness.wait_for_file_explorer().unwrap();
     let geometry = harness.workspace_sidebar_geometry().unwrap();
     assert_eq!(geometry[5].x, geometry[3].right());
-    assert!(geometry[5].width >= geometry[3].width);
     harness.mouse_click(geometry[5].x, geometry[5].y).unwrap();
     harness.wait_for_screen_contains("Type to sea").unwrap();
-    harness.assert_screen_contains("Find");
+    let active = harness.workspace_sidebar_geometry().unwrap();
+    assert!(active[5].width >= active[3].width);
+    harness.assert_screen_contains("Type to sea");
 }
 
 #[test]
@@ -103,9 +116,9 @@ fn find_result_double_click_activates_the_match_in_editor() {
     harness.api_mut().dispatch(Action::ShowWorkspaceFind);
     harness.render().unwrap();
     harness.type_text("persistent-sidebar-needle").unwrap();
-    harness.wait_for_screen_contains("needle.txt:2:1").unwrap();
+    harness.wait_for_screen_contains("needle.txt  1").unwrap();
     let content = harness.workspace_sidebar_geometry().unwrap()[2];
-    let row = content.y + 1;
+    let row = content.y + 2;
     for kind in [
         MouseEventKind::Down(MouseButton::Left),
         MouseEventKind::Up(MouseButton::Left),
@@ -124,4 +137,330 @@ fn find_result_double_click_activates_the_match_in_editor() {
     harness.render().unwrap();
     harness.wait_for_screen_contains("ordinary line").unwrap();
     harness.assert_screen_contains("Ln 2, Col 1");
+}
+
+#[test]
+fn live_grep_overlay_does_not_replace_persistent_sidebar_state() {
+    let mut harness = find_harness(120, FileExplorerSide::Left);
+    harness.api_mut().dispatch(Action::ShowWorkspaceFind);
+    harness.render().unwrap();
+    harness.type_text("persistent-sidebar-needle").unwrap();
+    harness.wait_for_screen_contains("needle.txt  1").unwrap();
+
+    harness.api_mut().dispatch(Action::OpenLiveGrep);
+    harness.render().unwrap();
+    harness.wait_for_screen_contains("Live grep:").unwrap();
+    harness.type_text("overlay-only-query").unwrap();
+    harness.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();
+    harness.render().unwrap();
+
+    harness.assert_screen_contains("persistent-sidebar-needle");
+    harness.assert_screen_contains("needle.txt  1");
+    harness.assert_screen_not_contains("overlay-only-query");
+}
+
+#[test]
+fn find_prefers_eligible_unsaved_file_buffer_content_over_disk() {
+    let mut harness = find_harness(120, FileExplorerSide::Left);
+    let root = harness.editor_mut().active_window().root.clone();
+    harness.open_file(&root.join("needle.txt")).unwrap();
+    harness.api_mut().dispatch(Action::MoveDocumentEnd);
+    harness.type_text("unsaved-only-needle\n").unwrap();
+
+    harness.api_mut().dispatch(Action::ShowWorkspaceFind);
+    harness.render().unwrap();
+    harness.type_text("unsaved-only-needle").unwrap();
+    harness.wait_for_screen_contains("needle.txt  1").unwrap();
+    harness
+        .wait_for_screen_contains("● 4:1  unsaved-only-needle")
+        .unwrap();
+}
+
+#[test]
+fn find_preserves_structured_unicode_paths_and_utf8_byte_columns() {
+    let mut harness = find_harness(120, FileExplorerSide::Left);
+    let root = harness.editor_mut().active_window().root.clone();
+    fs::create_dir_all(root.join("docs")).unwrap();
+    fs::write(root.join("docs/a file:α.txt"), "αé needle\n").unwrap();
+    git(&root, &["add", "."]);
+    git(&root, &["commit", "-qm", "unicode fixture"]);
+
+    harness.api_mut().dispatch(Action::ShowWorkspaceFind);
+    harness.render().unwrap();
+    harness.type_text("needle").unwrap();
+    harness
+        .wait_for_screen_contains("docs/a file:α.txt  1")
+        .unwrap();
+    harness.wait_for_screen_contains("1:6  αé needle").unwrap();
+}
+
+#[test]
+fn find_falls_back_outside_a_git_repository() {
+    let mut config = Config::default();
+    config.editor.animations = false;
+    let mut harness = EditorTestHarness::with_temp_project_and_config(100, 30, config).unwrap();
+    let root = harness.editor_mut().active_window().root.clone();
+    fs::write(root.join("fallback.txt"), "fallback-provider-needle\n").unwrap();
+
+    harness.api_mut().dispatch(Action::ShowWorkspaceFind);
+    harness.render().unwrap();
+    harness.type_text("fallback-provider-needle").unwrap();
+    harness.wait_for_screen_contains("fallback.txt  1").unwrap();
+    harness
+        .wait_for_screen_contains("1:1  fallback-provider-nee")
+        .unwrap();
+}
+
+#[derive(Default)]
+struct RootTaggedSpawner {
+    result_file: String,
+    calls: Mutex<Vec<(Vec<String>, Option<String>)>>,
+}
+
+#[async_trait::async_trait]
+impl ProcessSpawner for RootTaggedSpawner {
+    async fn spawn(
+        &self,
+        command: String,
+        args: Vec<String>,
+        cwd: Option<String>,
+    ) -> Result<SpawnResult, SpawnError> {
+        self.calls.lock().unwrap().push((args.clone(), cwd));
+        let stdout = if command == "git" && args.first().map(String::as_str) == Some("--version") {
+            "git version test\n".to_string()
+        } else if command == "git" && args.first().map(String::as_str) == Some("rev-parse") {
+            "true\n".to_string()
+        } else if command == "git" && args.first().map(String::as_str) == Some("grep") {
+            format!("{}\01\01\0shared-authority-needle\n", self.result_file)
+        } else {
+            return Err(SpawnError::Process(format!(
+                "unexpected command in root-tagged spawner: {command} {args:?}"
+            )));
+        };
+        Ok(SpawnResult {
+            stdout,
+            stderr: String::new(),
+            exit_code: 0,
+        })
+    }
+}
+
+fn authority_with(spawner: Arc<RootTaggedSpawner>, label: &str) -> Authority {
+    let trust = Arc::new(WorkspaceTrust::permissive());
+    let env = Arc::new(EnvProvider::inactive());
+    let mut authority = Authority::local(trust, env);
+    authority.process_spawner = spawner;
+    authority.display_label = label.to_string();
+    authority
+}
+
+#[test]
+fn concurrent_windows_search_through_their_originating_authorities_and_roots() {
+    let root_a = tempfile::tempdir().unwrap().keep();
+    let root_b = tempfile::tempdir().unwrap().keep();
+    fs::write(root_a.join("from-a.txt"), "shared-authority-needle\n").unwrap();
+    fs::write(root_b.join("from-b.txt"), "shared-authority-needle\n").unwrap();
+    let mut harness =
+        EditorTestHarness::with_config_and_working_dir(110, 32, Config::default(), root_a.clone())
+            .unwrap();
+    let window_a = harness.editor_mut().active_window_id();
+    let window_b = harness
+        .editor_mut()
+        .create_window_at(root_b.clone(), "B".into());
+    let editor_root_a = harness
+        .editor_mut()
+        .active_window()
+        .root
+        .to_string_lossy()
+        .into_owned();
+    harness.editor_mut().set_active_window(window_b);
+    let editor_root_b = harness
+        .editor_mut()
+        .active_window()
+        .root
+        .to_string_lossy()
+        .into_owned();
+    harness.editor_mut().set_active_window(window_a);
+    let spawner_a = Arc::new(RootTaggedSpawner {
+        result_file: "from-a.txt".into(),
+        ..RootTaggedSpawner::default()
+    });
+    let spawner_b = Arc::new(RootTaggedSpawner {
+        result_file: "from-b.txt".into(),
+        ..RootTaggedSpawner::default()
+    });
+    harness
+        .editor_mut()
+        .set_session_authority(window_a, authority_with(spawner_a.clone(), "Fake:A"));
+    harness
+        .editor_mut()
+        .set_session_authority(window_b, authority_with(spawner_b.clone(), "Fake:B"));
+
+    harness.editor_mut().set_active_window(window_a);
+    harness.api_mut().dispatch(Action::ShowWorkspaceFind);
+    harness.render().unwrap();
+    harness.type_text("shared-authority-needle").unwrap();
+    harness.editor_mut().set_active_window(window_b);
+    harness.api_mut().dispatch(Action::ShowWorkspaceFind);
+    harness.render().unwrap();
+    harness.type_text("shared-authority-needle").unwrap();
+    harness.wait_for_screen_contains("from-b.txt  1").unwrap();
+
+    harness.editor_mut().set_active_window(window_a);
+    harness.render().unwrap();
+    harness.wait_for_screen_contains("from-a.txt  1").unwrap();
+
+    let calls_a = spawner_a.calls.lock().unwrap();
+    let search_calls_a: Vec<_> = calls_a
+        .iter()
+        .filter(|(args, _)| args.first().map(String::as_str) == Some("grep"))
+        .collect();
+    assert!(
+        !search_calls_a.is_empty()
+            && search_calls_a
+                .iter()
+                .all(|(_, cwd)| cwd.as_deref() == Some(editor_root_a.as_str())),
+        "A root={editor_root_a:?}, calls={calls_a:?}"
+    );
+    let calls_b = spawner_b.calls.lock().unwrap();
+    let search_calls_b: Vec<_> = calls_b
+        .iter()
+        .filter(|(args, _)| args.first().map(String::as_str) == Some("grep"))
+        .collect();
+    assert!(
+        !search_calls_b.is_empty()
+            && search_calls_b
+                .iter()
+                .all(|(_, cwd)| cwd.as_deref() == Some(editor_root_b.as_str())),
+        "B root={editor_root_b:?}, calls={calls_b:?}"
+    );
+}
+
+#[derive(Default)]
+struct BlockingSearchSpawner {
+    started: AtomicBool,
+    cancelled: AtomicUsize,
+    searches: AtomicUsize,
+}
+
+#[async_trait::async_trait]
+impl ProcessSpawner for BlockingSearchSpawner {
+    async fn spawn(
+        &self,
+        _command: String,
+        _args: Vec<String>,
+        _cwd: Option<String>,
+    ) -> Result<SpawnResult, SpawnError> {
+        unreachable!("workspace search uses the cancellable process path")
+    }
+
+    async fn spawn_cancellable(
+        &self,
+        command: String,
+        args: Vec<String>,
+        _cwd: Option<String>,
+        _stdout_to: Option<std::path::PathBuf>,
+        kill_rx: tokio::sync::oneshot::Receiver<()>,
+    ) -> Result<SpawnResult, SpawnError> {
+        if command == "git" && args.first().map(String::as_str) == Some("grep") {
+            self.searches.fetch_add(1, Ordering::SeqCst);
+            self.started.store(true, Ordering::SeqCst);
+            let _ = kill_rx.await;
+            self.cancelled.fetch_add(1, Ordering::SeqCst);
+            return Err(SpawnError::Process("cancelled by test".into()));
+        }
+        Ok(SpawnResult {
+            stdout: if args.first().map(String::as_str) == Some("rev-parse") {
+                "true\n".into()
+            } else {
+                "git version test\n".into()
+            },
+            stderr: String::new(),
+            exit_code: 0,
+        })
+    }
+}
+
+#[test]
+fn rapid_query_edits_debounce_once_and_mode_change_kills_owned_process() {
+    let root = tempfile::tempdir().unwrap().keep();
+    let mut harness =
+        EditorTestHarness::with_config_and_working_dir(100, 30, Config::default(), root).unwrap();
+    let spawner = Arc::new(BlockingSearchSpawner::default());
+    let window = harness.editor_mut().active_window_id();
+    let trust = Arc::new(WorkspaceTrust::permissive());
+    let env = Arc::new(EnvProvider::inactive());
+    let mut authority = Authority::local(trust, env);
+    authority.process_spawner = spawner.clone();
+    harness
+        .editor_mut()
+        .set_session_authority(window, authority);
+
+    harness.api_mut().dispatch(Action::ShowWorkspaceFind);
+    harness.render().unwrap();
+    harness.type_text("debounced-query").unwrap();
+    harness
+        .wait_until(|_| spawner.started.load(Ordering::SeqCst))
+        .unwrap();
+    assert_eq!(spawner.searches.load(Ordering::SeqCst), 1);
+
+    harness
+        .send_key(KeyCode::Char('x'), KeyModifiers::NONE)
+        .unwrap();
+    harness
+        .wait_until(|_| spawner.cancelled.load(Ordering::SeqCst) >= 1)
+        .unwrap();
+    harness
+        .wait_until(|_| spawner.searches.load(Ordering::SeqCst) >= 2)
+        .unwrap();
+
+    let geometry = harness.workspace_sidebar_geometry().unwrap();
+    harness
+        .mouse_click(geometry[3].x + 1, geometry[3].y)
+        .unwrap();
+    harness
+        .wait_until(|_| spawner.cancelled.load(Ordering::SeqCst) >= 2)
+        .unwrap();
+}
+
+struct UnavailableSpawner;
+
+#[async_trait::async_trait]
+impl ProcessSpawner for UnavailableSpawner {
+    async fn spawn(
+        &self,
+        _command: String,
+        _args: Vec<String>,
+        _cwd: Option<String>,
+    ) -> Result<SpawnResult, SpawnError> {
+        Ok(SpawnResult {
+            stdout: String::new(),
+            stderr: "not installed".into(),
+            exit_code: 127,
+        })
+    }
+}
+
+#[test]
+fn find_surfaces_no_backend_as_an_error_instead_of_no_results() {
+    let root = tempfile::tempdir().unwrap().keep();
+    let mut harness =
+        EditorTestHarness::with_config_and_working_dir(120, 30, Config::default(), root).unwrap();
+    let window = harness.editor_mut().active_window_id();
+    let trust = Arc::new(WorkspaceTrust::permissive());
+    let env = Arc::new(EnvProvider::inactive());
+    let mut authority = Authority::local(trust, env);
+    authority.process_spawner = Arc::new(UnavailableSpawner);
+    harness
+        .editor_mut()
+        .set_session_authority(window, authority);
+
+    harness.api_mut().dispatch(Action::ShowWorkspaceFind);
+    harness.render().unwrap();
+    harness.type_text("needle").unwrap();
+    harness
+        .wait_for_screen_contains("Search unavailable")
+        .unwrap();
+    harness.assert_screen_contains("no workspace search backend");
+    harness.assert_screen_not_contains("No results");
 }

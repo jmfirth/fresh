@@ -29,6 +29,12 @@ pub struct WorkspaceFindState {
     pub request_root: Option<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WorkspaceFindDisplayRow {
+    File { path: String, matches: usize },
+    Match { result_index: usize },
+}
+
 impl Default for WorkspaceFindState {
     fn default() -> Self {
         Self {
@@ -44,6 +50,12 @@ impl Default for WorkspaceFindState {
 }
 
 impl WorkspaceFindState {
+    fn cancel_request(&mut self) -> u64 {
+        self.request_id = self.request_id.wrapping_add(1);
+        self.request_root = None;
+        self.request_id
+    }
+
     pub fn invalidate_authority(&mut self) {
         self.request_id = self.request_id.wrapping_add(1);
         self.request_root = None;
@@ -64,7 +76,6 @@ impl WorkspaceFindState {
             self.results.clear();
         } else {
             self.content = WorkspaceFindContent::Searching;
-            self.results.clear();
         }
         self.request_id
     }
@@ -108,15 +119,20 @@ impl WorkspaceFindState {
         if height == 0 {
             return;
         }
-        if self.selected < self.scroll_offset {
-            self.scroll_offset = self.selected;
-        } else if self.selected >= self.scroll_offset.saturating_add(height) {
-            self.scroll_offset = self.selected.saturating_add(1).saturating_sub(height);
+        let selected_row = self
+            .display_rows()
+            .iter()
+            .position(|row| matches!(row, WorkspaceFindDisplayRow::Match { result_index } if *result_index == self.selected))
+            .unwrap_or(0);
+        if selected_row < self.scroll_offset {
+            self.scroll_offset = selected_row;
+        } else if selected_row >= self.scroll_offset.saturating_add(height) {
+            self.scroll_offset = selected_row.saturating_add(1).saturating_sub(height);
         }
     }
 
     pub fn scroll_by(&mut self, delta: i32, height: usize) {
-        let max = self.results.len().saturating_sub(height.max(1));
+        let max = self.display_rows().len().saturating_sub(height.max(1));
         self.scroll_offset = if delta < 0 {
             self.scroll_offset
                 .saturating_sub(delta.unsigned_abs() as usize)
@@ -124,9 +140,64 @@ impl WorkspaceFindState {
             self.scroll_offset.saturating_add(delta as usize).min(max)
         };
     }
+
+    pub fn display_rows(&self) -> Vec<WorkspaceFindDisplayRow> {
+        let mut rows = Vec::new();
+        let mut start = 0;
+        while start < self.results.len() {
+            let path = self.results[start].file.clone();
+            let mut end = start + 1;
+            while end < self.results.len() && self.results[end].file == path {
+                end += 1;
+            }
+            rows.push(WorkspaceFindDisplayRow::File {
+                path,
+                matches: end - start,
+            });
+            rows.extend(
+                (start..end).map(|result_index| WorkspaceFindDisplayRow::Match { result_index }),
+            );
+            start = end;
+        }
+        rows
+    }
+}
+
+fn normalize_result_path(root: &std::path::Path, file: &str) -> Option<String> {
+    let path = std::path::Path::new(file);
+    let relative = if path.is_absolute() {
+        path.strip_prefix(root).ok()?
+    } else {
+        path
+    };
+    if relative.as_os_str().is_empty()
+        || relative.components().any(|component| {
+            matches!(
+                component,
+                std::path::Component::ParentDir
+                    | std::path::Component::RootDir
+                    | std::path::Component::Prefix(_)
+            )
+        })
+    {
+        return None;
+    }
+    Some(relative.to_string_lossy().replace('\\', "/"))
 }
 
 impl Editor {
+    pub(crate) fn cancel_workspace_find(&mut self) {
+        let window_id = self.active_window_id();
+        let request_id = self.active_window_mut().workspace_find.cancel_request();
+        self.plugin_manager.read().unwrap().run_hook(
+            "workspace_find_cancelled",
+            crate::services::plugins::hooks::HookArgs::WorkspaceFindCancelled {
+                window_id: window_id.0,
+                request_id,
+            },
+        );
+    }
+
     pub(crate) fn refresh_workspace_find(&mut self) {
         let window = self.active_window_id();
         let root = self.active_window().root.clone();
@@ -172,6 +243,16 @@ impl Editor {
         if target.root.to_string_lossy() != root {
             return;
         }
+        let mut results: Vec<_> = results
+            .into_iter()
+            .filter_map(|mut result| {
+                result.file = normalize_result_path(&target.root, &result.file)?;
+                (result.line > 0 && result.column > 0).then_some(result)
+            })
+            .collect();
+        results.sort_by(|left, right| {
+            (&left.file, left.line, left.column).cmp(&(&right.file, right.line, right.column))
+        });
         target
             .workspace_find
             .install(request_id, &root, results, error);
@@ -218,9 +299,11 @@ impl Editor {
 
     pub(crate) fn select_workspace_find_at_row(&mut self, row: usize) {
         let offset = self.active_window().workspace_find.scroll_offset;
-        let index = offset.saturating_add(row);
-        if index < self.active_window().workspace_find.results.len() {
-            self.active_window_mut().workspace_find.selected = index;
+        let display = self.active_window().workspace_find.display_rows();
+        if let Some(WorkspaceFindDisplayRow::Match { result_index }) =
+            display.get(offset.saturating_add(row))
+        {
+            self.active_window_mut().workspace_find.selected = *result_index;
         }
     }
 
@@ -261,13 +344,16 @@ mod tests {
             line: 2,
             column: 3,
             content: "needle".to_string(),
+            source: fresh_core::api::WorkspaceFindSource::Disk,
         }
     }
 
     #[test]
     fn stale_request_and_wrong_root_cannot_replace_results() {
-        let mut state = WorkspaceFindState::default();
-        state.query = "needle".to_string();
+        let mut state = WorkspaceFindState {
+            query: "needle".to_string(),
+            ..WorkspaceFindState::default()
+        };
         let first = state.begin(std::path::Path::new("/one"));
         let current = state.begin(std::path::Path::new("/two"));
         assert!(!state.install(first, "/one", vec![hit("old")], None));
@@ -286,5 +372,45 @@ mod tests {
         assert_eq!(state.content, WorkspaceFindContent::Searching);
         assert!(state.install(request, "/root", Vec::new(), None));
         assert_eq!(state.content, WorkspaceFindContent::NoResults);
+    }
+
+    #[test]
+    fn results_are_grouped_by_file_without_making_headings_selectable() {
+        let state = WorkspaceFindState {
+            results: vec![hit("a file:α.rs"), hit("a file:α.rs"), hit("z.rs")],
+            ..WorkspaceFindState::default()
+        };
+        assert_eq!(
+            state.display_rows(),
+            vec![
+                WorkspaceFindDisplayRow::File {
+                    path: "a file:α.rs".into(),
+                    matches: 2,
+                },
+                WorkspaceFindDisplayRow::Match { result_index: 0 },
+                WorkspaceFindDisplayRow::Match { result_index: 1 },
+                WorkspaceFindDisplayRow::File {
+                    path: "z.rs".into(),
+                    matches: 1,
+                },
+                WorkspaceFindDisplayRow::Match { result_index: 2 },
+            ]
+        );
+    }
+
+    #[test]
+    fn result_paths_preserve_unicode_spaces_and_colons_but_reject_escape() {
+        let root = std::path::Path::new("/workspace");
+        assert_eq!(
+            normalize_result_path(root, "/workspace/docs/a file:α.rs"),
+            Some("docs/a file:α.rs".into())
+        );
+        assert_eq!(
+            normalize_result_path(root, "docs/a file:α.rs"),
+            Some("docs/a file:α.rs".into())
+        );
+        assert_eq!(normalize_result_path(root, "/other/a.rs"), None);
+        assert_eq!(normalize_result_path(root, "../other/a.rs"), None);
+        assert_eq!(normalize_result_path(root, ""), None);
     }
 }

@@ -568,6 +568,7 @@ impl Editor {
         installs.push((active_id, authority));
         // Re-point each window's LSP backend, then **move** the authority into
         // the window (single owner — never cloned).
+        let mut cancelled_find = Vec::new();
         for (id, a) in installs {
             if let Some(w) = self.windows.get_mut(&id) {
                 w.lsp
@@ -576,7 +577,17 @@ impl Editor {
                 w.lsp.set_workspace_trust(a.workspace_trust.clone());
                 w.authority = a;
                 w.workspace_find.invalidate_authority();
+                cancelled_find.push((id, w.workspace_find.request_id));
             }
+        }
+        for (id, request_id) in cancelled_find {
+            self.plugin_manager.read().unwrap().run_hook(
+                "workspace_find_cancelled",
+                crate::services::plugins::hooks::HookArgs::WorkspaceFindCancelled {
+                    window_id: id.0,
+                    request_id,
+                },
+            );
         }
         // Re-point quick-open's file provider at the now-active backend (the
         // provider captured the previous authority's filesystem + spawner).
@@ -657,6 +668,19 @@ impl Editor {
             lsp.set_workspace_trust(authority.workspace_trust.clone());
             w.authority = authority;
             w.workspace_find.invalidate_authority();
+        }
+        let request_id = self
+            .windows
+            .get(&window_id)
+            .map(|window| window.workspace_find.request_id);
+        if let Some(request_id) = request_id {
+            self.plugin_manager.read().unwrap().run_hook(
+                "workspace_find_cancelled",
+                crate::services::plugins::hooks::HookArgs::WorkspaceFindCancelled {
+                    window_id: window_id.0,
+                    request_id,
+                },
+            );
         }
         if is_active {
             // The active backend *is* this window's authority now — re-point

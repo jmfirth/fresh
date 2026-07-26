@@ -962,21 +962,47 @@ impl FileExplorerRenderer {
                 layout.find_results,
             );
         } else {
+            let display_rows = state.display_rows();
             let height = layout.find_results.height as usize;
             let end = state
                 .scroll_offset
                 .saturating_add(height)
-                .min(state.results.len());
-            let items = state.results[state.scroll_offset..end]
+                .min(display_rows.len());
+            let items = display_rows[state.scroll_offset..end]
                 .iter()
-                .map(|result| {
-                    let row = format!(
-                        " {}:{}:{} {}",
-                        result.file,
-                        result.line,
-                        result.column,
-                        result.content.trim()
-                    );
+                .map(|display_row| {
+                    let (row, style) = match display_row {
+                        crate::app::workspace_find::WorkspaceFindDisplayRow::File {
+                            path,
+                            matches,
+                        } => (
+                            format!("▾ {path}  {matches}"),
+                            Style::default()
+                                .fg(theme.line_number_fg)
+                                .bg(theme.editor_bg)
+                                .add_modifier(Modifier::BOLD),
+                        ),
+                        crate::app::workspace_find::WorkspaceFindDisplayRow::Match {
+                            result_index,
+                        } => {
+                            let result = &state.results[*result_index];
+                            let dirty = matches!(
+                                result.source,
+                                fresh_core::api::WorkspaceFindSource::UnsavedBuffer
+                            )
+                            .then_some("● ")
+                            .unwrap_or("");
+                            (
+                                format!(
+                                    "  {dirty}{}:{}  {}",
+                                    result.line,
+                                    result.column,
+                                    result.content.trim()
+                                ),
+                                Style::default().fg(theme.editor_fg).bg(theme.editor_bg),
+                            )
+                        }
+                    };
                     let mut used = 0usize;
                     let clipped =
                         unicode_segmentation::UnicodeSegmentation::graphemes(row.as_str(), true)
@@ -989,12 +1015,20 @@ impl FileExplorerRenderer {
                                 fits
                             })
                             .collect::<String>();
-                    ListItem::new(clipped)
+                    ListItem::new(clipped).style(style)
                 })
                 .collect::<Vec<_>>();
             let mut list_state = ListState::default();
-            if state.selected >= state.scroll_offset && state.selected < end {
-                list_state.select(Some(state.selected - state.scroll_offset));
+            if let Some(selected_row) = display_rows.iter().position(|row| {
+                matches!(
+                    row,
+                    crate::app::workspace_find::WorkspaceFindDisplayRow::Match { result_index }
+                        if *result_index == state.selected
+                )
+            }) {
+                if selected_row >= state.scroll_offset && selected_row < end {
+                    list_state.select(Some(selected_row - state.scroll_offset));
+                }
             }
             let list = List::new(items)
                 .style(Style::default().fg(theme.editor_fg).bg(theme.editor_bg))

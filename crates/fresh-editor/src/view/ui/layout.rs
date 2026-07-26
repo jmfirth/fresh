@@ -68,18 +68,39 @@ impl FileExplorerLayout {
     /// will be painted this frame. All arithmetic is saturating so a narrow
     /// terminal still produces a valid, safely non-hittable snapshot.
     pub fn new(outer: Rect, side: FileExplorerSide) -> Self {
-        Self::for_presentation(outer, side, crate::view::ui::ShellPresentation::Legacy, 1)
+        Self::for_presentation(
+            outer,
+            side,
+            crate::view::ui::ShellPresentation::Legacy,
+            1,
+            crate::app::workspace_changes::WorkspaceSidebarMode::Explore,
+        )
     }
 
     /// Desktop workspace-sidebar geometry: one adaptive header band, one shared
     /// workbench-facing divider, and content filling every remaining cell.
     #[doc(hidden)]
     pub fn desktop(outer: Rect, side: FileExplorerSide, chrome_height: u16) -> Self {
+        Self::desktop_with_mode(
+            outer,
+            side,
+            chrome_height,
+            crate::app::workspace_changes::WorkspaceSidebarMode::Explore,
+        )
+    }
+
+    pub(crate) fn desktop_with_mode(
+        outer: Rect,
+        side: FileExplorerSide,
+        chrome_height: u16,
+        active_mode: crate::app::workspace_changes::WorkspaceSidebarMode,
+    ) -> Self {
         Self::for_presentation(
             outer,
             side,
             crate::view::ui::ShellPresentation::Desktop,
             chrome_height,
+            active_mode,
         )
     }
 
@@ -88,6 +109,7 @@ impl FileExplorerLayout {
         side: FileExplorerSide,
         presentation: crate::view::ui::ShellPresentation,
         desktop_chrome_height: u16,
+        active_mode: crate::app::workspace_changes::WorkspaceSidebarMode,
     ) -> Self {
         let desktop = presentation == crate::view::ui::ShellPresentation::Desktop;
         let header_height = if desktop {
@@ -180,9 +202,47 @@ impl FileExplorerLayout {
             if mode_available >= 26 {
                 (9, 7, 10)
             } else {
-                let find = mode_available.min(6);
-                let peers = mode_available.saturating_sub(find);
-                (peers.div_ceil(2), find, peers / 2)
+                let active = match active_mode {
+                    crate::app::workspace_changes::WorkspaceSidebarMode::Explore => 0,
+                    crate::app::workspace_changes::WorkspaceSidebarMode::Find => 1,
+                    crate::app::workspace_changes::WorkspaceSidebarMode::Changes => 2,
+                };
+                let desired = [9u16, 7, 10];
+                let intelligible = [7u16, 4, 7];
+                let mut widths = [0u16; 3];
+                widths[active] = mode_available.min(intelligible[active]);
+                let mut remaining = mode_available.saturating_sub(widths[active]);
+                for offset in 1..=2 {
+                    let index = (active + offset) % 3;
+                    let allocation = remaining.min(2);
+                    widths[index] = allocation;
+                    remaining = remaining.saturating_sub(allocation);
+                }
+                for offset in 1..=2 {
+                    let index = (active + offset) % 3;
+                    let allocation =
+                        remaining.min(intelligible[index].saturating_sub(widths[index]));
+                    widths[index] += allocation;
+                    remaining = remaining.saturating_sub(allocation);
+                }
+                while remaining > 0 {
+                    let mut grew = false;
+                    for offset in 0..3 {
+                        let index = (active + offset) % 3;
+                        if widths[index] < desired[index] {
+                            widths[index] += 1;
+                            remaining -= 1;
+                            grew = true;
+                            if remaining == 0 {
+                                break;
+                            }
+                        }
+                    }
+                    if !grew {
+                        break;
+                    }
+                }
+                (widths[0], widths[1], widths[2])
             }
         } else {
             (0, 0, 0)
@@ -398,8 +458,8 @@ mod tests {
         let left = FileExplorerLayout::desktop(Rect::new(0, 1, 24, 33), FileExplorerSide::Left, 3);
         assert_eq!(left.header, Rect::new(0, 1, 24, 3));
         assert_eq!(left.mode_tab, Rect::new(0, 2, 8, 1));
-        assert_eq!(left.find_mode_tab, Rect::new(8, 2, 6, 1));
-        assert_eq!(left.changes_mode_tab, Rect::new(14, 2, 7, 1));
+        assert_eq!(left.find_mode_tab, Rect::new(8, 2, 5, 1));
+        assert_eq!(left.changes_mode_tab, Rect::new(13, 2, 8, 1));
         assert_eq!(left.mode_context, Rect::new(21, 2, 0, 0));
         assert_eq!(left.actions, Rect::new(21, 2, 3, 1));
         assert_eq!(left.content, Rect::new(0, 4, 23, 30));
@@ -409,13 +469,33 @@ mod tests {
 
         let right =
             FileExplorerLayout::desktop(Rect::new(56, 1, 24, 22), FileExplorerSide::Right, 1);
-        assert_eq!(right.mode_tab, Rect::new(57, 1, 7, 1));
-        assert_eq!(right.find_mode_tab, Rect::new(64, 1, 6, 1));
+        assert_eq!(right.mode_tab, Rect::new(57, 1, 8, 1));
+        assert_eq!(right.find_mode_tab, Rect::new(65, 1, 5, 1));
         assert_eq!(right.changes_mode_tab, Rect::new(70, 1, 7, 1));
         assert_eq!(right.mode_context, Rect::new(77, 1, 0, 0));
         assert_eq!(right.content, Rect::new(57, 2, 23, 21));
         assert_eq!(right.resize_boundary, Rect::new(56, 2, 1, 21));
         assert_eq!(right.content_origin, (58, 2));
+    }
+
+    #[test]
+    fn constrained_sidebar_preserves_each_active_mode_identity_on_both_sides() {
+        use crate::app::workspace_changes::WorkspaceSidebarMode::{Changes, Explore, Find};
+        let widths = |side, mode| {
+            let layout =
+                FileExplorerLayout::desktop_with_mode(Rect::new(20, 1, 14, 20), side, 1, mode);
+            (
+                layout.mode_tab.width,
+                layout.find_mode_tab.width,
+                layout.changes_mode_tab.width,
+            )
+        };
+        assert_eq!(widths(FileExplorerSide::Left, Explore), (7, 2, 2));
+        assert_eq!(widths(FileExplorerSide::Left, Find), (2, 4, 5));
+        assert_eq!(widths(FileExplorerSide::Left, Changes), (2, 2, 7));
+        assert_eq!(widths(FileExplorerSide::Right, Explore), (7, 2, 1));
+        assert_eq!(widths(FileExplorerSide::Right, Find), (2, 4, 4));
+        assert_eq!(widths(FileExplorerSide::Right, Changes), (2, 1, 7));
     }
 
     #[test]

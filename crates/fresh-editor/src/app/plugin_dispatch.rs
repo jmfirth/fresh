@@ -1143,6 +1143,22 @@ impl Editor {
                 self.handle_spawn_process(command, args, cwd, stdout_to, callback_id);
             }
 
+            PluginCommand::SpawnProcessForWindow {
+                window_id,
+                expected_root,
+                command,
+                args,
+                cwd,
+                callback_id,
+            } => self.handle_spawn_process_for_window(
+                window_id,
+                expected_root,
+                command,
+                args,
+                cwd,
+                callback_id,
+            ),
+
             PluginCommand::SpawnHostProcess {
                 command,
                 args,
@@ -4247,6 +4263,74 @@ impl Editor {
         }
     }
 
+    fn handle_spawn_process_for_window(
+        &mut self,
+        window_id: fresh_core::WindowId,
+        expected_root: String,
+        command: String,
+        args: Vec<String>,
+        cwd: String,
+        callback_id: fresh_core::api::JsCallbackId,
+    ) {
+        let Some(window) = self.windows.get(&window_id) else {
+            self.plugin_manager.read().unwrap().reject_callback(
+                callback_id,
+                format!("window {} no longer exists", window_id.0),
+            );
+            return;
+        };
+        if window.root.to_string_lossy() != expected_root {
+            self.plugin_manager.read().unwrap().reject_callback(
+                callback_id,
+                "workspace root changed before search dispatch".to_string(),
+            );
+            return;
+        }
+        let root = window.root.clone();
+        if !workspace_process_cwd_allowed(&root, &cwd) {
+            self.plugin_manager.read().unwrap().reject_callback(
+                callback_id,
+                "search cwd is outside the originating workspace".to_string(),
+            );
+            return;
+        }
+        let Some(runtime) = &self.tokio_runtime else {
+            self.plugin_manager
+                .read()
+                .unwrap()
+                .reject_callback(callback_id, "Async runtime not available".to_string());
+            return;
+        };
+        let Some(bridge) = &self.async_bridge else {
+            self.plugin_manager
+                .read()
+                .unwrap()
+                .reject_callback(callback_id, "Async bridge not available".to_string());
+            return;
+        };
+        let spawner = window.authority.process_spawner.clone();
+        let sender = bridge.sender();
+        let process_id = callback_id.as_u64();
+        let (kill_tx, kill_rx) = tokio::sync::oneshot::channel::<()>();
+        self.host_process_handles.insert(process_id, kill_tx);
+        runtime.spawn(async move {
+            let outcome = spawner
+                .spawn_cancellable(command, args, Some(cwd), None, kill_rx)
+                .await;
+            let (stdout, stderr, exit_code) = match outcome {
+                Ok(result) => (result.stdout, result.stderr, result.exit_code),
+                Err(error) => (String::new(), error.to_string(), -1),
+            };
+            #[allow(clippy::let_underscore_must_use)]
+            let _ = sender.send(AsyncMessage::PluginProcessOutput {
+                process_id,
+                stdout,
+                stderr,
+                exit_code,
+            });
+        });
+    }
+
     fn handle_kill_host_process(&mut self, process_id: u64) {
         // Removing from the map gives us the oneshot sender. Firing it signals
         // the spawn task to start_kill() the child and reap. Unknown IDs are
@@ -5796,6 +5880,17 @@ fn clamp_buffer_text_range(start: usize, end: usize, len: usize) -> (usize, usiz
     (start, end)
 }
 
+fn workspace_process_cwd_allowed(root: &std::path::Path, cwd: &str) -> bool {
+    let cwd = std::path::Path::new(cwd);
+    cwd.starts_with(root)
+        && !cwd.components().any(|component| {
+            matches!(
+                component,
+                std::path::Component::ParentDir | std::path::Component::Prefix(_)
+            )
+        })
+}
+
 #[cfg(test)]
 mod tests {
     //! Focused tests for the SpawnHostProcess kill mechanism.
@@ -5813,6 +5908,27 @@ mod tests {
     use tokio::io::{AsyncReadExt, BufReader};
     use tokio::process::Command as TokioCommand;
     use tokio::time::{timeout, Duration};
+
+    #[test]
+    fn workspace_process_cwd_must_stay_beneath_the_originating_root() {
+        let root = std::path::Path::new("/workspace/project");
+        assert!(super::workspace_process_cwd_allowed(
+            root,
+            "/workspace/project"
+        ));
+        assert!(super::workspace_process_cwd_allowed(
+            root,
+            "/workspace/project/nested"
+        ));
+        assert!(!super::workspace_process_cwd_allowed(
+            root,
+            "/workspace/project/../other"
+        ));
+        assert!(!super::workspace_process_cwd_allowed(
+            root,
+            "/workspace/other"
+        ));
+    }
 
     /// A long-sleep child that runs `tokio::select! { wait | kill_rx }`
     /// terminates when the kill channel fires, and the terminal exit

@@ -123,6 +123,11 @@ impl Editor {
                 self.active_window_mut().sync_file_explorer_to_active_file();
             }
         } else {
+            if self.active_window().workspace_sidebar_mode
+                == crate::app::workspace_changes::WorkspaceSidebarMode::Find
+            {
+                self.cancel_workspace_find();
+            }
             self.active_window_mut().key_context = KeyContext::Normal;
             self.set_status_message(t!("explorer.closed").to_string());
         }

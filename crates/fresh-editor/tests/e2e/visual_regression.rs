@@ -2649,7 +2649,7 @@ fn find_sidebar_publish_review_pack() {
                 continue;
             }
             harness.type_text("desktop review").unwrap();
-            harness.wait_for_screen_contains("README.md:1").unwrap();
+            harness.wait_for_screen_contains("▾ README.md").unwrap();
 
             harness
                 .capture_visual_step(
@@ -2658,6 +2658,18 @@ fn find_sidebar_publish_review_pack() {
                     "Live Grep results remain visible beside the editor with the query, selected row, exact location, and provider state composed as one durable mode.",
                 )
                 .unwrap();
+            if scenario.id == "terminal-host-blue-intended-composition-120x35" {
+                harness.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();
+                harness.type_text("definitely-no-qyfd-match").unwrap();
+                harness.wait_for_screen_contains("No results").unwrap();
+                harness
+                    .capture_visual_step(
+                        &mut flow,
+                        "no_results",
+                        "A completed zero-match search is distinct from empty, searching, and provider-error states.",
+                    )
+                    .unwrap();
+            }
         } else {
             harness
                 .capture_visual_step(

@@ -1683,9 +1683,15 @@ interface SearchHandle {
 type WorkspaceFindResult = {
 	file: string;
 	line: number;
+	/**
+	* One-based UTF-8 byte column, matching `git grep --column` and Fresh's
+	* file-location activation contract.
+	*/
 	column: number;
 	content: string;
+	source: WorkspaceFindSource;
 };
+type WorkspaceFindSource = "disk" | "unsaved_buffer";
 type ReplaceResult = {
 	/**
 	* Number of replacements made
@@ -3615,6 +3621,12 @@ interface EditorAPI {
 	*/
 	spawnProcess(command: string, args: string[], cwd?: string, stdoutTo?: string): ProcessHandle<SpawnResult>;
 	/**
+	* Spawn through a specific window's authority. The editor validates the
+	* supplied root before cloning that window's spawner, preventing an
+	* active-window change during an await from redirecting execution.
+	*/
+	spawnProcessForWindow(windowId: number, expectedRoot: string, command: string, args: string[], cwd: string): ProcessHandle<SpawnResult>;
+	/**
 	* Spawn a process on the host regardless of the active authority.
 	* 
 	* Intended for plugin internals that must run host-side work
@@ -4034,6 +4046,10 @@ interface HookEventMap {
 		request_id: number;
 		root: string;
 		query: string;
+	};
+	workspace_find_cancelled: {
+		window_id: number;
+		request_id: number;
 	};
 	// ── mouse ────────────────────────────────────────────────────────────────
 	mouse_click: MouseClickHookArgs;

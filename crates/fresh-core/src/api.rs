@@ -173,8 +173,19 @@ pub struct VirtualBufferResult {
 pub struct WorkspaceFindResult {
     pub file: String,
     pub line: usize,
+    /// One-based UTF-8 byte column, matching `git grep --column` and Fresh's
+    /// file-location activation contract.
     pub column: usize,
     pub content: String,
+    pub source: WorkspaceFindSource,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, rename_all = "snake_case")]
+pub enum WorkspaceFindSource {
+    Disk,
+    UnsavedBuffer,
 }
 
 /// A rectangular region, in cells. Used by the animation plugin API so
@@ -2772,6 +2783,19 @@ pub enum PluginCommand {
         cwd: Option<String>,
         #[serde(default)]
         stdout_to: Option<PathBuf>,
+        callback_id: JsCallbackId,
+    },
+
+    /// Spawn against the authority owned by an explicit editor window.
+    /// Unlike `SpawnProcess`, this never consults the active window at
+    /// dispatch time; persistent multi-window tools use it to retain the
+    /// authority that originated an asynchronous request.
+    SpawnProcessForWindow {
+        window_id: WindowId,
+        expected_root: String,
+        command: String,
+        args: Vec<String>,
+        cwd: String,
         callback_id: JsCallbackId,
     },
 

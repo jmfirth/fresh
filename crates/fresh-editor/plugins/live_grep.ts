@@ -78,6 +78,15 @@ export interface SearchOpts {
    *  `-F`, git-grep/grep `-F`). Custom providers should honour this so
    *  the query is interpreted consistently with the toolbar toggle. */
   regex?: boolean;
+  /** Request-scoped process runner. Built-in providers use this instead of
+   * consulting the editor's active authority after an await. */
+  spawn?: (command: string, args: string[], cwd: string) => ProcessHandle<SpawnResult>;
+  /** Overlay-only compatibility for monorepos whose active file is below the
+   * workspace root. Persistent workspace Find always leaves this false. */
+  allowActiveGitFallback?: boolean;
+  /** Request ownership guard used to suppress expected kill errors after a
+   * persistent sidebar request has been replaced or closed. */
+  isCancelled?: () => boolean;
 }
 
 /** A registered Live Grep backend. */
@@ -92,7 +101,7 @@ export interface LiveGrepProvider {
   /** Cheap probe — typically `editor.spawnProcess("foo", [], cwd)`
    *  and check `exit_code`. May be sync or async. Failures (thrown
    *  errors) are treated as "not available". */
-  isAvailable: () => boolean | Promise<boolean>;
+  isAvailable: (opts?: SearchOpts) => boolean | Promise<boolean>;
   /** Run the search. Return an array of matches; an empty array
    *  means "no matches" (not "provider broken"). Errors thrown
    *  here surface as a status message and bypass the next
@@ -223,11 +232,14 @@ type LineMatcher = (line: string) => number;
  *  case-insensitive unless the query has an uppercase letter. An invalid
  *  regex matches nothing (the provider scopes surface the rg/grep error;
  *  the JS scopes just contribute no rows). */
-function buildLineMatcher(query: string): LineMatcher {
+function buildLineMatcher(
+  query: string,
+  modes: { regex: boolean; word: boolean } = searchModes,
+): LineMatcher {
   const smartCaseInsensitive = query === query.toLowerCase();
-  if (searchModes.regex) {
+  if (modes.regex) {
     const flags = smartCaseInsensitive ? "i" : "";
-    const pattern = searchModes.word ? `\\b(?:${query})\\b` : query;
+    const pattern = modes.word ? `\\b(?:${query})\\b` : query;
     let re: RegExp;
     try {
       re = new RegExp(pattern, flags);
@@ -248,7 +260,7 @@ function buildLineMatcher(query: string): LineMatcher {
     for (;;) {
       const idx = hay.indexOf(needle, from);
       if (idx < 0) return -1;
-      if (!searchModes.word) return idx + 1;
+      if (!modes.word) return idx + 1;
       const before = idx > 0 ? hay[idx - 1] : "";
       const after = idx + needle.length < hay.length ? hay[idx + needle.length] : "";
       if (!isWord(before) && !isWord(after)) return idx + 1;
@@ -257,10 +269,102 @@ function buildLineMatcher(query: string): LineMatcher {
   };
 }
 
+/** Convert a JavaScript UTF-16 string index into Fresh's explicit 1-based
+ * UTF-8 byte-column contract (the same unit emitted by rg/git-grep). */
+function utf8ByteColumn(line: string, utf16Index: number): number {
+  let bytes = 0;
+  for (const ch of line.slice(0, utf16Index)) {
+    const cp = ch.codePointAt(0) ?? 0;
+    bytes += cp <= 0x7f ? 1 : cp <= 0x7ff ? 2 : cp <= 0xffff ? 3 : 4;
+  }
+  return bytes + 1;
+}
+
+function parseRgJson(stdout: string, maxResults: number): GrepMatch[] {
+  const out: GrepMatch[] = [];
+  for (const line of stdout.split(/\r?\n/)) {
+    if (!line) continue;
+    let event: any;
+    try { event = JSON.parse(line); } catch { continue; }
+    if (event?.type !== "match") continue;
+    const data = event.data;
+    const file = data?.path?.text;
+    const text = data?.lines?.text;
+    const start = data?.submatches?.[0]?.start;
+    if (typeof file !== "string" || typeof text !== "string" ||
+        typeof data?.line_number !== "number" || typeof start !== "number") continue;
+    out.push({
+      file,
+      line: data.line_number,
+      column: start + 1,
+      content: text.replace(/[\r\n]+$/, ""),
+    });
+    if (out.length >= maxResults) break;
+  }
+  return out;
+}
+
+/** git-grep -z emits path\0line\0byte-column\0content\n. */
+function parseGitGrepNul(stdout: string, maxResults: number): GrepMatch[] {
+  const out: GrepMatch[] = [];
+  let cursor = 0;
+  while (cursor < stdout.length && out.length < maxResults) {
+    const pathEnd = stdout.indexOf("\0", cursor);
+    const lineEnd = pathEnd < 0 ? -1 : stdout.indexOf("\0", pathEnd + 1);
+    const colEnd = lineEnd < 0 ? -1 : stdout.indexOf("\0", lineEnd + 1);
+    const rowEnd = colEnd < 0 ? -1 : stdout.indexOf("\n", colEnd + 1);
+    if (pathEnd < 0 || lineEnd < 0 || colEnd < 0) break;
+    const file = stdout.slice(cursor, pathEnd);
+    const line = Number(stdout.slice(pathEnd + 1, lineEnd));
+    const column = Number(stdout.slice(lineEnd + 1, colEnd));
+    const content = stdout.slice(colEnd + 1, rowEnd < 0 ? stdout.length : rowEnd);
+    if (file && Number.isInteger(line) && Number.isInteger(column)) {
+      out.push({ file, line, column, content });
+    }
+    cursor = rowEnd < 0 ? stdout.length : rowEnd + 1;
+  }
+  return out;
+}
+
+/** Recursive grep with `--null` emits path\0line:content\n. The NUL path
+ * boundary is essential: project paths may themselves contain colons. */
+function parseRecursiveGrepNul(
+  stdout: string,
+  maxResults: number,
+  query: string,
+  modes: { regex: boolean; word: boolean },
+): GrepMatch[] {
+  const out: GrepMatch[] = [];
+  const matchColumn = buildLineMatcher(query, modes);
+  let cursor = 0;
+  while (cursor < stdout.length && out.length < maxResults) {
+    const pathEnd = stdout.indexOf("\0", cursor);
+    const rowEnd = pathEnd < 0 ? -1 : stdout.indexOf("\n", pathEnd + 1);
+    if (pathEnd < 0) break;
+    const file = stdout.slice(cursor, pathEnd);
+    const record = stdout.slice(pathEnd + 1, rowEnd < 0 ? stdout.length : rowEnd);
+    const separator = record.indexOf(":");
+    const line = Number(separator < 0 ? "" : record.slice(0, separator));
+    const content = separator < 0 ? "" : record.slice(separator + 1);
+    const utf16Column = matchColumn(content);
+    if (file && Number.isInteger(line) && line > 0) {
+      out.push({
+        file,
+        line,
+        column: utf16Column > 0 ? utf8ByteColumn(content, utf16Column - 1) : 1,
+        content,
+      });
+    }
+    cursor = rowEnd < 0 ? stdout.length : rowEnd + 1;
+  }
+  return out;
+}
+
 // ── Registry ──────────────────────────────────────────────────────
 
 const providers: LiveGrepProvider[] = [];
 let cachedSelected: LiveGrepProvider | null | undefined = undefined;
+const workspaceProviderCache = new Map<string, LiveGrepProvider | null>();
 // Set by `search` after each query so the toolbar can show
 // "1000+ matches" when a result set was clipped at MAX_RESULTS.
 // Reset to false on every new query (before the provider call).
@@ -286,11 +390,13 @@ function registerProvider(provider: LiveGrepProvider): () => void {
   providers.push(provider);
   sortByPriority();
   cachedSelected = undefined; // re-probe on next invocation
+  workspaceProviderCache.clear();
   return () => {
     const i = providers.indexOf(provider);
     if (i >= 0) {
       providers.splice(i, 1);
       cachedSelected = undefined;
+      workspaceProviderCache.clear();
     }
   };
 }
@@ -303,7 +409,10 @@ function unregisterProvider(name: string): boolean {
       removed = true;
     }
   }
-  if (removed) cachedSelected = undefined;
+  if (removed) {
+    cachedSelected = undefined;
+    workspaceProviderCache.clear();
+  }
   return removed;
 }
 
@@ -405,26 +514,36 @@ function updateOverlayTitle(provider: LiveGrepProvider | null): void {
   editor.setPromptToolbar(buildToolbarSpec(provider));
 }
 
-async function selectProvider(): Promise<LiveGrepProvider | null> {
-  if (cachedSelected !== undefined) {
+async function selectProvider(
+  opts?: SearchOpts,
+  authorityKey?: string,
+): Promise<LiveGrepProvider | null> {
+  if (authorityKey && workspaceProviderCache.has(authorityKey)) {
+    return workspaceProviderCache.get(authorityKey) ?? null;
+  }
+  if (!authorityKey && cachedSelected !== undefined) {
     updateOverlayTitle(cachedSelected);
     return cachedSelected;
   }
   for (const p of providers) {
     try {
-      const ok = await Promise.resolve(p.isAvailable());
+      const ok = await Promise.resolve(p.isAvailable(opts));
       if (ok) {
-        cachedSelected = p;
+        if (authorityKey) workspaceProviderCache.set(authorityKey, p);
+        else cachedSelected = p;
         editor.debug(`[live-grep] selected provider: ${p.name}`);
-        updateOverlayTitle(p);
+        if (!authorityKey) updateOverlayTitle(p);
         return p;
       }
     } catch (e) {
       editor.debug(`[live-grep] ${p.name}.isAvailable threw: ${e}`);
     }
   }
-  cachedSelected = null;
-  updateOverlayTitle(null);
+  if (authorityKey) workspaceProviderCache.set(authorityKey, null);
+  else {
+    cachedSelected = null;
+    updateOverlayTitle(null);
+  }
   return null;
 }
 
@@ -433,19 +552,18 @@ async function selectProvider(): Promise<LiveGrepProvider | null> {
 registerProvider({
   name: "rg",
   priority: -1,
-  isAvailable: async () => {
+  isAvailable: async (opts) => {
     try {
-      const r = await editor.spawnProcess("rg", ["--version"], editor.getCwd());
+      const spawn = opts?.spawn ?? ((c, a, cwd) => editor.spawnProcess(c, a, cwd));
+      const r = await spawn("rg", ["--version"], opts?.cwd ?? editor.getCwd());
       return r.exit_code === 0;
     } catch {
       return false;
     }
   },
-  search: async (query, { cwd, maxResults, includeIgnored, wholeWord, regex }) => {
+  search: async (query, { cwd, maxResults, includeIgnored, wholeWord, regex, spawn }) => {
     const args = [
-      "--line-number",
-      "--column",
-      "--no-heading",
+      "--json",
       "--color=never",
       "--smart-case",
       `--max-count=${maxResults}`,
@@ -465,10 +583,11 @@ registerProvider({
       args.push("-g", "!node_modules", "-g", "!target", "-g", "!*.lock");
     }
     args.push("--", query);
-    const r = await editor.spawnProcess("rg", args, cwd);
+    const r = await (spawn ?? ((c, a, dir) => editor.spawnProcess(c, a, dir)))("rg", args, cwd);
     if (r.exit_code === 0) {
-      return parseGrepOutput(r.stdout, maxResults, (msg) => editor.debug(msg)) as GrepMatch[];
+      return parseRgJson(r.stdout, maxResults);
     }
+    if (r.exit_code === 1) return [];
     throw new Error(`rg exited with code ${r.exit_code}: ${r.stderr}`);
   },
 });
@@ -476,15 +595,16 @@ registerProvider({
 registerProvider({
   name: "ag",
   priority: -2,
-  isAvailable: async () => {
+  isAvailable: async (opts) => {
     try {
-      const r = await editor.spawnProcess("ag", ["--version"], editor.getCwd());
+      const spawn = opts?.spawn ?? ((c, a, cwd) => editor.spawnProcess(c, a, cwd));
+      const r = await spawn("ag", ["--version"], opts?.cwd ?? editor.getCwd());
       return r.exit_code === 0;
     } catch {
       return false;
     }
   },
-  search: async (query, { cwd, maxResults, wholeWord, regex }) => {
+  search: async (query, { cwd, maxResults, wholeWord, regex, spawn }) => {
     const args = [
       "--column",
       "--numbers",
@@ -499,7 +619,7 @@ registerProvider({
     if (regex === false) args.push("--literal");
     if (wholeWord) args.push("--word-regexp");
     args.push("--", query);
-    const r = await editor.spawnProcess("ag", args, cwd);
+    const r = await (spawn ?? ((c, a, dir) => editor.spawnProcess(c, a, dir)))("ag", args, cwd);
     if (r.exit_code === 0 || r.exit_code === 1) {
       return parseGrepOutput(r.stdout, maxResults, (msg) => editor.debug(msg)) as GrepMatch[];
     }
@@ -511,14 +631,19 @@ registerProvider({
  *  itself inside a repo, else the active buffer's dir (monorepo: the workspace
  *  root isn't a repo but the open file is). Returns null when neither is a
  *  repo. Used by both `isAvailable` and `search` so they can't disagree. */
-async function gitGrepCwd(preferred: string): Promise<string | null> {
-  const inRepo = await editor.spawnProcess(
+async function gitGrepCwd(
+  preferred: string,
+  spawn: (command: string, args: string[], cwd: string) => ProcessHandle<SpawnResult>,
+  allowActiveFallback: boolean,
+): Promise<string | null> {
+  const inRepo = await spawn(
     "git", ["rev-parse", "--is-inside-work-tree"], preferred
   );
   if (inRepo.exit_code === 0) return preferred;
+  if (!allowActiveFallback) return null;
   const cand = gitCwdCandidate(editor);
   if (cand !== preferred) {
-    const r = await editor.spawnProcess(
+    const r = await spawn(
       "git", ["rev-parse", "--is-inside-work-tree"], cand
     );
     if (r.exit_code === 0) return cand;
@@ -533,24 +658,28 @@ registerProvider({
   // installed. `isAvailable` checks both, and outside a repo the
   // registry falls through to ripgrep / ag / ack / grep in order.
   priority: 0,
-  isAvailable: async () => {
+  isAvailable: async (opts) => {
     try {
+      const spawn = opts?.spawn ?? ((c, a, cwd) => editor.spawnProcess(c, a, cwd));
+      const cwd = opts?.cwd ?? editor.getCwd();
       // git grep needs both `git` on PATH and a repo to run in. Resolve
       // the repo cwd the *same way* search() does, so the two can never
       // disagree (availability said yes but search runs in a non-repo).
-      const ver = await editor.spawnProcess("git", ["--version"], editor.getCwd());
+      const ver = await spawn("git", ["--version"], cwd);
       if (ver.exit_code !== 0) return false;
-      return (await gitGrepCwd(editor.getCwd())) !== null;
+      return (await gitGrepCwd(cwd, spawn, opts?.allowActiveGitFallback ?? true)) !== null;
     } catch {
       return false;
     }
   },
-  search: async (query, { cwd, maxResults, includeIgnored, wholeWord, regex }) => {
+  search: async (query, opts) => {
+    const { cwd, maxResults, includeIgnored, wholeWord, regex } = opts;
+    const spawn = opts.spawn ?? ((c, a, dir) => editor.spawnProcess(c, a, dir));
     // Run in the same repo cwd isAvailable() confirmed. Null means the
     // context is no longer a repo — return empty rather than throwing.
-    const gitCwd = await gitGrepCwd(cwd);
+    const gitCwd = await gitGrepCwd(cwd, spawn, opts.allowActiveGitFallback ?? true);
     if (!gitCwd) return [] as GrepMatch[];
-    const args = ["grep", "-n", "--column", "-I"];
+    const args = ["grep", "-n", "--column", "-I", "-z"];
     // Default git-grep is basic regex; use extended when regex is on, or
     // fixed-strings when it's off so the query is matched literally.
     args.push(regex === false ? "-F" : "-E");
@@ -562,10 +691,10 @@ registerProvider({
       args.push("--untracked", "--no-exclude-standard");
     }
     args.push("-e", query);
-    const r = await editor.spawnProcess("git", args, gitCwd);
+    const r = await spawn("git", args, gitCwd);
     // git grep exits 1 when no matches — treat as empty, not error.
     if (r.exit_code === 0 || r.exit_code === 1) {
-      return parseGrepOutput(r.stdout, maxResults, (msg) => editor.debug(msg)) as GrepMatch[];
+      return parseGitGrepNul(r.stdout, maxResults);
     }
     throw new Error(`git grep exited with code ${r.exit_code}: ${r.stderr}`);
   },
@@ -577,20 +706,21 @@ registerProvider({
   // Note: ack/grep are kept at lower priority than ripgrep/ag/
   // git-grep because they're slower on large trees; the cycler
   // skips them automatically when a faster backend is available.
-  isAvailable: async () => {
+  isAvailable: async (opts) => {
     try {
-      const r = await editor.spawnProcess("ack", ["--version"], editor.getCwd());
+      const spawn = opts?.spawn ?? ((c, a, cwd) => editor.spawnProcess(c, a, cwd));
+      const r = await spawn("ack", ["--version"], opts?.cwd ?? editor.getCwd());
       return r.exit_code === 0;
     } catch {
       return false;
     }
   },
-  search: async (query, { cwd, maxResults, wholeWord, regex }) => {
+  search: async (query, { cwd, maxResults, wholeWord, regex, spawn }) => {
     const args = ["--nocolor", "--column", "--smart-case"];
     if (regex === false) args.push("--literal");
     if (wholeWord) args.push("--word-regexp");
     args.push("--", query);
-    const r = await editor.spawnProcess("ack", args, cwd);
+    const r = await (spawn ?? ((c, a, dir) => editor.spawnProcess(c, a, dir)))("ack", args, cwd);
     if (r.exit_code === 0 || r.exit_code === 1) {
       return parseGrepOutput(r.stdout, maxResults, (msg) => editor.debug(msg)) as GrepMatch[];
     }
@@ -611,18 +741,20 @@ registerProvider({
 registerProvider({
   name: "grep",
   priority: -4,
-  isAvailable: async () => {
+  isAvailable: async (opts) => {
     try {
-      const r = await editor.spawnProcess("grep", ["--version"], editor.getCwd());
+      const spawn = opts?.spawn ?? ((c, a, cwd) => editor.spawnProcess(c, a, cwd));
+      const r = await spawn("grep", ["--version"], opts?.cwd ?? editor.getCwd());
       return r.exit_code === 0;
     } catch {
       return false;
     }
   },
-  search: async (query, { cwd, maxResults, wholeWord, regex }) => {
+  search: async (query, { cwd, maxResults, wholeWord, regex, spawn }) => {
     const args = [
       "-rn",
       "-I",
+      "--null",
       "--exclude-dir=.git",
       "--exclude-dir=node_modules",
       "--exclude-dir=target",
@@ -630,11 +762,12 @@ registerProvider({
     args.push(regex === false ? "-F" : "-E");
     if (wholeWord) args.push("-w");
     args.push("--", query, ".");
-    const r = await editor.spawnProcess("grep", args, cwd);
+    const r = await (spawn ?? ((c, a, dir) => editor.spawnProcess(c, a, dir)))("grep", args, cwd);
     if (r.exit_code === 0 || r.exit_code === 1) {
-      // grep emits `path:line:content` (no column). parseGrepOutput's
-      // 3-field fallback handles the missing column (defaults to 1).
-      return parseGrepOutput(r.stdout, maxResults, (msg) => editor.debug(msg)) as GrepMatch[];
+      return parseRecursiveGrepNul(r.stdout, maxResults, query, {
+        regex: regex !== false,
+        word: wholeWord === true,
+      });
     }
     throw new Error(`grep exited with code ${r.exit_code}: ${r.stderr}`);
   },
@@ -889,11 +1022,14 @@ async function searchOpenBuffers(
   query: string,
   limit: number,
   includeUnmodified: boolean,
+  buffers: BufferInfo[] = editor.listBuffers(),
+  root?: string,
+  modes: { regex: boolean; word: boolean } = searchModes,
 ): Promise<GrepMatch[]> {
   if (limit <= 0) return [];
   const out: GrepMatch[] = [];
-  const matchCol = buildLineMatcher(query);
-  for (const b of editor.listBuffers()) {
+  const matchCol = buildLineMatcher(query, modes);
+  for (const b of buffers) {
     if (out.length >= limit) break;
     // Virtual buffers (terminals, panels) and bufferless/unnamed buffers
     // have no on-disk file to navigate to. When the file scan is also
@@ -902,6 +1038,7 @@ async function searchOpenBuffers(
     // the only file-backed scope, search every open buffer so the user
     // actually finds matches.
     if (b.is_virtual || !b.path) continue;
+    if (root && normalizeWorkspacePath(root, b.path) === null) continue;
     if (!includeUnmodified && !b.modified) continue;
     if (b.length > MAX_BUFFER_SCAN_BYTES) continue;
     let text: string;
@@ -914,7 +1051,13 @@ async function searchOpenBuffers(
     for (let i = 0; i < lines.length && out.length < limit; i++) {
       const col = matchCol(lines[i]);
       if (col > 0) {
-        out.push({ file: b.path, line: i + 1, column: col, content: lines[i], source: "buffers" });
+        out.push({
+          file: b.path,
+          line: i + 1,
+          column: utf8ByteColumn(lines[i], col - 1),
+          content: lines[i],
+          source: "buffers",
+        });
       }
     }
   }
@@ -956,19 +1099,22 @@ function searchDiagnostics(query: string, limit: number): GrepMatch[] {
 // (`files` / `ignored`). Returns null when no provider is available so
 // the caller can decide whether that's fatal (no other scope on) or
 // merely a skipped source.
-async function searchFiles(query: string): Promise<GrepMatch[] | null> {
-  const provider = await selectProvider();
+async function searchFiles(
+  query: string,
+  opts: SearchOpts,
+  authorityKey?: string,
+): Promise<GrepMatch[] | null> {
+  const provider = await selectProvider(opts, authorityKey);
   if (!provider) return null;
   try {
     const results = await provider.search(query, {
-      cwd: editor.getCwd(),
+      ...opts,
+      cwd: opts.cwd,
       maxResults: MAX_RESULTS,
-      includeIgnored: scopeEnabled.ignored,
-      wholeWord: searchModes.word,
-      regex: searchModes.regex,
     });
     return results.map((m) => ({ ...m, source: "files" as const }));
   } catch (e) {
+    if (opts.isCancelled?.()) throw e;
     editor.error(`[live_grep:${provider.name}] ${e}`);
     throw new Error(`${provider.name}: ${e instanceof Error ? e.message : String(e)}`);
   }
@@ -978,13 +1124,27 @@ async function searchFiles(query: string): Promise<GrepMatch[] | null> {
 // capped, tagged result list. Order is files → buffers → diagnostics
 // so the most common hits lead.
 async function search(query: string): Promise<GrepMatch[]> {
+  const originWindow = editor.activeWindow();
+  const origin = editor.listWindows().find((w) => w.id === originWindow);
+  const root = origin?.root ?? editor.getCwd();
+  const buffers = editor.listBuffers();
+  const opts: SearchOpts = {
+    cwd: root,
+    maxResults: MAX_RESULTS,
+    includeIgnored: scopeEnabled.ignored,
+    wholeWord: searchModes.word,
+    regex: searchModes.regex,
+    allowActiveGitFallback: true,
+    spawn: (command, args, cwd) =>
+      editor.spawnProcessForWindow(originWindow, root, command, args, cwd),
+  };
   lastQuery = query;
   const wasTruncated = lastSearchTruncated;
   const results: GrepMatch[] = [];
   const remaining = () => MAX_RESULTS - results.length;
 
   if (scopeEnabled.files || scopeEnabled.ignored) {
-    const fileMatches = await searchFiles(query);
+    const fileMatches = await searchFiles(query, opts);
     if (fileMatches === null) {
       // No grep backend. Only fatal if there's nothing else to search.
       if (!scopeEnabled.buffers && !scopeEnabled.diagnostics) {
@@ -1002,7 +1162,7 @@ async function search(query: string): Promise<GrepMatch[]> {
 
   if (scopeEnabled.buffers && remaining() > 0) {
     const filesActive = scopeEnabled.files || scopeEnabled.ignored;
-    results.push(...await searchOpenBuffers(query, remaining(), !filesActive));
+    results.push(...await searchOpenBuffers(query, remaining(), !filesActive, buffers));
   }
 
   if (scopeEnabled.terminals && remaining() > 0) {
@@ -1023,42 +1183,154 @@ async function search(query: string): Promise<GrepMatch[]> {
   return results;
 }
 
-// The desktop workspace sidebar is a persistent projection over this same
-// provider engine. Rust owns query/result UI state and sends a generation plus
-// root identity; this hook runs the canonical Live Grep search and returns its
-// normalized location records. A later hook supersedes this response, while
-// the host independently rejects any stale request/root pair.
-const workspaceFindEpochs = new Map<number, number>();
-editor.on("workspace_find_query_changed", async (args) => {
-  const epoch = (workspaceFindEpochs.get(args.window_id) ?? 0) + 1;
-  workspaceFindEpochs.set(args.window_id, epoch);
-  if (args.query.trim().length === 0) {
-    editor.setWorkspaceFindResults(
-      args.window_id,
-      args.request_id,
-      args.root,
-      [],
-      null
+interface WorkspaceFindJob {
+  token: number;
+  requestId: number;
+  root: string;
+  handles: Set<ProcessHandle<SpawnResult>>;
+  cancelled: boolean;
+}
+
+const workspaceFindJobs = new Map<number, WorkspaceFindJob>();
+let workspaceFindToken = 0;
+
+function slash(path: string): string {
+  return path.replace(/\\/g, "/").replace(/\/+$/, "");
+}
+
+/** Return a project-relative path, rejecting traversal and absolute results
+ * outside the originating root before they ever cross into Rust activation. */
+function normalizeWorkspacePath(root: string, path: string): string | null {
+  const base = slash(root);
+  const candidate = slash(path);
+  let relative: string;
+  if (candidate === base) return null;
+  if (candidate.startsWith(base + "/")) relative = candidate.slice(base.length + 1);
+  else if (/^(?:[A-Za-z]:\/|\/)/.test(candidate)) return null;
+  else relative = candidate.replace(/^\.\//, "");
+  const parts = relative.split("/");
+  if (!relative || parts.some((part) => part === "" || part === "..")) return null;
+  return parts.filter((part) => part !== ".").join("/");
+}
+
+function cancelWorkspaceFind(windowId: number): void {
+  const job = workspaceFindJobs.get(windowId);
+  if (!job) return;
+  job.cancelled = true;
+  for (const handle of job.handles) void handle.kill();
+  job.handles.clear();
+  workspaceFindJobs.delete(windowId);
+  for (const key of [...workspaceProviderCache.keys()]) {
+    if (key.startsWith(`${windowId}\0`)) workspaceProviderCache.delete(key);
+  }
+}
+
+function workspaceSpawn(job: WorkspaceFindJob, windowId: number) {
+  return (command: string, args: string[], cwd: string): ProcessHandle<SpawnResult> => {
+    if (job.cancelled || workspaceFindJobs.get(windowId) !== job) {
+      throw new Error("workspace search cancelled");
+    }
+    const handle = editor.spawnProcessForWindow(windowId, job.root, command, args, cwd);
+    job.handles.add(handle);
+    void handle.result.then(
+      () => job.handles.delete(handle),
+      () => job.handles.delete(handle),
     );
+    return handle;
+  };
+}
+
+async function searchWorkspaceFiles(
+  query: string,
+  windowId: number,
+  job: WorkspaceFindJob,
+  buffers: BufferInfo[],
+): Promise<GrepMatch[]> {
+  const opts: SearchOpts = {
+    cwd: job.root,
+    maxResults: MAX_RESULTS,
+    includeIgnored: false,
+    wholeWord: false,
+    regex: true,
+    allowActiveGitFallback: false,
+    isCancelled: () => job.cancelled,
+    spawn: workspaceSpawn(job, windowId),
+  };
+  const authorityKey = `${windowId}\0${slash(job.root)}`;
+  const disk = await searchFiles(query, opts, authorityKey);
+  if (disk === null) {
+    throw new Error("no workspace search backend available");
+  }
+  if (job.cancelled) throw new Error("workspace search cancelled");
+  const unsaved = await searchOpenBuffers(
+    query,
+    MAX_RESULTS,
+    false,
+    buffers,
+    job.root,
+    { regex: true, word: false },
+  );
+  const byLocation = new Map<string, GrepMatch>();
+  // Disk first, then unsaved buffers replace the same location with current
+  // editor text. Terminals, diagnostics, virtual buffers, and other roots are
+  // deliberately absent from this workspace projection.
+  for (const result of [...disk, ...unsaved]) {
+    const file = normalizeWorkspacePath(job.root, result.file);
+    if (!file || result.line < 1 || result.column < 1) continue;
+    const normalized = { ...result, file };
+    byLocation.set(`${file}\0${result.line}\0${result.column}`, normalized);
+  }
+  return [...byLocation.values()].slice(0, MAX_RESULTS);
+}
+
+editor.on("workspace_find_cancelled", (args) => {
+  cancelWorkspaceFind(args.window_id);
+});
+editor.on("window_closed", (args) => {
+  cancelWorkspaceFind(args.id);
+});
+
+editor.on("workspace_find_query_changed", async (args) => {
+  cancelWorkspaceFind(args.window_id);
+  const job: WorkspaceFindJob = {
+    token: ++workspaceFindToken,
+    requestId: args.request_id,
+    root: args.root,
+    handles: new Set(),
+    cancelled: false,
+  };
+  workspaceFindJobs.set(args.window_id, job);
+  if (args.query.trim().length === 0) {
+    workspaceFindJobs.delete(args.window_id);
+    editor.setWorkspaceFindResults(args.window_id, args.request_id, args.root, [], null);
     return;
   }
+
+  // Capture the originating window's buffer snapshot synchronously, before
+  // debounce/provider awaits can observe another active window.
+  const buffers = editor.listBuffers();
+  await editor.delay(150);
+  if (job.cancelled || workspaceFindJobs.get(args.window_id) !== job) return;
   try {
-    const results = await search(args.query);
-    if (epoch !== workspaceFindEpochs.get(args.window_id)) return;
+    const results = await searchWorkspaceFiles(args.query, args.window_id, job, buffers);
+    if (job.cancelled || workspaceFindJobs.get(args.window_id) !== job) return;
+    workspaceFindJobs.delete(args.window_id);
     editor.setWorkspaceFindResults(
       args.window_id,
       args.request_id,
       args.root,
-      results.map(({ file, line, column, content }) => ({
+      results.map(({ file, line, column, content, source }) => ({
         file,
         line,
         column,
         content,
+        source: source === "buffers" ? "unsaved_buffer" : "disk",
       })),
       null
     );
   } catch (error) {
-    if (epoch !== workspaceFindEpochs.get(args.window_id)) return;
+    if (job.cancelled || workspaceFindJobs.get(args.window_id) !== job) return;
+    workspaceFindJobs.delete(args.window_id);
     editor.setWorkspaceFindResults(
       args.window_id,
       args.request_id,
@@ -1194,6 +1466,7 @@ editor.exportPluginApi("live-grep", {
   },
   resetSelection(): void {
     cachedSelected = undefined;
+    workspaceProviderCache.clear();
   },
 } satisfies LiveGrepApi);
 

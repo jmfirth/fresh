@@ -413,11 +413,24 @@ impl Editor {
     }
 
     pub(crate) fn show_workspace_sidebar_mode(&mut self, mode: WorkspaceSidebarMode) {
+        let previous = self.active_window().workspace_sidebar_mode;
+        if previous == WorkspaceSidebarMode::Find && mode != WorkspaceSidebarMode::Find {
+            self.cancel_workspace_find();
+        }
         self.active_window_mut().file_explorer_visible = true;
         self.active_window_mut().workspace_sidebar_mode = mode;
         self.take_focus_for_file_explorer();
         if mode == WorkspaceSidebarMode::Explore && self.file_explorer().is_none() {
             self.init_file_explorer();
+        } else if mode == WorkspaceSidebarMode::Find {
+            if !self.active_window().workspace_find.query.is_empty()
+                && matches!(
+                    self.active_window().workspace_find.content,
+                    crate::app::workspace_find::WorkspaceFindContent::Searching
+                )
+            {
+                self.refresh_workspace_find();
+            }
         } else if mode == WorkspaceSidebarMode::Changes {
             self.refresh_workspace_changes();
         }

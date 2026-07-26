@@ -6273,6 +6273,38 @@ impl JsEditorApi {
         id
     }
 
+    /// Spawn through a specific window's authority. The editor validates the
+    /// supplied root before cloning that window's spawner, preventing an
+    /// active-window change during an await from redirecting execution.
+    #[plugin_api(
+        async_thenable,
+        js_name = "spawnProcessForWindow",
+        ts_return = "SpawnResult"
+    )]
+    #[qjs(rename = "_spawnProcessForWindowStart")]
+    pub fn spawn_process_for_window_start(
+        &self,
+        _ctx: rquickjs::Ctx<'_>,
+        window_id: u64,
+        expected_root: String,
+        command: String,
+        args: Vec<String>,
+        cwd: String,
+    ) -> u64 {
+        let id = self.alloc_request_id();
+        let _ = self
+            .command_sender
+            .send(PluginCommand::SpawnProcessForWindow {
+                window_id: fresh_core::WindowId(window_id),
+                expected_root,
+                command,
+                args,
+                cwd,
+                callback_id: JsCallbackId::new(id),
+            });
+        id
+    }
+
     /// Spawn a process on the host regardless of the active authority.
     ///
     /// Intended for plugin internals that must run host-side work
@@ -6318,6 +6350,7 @@ impl JsEditorApi {
     /// public API is `handle.kill()` from the `spawnHostProcess`
     /// wrapper.
     #[plugin_api(js_name = "_killHostProcess")]
+    #[qjs(rename = "_killHostProcess")]
     pub fn kill_host_process(&self, process_id: u64) -> bool {
         self.command_sender
             .send(PluginCommand::KillHostProcess { process_id })
@@ -7352,6 +7385,29 @@ const EDITOR_PROMISE_BOOTSTRAP: &str = r#"
                                 return editor._killHostProcess(callbackId);
                             }
                             return false;
+                        },
+                        then(onFulfilled, onRejected) {
+                            return resultPromise.then(onFulfilled, onRejected);
+                        },
+                        catch(onRejected) {
+                            return resultPromise.catch(onRejected);
+                        }
+                    };
+                };
+                editor.spawnProcessForWindow = function(windowId, expectedRoot, command, argsArr, cwd) {
+                    if (typeof editor._spawnProcessForWindowStart !== 'function') {
+                        throw new Error('editor.spawnProcessForWindow is not implemented');
+                    }
+                    const callbackId = editor._spawnProcessForWindowStart(
+                        windowId, expectedRoot, command, argsArr || [], cwd || expectedRoot
+                    );
+                    const resultPromise = new Promise((resolve, reject) => {
+                        globalThis._pendingCallbacks.set(callbackId, { resolve, reject });
+                    });
+                    return {
+                        get result() { return resultPromise; },
+                        kill() {
+                            return Promise.resolve(editor._killHostProcess(callbackId));
                         },
                         then(onFulfilled, onRejected) {
                             return resultPromise.then(onFulfilled, onRejected);
