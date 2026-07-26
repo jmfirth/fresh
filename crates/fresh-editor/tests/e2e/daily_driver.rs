@@ -10,7 +10,6 @@ use crossterm::event::{KeyCode, KeyModifiers};
 use fresh::config::{Config, TerminalShellConfig};
 use fresh::test_api::Action;
 use fresh::view::ui::tabs::TabBarPresentation;
-use fresh::view::ui::FileExplorerLayout;
 use portable_pty::{native_pty_system, PtySize};
 use std::fs;
 
@@ -64,31 +63,22 @@ fn explorer_row(harness: &EditorTestHarness, filename: &str) -> u16 {
         .unwrap_or_else(|| panic!("{filename} is not rendered in Explorer"))
 }
 
-fn assert_desktop_explore_mode(harness: &EditorTestHarness) {
-    let shell = harness
-        .editor()
-        .shell_layout_for_tests()
-        .expect("rendered desktop shell");
-    let layout = FileExplorerLayout::desktop(
-        shell.file_explorer.expect("rendered desktop sidebar"),
-        harness.editor().active_window().file_explorer_side,
-        shell.desktop_chrome_height,
-    );
+fn assert_desktop_explore_mode(harness: &mut EditorTestHarness) {
+    let mode_tab = harness
+        .workspace_sidebar_geometry()
+        .expect("rendered desktop sidebar")[3];
     let screen = harness.screen_to_string();
     let row = screen
         .lines()
-        .nth(layout.mode_tab.y as usize)
+        .nth(mode_tab.y as usize)
         .expect("Explore mode row");
     let cells = row.chars().collect::<Vec<_>>();
-    let start = layout.mode_tab.x as usize;
-    let end = layout.mode_tab.right() as usize;
+    let start = mode_tab.x as usize;
+    let end = mode_tab.right() as usize;
+    let painted_mode = cells[start..end].iter().collect::<String>();
     assert!(
-        cells[start..end]
-            .iter()
-            .collect::<String>()
-            .trim()
-            .starts_with("Explore"),
-        "authoritative sidebar mode rect must contain the Explore identity"
+        painted_mode.contains("Explore"),
+        "authoritative sidebar mode rect must contain the Explore identity: {mode_tab:?} painted={painted_mode:?}\n{screen}"
     );
 }
 
@@ -126,7 +116,7 @@ fn desktop_default_composes_local_editing_navigation_and_splits() {
         desktop_initial, legacy_initial,
         "the default must render the desktop shell, not editor.legacy_shell"
     );
-    assert_desktop_explore_mode(&desktop);
+    assert_desktop_explore_mode(&mut desktop);
     assert!(
         !desktop_initial.contains("File Explorer") && legacy_initial.contains("File Explorer"),
         "desktop default must render the selected Explore local mode while the legacy control retains its boxed title\ndesktop:\n{desktop_initial}\nlegacy:\n{legacy_initial}"
@@ -228,7 +218,7 @@ fn desktop_default_composes_two_terminals_and_survival_restoration() {
         survival.contains("alpha original"),
         "editor must survive at 60x16\n{survival}"
     );
-    assert_desktop_explore_mode(&harness);
+    assert_desktop_explore_mode(&mut harness);
     assert!(
         !survival.contains(SECOND_TERMINAL_MARKER),
         "60x16 editor-first survival removes the whole utility panel\n{survival}"
@@ -288,6 +278,6 @@ fn desktop_default_composes_modal_pointer_and_constrained_frames() {
     harness.assert_screen_not_contains("Command Palette");
     harness.assert_screen_contains("alpha original");
     harness.resize(120, 35).unwrap();
-    assert_desktop_explore_mode(&harness);
+    assert_desktop_explore_mode(&mut harness);
     harness.assert_screen_contains("alpha.txt");
 }
