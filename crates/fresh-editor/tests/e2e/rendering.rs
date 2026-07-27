@@ -61,7 +61,8 @@ fn test_screen_cursor_position() {
     // The gutter width adapts to the line count (see issue #1204), so query it
     // from the margin manager instead of hard-coding a value.
     let gutter_width = harness.editor().active_state().margins.left_total_width() as u16;
-    let expected_x = gutter_width + 3;
+    let content_x = harness.active_content_area().expect("active content").x;
+    let expected_x = content_x + gutter_width + 3;
 
     println!("Cursor position after typing 'abc': {cursor_pos:?}");
     println!("Expected: x={expected_x} (gutter {gutter_width} + 3), y={content_first_row}");
@@ -181,6 +182,7 @@ fn test_cursor_position_with_large_line_numbers() {
     // Get the screen lines to see what's actually rendered
     let screen = harness.screen_to_string();
     let lines: Vec<&str> = screen.lines().collect();
+    let content_x = harness.active_content_area().expect("active content").x as usize;
 
     println!("\nWith 7-digit line numbers (file with 1,000,000 lines - at end of file):");
     println!("Full screen dump (last visible lines):");
@@ -222,7 +224,8 @@ fn test_cursor_position_with_large_line_numbers() {
     let mut gutter_offsets: Vec<usize> = content_lines
         .iter()
         .filter_map(|line| {
-            let part = line.split("│").next().unwrap_or("").trim();
+            let rendered_content: String = line.chars().skip(content_x).collect();
+            let part = rendered_content.split("│").next().unwrap_or("").trim();
             if !part.is_empty() && part.chars().all(|c| c.is_ascii_digit()) {
                 part.parse::<usize>().ok()
             } else {
@@ -277,9 +280,11 @@ fn test_cursor_position_with_large_line_numbers() {
     println!("Actual: cursor x = {}", screen_pos.0);
 
     assert_eq!(
-        screen_pos.0 as usize, gutter_width,
+        screen_pos.0 as usize,
+        content_x + gutter_width,
         "Cursor x position {} should be at gutter width {}",
-        screen_pos.0, gutter_width
+        screen_pos.0,
+        gutter_width
     );
 }
 
@@ -550,6 +555,7 @@ fn test_ansi_rgb_color_rendering() {
     // Gutter: indicator (1) + line-number digits + separator (3).
     // Queried from the margin manager so the test tracks the actual rendered width.
     let gutter_width = harness.editor().active_state().margins.left_total_width() as u16;
+    let content_x = harness.active_content_area().expect("active content").x;
 
     let screen = harness.screen_to_string();
     println!("Screen content:\n{screen}");
@@ -562,7 +568,7 @@ fn test_ansi_rgb_color_rendering() {
 
     // Verify that block characters (█) are displayed with correct RGB colors
     // Check the first block character
-    let first_block_style = harness.get_cell_style(gutter_width, content_row as u16);
+    let first_block_style = harness.get_cell_style(content_x + gutter_width, content_row as u16);
     println!(
         "Style at first block position ({gutter_width}, {content_row}): {first_block_style:?}"
     );
@@ -582,7 +588,7 @@ fn test_ansi_rgb_color_rendering() {
     );
 
     // Check a block in the middle (index 10 -> RGB(150, 80, 170))
-    let mid_block_style = harness.get_cell_style(gutter_width + 10, content_row as u16);
+    let mid_block_style = harness.get_cell_style(content_x + gutter_width + 10, content_row as u16);
     println!("Style at block 10 position: {mid_block_style:?}");
 
     if let Some(mid_style) = mid_block_style {

@@ -53,6 +53,7 @@ fn test_selection_visual_rendering() {
     // Check that the selected characters have the theme's selection background
     // Gutter width scales with line count: 1 line → 1 digit → 5 chars total
     let gutter_width = harness.editor().active_state().margins.left_total_width() as u16;
+    let content_x = harness.active_content_area().expect("active content").x;
     let buffer = harness.buffer();
     let theme = harness.editor().theme();
     let selection_bg = theme.selection_bg;
@@ -62,7 +63,7 @@ fn test_selection_visual_rendering() {
     let first_line_row = content_first_row as u16;
 
     // Check first character 'H' at position (gutter_width, first_line_row) - should have selection background
-    let h_pos = buffer.index_of(gutter_width, first_line_row);
+    let h_pos = buffer.index_of(content_x + gutter_width, first_line_row);
     let h_cell = &buffer.content[h_pos];
     assert_eq!(h_cell.symbol(), "H");
     assert_eq!(
@@ -71,7 +72,7 @@ fn test_selection_visual_rendering() {
     );
 
     // Check fourth character 'l' at position (gutter_width + 3, first_line_row) - should have selection background
-    let l_pos = buffer.index_of(gutter_width + 3, first_line_row);
+    let l_pos = buffer.index_of(content_x + gutter_width + 3, first_line_row);
     let l_cell = &buffer.content[l_pos];
     assert_eq!(l_cell.symbol(), "l");
     assert_eq!(
@@ -80,7 +81,7 @@ fn test_selection_visual_rendering() {
     );
 
     // Check fifth character 'o' at position (gutter_width + 4, first_line_row) - byte position 4, IN selection
-    let o_pos = buffer.index_of(gutter_width + 4, first_line_row);
+    let o_pos = buffer.index_of(content_x + gutter_width + 4, first_line_row);
     let o_cell = &buffer.content[o_pos];
     assert_eq!(o_cell.symbol(), "o");
     // This 'o' is at byte position 4, which is in the selection range 0..5
@@ -91,7 +92,7 @@ fn test_selection_visual_rendering() {
     );
 
     // Check character ' ' (space) at position (gutter_width + 5, first_line_row) - byte position 5, cursor position
-    let space_pos = buffer.index_of(gutter_width + 5, first_line_row);
+    let space_pos = buffer.index_of(content_x + gutter_width + 5, first_line_row);
     let space_cell = &buffer.content[space_pos];
     assert_eq!(space_cell.symbol(), " ");
     // This space is at byte position 5, which is the cursor position

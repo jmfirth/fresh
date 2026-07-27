@@ -285,7 +285,8 @@ fn test_rapid_typing_middle_of_line_cursor_sync() {
 
     // Expected: gutter_width + "Hello " (6 chars)
     let gutter_width = harness.editor().active_state().margins.left_total_width() as u16;
-    let initial_cursor_x = gutter_width + 6;
+    let content_x = harness.active_content_area().expect("active content").x;
+    let initial_cursor_x = content_x + gutter_width + 6;
     assert_eq!(
         initial_screen_pos.0, initial_cursor_x,
         "Screen cursor X should be at gutter_width+6 after 'Hello '"
@@ -382,9 +383,10 @@ fn test_rapid_typing_multiple_positions() {
     let screen_pos = harness.screen_cursor_position();
     // Expected: gutter_width + "The very " (9 chars)
     let gutter_width = harness.editor().active_state().margins.left_total_width() as u16;
+    let content_x = harness.active_content_area().expect("active content").x;
     assert_eq!(
         screen_pos.0,
-        gutter_width + 9,
+        content_x + gutter_width + 9,
         "Screen cursor should be at gutter_width+9 after 'The very '"
     );
 
@@ -406,7 +408,7 @@ fn test_rapid_typing_multiple_positions() {
     // Expected: gutter_width + "The very quick and " (19 chars)
     assert_eq!(
         screen_pos2.0,
-        gutter_width + 19,
+        content_x + gutter_width + 19,
         "Screen cursor should be at gutter_width+19"
     );
 }

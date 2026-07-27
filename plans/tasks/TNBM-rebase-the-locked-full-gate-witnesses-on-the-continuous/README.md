@@ -127,3 +127,14 @@ last column. Diagnostic run `714a0bba-c1d0-4d64-b1f3-fcd87b177c78`
 preserved the two inline failures; combined focused run
 `f29192fe-1aba-4cd4-8c0d-286e68a840e4` passed 11/11. No production behavior
 changed.
+
+Cursor, ANSI-style, large-file gutter, and visual-selection witnesses added the
+active content rectangle's X origin to their split-local gutter offsets. The
+large-file parser also removes the continuous frame prefix before splitting at
+the gutter separator. Diagnostic run
+`98787707-2739-4dfa-b0e8-f60889c2e90f` preserved six failures across the 65
+movement/rendering/selection tests; the six corrected probes passed 7/7
+(including one same-name multibyte witness) in
+`9e952ec3-fd93-474e-97a3-bf52c9c631b4`, and the complete three-module rerun
+`ace23408-b625-4c5f-85bc-0097877a30ac` passed 65/65. No production behavior
+changed.
