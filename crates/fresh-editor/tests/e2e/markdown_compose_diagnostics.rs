@@ -224,8 +224,18 @@ fn test_compose_mode_keeps_diagnostic_gutter() -> anyhow::Result<()> {
     // so the `│` separator disappears from the content line — a reliable
     // signal that the mode flipped (the heading text itself stays on screen).
     harness.wait_until_stable(|h| {
-        let s = h.screen_to_string();
-        s.contains("sentance") && !s.lines().any(|l| l.contains("sentance") && l.contains('│'))
+        let Some(content) = h.active_content_area() else {
+            return false;
+        };
+        (content.y..content.bottom()).any(|y| {
+            let row = h.get_row_text(y);
+            let visible: String = row
+                .chars()
+                .skip(content.x as usize)
+                .take(content.width as usize)
+                .collect();
+            visible.contains("sentance") && !visible.contains('│')
+        })
     })?;
 
     let compose_screen = harness.screen_to_string();

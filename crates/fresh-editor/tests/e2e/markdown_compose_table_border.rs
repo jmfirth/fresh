@@ -271,7 +271,7 @@ fn assert_table_frame_well_formed(screen: &str) {
         .unwrap_or_else(|| panic!("no table top border (┌) on screen.\nScreen:\n{}", screen));
     let bottom = lines
         .iter()
-        .rposition(|l| l.contains('└'))
+        .rposition(|l| l.contains('└') && l.contains('┴'))
         .unwrap_or_else(|| panic!("no table bottom border (└) on screen.\nScreen:\n{}", screen));
     assert!(
         bottom > top,

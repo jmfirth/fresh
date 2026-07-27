@@ -87,7 +87,10 @@ fn vi_mode_autostart_true_enables_vi_immediately() {
         .lines()
         .find(|l| l.contains("1 │"))
         .expect("expected line 1 in render");
-    let content = line1.rsplit('│').next().unwrap_or("").trim();
+    let content = line1
+        .split_once("1 │")
+        .map(|(_, body)| body.trim_end().trim_end_matches('│').trim())
+        .unwrap_or("");
     assert_eq!(
         content, "X",
         "autoStart=true: vi-normal `i` should swallow the keystroke, \
@@ -116,7 +119,10 @@ fn vi_mode_autostart_false_leaves_vi_dormant() {
         .lines()
         .find(|l| l.contains("1 │"))
         .expect("expected line 1 in render");
-    let content = line1.rsplit('│').next().unwrap_or("").trim();
+    let content = line1
+        .split_once("1 │")
+        .map(|(_, body)| body.trim_end().trim_end_matches('│').trim())
+        .unwrap_or("");
     assert_eq!(
         content, "iX",
         "autoStart=false: vi mode should stay off, both `i` and `X` \

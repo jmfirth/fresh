@@ -49,6 +49,23 @@ fn has_text(screen: &str, text: &str) -> bool {
     content_lines(screen).iter().any(|l| l.contains(text))
 }
 
+/// Observe a live-diff marker only inside the active split's painted gutter.
+/// The continuous desktop frame and tab chrome can contain the same glyphs.
+fn has_gutter_glyph(harness: &EditorTestHarness, glyph: char) -> bool {
+    let Some(content) = harness.active_content_area() else {
+        return false;
+    };
+    let gutter_width = harness
+        .editor()
+        .active_viewport()
+        .gutter_width(&harness.editor().active_state().buffer) as u16;
+    let gutter_end = content.x.saturating_add(gutter_width).min(content.right());
+    let buffer = harness.buffer();
+
+    (content.y..content.bottom())
+        .any(|y| (content.x..gutter_end).any(|x| buffer[(x, y)].symbol().contains(glyph)))
+}
+
 fn open_file(harness: &mut EditorTestHarness, repo_path: &std::path::Path, relative: &str) {
     let full = repo_path.join(relative);
     harness.open_file(&full).unwrap();
@@ -326,7 +343,7 @@ fn test_live_diff_highlights_empty_added_line() {
     harness
         .wait_until(|h| {
             let s = h.screen_to_string();
-            s.contains("UNIQUE_NEW_FN_MARKER") && s.lines().any(|line| line.starts_with('+'))
+            s.contains("UNIQUE_NEW_FN_MARKER") && has_gutter_glyph(h, '+')
         })
         .unwrap();
 
@@ -405,23 +422,21 @@ fn test_live_diff_highlights_empty_removed_line() {
     // Find the row whose first non-whitespace cell is `-` AND whose
     // text body (after the gutter) is empty — that's our empty
     // deletion virtual row.
+    let content = harness
+        .active_content_area()
+        .expect("active split should publish its content rectangle");
+    let gutter_width = harness
+        .editor()
+        .active_viewport()
+        .gutter_width(&harness.editor().active_state().buffer) as u16;
+    let body_start = content.x.saturating_add(gutter_width).min(content.right());
     let buf = harness.buffer();
     let mut empty_del_row: Option<u16> = None;
-    for y in 0..buf.area.height {
-        let mut row = String::new();
-        for x in 0..buf.area.width {
-            row.push_str(buf[(x, y)].symbol());
-        }
-        let trimmed = row.trim_end();
-        // Gutter shape on a deletion virtual row: leading `-`, then the
-        // pipe separator, then nothing else (empty content).
-        if trimmed.contains('-')
-            && trimmed.contains('│')
-            && trimmed
-                .split('│')
-                .nth(1)
-                .is_some_and(|body| body.chars().all(|c| c.is_whitespace()))
-        {
+    for y in content.y..content.bottom() {
+        let gutter_has_delete = (content.x..body_start).any(|x| buf[(x, y)].symbol().contains('-'));
+        let body_is_empty = (body_start..content.right())
+            .all(|x| buf[(x, y)].symbol().chars().all(char::is_whitespace));
+        if gutter_has_delete && body_is_empty {
             empty_del_row = Some(y);
             break;
         }

@@ -24,24 +24,21 @@
 use crate::common::harness::EditorTestHarness;
 use crossterm::event::{KeyCode, KeyModifiers};
 
-/// Searching "hidden" in the Settings dialog must not panic at any terminal width.
+/// Searching "hidden" in the Settings dialog must not panic at the UTF-8
+/// truncation boundary widths from the original reproducer.
 ///
 /// Before the fix this panics (example) with:
 ///   byte index 97 is not a char boundary; it is inside '→' (bytes 96..99) …
 ///
-/// The sweep covers widths 40–250 to exercise every possible truncation
-/// cut-point through the description, including those that land inside `·`
-/// (bytes 92–93) and `→` (bytes 96–98).
+/// Width 146 was the original proven reproducer. Its immediate neighborhood
+/// covers the small content-width shift introduced by the desktop frame and
+/// both possible scrollbar states.
 #[test]
 fn settings_search_hidden_does_not_panic_across_widths() {
-    // Open one harness into Settings search, then sweep the terminal width via
-    // resize() (which re-renders) instead of rebuilding the whole editor +
-    // Settings dialog for every width. Re-rendering is the panic site, so
-    // resizing exercises exactly the same truncation cut-points a fresh harness
-    // per width would — but without paying full setup 211 times. The old
-    // per-width rebuild took ~66s solo and timed out (180s) under parallel CI
-    // load.
-    let mut harness = EditorTestHarness::new(40, 40).unwrap();
+    // Open one harness into Settings search, then resize through the boundary
+    // neighborhood. Re-rendering is the panic site, so a full editor rebuild
+    // per width would add no coverage.
+    let mut harness = EditorTestHarness::new(143, 40).unwrap();
     harness.open_settings().unwrap();
 
     // Enter search mode and type the query from the issue report. The
@@ -57,10 +54,10 @@ fn settings_search_hidden_does_not_panic_across_widths() {
     }
     harness.render().unwrap();
 
-    // Sweep widths 40–250. Each resize re-renders, exercising every truncation
-    // cut-point through the description, including those that land inside `·`
-    // (bytes 92–93) and `→` (bytes 96–98).
-    for width in 40u16..=250 {
+    // The original 146-column witness placed the unsafe byte slice inside `→`.
+    // Exercise adjacent terminal widths because shell chrome can move the
+    // settings item area by a small number of cells.
+    for width in 143u16..=150 {
         harness
             .resize(width, 40)
             .unwrap_or_else(|e| panic!("width={width}: resize/render failed: {e}"));

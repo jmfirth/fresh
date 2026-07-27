@@ -1531,7 +1531,7 @@ fn test_git_log_keyboard_scroll_follows_selection() {
     let screen = harness.screen_to_string();
     let log_pane: String = screen
         .lines()
-        .map(|l| l.split('│').next().unwrap_or(""))
+        .map(|l| l.trim_start_matches('│').split('│').next().unwrap_or(""))
         .collect::<Vec<_>>()
         .join("\n");
 

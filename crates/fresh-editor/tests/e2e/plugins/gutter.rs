@@ -24,9 +24,9 @@ fn get_content_lines(screen: &str) -> Vec<&str> {
 /// Only looks at the first character of each line (the indicator column)
 fn has_gutter_indicator(screen: &str, symbol: &str) -> bool {
     for line in get_content_lines(screen) {
-        // The indicator column is the very first character
-        // Only check the first char to avoid matching other │ characters
-        if let Some(first_char) = line.chars().next() {
+        // Column zero is the continuous desktop frame; the split-local
+        // indicator is the next cell.
+        if let Some(first_char) = line.chars().nth(1) {
             if first_char.to_string() == symbol {
                 return true;
             }
@@ -40,8 +40,7 @@ fn has_gutter_indicator(screen: &str, symbol: &str) -> bool {
 fn count_gutter_indicators(screen: &str, symbol: &str) -> usize {
     let mut count = 0;
     for line in get_content_lines(screen) {
-        // The indicator column is the very first character
-        if let Some(first_char) = line.chars().next() {
+        if let Some(first_char) = line.chars().nth(1) {
             if first_char.to_string() == symbol {
                 count += 1;
             }
@@ -54,7 +53,7 @@ fn count_gutter_indicators(screen: &str, symbol: &str) -> usize {
 fn get_indicator_lines(screen: &str, symbol: &str) -> Vec<usize> {
     let mut lines_with_indicator = Vec::new();
     for (idx, line) in get_content_lines(screen).iter().enumerate() {
-        if let Some(first_char) = line.chars().next() {
+        if let Some(first_char) = line.chars().nth(1) {
             if first_char.to_string() == symbol {
                 lines_with_indicator.push(idx);
             }

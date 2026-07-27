@@ -381,15 +381,17 @@ fn drive_mouse_wheel(
     Ok(())
 }
 
-fn drive_scrollbar_drag(harness: &mut EditorTestHarness, width: u16) -> Result<(), String> {
-    let scrollbar_col = width.saturating_sub(1);
-    let (content_first_row, content_last_row) = harness.content_area_rows();
+fn drive_scrollbar_drag(harness: &mut EditorTestHarness, _width: u16) -> Result<(), String> {
+    let scrollbar = harness
+        .primary_scrollbar_area()
+        .ok_or_else(|| "expected a rendered primary scrollbar".to_string())?;
+    let scrollbar_col = scrollbar.x;
     harness
         .mouse_drag(
             scrollbar_col,
-            content_first_row as u16,
+            scrollbar.y,
             scrollbar_col,
-            content_last_row as u16,
+            scrollbar.bottom().saturating_sub(1),
         )
         .map_err(|e| format!("mouse_drag: {e}"))?;
     // One extra tick so any post-drag plugin work (re-tile virtual

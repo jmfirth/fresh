@@ -37,6 +37,11 @@ fn config_with_wrap() -> Config {
     config
 }
 
+/// Preserve the pre-desktop-frame content grid used by these wrap regressions.
+fn framed_size(width: u16, height: u16) -> (u16, u16) {
+    (width + 2, height + 1)
+}
+
 fn fixture_path() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests")
@@ -62,6 +67,18 @@ fn content_area_snapshot(harness: &EditorTestHarness) -> String {
         .map(|r| harness.get_screen_row(r))
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+fn content_body_at(harness: &EditorTestHarness, row: u16) -> String {
+    let content = harness.active_content_area().expect("active content");
+    let gutter_width = harness.editor().active_state().margins.left_total_width() as u16;
+    let body_width = content.width.saturating_sub(gutter_width);
+    harness
+        .get_screen_row(row as usize)
+        .chars()
+        .skip((content.x + gutter_width) as usize)
+        .take(body_width as usize)
+        .collect()
 }
 
 /// Distinctive marker placed as the final line of the fixture. Once this line
@@ -498,10 +515,12 @@ fn run_jump_scenario_at_width_with_fixture(
     fixture_path: &std::path::Path,
 ) -> ScenarioOutcome {
     tracing::debug!("down-jump scenario: width={width}, height={height}: starting");
-    let mut harness = match EditorTestHarness::with_config(width, height, config_with_wrap()) {
-        Ok(h) => h,
-        Err(e) => return ScenarioOutcome::SetupSkipped(format!("harness init failed: {e}")),
-    };
+    let (terminal_width, terminal_height) = framed_size(width, height);
+    let mut harness =
+        match EditorTestHarness::with_config(terminal_width, terminal_height, config_with_wrap()) {
+            Ok(h) => h,
+            Err(e) => return ScenarioOutcome::SetupSkipped(format!("harness init failed: {e}")),
+        };
     if harness.open_file(fixture_path).is_err() {
         return ScenarioOutcome::SetupSkipped("open_file failed".into());
     }
@@ -529,10 +548,7 @@ fn run_jump_scenario_at_width_with_fixture(
 
     let (_cx_empty, cy_empty) = harness.screen_cursor_position();
     let empty_row = harness.get_screen_row(cy_empty as usize);
-    let empty_body: String = empty_row
-        .split('│')
-        .nth(1)
-        .unwrap_or("")
+    let empty_body: String = content_body_at(&harness, cy_empty)
         .chars()
         .filter(|c| !c.is_whitespace())
         .collect();
@@ -552,11 +568,7 @@ fn run_jump_scenario_at_width_with_fixture(
     let mut step_count = 0usize;
     let ok = loop {
         let (_, cy) = harness.screen_cursor_position();
-        let cursor_row_text = harness.get_screen_row(cy as usize);
-        let cursor_row_is_empty: bool = cursor_row_text
-            .split('│')
-            .nth(1)
-            .unwrap_or("")
+        let cursor_row_is_empty: bool = content_body_at(&harness, cy)
             .chars()
             .all(char::is_whitespace);
         let cursor_at_bottom = (cy as usize) >= content_last_row;
@@ -590,11 +602,7 @@ fn run_jump_scenario_at_width_with_fixture(
 
     // Re-verify preconditions after scroll.
     let (_, cy_before) = harness.screen_cursor_position();
-    let before_row_body: String = harness
-        .get_screen_row(cy_before as usize)
-        .split('│')
-        .nth(1)
-        .unwrap_or("")
+    let before_row_body: String = content_body_at(&harness, cy_before)
         .chars()
         .filter(|c| !c.is_whitespace())
         .collect();
@@ -668,10 +676,12 @@ fn run_up_jump_scenario_at_width_with_fixture(
     fixture_path: &std::path::Path,
 ) -> ScenarioOutcome {
     tracing::debug!("up-jump scenario: width={width}, height={height}: starting");
-    let mut harness = match EditorTestHarness::with_config(width, height, config_with_wrap()) {
-        Ok(h) => h,
-        Err(e) => return ScenarioOutcome::SetupSkipped(format!("harness init failed: {e}")),
-    };
+    let (terminal_width, terminal_height) = framed_size(width, height);
+    let mut harness =
+        match EditorTestHarness::with_config(terminal_width, terminal_height, config_with_wrap()) {
+            Ok(h) => h,
+            Err(e) => return ScenarioOutcome::SetupSkipped(format!("harness init failed: {e}")),
+        };
     if harness.open_file(fixture_path).is_err() {
         return ScenarioOutcome::SetupSkipped("open_file failed".into());
     }
@@ -697,10 +707,7 @@ fn run_up_jump_scenario_at_width_with_fixture(
 
     let (_cx_empty, cy_empty) = harness.screen_cursor_position();
     let empty_row = harness.get_screen_row(cy_empty as usize);
-    let empty_body: String = empty_row
-        .split('│')
-        .nth(1)
-        .unwrap_or("")
+    let empty_body: String = content_body_at(&harness, cy_empty)
         .chars()
         .filter(|c| !c.is_whitespace())
         .collect();
@@ -731,11 +738,7 @@ fn run_up_jump_scenario_at_width_with_fixture(
     let mut step_count = 0usize;
     let ok = loop {
         let (_, cy) = harness.screen_cursor_position();
-        let cursor_row_text = harness.get_screen_row(cy as usize);
-        let cursor_row_is_empty: bool = cursor_row_text
-            .split('│')
-            .nth(1)
-            .unwrap_or("")
+        let cursor_row_is_empty: bool = content_body_at(&harness, cy)
             .chars()
             .all(char::is_whitespace);
         let cursor_at_top = (cy as usize) <= content_first_row;
@@ -770,11 +773,7 @@ fn run_up_jump_scenario_at_width_with_fixture(
 
     // Re-verify preconditions after scroll.
     let (_, cy_before) = harness.screen_cursor_position();
-    let before_row_body: String = harness
-        .get_screen_row(cy_before as usize)
-        .split('│')
-        .nth(1)
-        .unwrap_or("")
+    let before_row_body: String = content_body_at(&harness, cy_before)
         .chars()
         .filter(|c| !c.is_whitespace())
         .collect();

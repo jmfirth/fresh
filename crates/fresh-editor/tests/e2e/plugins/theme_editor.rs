@@ -3634,10 +3634,23 @@ fn test_palette_swatch_click_targets_correct_column() {
                     .unwrap_or_else(|| " ".to_string())
             })
             .collect();
+        let content = harness
+            .active_content_area()
+            .expect("theme editor should publish its content rectangle");
+        // The theme editor's picker is a sibling split. Skip the continuous
+        // frame at column zero and locate the next painted divider; its exact
+        // column can differ from the editor split's text content edge.
         let divider_col = row_cells
             .iter()
-            .position(|s| s == "│")
-            .expect("palette row should contain a `│` divider") as u16;
+            .enumerate()
+            .skip(content.x.saturating_add(1) as usize)
+            .find_map(|(x, cell)| (cell == "│").then_some(x as u16))
+            .unwrap_or_else(|| {
+                panic!(
+                    "palette row should contain an interior `│` divider in {content:?}; row: {}",
+                    row_cells.concat()
+                )
+            });
         // Scan after the divider for two adjacent `█` cells.
         let mut found = None;
         let mut x = divider_col + 1;

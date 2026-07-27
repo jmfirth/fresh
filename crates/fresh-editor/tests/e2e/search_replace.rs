@@ -323,16 +323,15 @@ fn test_search_replace_escape_closes_panel() {
     open_search_replace_via_palette(&mut harness);
     enter_search_and_replace(&mut harness, "hello", "NOPE");
 
-    harness
-        .wait_until(|h| h.screen_to_string().contains("Search/Replace"))
-        .unwrap();
+    let panel_split_count = harness.editor().get_split_count();
+    assert!(panel_split_count > 1, "search panel should own a split");
 
     // Close with Escape
     harness.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();
 
-    // Wait for the panel split to disappear (tab bar no longer shows *Search/Replace*)
+    // Observe the panel's owning split rather than its adaptive/truncated tab label.
     harness
-        .wait_until(|h| !h.screen_to_string().contains("*Search/Replace*"))
+        .wait_until(|h| h.editor().get_split_count() < panel_split_count)
         .unwrap();
 
     // File should be unchanged

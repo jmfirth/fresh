@@ -67,15 +67,11 @@ fn lsp_results_route_to_the_references_utility_without_zero_or_error_reveal() {
         .wait_until(|h| h.screen_to_string().contains("References to 'target' (1)"))
         .unwrap();
 
-    assert!(
-        harness.screen_to_string().contains("*References*"),
-        "a nonempty response must create the stable References utility"
-    );
     let dock = harness
         .editor()
         .split_manager_for_tests()
         .find_leaf_by_role(fresh::view::split::SplitRole::UtilityDock)
-        .expect("References owns the singleton UtilityDock");
+        .expect("a nonempty response must create the singleton References UtilityDock");
 
     // A zero result reaches the plugin but must only refresh the existing
     // result; it neither creates a second target nor steals editor focus.
