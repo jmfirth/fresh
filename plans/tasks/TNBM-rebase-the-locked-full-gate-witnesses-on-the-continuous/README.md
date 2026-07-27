@@ -84,3 +84,19 @@ classifying gutter text. Follow-up run
 projection adjustments passing 3/3 in
 `12c01bac-f425-49e3-b851-22d88d08de3f`. The leftover-character witness passed
 1/1 in `58807dd8-d8e4-41eb-8d1a-28a4480ab024`. No production behavior changed.
+
+The framed-modal/settings/large-file cluster exposed terminal-column
+assumptions in helpers that treated UTF-8 byte offsets as display columns.
+Settings tree and button probes now convert byte indices with Unicode display
+width, highlight counting is scoped to visible section rows, and the focus
+marker is asserted relative to the located label rather than at the legacy
+modal origin. Keybinding scrollbar coordinates now model the 120×40 desktop
+frame body instead of the whole terminal. Large-file gutter probes begin at the
+cached content origin and traverse Unicode cells rather than slicing a string
+at a terminal-column byte index. The nested settings button witness records the
+initial focus before advancing through the cycle. Diagnostic run
+`b578b184-a921-4831-b58a-0d185243678c` reduced the original 15 failures to 6;
+the complete focused cluster passed 21/21 in
+`06f8fcf9-56a7-48cb-a9af-1931b695b6f1`, and the final nested-button probe
+passed independently without seeding its observed focus in
+`646505b2-d9a4-4209-86b8-26a4fbf79063`. No production behavior changed.

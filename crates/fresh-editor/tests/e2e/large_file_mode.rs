@@ -727,21 +727,20 @@ fn test_byte_offset_gutter_and_scan() {
     .unwrap();
     harness.open_file(&file_path).unwrap();
     harness.render().unwrap();
+    let content_x = harness.active_content_area().expect("active content").x as usize;
 
     // === Test 1: Gutter shows byte offsets (pure numeric, no ~ prefix) ===
     let screen = harness.screen_to_string();
     // The first line should show byte offset 0 in the gutter
     let has_byte_offset = screen.lines().any(|line| {
-        if let Some(before_sep) = line.split('│').next() {
-            let trimmed = before_sep.trim();
-            trimmed == "0" || (trimmed.chars().all(|c| c.is_ascii_digit()) && !trimmed.is_empty())
-        } else {
-            false
-        }
+        let content_row: String = line.chars().skip(content_x).collect();
+        let before_sep = content_row.split('│').next().unwrap_or_default();
+        let trimmed = before_sep.trim();
+        trimmed == "0" || (trimmed.chars().all(|c| c.is_ascii_digit()) && !trimmed.is_empty())
     });
     assert!(
         has_byte_offset,
-        "Gutter should show byte offsets for large files without line scan.\nScreen:\n{}",
+        "Gutter should show byte offsets for large files without line scan (content_x={content_x}).\nScreen:\n{}",
         screen
     );
     // Status bar should show "Byte 0" (not "Ln 1")
@@ -1216,25 +1215,35 @@ fn test_large_file_gutter_indicators_byte_offset_mode() {
         }
     }
 
-    fn count_gutter_indicators(screen: &str, content_rows: (usize, usize), symbol: &str) -> usize {
+    fn count_gutter_indicators(
+        screen: &str,
+        content_rows: (usize, usize),
+        content_x: usize,
+        symbol: &str,
+    ) -> usize {
         get_content_lines(screen, content_rows)
             .iter()
             .filter(|line| {
                 line.chars()
-                    .next()
+                    .nth(content_x)
                     .map(|c| c.to_string() == symbol)
                     .unwrap_or(false)
             })
             .count()
     }
 
-    fn get_indicator_lines(screen: &str, content_rows: (usize, usize), symbol: &str) -> Vec<usize> {
+    fn get_indicator_lines(
+        screen: &str,
+        content_rows: (usize, usize),
+        content_x: usize,
+        symbol: &str,
+    ) -> Vec<usize> {
         get_content_lines(screen, content_rows)
             .iter()
             .enumerate()
             .filter_map(|(idx, line)| {
                 line.chars()
-                    .next()
+                    .nth(content_x)
                     .filter(|c| c.to_string() == symbol)
                     .map(|_| idx)
             })
@@ -1298,7 +1307,8 @@ fn test_large_file_gutter_indicators_byte_offset_mode() {
 
     // ── Step 2: No indicators before editing ──
     let content_rows = harness.content_area_rows();
-    let indicators_before = count_gutter_indicators(&screen, content_rows, "│");
+    let content_x = harness.active_content_area().expect("active content").x as usize;
+    let indicators_before = count_gutter_indicators(&screen, content_rows, content_x, "│");
     assert_eq!(
         indicators_before, 0,
         "No indicators before any edits.\nScreen:\n{}",
@@ -1333,8 +1343,8 @@ fn test_large_file_gutter_indicators_byte_offset_mode() {
     // ── Step 4: Verify indicators appear without line scan ──
     let screen = harness.screen_to_string();
     let content_rows = harness.content_area_rows();
-    let indicators = count_gutter_indicators(&screen, content_rows, "│");
-    let indicator_lines = get_indicator_lines(&screen, content_rows, "│");
+    let indicators = count_gutter_indicators(&screen, content_rows, content_x, "│");
+    let indicator_lines = get_indicator_lines(&screen, content_rows, content_x, "│");
     println!(
         "=== Byte-offset mode indicators ===\nCount: {}\nLines: {:?}\nScreen:\n{}",
         indicators, indicator_lines, screen

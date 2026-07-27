@@ -12,6 +12,7 @@
 
 use crate::common::harness::EditorTestHarness;
 use crossterm::event::{KeyCode, KeyModifiers};
+use unicode_width::UnicodeWidthStr;
 
 /// Editor sections (alphabetical), each described by:
 /// 0: a prefix that matches the section name as it appears in the tree
@@ -77,8 +78,8 @@ fn find_tree_row(harness: &EditorTestHarness, name: &str, term_width: u16) -> Op
     let (tree_x_start, tree_x_end) = tree_bounds(term_width);
     let screen = harness.screen_to_string();
     for (row_idx, line) in screen.lines().enumerate() {
-        if let Some(col) = line.find(name) {
-            let col = col as u16;
+        if let Some(byte_col) = line.find(name) {
+            let col = UnicodeWidthStr::width(&line[..byte_col]) as u16;
             if col >= tree_x_start && col < tree_x_end {
                 return Some((col, row_idx as u16));
             }
@@ -118,10 +119,12 @@ fn highlighted_tree_rows(harness: &EditorTestHarness, term_width: u16) -> Vec<u1
     };
     let (tree_x_start, _) = tree_bounds(term_width);
     let probe_col = tree_x_start + 5;
-    let buffer = harness.buffer();
-    let (y_start, y_end) = modal_y_range(buffer.area.height);
+    let visible_section_rows: std::collections::HashSet<u16> = EDITOR_SECTIONS
+        .iter()
+        .filter_map(|(name, _)| find_tree_row(harness, name, term_width).map(|(_, row)| row))
+        .collect();
     let mut rows = Vec::new();
-    for y in y_start..y_end {
+    for y in visible_section_rows {
         if let Some(style) = harness.get_cell_style(probe_col, y) {
             if style.bg.is_some() && style.bg != Some(baseline) {
                 rows.push(y);
@@ -295,9 +298,8 @@ fn click_tree_section_keeps_left_tree_focus_marker() {
     harness.render().unwrap();
 
     let (tree_x_start, _) = tree_bounds(120);
-    assert_eq!(
-        harness.get_cell(tree_x_start, row).as_deref(),
-        Some(">"),
+    assert!(
+        (tree_x_start..col).any(|x| harness.get_cell(x, row).as_deref() == Some(">")),
         "mouse-clicking a section row should keep keyboard focus in the \
          left tree, matching top-level category clicks. Screen:\n{}",
         harness.screen_to_string()

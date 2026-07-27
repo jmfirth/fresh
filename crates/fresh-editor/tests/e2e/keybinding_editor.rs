@@ -952,17 +952,25 @@ fn test_mouse_click_selects_row() {
     );
 }
 
-/// Compute the scrollbar track position for a 120×40 keybinding editor.
+/// Compute the scrollbar track position for a 120×40 keybinding editor in the
+/// desktop frame.
 ///
 /// The modal is centred (`min(W × 0.90, 120) × (H × 0.90)`); the table chunk
 /// sits below a 3-row header, and `render_table` reserves the first 2 rows of
 /// that chunk for the column-header + separator. The scrollbar is 1 column
 /// wide at the rightmost column of the (post-header) table area.
 fn scrollbar_track_for_120x40() -> (u16, u16, u16) {
-    let modal_w = ((120.0_f32 * 0.90).min(120.0)) as u16;
-    let modal_h = (40.0_f32 * 0.90) as u16;
-    let modal_x = (120 - modal_w) / 2;
-    let modal_y = (40 - modal_h) / 2;
+    // Desktop overlays are centred within the continuous frame's 118×38 body,
+    // not the full 120×40 terminal.
+    let chrome_x = 1;
+    let chrome_y = 1;
+    let chrome_w = 118_u16;
+    // The bottom status row sits outside the framed body.
+    let chrome_h = 37_u16;
+    let modal_w = ((chrome_w as f32 * 0.90).min(120.0)) as u16;
+    let modal_h = (chrome_h as f32 * 0.90) as u16;
+    let modal_x = chrome_x + (chrome_w - modal_w) / 2;
+    let modal_y = chrome_y + (chrome_h - modal_h) / 2;
     let inner_x = modal_x + 1;
     let inner_y = modal_y + 1;
     let inner_w = modal_w - 2;

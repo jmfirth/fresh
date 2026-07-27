@@ -8,6 +8,7 @@
 
 use crate::common::harness::EditorTestHarness;
 use crossterm::event::{KeyCode, KeyModifiers};
+use unicode_width::UnicodeWidthStr;
 
 /// Helper: open settings, search for "lsp", navigate to a language entry,
 /// and open the Edit Item dialog for the first server.
@@ -121,9 +122,9 @@ fn focused_button(harness: &EditorTestHarness) -> Option<String> {
     for (row_idx, line) in screen.lines().enumerate() {
         for button in &buttons {
             let label_prefix = format!("[ {}", button);
-            if let Some(col) = line.find(&label_prefix) {
+            if let Some(byte_col) = line.find(&label_prefix) {
                 // Check for ">" indicator in the 1-3 cells before the button
-                let col = col as u16;
+                let col = UnicodeWidthStr::width(&line[..byte_col]) as u16;
                 let row = row_idx as u16;
                 for offset in 1..=3 {
                     if col >= offset {
@@ -163,7 +164,9 @@ fn test_tab_cycles_through_all_buttons() {
     // Collect distinct focused buttons via repeated Tab presses.
     let mut visited_buttons: Vec<String> = Vec::new();
 
-    for _ in 0..20 {
+    // The LSP form has enough nested field buttons that one complete Tab cycle
+    // can exceed the old fixed count after the framed modal became shorter.
+    for _ in 0..50 {
         harness.send_key(KeyCode::Tab, KeyModifiers::NONE).unwrap();
         harness.render().unwrap();
 
