@@ -166,10 +166,10 @@ fn test_mid_render_shell_commands_settle_at_frame_boundaries() {
         .expect("render publishes shell geometry");
     assert_eq!(first.frame, Rect::new(0, 0, 200, 50));
     assert_eq!(first.main, Rect::new(0, 0, 200, 49));
-    assert_eq!(first.workbench, first.main);
+    assert_eq!(first.workbench, Rect::new(1, 0, 198, 48));
     assert_eq!(first.menu_bar, None);
     assert_eq!(first.prompt_line, None);
-    assert_eq!(first.status_bar, Some(Rect::new(0, 49, 200, 1)));
+    assert_eq!(first.status_bar, Some(Rect::new(1, 49, 198, 1)));
     assert!(!harness
         .screen_to_string()
         .contains("Base ref to compare against"));
@@ -188,14 +188,14 @@ fn test_mid_render_shell_commands_settle_at_frame_boundaries() {
     assert_eq!(shell.frame, Rect::new(0, 0, 200, 50));
     assert_eq!(shell.shell, shell.frame);
     assert_eq!(shell.main, Rect::new(0, 1, 200, 47));
-    assert_eq!(shell.workbench, shell.main);
+    assert_eq!(shell.workbench, Rect::new(1, 1, 198, 46));
 
     let menu_area = shell.menu_bar.expect("menu row cached");
     let status_area = shell.status_bar.expect("status row cached");
     let prompt_area = shell.prompt_line.expect("prompt row cached");
-    assert_eq!(menu_area, Rect::new(0, 0, 200, 1));
-    assert_eq!(prompt_area, Rect::new(0, 48, 200, 1));
-    assert_eq!(status_area, Rect::new(0, 49, 200, 1));
+    assert_eq!(menu_area, Rect::new(1, 0, 198, 1));
+    assert_eq!(prompt_area, Rect::new(1, 48, 198, 1));
+    assert_eq!(status_area, Rect::new(1, 49, 198, 1));
     assert_eq!(shell.search_options, None);
 
     assert!(
@@ -248,11 +248,11 @@ fn test_mid_render_shell_commands_settle_at_frame_boundaries() {
         .editor()
         .shell_layout_for_tests()
         .expect("cancelled frame publishes geometry");
-    assert_eq!(closed.menu_bar, Some(Rect::new(0, 0, 200, 1)));
+    assert_eq!(closed.menu_bar, Some(Rect::new(1, 0, 198, 1)));
     assert_eq!(closed.main, Rect::new(0, 1, 200, 48));
-    assert_eq!(closed.workbench, closed.main);
+    assert_eq!(closed.workbench, Rect::new(1, 1, 198, 47));
     assert_eq!(closed.prompt_line, None);
-    assert_eq!(closed.status_bar, Some(Rect::new(0, 49, 200, 1)));
+    assert_eq!(closed.status_bar, Some(Rect::new(1, 49, 198, 1)));
     assert!(!harness
         .screen_to_string()
         .contains("Base ref to compare against"));

@@ -415,12 +415,13 @@ fn test_block_selection_renders_rectangular() {
     let (content_first_row, _content_last_row) = harness.content_area_rows();
     let first_line_row = content_first_row as u16;
     let gutter_width = harness.editor().active_state().margins.left_total_width() as u16;
+    let content_x = harness.active_content_area().expect("active content").x;
 
     // Check that characters in the block region have selection background
     // Block should be columns 2-4 on lines 0 and 1
 
     // Line 0 (first content line), column 2 (character '2') - should be selected
-    let pos_line0_col2 = buffer.index_of(gutter_width + 2, first_line_row);
+    let pos_line0_col2 = buffer.index_of(content_x + gutter_width + 2, first_line_row);
     let cell = &buffer.content[pos_line0_col2];
     assert_eq!(cell.symbol(), "2");
     assert_eq!(
@@ -429,7 +430,7 @@ fn test_block_selection_renders_rectangular() {
     );
 
     // Line 1 (second content line), column 2 (character '2') - should be selected
-    let pos_line1_col2 = buffer.index_of(gutter_width + 2, first_line_row + 1);
+    let pos_line1_col2 = buffer.index_of(content_x + gutter_width + 2, first_line_row + 1);
     let cell = &buffer.content[pos_line1_col2];
     assert_eq!(cell.symbol(), "2");
     assert_eq!(
@@ -438,7 +439,7 @@ fn test_block_selection_renders_rectangular() {
     );
 
     // Line 0, column 0 (character '0') - should NOT be selected (outside block)
-    let pos_line0_col0 = buffer.index_of(gutter_width, first_line_row);
+    let pos_line0_col0 = buffer.index_of(content_x + gutter_width, first_line_row);
     let cell = &buffer.content[pos_line0_col0];
     assert_eq!(cell.symbol(), "0");
     assert_ne!(
@@ -450,7 +451,7 @@ fn test_block_selection_renders_rectangular() {
     // This is the key test for block vs normal selection - normal selection would
     // include all characters from anchor to cursor, but block selection only
     // includes the rectangular region
-    let pos_line1_col0 = buffer.index_of(gutter_width, first_line_row + 1);
+    let pos_line1_col0 = buffer.index_of(content_x + gutter_width, first_line_row + 1);
     let cell = &buffer.content[pos_line1_col0];
     assert_eq!(cell.symbol(), "0");
     assert_ne!(

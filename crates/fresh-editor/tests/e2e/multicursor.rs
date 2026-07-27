@@ -1015,6 +1015,7 @@ fn test_ctrl_end_cursor_position() {
         harness.render().unwrap();
 
         let gutter_width = harness.editor().active_state().margins.left_total_width();
+        let content_x = harness.active_content_area().expect("active content").x;
         println!("Test 1: Empty buffer");
         println!("  Gutter width: {}", gutter_width);
 
@@ -1027,7 +1028,7 @@ fn test_ctrl_end_cursor_position() {
         let (cursor_x, _cursor_y) = harness.screen_cursor_position();
         println!("  Cursor x after Ctrl+End: {}", cursor_x);
         assert!(
-            cursor_x >= gutter_width as u16,
+            cursor_x >= content_x + gutter_width as u16,
             "Empty buffer: Cursor x ({}) should be >= gutter width ({})",
             cursor_x,
             gutter_width
@@ -1042,6 +1043,7 @@ fn test_ctrl_end_cursor_position() {
         harness.render().unwrap();
 
         let gutter_width = harness.editor().active_state().margins.left_total_width();
+        let content_x = harness.active_content_area().expect("active content").x;
         println!("Test 2: Buffer with trailing newline 'hello\\n'");
         println!("  Gutter width: {}", gutter_width);
 
@@ -1057,7 +1059,7 @@ fn test_ctrl_end_cursor_position() {
             cursor_x, cursor_y
         );
         assert!(
-            cursor_x >= gutter_width as u16,
+            cursor_x >= content_x + gutter_width as u16,
             "Trailing newline: Cursor x ({}) should be >= gutter width ({})",
             cursor_x,
             gutter_width
@@ -1071,7 +1073,11 @@ fn test_ctrl_end_cursor_position() {
 
         // The gutter should contain "2" for line 2 (the implicit line after "hello\n")
         // Gutter format is typically: " N │" where N is right-aligned line number
-        let gutter_text: String = row_text.chars().take(gutter_width).collect();
+        let gutter_text: String = row_text
+            .chars()
+            .skip(content_x as usize)
+            .take(gutter_width)
+            .collect();
         println!("  Gutter text: '{}'", gutter_text);
         assert!(
             gutter_text.contains("2"),
@@ -1087,6 +1093,7 @@ fn test_ctrl_end_cursor_position() {
         harness.render().unwrap();
 
         let gutter_width = harness.editor().active_state().margins.left_total_width();
+        let content_x = harness.active_content_area().expect("active content").x;
         println!("Test 3: Buffer with empty line 'hello\\n\\n'");
         println!("  Gutter width: {}", gutter_width);
 
@@ -1099,7 +1106,7 @@ fn test_ctrl_end_cursor_position() {
         let (cursor_x, _cursor_y) = harness.screen_cursor_position();
         println!("  Cursor x after Ctrl+End: {}", cursor_x);
         assert!(
-            cursor_x >= gutter_width as u16,
+            cursor_x >= content_x + gutter_width as u16,
             "Empty line: Cursor x ({}) should be >= gutter width ({})",
             cursor_x,
             gutter_width
@@ -1113,6 +1120,7 @@ fn test_ctrl_end_cursor_position() {
         harness.render().unwrap();
 
         let gutter_width = harness.editor().active_state().margins.left_total_width();
+        let content_x = harness.active_content_area().expect("active content").x;
         println!("Test 4: Buffer without trailing newline 'hello'");
         println!("  Gutter width: {}", gutter_width);
 
@@ -1125,9 +1133,9 @@ fn test_ctrl_end_cursor_position() {
         let (cursor_x, _cursor_y) = harness.screen_cursor_position();
         println!("  Cursor x after Ctrl+End: {}", cursor_x);
         // Cursor should be at gutter_width + 5 (after "hello")
-        let expected_x = gutter_width as u16 + 5;
+        let expected_x = content_x + gutter_width as u16 + 5;
         assert!(
-            cursor_x >= gutter_width as u16,
+            cursor_x >= content_x + gutter_width as u16,
             "No trailing newline: Cursor x ({}) should be >= gutter width ({})",
             cursor_x,
             gutter_width

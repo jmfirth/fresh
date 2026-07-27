@@ -1524,15 +1524,15 @@ fn test_settings_file_explorer_width_applies_live() {
     assert!(harness.editor().file_explorer_visible());
 
     // Sanity: on a 100-col terminal, 30% = 30 cols.
-    let before = harness
+    let shell = harness
         .editor()
         .shell_layout_for_tests()
-        .and_then(|layout| layout.file_explorer)
-        .expect("rendered Explorer")
-        .width;
+        .expect("rendered shell");
+    let before = shell.file_explorer.expect("rendered Explorer").width;
+    let expected_default = shell.frame.width.saturating_sub(2) * 30 / 100;
     assert_eq!(
-        before, 30,
-        "baseline: default 30% should render 30 cols on a 100-col terminal"
+        before, expected_default,
+        "baseline: default 30% should use the framed workbench width"
     );
 
     harness.open_settings().unwrap();

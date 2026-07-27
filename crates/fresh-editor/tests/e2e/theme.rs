@@ -121,7 +121,15 @@ fn test_theme_renders_with_correct_tab_colors() {
         .bar
         .bottom()
         .saturating_sub(1);
-    if let Some(style) = harness.get_cell_style(1, tab_row) {
+    let tab_x = harness
+        .editor()
+        .split_tab_geometry_for_tests()
+        .first()
+        .expect("active split tab geometry")
+        .bar
+        .x
+        + 1;
+    if let Some(style) = harness.get_cell_style(tab_x, tab_row) {
         assert_eq!(style.fg, Some(theme.tab_active_fg));
         assert_eq!(style.bg, Some(theme.tab_active_bg));
     }
@@ -235,16 +243,17 @@ fn test_bracket_highlight_uses_theme_colors() {
     let theme = harness.editor().theme();
     let buffer = &harness.editor().active_state().buffer;
     let gutter_width = harness.editor().active_viewport().gutter_width(buffer) as u16;
+    let content_x = harness.active_content_area().expect("active content").x;
     let (content_first_row, _) = harness.content_area_rows();
 
     // Verify we are looking at the opening bracket cell
     assert_eq!(
-        harness.get_cell(gutter_width, content_first_row as u16),
+        harness.get_cell(content_x + gutter_width, content_first_row as u16),
         Some("(".to_string())
     );
 
     let open_bracket_style = harness
-        .get_cell_style(gutter_width, content_first_row as u16)
+        .get_cell_style(content_x + gutter_width, content_first_row as u16)
         .expect("Expected style for opening bracket cell");
 
     assert_eq!(
@@ -268,6 +277,7 @@ fn test_rainbow_bracket_colorization() {
     let theme = harness.editor().theme();
     let buffer = &harness.editor().active_state().buffer;
     let gutter_width = harness.editor().active_viewport().gutter_width(buffer) as u16;
+    let content_x = harness.active_content_area().expect("active content").x;
     let (content_first_row, _) = harness.content_area_rows();
 
     let expected_colors = [
@@ -280,7 +290,7 @@ fn test_rainbow_bracket_colorization() {
     ];
 
     for (col_offset, expected) in expected_colors.into_iter().enumerate() {
-        let x = gutter_width + col_offset as u16;
+        let x = content_x + gutter_width + col_offset as u16;
         let style = harness
             .get_cell_style(x, content_first_row as u16)
             .expect("Expected style for bracket cell");

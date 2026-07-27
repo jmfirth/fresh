@@ -152,3 +152,23 @@ tests; focused correction run `f9217814-5125-4c47-b092-e8f17bbdbce7` passed
 `eba7d880-edd3-4771-8386-da36c3414e3f`, and the complete cluster rerun
 `f23c2baa-3352-4458-9d85-a00485d15404` passed 102/102. No production behavior
 changed.
+
+The next full E2E inventory,
+`8f90c44d-c072-4264-94cf-00c00af181af`, scheduled 3,232 tests: 3,190 passed,
+35 failed, 7 timed out, and 159 were skipped in 740.957 seconds. This reduces
+the prior 62 failures and 8 timeouts to 35 and 7 while preserving the exact
+remaining names. Residuals are concentrated in issue #1574 wrap sweeps,
+Markdown compose scrolling, menu goldens, plugin gutter/live-diff waits,
+search-replace docks, and a handful of geometry/theme probes. This remains
+diagnostic evidence, not the locked acceptance run.
+
+Eight direct framed-layout witnesses now consume the cached content,
+scrollbar, tab, desktop-frame, workbench, menu, prompt, and status rectangles
+instead of assuming terminal origins or an unframed 100%/30% Explorer base.
+The first six corrected probes passed 5/6 in
+`e7683f87-545d-45b1-8c00-b3a3bcc92a51`; the remaining Ctrl+End probe passed in
+`41d3da36-48f2-4efd-b334-4e649c1d83c5`. Settings width passed in
+`80e86a30-e666-4601-9b5d-7798f0b4beaa`, seven of the combined eight passed in
+`6b3ffc16-4be4-448f-aa4c-d0a41a6a19de`, and the final frame-boundary prompt
+witness passed in `13237f73-9ea6-4483-a384-87cce98f2051`. No production
+behavior changed.

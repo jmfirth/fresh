@@ -44,10 +44,14 @@ fn test_vertical_scrollbar_uses_theme_track_and_thumb_colors() {
     harness.load_buffer_from_text(&long_content(200)).unwrap();
     harness.render().unwrap();
 
-    let bgs = scan_column_bgs(&harness, 79);
+    let scrollbar_col = harness
+        .primary_scrollbar_area()
+        .expect("long buffer should paint a scrollbar")
+        .x;
+    let bgs = scan_column_bgs(&harness, scrollbar_col);
     assert!(
         !bgs.is_empty(),
-        "Rightmost column should contain scrollbar cells"
+        "Cached scrollbar column should contain scrollbar cells"
     );
 
     let saw_track = bgs.iter().any(|c| *c == expected_track);
