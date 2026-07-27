@@ -172,3 +172,11 @@ The first six corrected probes passed 5/6 in
 `6b3ffc16-4be4-448f-aa4c-d0a41a6a19de`, and the final frame-boundary prompt
 witness passed in `13237f73-9ea6-4483-a384-87cce98f2051`. No production
 behavior changed.
+
+Menu witnesses now identify the dropdown's inner border beside its first item
+instead of extending through the continuous frame's earlier left and later
+right corners. The golden preserves the frame-inset menu-bar padding while
+continuing to compare the dropdown itself byte-for-byte. Diagnostic run
+`33f48e23-763d-4cb1-85ef-4f1478ff217e` preserved both failures; combined
+focused run `504d288a-814f-4f99-979e-11612ffabbb7` passed 2/2. No production
+behavior changed.

@@ -12,31 +12,41 @@ use crossterm::event::{KeyCode, KeyModifiers};
 fn menu_region(h: &EditorTestHarness) -> Vec<String> {
     let height = h.terminal_height() as u16;
     let mut rows = vec![h.get_row_text(0).trim_end().to_string()];
-    let (mut top, mut bot) = (None, None);
-    for r in 0..height {
-        let t = h.get_row_text(r);
-        if t.contains('┌') && top.is_none() {
-            top = Some(r);
-        }
-        if t.contains('└') {
-            bot = Some(r);
-        }
-    }
-    if let (Some(t), Some(b)) = (top, bot) {
-        let right = h
-            .get_row_text(b)
+    let first_item = (0..height).find(|&r| h.get_row_text(r).contains("New File"));
+    if let Some(first_item) = first_item {
+        let t = first_item.saturating_sub(1);
+        let top_row = h.get_row_text(t);
+        let left = h
+            .get_row_text(first_item)
             .chars()
-            .position(|c| c == '┘')
-            .expect("menu bottom border has a right corner");
+            .enumerate()
+            .filter_map(|(col, c)| (c == '│').then_some(col))
+            .nth(1)
+            .expect("menu item row has an inner left border");
+        let right = top_row
+            .chars()
+            .enumerate()
+            .skip(left + 1)
+            .find_map(|(col, c)| (c == '┐').then_some(col))
+            .expect("menu top border has a right corner");
+        let b = (t..height)
+            .find(|&r| h.get_row_text(r).chars().nth(left) == Some('└'))
+            .expect("menu bottom border has a left corner");
         for r in t..=b {
-            rows.push(h.get_row_text(r).chars().take(right + 1).collect());
+            rows.push(
+                h.get_row_text(r)
+                    .chars()
+                    .skip(left)
+                    .take(right - left + 1)
+                    .collect(),
+            );
         }
     }
     rows
 }
 
 const FILE_MENU_GOLDEN: &[&str] = &[
-    " File   Edit   View   Selection   Go   LSP   Help",
+    "  File   Edit   View   Selection   Go   LSP   Help",
     "┌──────────────────────────────────────┐",
     "│ New File                       Ctrl+N│",
     "│ Open File...                   Ctrl+O│",

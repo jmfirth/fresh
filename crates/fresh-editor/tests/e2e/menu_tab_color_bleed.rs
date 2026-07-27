@@ -56,7 +56,9 @@ fn test_active_tab_color_does_not_bleed_through_menu() {
         .expect("no ┌ on tab row") as u16;
     let menu_right = row_chars
         .iter()
-        .rposition(|&c| c == '┐')
+        .enumerate()
+        .skip(menu_left as usize + 1)
+        .find_map(|(col, &c)| (c == '┐').then_some(col))
         .expect("no ┐ on tab row") as u16;
 
     // Collect styles of ALL border cells on the top border (row 1)
