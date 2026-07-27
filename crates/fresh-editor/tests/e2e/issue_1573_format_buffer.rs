@@ -109,19 +109,14 @@ fn test_issue_1573_format_buffer_does_not_deadlock_on_large_output() {
     harness.open_file(&rs_path).unwrap();
     harness.render().unwrap();
 
-    let start = std::time::Instant::now();
     run_format_buffer_via_palette(&mut harness);
 
-    // Must complete before the 10-second timeout would have fired. A
-    // properly-plumbed formatter returns well under a second even for
-    // hundreds of KB of output.
-    let elapsed = start.elapsed();
-    assert!(
-        elapsed < std::time::Duration::from_secs(5),
-        "Format Buffer deadlocked (took {elapsed:?}, well over the expected sub-second limit)",
-    );
-
     // Buffer content must have been replaced with the formatter's output.
+    // The pre-fix deadlock reaches the formatter's 10-second timeout and does
+    // not apply this output, so content is the semantic witness. Avoid a wall
+    // clock assertion: the locked all-target gate deliberately runs several
+    // process-heavy tests concurrently, where scheduler delay is not a
+    // formatter deadlock (and nextest still bounds a genuine hang).
     let got = harness.get_buffer_content().unwrap_or_default();
     assert!(
         got.lines().count() >= 4_000,

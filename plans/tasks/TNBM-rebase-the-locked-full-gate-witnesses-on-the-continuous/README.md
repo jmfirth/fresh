@@ -208,3 +208,18 @@ All three were rebased on the active menu item and utility split/buffer
 ownership, then passed in focused run
 `f711b107-8581-4cf6-ac8a-21356cbe4b77`. This is the final diagnostic inventory
 before the exact locked all-features/all-targets acceptance run.
+
+Exact locked gate `ab66e1f6-53c9-4411-94a8-8440b676cb54` from committed tip
+`d60309a7d` scheduled 8,598 tests across 64 binaries: 8,595 passed, two failed,
+one timed out, and 171 were skipped in 794.126 seconds. Its three residuals
+were test-witness defects exposed only by the broader concurrent gate: the
+large-output formatter completed and applied its result but crossed a brittle
+wall-clock threshold; the no-selection formatter unnecessarily kept a fake LSP
+shell alive and timed out under process-heavy contention; and the integration
+diagnostic overlay sampled the pre-frame content column. The large-output
+witness now asserts the semantic result (the pre-fix pipe deadlock instead
+times out and cannot apply it), the no-selection case isolates the external
+formatter it actually specifies, and the overlay consumes the cached content
+origin. Locked all-target focused run
+`d349c5bf-c146-46f7-9687-6f8f96b3d23b` passed these three 3/3. No production
+behavior changed.

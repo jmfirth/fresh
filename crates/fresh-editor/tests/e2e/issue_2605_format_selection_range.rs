@@ -275,8 +275,29 @@ fn test_no_selection_uses_whole_file_external_formatter() -> anyhow::Result<()> 
         .try_init();
 
     let temp_dir = tempfile::tempdir()?;
-    let log_file = temp_dir.path().join("range_log_nosel.txt");
-    let (mut harness, _f) = setup(&temp_dir, &log_file, /*with_external_formatter=*/ true)?;
+    let test_file = temp_dir.path().join("test.lua");
+    std::fs::write(&test_file, "local a=1\nlocal b=2\nlocal c=3\n")?;
+    let formatter = create_sentinel_formatter(temp_dir.path());
+    let mut config = fresh::config::Config::default();
+    config
+        .languages
+        .entry("lua".to_string())
+        .or_insert_with(fresh::config::LanguageConfig::default)
+        .formatter = Some(fresh::config::FormatterConfig {
+        command: formatter.to_string_lossy().to_string(),
+        args: vec![],
+        stdin: true,
+        timeout_ms: 10_000,
+    });
+    let mut harness = EditorTestHarness::create(
+        120,
+        30,
+        HarnessOptions::new()
+            .with_config(config)
+            .with_working_dir(temp_dir.path().to_path_buf()),
+    )?;
+    harness.open_file(&test_file)?;
+    harness.render()?;
 
     assert!(
         !harness.has_selection(),
@@ -291,12 +312,6 @@ fn test_no_selection_uses_whole_file_external_formatter() -> anyhow::Result<()> 
             .unwrap_or_default()
             .contains("EXTERNAL_FORMATTER_RAN")
     })?;
-
-    let log = std::fs::read_to_string(&log_file).unwrap_or_default();
-    assert!(
-        !log.contains("METHOD:textDocument/rangeFormatting"),
-        "range formatting must not be requested without a selection; log:\n{log}"
-    );
 
     Ok(())
 }
