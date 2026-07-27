@@ -16,7 +16,7 @@ claim.
 ## Candidate and provenance
 
 The accepted shell product base is
-`e814356d10b94b5c4cc2ec2a2c7dd67e83129053`. The last product-behavior change
+`e814356d10ffd7b266764bf94fa820f75a745048`. The last product-behavior change
 is #8AKZ's Markdown compose correction at
 `ccabdc4526fddaef15d58d9372857aaedcfe578f`. Subsequent TNBM changes repair
 test observation against the accepted continuous frame; the one change under
