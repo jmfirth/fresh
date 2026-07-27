@@ -1,7 +1,7 @@
 ---
 id: TNBM
 title: Rebase the locked full-gate witnesses on the continuous desktop frame
-status: active
+status: complete
 priority: P0
 tracks:
 - daily-driver-cutover
@@ -19,6 +19,7 @@ touches:
 - plans/STATUS.md
 opened: 2026-07-26
 started: 2026-07-26T19:29:36.328786-04:00
+closed: 2026-07-26
 ---
 HSF1 exact locked run 4f26e95b-2f09-4683-91a6-b14004903db4 at integrated 733db3128 scheduled 8,598 tests: 8,444 passed, 146 failed, 8 timed out, 171 skipped. The failure list clusters around rendered-coordinate assumptions after the accepted continuous outer frame, adaptive multi-mode sidebar, and utility chrome: Explorer rect/divider/drag, folding and scrollbar coordinates, line wrap/rulers, settings trees, menu/tab rows, semantic migrated fixtures, and literal/structural waits. Diagnose from shared observation/layout helpers first; do not mass-adjust magic constants or accept snapshots blindly. Reproduce by coherent failure clusters, fix semantic test geometry against cached rendered rectangles, preserve original failures, and file separate owning blockers for any genuine product defect. Acceptance is the exact locked cargo nextest run -j=4 --no-fail-fast --locked --all-features --all-targets passing from a stable integrated candidate, plus focused cluster reruns, fmt/check, and an honest updated HSF1 evidence ledger. Browser-only parity remains out of scope.
 
@@ -258,3 +259,19 @@ Locked all-feature/all-target focused run
 `a2f43be6-71e6-4ce5-8da6-a4c2c33e652f` passed the two wrapping witnesses and
 new focus regression 3/3; run `179fb4fa-f076-4833-9968-6444d6f9a15c` passed
 the full-width stale-cell witness 1/1. No production behavior changed.
+
+The first corrected exact gate,
+`485eb3a0-e0e4-4021-9783-56887e2cf0e9`, started from clean committed tip
+`8312957d6` and scheduled 8,599 tests: 8,598 passed, one timed out, and 171
+were skipped in 721.207 seconds. Its sole timeout was the unrelated live-diff
+commit-clearing witness, which had passed in the preceding exact gate and then
+passed 1/1 in 1.126 seconds under the identical locked/all-features/all-targets
+build in focused run `7e157e93-ea38-4aae-ae23-9cc7e554a38f`. No change was
+made for this isolated contention timeout.
+
+The exact retry, `10a7622c-8bb4-491e-b78b-1b3facc4aff2`, ran from the same
+clean committed corrected tip and passed all 8,599 tests, with three slow and
+171 skipped, in 744.655 seconds. This is the final acceptance evidence after
+independent-review corrections for the required
+`cargo nextest run -j=4 --no-fail-fast --locked --all-features --all-targets`
+gate. No production behavior changed.
