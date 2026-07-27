@@ -1,7 +1,7 @@
 ---
 id: TNBM
 title: Rebase the locked full-gate witnesses on the continuous desktop frame
-status: active
+status: complete
 priority: P0
 tracks:
 - daily-driver-cutover
@@ -19,6 +19,7 @@ touches:
 - plans/STATUS.md
 opened: 2026-07-26
 started: 2026-07-26T19:29:36.328786-04:00
+closed: 2026-07-26
 ---
 HSF1 exact locked run 4f26e95b-2f09-4683-91a6-b14004903db4 at integrated 733db3128 scheduled 8,598 tests: 8,444 passed, 146 failed, 8 timed out, 171 skipped. The failure list clusters around rendered-coordinate assumptions after the accepted continuous outer frame, adaptive multi-mode sidebar, and utility chrome: Explorer rect/divider/drag, folding and scrollbar coordinates, line wrap/rulers, settings trees, menu/tab rows, semantic migrated fixtures, and literal/structural waits. Diagnose from shared observation/layout helpers first; do not mass-adjust magic constants or accept snapshots blindly. Reproduce by coherent failure clusters, fix semantic test geometry against cached rendered rectangles, preserve original failures, and file separate owning blockers for any genuine product defect. Acceptance is the exact locked cargo nextest run -j=4 --no-fail-fast --locked --all-features --all-targets passing from a stable integrated candidate, plus focused cluster reruns, fmt/check, and an honest updated HSF1 evidence ledger. Browser-only parity remains out of scope.
 
@@ -289,3 +290,10 @@ focused run `9d9cf1c0-60f7-4fc8-b44c-4e49aa8d9003` passed 1/1. Its uncaptured
 focused execution observed 18 genuinely blank cached-content rows, 1,386
 classified cells, and cached right-edge column 77 after scrolling. No
 production behavior changed.
+
+Final exact locked acceptance run
+`40b30f9f-448a-464a-8aab-e67a6f55c7c8`, from clean committed tip
+`648658447`, passed all 8,599 tests with 171 skipped in 557.052 seconds. The
+non-vacuous stale-cell witness passed within that gate. This is the definitive
+acceptance evidence after both independent-review rounds; no production
+behavior changed.
