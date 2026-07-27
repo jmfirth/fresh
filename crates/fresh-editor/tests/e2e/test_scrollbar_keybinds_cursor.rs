@@ -16,10 +16,12 @@ fn test_scrollbar_fills_height_when_no_scrolling_needed() {
     // Get content area bounds from harness (accounts for menu bar, tab bar, status bar)
     let (content_first_row, content_last_row) = harness.content_area_rows();
 
-    // The scrollbar is in the rightmost column (column 79 for 80-width terminal)
+    let scrollbar = harness
+        .primary_scrollbar_area()
+        .expect("primary scrollbar geometry");
     // For a buffer that fits entirely in the viewport, the thumb should fill
     // the entire scrollbar height
-    let scrollbar_col = 79;
+    let scrollbar_col = scrollbar.x;
 
     // Check that every row in the scrollbar column shows the thumb (detected by background color).
     // Scrollbars are rendered with background fills, not characters.
@@ -330,7 +332,8 @@ fn test_cursor_x_position_after_enter_at_end_of_line() {
 
     // The cursor should be at the leftmost column of the content area (after the gutter).
     // Query the rendered gutter width so the test tracks whatever minimum is configured.
-    let expected_x = harness.editor().active_state().margins.left_total_width() as u16;
+    let expected_x = harness.active_content_area().expect("active content").x
+        + harness.editor().active_state().margins.left_total_width() as u16;
     assert_eq!(
         screen_x, expected_x,
         "BUG: Cursor X should be at leftmost column {} (after gutter), got {}",

@@ -12,10 +12,10 @@ use fresh::config::Config;
 use ratatui::style::Color;
 use tempfile::TempDir;
 
-/// Helper: query the rendered gutter width from the active buffer's margin state.
-/// For a <=99-line buffer this is 1 (indicator) + 2 (digits) + 3 (" │ ") = 6.
+/// Terminal-absolute text origin: cached split x plus rendered gutter width.
 fn gutter_width(harness: &EditorTestHarness) -> u16 {
-    harness.editor().active_state().margins.left_total_width() as u16
+    harness.active_content_area().expect("active content").x
+        + harness.editor().active_state().margins.left_total_width() as u16
 }
 
 /// The default ruler background color: Rgb(50, 50, 50)

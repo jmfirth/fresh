@@ -69,3 +69,18 @@ Focused semantic evidence:
 - `b8dfa6b5-8685-4791-98a7-d958e2fbb0e0`: those final 3/3 passed.
 
 No production behavior changed in this cluster.
+
+The direct E2E mouse/scroll/ruler cluster repeated those raw-coordinate
+assumptions in local helpers. Diagnostic run
+`69396e4d-8a07-4daa-af2f-801957949fad` preserved 36 failures across 140 tests.
+Scrollbar extraction, clicks, drags, hover, and small-buffer checks now consume
+the cached scrollbar rectangle; ruler/cursor X assertions add the cached split
+origin; wrapped-line clicks derive the last text cell and available width from
+the painted content/scrollbar rectangles; tab-close hover consumes the
+published close-button hit rectangle; viewport-fit counts derive from cached
+height; and the leftover-character scan slices rows to active content before
+classifying gutter text. Follow-up run
+`f24f4ee2-153a-4f0a-8597-c521ebc91881` passed 129/132, with the final three
+projection adjustments passing 3/3 in
+`12c01bac-f425-49e3-b851-22d88d08de3f`. The leftover-character witness passed
+1/1 in `58807dd8-d8e4-41eb-8d1a-28a4480ab024`. No production behavior changed.

@@ -397,6 +397,7 @@ fn test_leftover_characters_after_last_line() {
 
     // Get content area bounds
     let (content_first_row, content_last_row) = harness.content_area_rows();
+    let content_area = harness.active_content_area().expect("active content");
     let buffer_content = harness.get_buffer_content().unwrap();
     let total_file_lines = buffer_content.lines().count();
 
@@ -422,7 +423,11 @@ fn test_leftover_characters_after_last_line() {
     let mut last_content_row = content_first_row;
     for row_idx in content_first_row..=content_last_row {
         if row_idx < screen_lines.len() {
-            let line = screen_lines[row_idx];
+            let line: String = screen_lines[row_idx]
+                .chars()
+                .skip(content_area.x as usize)
+                .take(content_area.width as usize)
+                .collect();
             // Check if line contains a line number (indicates file content)
             // Line numbers are at the start of lines, like "   47 │"
             if line.contains("│") && !line.trim_start().starts_with("│") {
@@ -449,15 +454,14 @@ fn test_leftover_characters_after_last_line() {
             continue;
         }
 
-        let line = screen_lines[row_idx];
+        let line: String = screen_lines[row_idx]
+            .chars()
+            .skip(content_area.x as usize)
+            .take(content_area.width.saturating_sub(1) as usize)
+            .collect();
 
         // Check each character in the row (except the scrollbar at the end)
         for (col, ch) in line.chars().enumerate() {
-            // Skip the scrollbar column (last column)
-            if col >= (terminal_width - 1) as usize {
-                continue;
-            }
-
             // The row should only contain spaces (and possibly gutter characters)
             // Any other character is a potential leftover
             if !ch.is_whitespace() && ch != '│' && ch != '█' {
@@ -491,7 +495,11 @@ fn test_leftover_characters_after_last_line() {
     let mut last_content_row_after = content_first_row;
     for row_idx in content_first_row..=content_last_row {
         if row_idx < screen_lines_after.len() {
-            let line = screen_lines_after[row_idx];
+            let line: String = screen_lines_after[row_idx]
+                .chars()
+                .skip(content_area.x as usize)
+                .take(content_area.width as usize)
+                .collect();
             if line.contains("│") && !line.trim_start().starts_with("│") {
                 last_content_row_after = row_idx;
             }
@@ -509,13 +517,13 @@ fn test_leftover_characters_after_last_line() {
             continue;
         }
 
-        let line = screen_lines_after[row_idx];
+        let line: String = screen_lines_after[row_idx]
+            .chars()
+            .skip(content_area.x as usize)
+            .take(content_area.width.saturating_sub(1) as usize)
+            .collect();
 
         for (col, ch) in line.chars().enumerate() {
-            if col >= (terminal_width - 1) as usize {
-                continue;
-            }
-
             if !ch.is_whitespace() && ch != '│' && ch != '█' {
                 leftover_issues.push(format!(
                     "After scroll - Row {}, Col {}: Found '{}' (expected space or gutter)",

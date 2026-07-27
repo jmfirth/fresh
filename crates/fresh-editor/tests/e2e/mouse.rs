@@ -38,11 +38,10 @@ fn test_scrollbar_renders() {
 
     harness.render().unwrap();
 
-    // Check that scrollbar is visible (rendered with background colors in rightmost column)
-    // For 80-width terminal, scrollbar is at column 79
+    let (_, scrollbar) = active_split_geometry(&harness);
     assert!(
-        harness.has_scrollbar_at_column(79),
-        "Scrollbar should be visible in rightmost column"
+        harness.has_scrollbar_at_column(scrollbar.x),
+        "Scrollbar should be visible in its painted column"
     );
 }
 
@@ -70,11 +69,15 @@ fn test_scrollbar_in_multiple_splits() {
 
     harness.render().unwrap();
 
-    // Both splits should have scrollbars
-    // With vertical split, each pane gets about half the width
-    // The rightmost split's scrollbar is at column 79
+    let scrollbar_col = harness
+        .editor()
+        .get_split_areas()
+        .last()
+        .expect("rightmost split")
+        .3
+        .x;
     assert!(
-        harness.has_scrollbar_at_column(79),
+        harness.has_scrollbar_at_column(scrollbar_col),
         "Scrollbar should be visible in rightmost split"
     );
 }
@@ -108,9 +111,10 @@ fn test_scrollbar_click_jump() {
     // Should now be at or near the top
     let initial_top_line = harness.top_line_number();
 
-    // Click on scrollbar near the bottom (rightmost column, near bottom of screen)
-    // Terminal is 80x24, scrollbar is at column 79, click at row 20
-    harness.mouse_click(79, 20).unwrap();
+    let (_, scrollbar) = active_split_geometry(&harness);
+    harness
+        .mouse_click(scrollbar.x, scrollbar.bottom().saturating_sub(2))
+        .unwrap();
 
     harness.render().unwrap();
 
@@ -316,10 +320,9 @@ fn test_scrollbar_with_small_buffer() {
 
     harness.render().unwrap();
 
-    // Scrollbar should still be rendered even with small content
-    // Check for scrollbar at rightmost column (79 for 80-width terminal)
+    let (_, scrollbar) = active_split_geometry(&harness);
     assert!(
-        harness.has_scrollbar_at_column(79),
+        harness.has_scrollbar_at_column(scrollbar.x),
         "Scrollbar should be visible even with small buffers"
     );
 }
@@ -370,9 +373,9 @@ fn test_scrollbar_horizontal_split() {
 
     harness.render().unwrap();
 
-    // Both splits should have scrollbars on their right edge (column 79)
+    let (_, scrollbar) = active_split_geometry(&harness);
     assert!(
-        harness.has_scrollbar_at_column(79),
+        harness.has_scrollbar_at_column(scrollbar.x),
         "Should have scrollbar in horizontal splits"
     );
 }
@@ -481,8 +484,15 @@ fn test_scrollbar_drag_to_top() {
     let scrolled_pos = harness.top_line_number();
     assert!(scrolled_pos > 70, "Should be scrolled down initially");
 
-    // Drag scrollbar to top
-    harness.mouse_drag(79, 12, 79, 2).unwrap();
+    let (_, scrollbar) = active_split_geometry(&harness);
+    harness
+        .mouse_drag(
+            scrollbar.x,
+            scrollbar.y + scrollbar.height / 2,
+            scrollbar.x,
+            scrollbar.y,
+        )
+        .unwrap();
     harness.render().unwrap();
 
     // Should have scrolled up
@@ -608,17 +618,19 @@ fn test_mouse_focus_after_file_explorer() {
 /// Returns (thumb_start_row, thumb_end_row, thumb_size)
 fn extract_scrollbar_thumb_info(
     harness: &EditorTestHarness,
-    terminal_width: u16,
+    _terminal_width: u16,
     _terminal_height: u16,
 ) -> (usize, usize, usize) {
-    let scrollbar_col = terminal_width - 1; // Rightmost column
-    let (content_first_row, content_last_row) = harness.content_area_rows();
+    let scrollbar = harness
+        .primary_scrollbar_area()
+        .expect("primary scrollbar geometry");
+    let scrollbar_col = scrollbar.x;
 
     let mut thumb_start = None;
     let mut thumb_end = None;
 
     // Scan the content area for scrollbar thumb cells
-    for row in content_first_row..=content_last_row {
+    for row in scrollbar.y as usize..scrollbar.bottom() as usize {
         if harness.is_scrollbar_thumb_at(scrollbar_col, row as u16) {
             if thumb_start.is_none() {
                 thumb_start = Some(row);
@@ -754,6 +766,7 @@ fn test_scrollbar_drag_to_absolute_bottom() {
 
     // Get content area bounds from harness (accounts for menu bar, tab bar, status bar)
     let (content_first_row, content_last_row) = harness.content_area_rows();
+    let (_, scrollbar) = active_split_geometry(&harness);
     let viewport_height = harness.viewport_height();
 
     // Scrollbar occupies the content area rows
@@ -763,9 +776,9 @@ fn test_scrollbar_drag_to_absolute_bottom() {
     println!("\nDragging scrollbar from row {content_first_row} to row {scrollbar_bottom_row}");
     harness
         .mouse_drag(
-            79,
+            scrollbar.x,
             content_first_row as u16,
-            79,
+            scrollbar.x,
             scrollbar_bottom_row as u16,
         )
         .unwrap();
@@ -1465,13 +1478,14 @@ fn test_tab_hover_with_real_files() {
     println!("Full screen:\n{}", screen);
 
     let tab_row = harness.get_tab_bar();
-    let tab_y = harness
+    let first_close = harness
         .editor()
         .split_tab_geometry_for_tests()
         .first()
         .and_then(|geometry| geometry.tabs.first())
-        .map(|(tab, _)| tab.y)
+        .map(|(_, close)| *close)
         .expect("published tab geometry");
+    let tab_y = first_close.y;
 
     println!("\nTab row: '{}'", tab_row);
 
@@ -1481,7 +1495,7 @@ fn test_tab_hover_with_real_files() {
     assert_eq!(x_positions.len(), 2, "Expected 2 close buttons");
 
     // Test hovering on the first close button
-    let first_x = x_positions[0];
+    let first_x = first_close.x as usize;
     println!("\nHovering at position {} (first ×)", first_x);
 
     // Get color before hover
@@ -2293,12 +2307,14 @@ fn test_scrollbar_track_hover_highlights_single_cell() {
     let _fixture = harness.load_buffer_from_text(&content).unwrap();
     harness.render().unwrap();
 
-    let scrollbar_col: u16 = 79;
-    let (content_first_row, content_last_row) = harness.content_area_rows();
+    let scrollbar = harness
+        .primary_scrollbar_area()
+        .expect("scrollbar geometry");
+    let scrollbar_col = scrollbar.x;
 
     // Find two distinct track cells (not on the thumb)
     let mut track_rows: Vec<u16> = Vec::new();
-    for row in content_first_row..=content_last_row {
+    for row in scrollbar.y as usize..scrollbar.bottom() as usize {
         if harness.is_scrollbar_track_at(scrollbar_col, row as u16) {
             track_rows.push(row as u16);
         }
@@ -2353,12 +2369,14 @@ fn test_scrollbar_track_hover_then_click_clears_highlight() {
     let _fixture = harness.load_buffer_from_text(&content).unwrap();
     harness.render().unwrap();
 
-    let scrollbar_col: u16 = 79;
-    let (content_first_row, content_last_row) = harness.content_area_rows();
+    let scrollbar = harness
+        .primary_scrollbar_area()
+        .expect("scrollbar geometry");
+    let scrollbar_col = scrollbar.x;
 
     // Find a track cell far from the thumb (pick the last track cell)
     let mut click_row = None;
-    for row in (content_first_row..=content_last_row).rev() {
+    for row in (scrollbar.y as usize..scrollbar.bottom() as usize).rev() {
         if harness.is_scrollbar_track_at(scrollbar_col, row as u16) {
             click_row = Some(row as u16);
             break;

@@ -419,7 +419,8 @@ fn test_wrapped_line_cursor_positioning() {
     );
 
     // Cursor at position 0 should be at x=gutter_width (after gutter)
-    let gutter_width = harness.editor().active_state().margins.left_total_width() as u16;
+    let gutter_width = harness.active_content_area().expect("active content").x
+        + harness.editor().active_state().margins.left_total_width() as u16;
     assert_eq!(
         start_x, gutter_width,
         "Cursor at position 0 should be at x={gutter_width} (after gutter)"
@@ -800,8 +801,6 @@ fn test_mouse_click_on_wrapped_lines() {
 
     const TERMINAL_WIDTH: u16 = 60;
     const TERMINAL_HEIGHT: u16 = 24;
-    const GUTTER_WIDTH: u16 = 8; // Line numbers + margin
-
     let mut harness = EditorTestHarness::new(TERMINAL_WIDTH, TERMINAL_HEIGHT).unwrap();
 
     // Create content with:
@@ -823,6 +822,12 @@ fn test_mouse_click_on_wrapped_lines() {
     harness.type_text(short_line).unwrap();
 
     harness.render().unwrap();
+    let content_area = harness.active_content_area().expect("active content");
+    let scrollbar = harness
+        .primary_scrollbar_area()
+        .expect("primary scrollbar geometry");
+    let gutter_width =
+        content_area.x + harness.editor().active_state().margins.left_total_width() as u16;
 
     let buffer_content = harness.get_buffer_content().unwrap();
     eprintln!("Buffer content ({} bytes):", buffer_content.len());
@@ -858,7 +863,7 @@ fn test_mouse_click_on_wrapped_lines() {
     eprintln!("\n=== Test 1: Click on first row of wrapped line ===");
 
     // Click near the beginning of the first line (in text area, after gutter)
-    let click_x = GUTTER_WIDTH + 5; // 5 chars into the text
+    let click_x = gutter_width + 5; // 5 chars into the text
     let click_y = content_first_row as u16;
 
     harness.mouse_click(click_x, click_y).unwrap();
@@ -898,11 +903,13 @@ fn test_mouse_click_on_wrapped_lines() {
 
     // The text width available is TERMINAL_WIDTH - GUTTER_WIDTH - 1 (scrollbar) = 60 - 8 - 1 = 51
     // So the first wrap should occur around character 51
-    let text_width = (TERMINAL_WIDTH - GUTTER_WIDTH - 1) as usize;
+    let text_width = (content_area.width
+        - harness.editor().active_state().margins.left_total_width() as u16
+        - scrollbar.width) as usize;
     eprintln!("Text width per row: {} chars", text_width);
 
     // Click on the second visual row (continuation of line 1)
-    let click_x = GUTTER_WIDTH + 10; // 10 chars into the continuation
+    let click_x = gutter_width + 10; // 10 chars into the continuation
     let click_y = content_first_row as u16 + 1; // Second visual row
 
     harness.mouse_click(click_x, click_y).unwrap();
@@ -951,7 +958,7 @@ fn test_mouse_click_on_wrapped_lines() {
     );
 
     // Click on the empty line
-    let click_x = GUTTER_WIDTH + 5; // Doesn't matter much for empty line
+    let click_x = gutter_width + 5; // Doesn't matter much for empty line
     let click_y = empty_line_visual_row as u16;
 
     harness.mouse_click(click_x, click_y).unwrap();
@@ -988,7 +995,7 @@ fn test_mouse_click_on_wrapped_lines() {
     );
 
     // Click on the short line
-    let click_x = GUTTER_WIDTH + 3;
+    let click_x = gutter_width + 3;
     let click_y = short_line_visual_row as u16;
 
     harness.mouse_click(click_x, click_y).unwrap();
@@ -1024,7 +1031,7 @@ fn test_mouse_click_on_wrapped_lines() {
     eprintln!("\n=== Test 5: Click at end of first visual row ===");
 
     // Click at the rightmost text position of the first visual row
-    let click_x = TERMINAL_WIDTH - 2; // Just before the scrollbar
+    let click_x = scrollbar.x.saturating_sub(1); // Last painted text cell
     let click_y = content_first_row as u16;
 
     harness.mouse_click(click_x, click_y).unwrap();
@@ -1808,11 +1815,13 @@ fn test_visual_line_movement_up_down() {
     );
 
     assert_eq!(start_pos, 0, "Should start at buffer position 0");
-    let gutter_width = harness.editor().active_state().margins.left_total_width() as u16;
+    let gutter_width = harness.active_content_area().expect("active content").x
+        + harness.editor().active_state().margins.left_total_width() as u16;
     assert_eq!(start_x, gutter_width, "Should be at start of text area");
 
     // Calculate the text width per visual line (terminal - gutter - scrollbar)
-    let text_width = (TERMINAL_WIDTH - gutter_width - 1) as usize;
+    let content = harness.active_content_area().expect("active content");
+    let text_width = (content.right() - gutter_width - 1) as usize;
 
     // Move cursor to the middle of the first visual line
     for _ in 0..20 {
@@ -2456,7 +2465,13 @@ fn test_page_view_default_width_80() {
         screen
     );
 
-    let trimmed = content_row.trim();
+    let content_area = harness.active_content_area().expect("active content");
+    let content_slice: String = content_row
+        .chars()
+        .skip(content_area.x as usize)
+        .take(content_area.width as usize)
+        .collect();
+    let trimmed = content_slice.trim();
 
     // Content should be at most 80 chars wide
     assert!(
@@ -2468,7 +2483,7 @@ fn test_page_view_default_width_80() {
     );
 
     // There should be left margin (centering) since terminal is 160 cols
-    let leading_spaces = content_row.len() - content_row.trim_start().len();
+    let leading_spaces = content_slice.len() - content_slice.trim_start().len();
     assert!(
         leading_spaces >= 30,
         "Expected centering margin (>=30 cols) on 160-col terminal, got {} leading spaces\nRow: '{}'\nScreen:\n{}",

@@ -724,9 +724,11 @@ fn test_viewport_displays_all_lines() {
     // Get actual viewport height from harness (avoids hardcoding)
     let expected_viewport_height = harness.viewport_height();
 
-    // Create content with 35 lines (should all be visible)
+    // Fill exactly the cached viewport height: all lines should remain visible
+    // regardless of how many rows the adaptive desktop frame consumes.
+    let line_count = expected_viewport_height;
     let mut content = String::new();
-    for i in 1..=35 {
+    for i in 1..=line_count {
         if i > 1 {
             content.push('\n');
         }
@@ -749,18 +751,18 @@ fn test_viewport_displays_all_lines() {
     // Get visible range
     let visible_line_count = viewport.visible_line_count();
 
-    // All 35 lines should fit in the viewport
+    // Every generated line should fit in the viewport.
     assert!(
-        visible_line_count >= 35,
-        "Expected to see at least 35 lines, but visible range is only {visible_line_count} lines"
+        visible_line_count >= line_count,
+        "Expected to see at least {line_count} lines, but visible range is only {visible_line_count} lines"
     );
 
     // Render and check that lines are actually displayed on screen
     harness.render().unwrap();
 
-    // Check that we can see line 1 and line 35 on the screen
+    // Check that we can see the first and final lines on screen.
     harness.assert_screen_contains("This is line number 1");
-    harness.assert_screen_contains("This is line number 35");
+    harness.assert_screen_contains(&format!("This is line number {line_count}"));
 
     // Also check some lines in the middle
     harness.assert_screen_contains("This is line number 15");
@@ -1305,17 +1307,19 @@ fn test_line_numbers_absolute_after_jump_to_beginning() {
 /// Returns (thumb_start_row, thumb_size, scrollbar_col)
 fn extract_scrollbar_info(
     harness: &EditorTestHarness,
-    terminal_width: u16,
+    _terminal_width: u16,
     _terminal_height: u16,
 ) -> (usize, usize, u16) {
-    let scrollbar_col = terminal_width - 1; // Rightmost column
-    let (content_first_row, content_last_row) = harness.content_area_rows();
+    let scrollbar = harness
+        .primary_scrollbar_area()
+        .expect("primary scrollbar geometry");
+    let scrollbar_col = scrollbar.x;
 
     let mut thumb_start = None;
     let mut thumb_end = None;
 
     // Scan the content area for scrollbar thumb cells
-    for row in content_first_row..=content_last_row {
+    for row in scrollbar.y as usize..scrollbar.bottom() as usize {
         if harness.is_scrollbar_thumb_at(scrollbar_col, row as u16) {
             // Found thumb cell
             if thumb_start.is_none() {
