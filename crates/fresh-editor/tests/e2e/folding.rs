@@ -9,6 +9,10 @@ fn set_fold_range(harness: &mut EditorTestHarness, start_line: usize, end_line: 
     set_fold_range_with_text(harness, start_line, end_line, None);
 }
 
+fn gutter_col(harness: &EditorTestHarness) -> u16 {
+    harness.active_content_area().expect("active content").x
+}
+
 /// Like [`set_fold_range`] but lets the caller attach `collapsed_text`, the
 /// placeholder label some LSP servers return alongside a folding range
 /// (issue #1579).
@@ -94,7 +98,7 @@ fn test_fold_gutter_double_click_toggles_like_single() {
     harness.render().unwrap();
 
     let row = (harness.content_area_rows().0 + 2) as u16;
-    let col = 0;
+    let col = gutter_col(&harness);
 
     // Two rapid clicks at the same gutter position should act like two single clicks
     // (fold then unfold), not trigger word selection.
@@ -135,7 +139,9 @@ fn test_lsp_collapsed_text_renders_as_placeholder() {
 
     // Collapse the fold via a gutter click on the header row.
     let header_row = (harness.content_area_rows().0 + header_line) as u16;
-    harness.mouse_click(0, header_row).unwrap();
+    harness
+        .mouse_click(gutter_col(&harness), header_row)
+        .unwrap();
     harness.render().unwrap();
 
     // The fold collapsed: body lines are hidden, header stays visible.
@@ -180,7 +186,7 @@ fn test_fold_click_moves_cursor_out_of_fold() {
     );
 
     let row = (harness.content_area_rows().0 + 2) as u16;
-    harness.mouse_click(0, row).unwrap();
+    harness.mouse_click(gutter_col(&harness), row).unwrap();
 
     let cursor_line_after = harness
         .editor()
@@ -212,7 +218,9 @@ fn test_mouse_scroll_skips_folded_lines() {
     set_fold_range(&mut harness, header_line, end_line);
     harness.render().unwrap();
     let header_row = (harness.content_area_rows().0 + header_line) as u16;
-    harness.mouse_click(0, header_row).unwrap();
+    harness
+        .mouse_click(gutter_col(&harness), header_row)
+        .unwrap();
 
     set_top_line(&mut harness, header_line);
     harness.render().unwrap();
@@ -327,7 +335,9 @@ fn test_folding_preserves_syntax_highlighting_after_skip() {
     set_fold_range(&mut harness, 10, 70);
     harness.render().unwrap();
     let header_row = (harness.content_area_rows().0 + 10) as u16;
-    harness.mouse_click(0, header_row).unwrap();
+    harness
+        .mouse_click(gutter_col(&harness), header_row)
+        .unwrap();
     set_cursor_line(&mut harness, 80);
     harness.render().unwrap();
 
@@ -407,7 +417,9 @@ fn test_folded_viewport_inside_range_fills_lines() {
     harness.render().unwrap();
 
     let header_row = (harness.content_area_rows().0 + header_line) as u16;
-    harness.mouse_click(0, header_row).unwrap();
+    harness
+        .mouse_click(gutter_col(&harness), header_row)
+        .unwrap();
 
     // Simulate a scroll position inside the folded range.
     {
@@ -468,22 +480,24 @@ fn parse_content_line_num(content: &str) -> Option<usize> {
 /// lines) are skipped.
 fn assert_gutter_matches_content(harness: &EditorTestHarness) {
     let (start_row, end_row) = harness.content_area_rows();
+    let content_x = gutter_col(harness) as usize;
     let mut checked = 0usize;
 
     for row in start_row..=end_row {
         let text = harness.get_row_text(row as u16);
+        let rendered_content: String = text.chars().skip(content_x).collect();
 
         // Skip tilde lines (EOF markers)
-        if text.trim_start().starts_with('~') {
+        if rendered_content.trim_start().starts_with('~') {
             continue;
         }
 
         // The gutter and content are separated by '│'.
-        let Some(sep) = text.find('│') else {
+        let Some(sep) = rendered_content.find('│') else {
             continue;
         };
-        let gutter = &text[..sep];
-        let content = &text[sep + '│'.len_utf8()..];
+        let gutter = &rendered_content[..sep];
+        let content = &rendered_content[sep + '│'.len_utf8()..];
 
         // Extract the line number from the gutter (digits only, ignoring indicators).
         let digits: String = gutter.chars().filter(|c| c.is_ascii_digit()).collect();
@@ -577,7 +591,7 @@ fn test_folded_gutter_line_numbers_match_content_during_scroll() -> anyhow::Resu
 
     // 5. Collapse the fold by clicking the gutter indicator at line 10.
     let fold_row = harness.content_area_rows().0 as u16 + 10;
-    harness.mouse_click(0, fold_row)?;
+    harness.mouse_click(gutter_col(&harness), fold_row)?;
 
     // Sanity: fold indicator should now be the collapsed marker ▸.
     harness.assert_screen_contains("▸");
@@ -994,7 +1008,7 @@ fn test_gutter_click_folds_correct_block_in_large_file_mode() {
     );
 
     // Click gutter (col 0) to fold.
-    harness.mouse_click(0, beta_row).unwrap();
+    harness.mouse_click(gutter_col(&harness), beta_row).unwrap();
 
     // Beta body must be hidden.
     harness.assert_screen_not_contains("    b1");
@@ -1059,7 +1073,9 @@ fn test_indent_folding_works_in_large_file_mode() {
 
     // Collapse the fold by clicking the gutter on the first content row.
     let header_row = harness.content_area_rows().0 as u16;
-    harness.mouse_click(0, header_row).unwrap();
+    harness
+        .mouse_click(gutter_col(&harness), header_row)
+        .unwrap();
 
     // After collapsing: the collapsed indicator (▸) should appear, body
     // lines should be hidden, and the line after the fold should be visible.
@@ -1068,7 +1084,9 @@ fn test_indent_folding_works_in_large_file_mode() {
     harness.assert_screen_contains("after");
 
     // Expand the fold again.
-    harness.mouse_click(0, header_row).unwrap();
+    harness
+        .mouse_click(gutter_col(&harness), header_row)
+        .unwrap();
 
     // After expanding: body lines should be visible again.
     harness.assert_screen_contains("body 0");
@@ -1156,8 +1174,9 @@ fn test_gutter_highlight_correct_at_end_of_large_file() {
     };
 
     // Column 1 is inside the gutter line number area (column 0 is fold indicator)
-    let target_gutter_style = harness.get_cell_style(1, target_row);
-    let other_gutter_style = harness.get_cell_style(1, above_row);
+    let gutter_number_col = gutter_col(&harness) + 1;
+    let target_gutter_style = harness.get_cell_style(gutter_number_col, target_row);
+    let other_gutter_style = harness.get_cell_style(gutter_number_col, above_row);
     assert_ne!(
         target_gutter_style, other_gutter_style,
         "Cursor line gutter should have different (highlighted) style from non-cursor line"
@@ -1247,7 +1266,9 @@ fn test_fold_indicators_correct_at_end_of_large_file() {
     // --- Fold/unfold round-trip via gutter click ---
 
     // Click the gutter on the fold header row to collapse.
-    harness.mouse_click(0, header_row).unwrap();
+    harness
+        .mouse_click(gutter_col(&harness), header_row)
+        .unwrap();
 
     // Body lines should be hidden, header and after_fold should remain.
     harness.assert_screen_not_contains("body_0");
@@ -1264,7 +1285,9 @@ fn test_fold_indicators_correct_at_end_of_large_file() {
     );
 
     // Click again to expand.
-    harness.mouse_click(0, header_row).unwrap();
+    harness
+        .mouse_click(gutter_col(&harness), header_row)
+        .unwrap();
 
     // Body lines should be visible again.
     harness.assert_screen_contains("body_0");
@@ -1560,7 +1583,9 @@ fn test_fold_unfold_at_end_of_large_file_gutter_click() {
         .expect("block_a header should be on screen");
 
     // --- Click gutter to fold block_a ---
-    harness.mouse_click(0, block_a_row).unwrap();
+    harness
+        .mouse_click(gutter_col(&harness), block_a_row)
+        .unwrap();
 
     harness.assert_screen_not_contains("a_body_1");
     harness.assert_screen_not_contains("a_body_3");
@@ -1572,7 +1597,9 @@ fn test_fold_unfold_at_end_of_large_file_gutter_click() {
     harness.assert_screen_contains("THE_END");
 
     // --- Click gutter to unfold block_a ---
-    harness.mouse_click(0, block_a_row).unwrap();
+    harness
+        .mouse_click(gutter_col(&harness), block_a_row)
+        .unwrap();
 
     harness.assert_screen_contains("a_body_1");
     harness.assert_screen_contains("a_body_3");
@@ -1585,7 +1612,9 @@ fn test_fold_unfold_at_end_of_large_file_gutter_click() {
         .expect("block_b header should be on screen after unfold");
 
     // --- Click gutter to fold block_b ---
-    harness.mouse_click(0, block_b_row).unwrap();
+    harness
+        .mouse_click(gutter_col(&harness), block_b_row)
+        .unwrap();
 
     harness.assert_screen_not_contains("b_body_1");
     harness.assert_screen_not_contains("b_body_3");
@@ -1596,7 +1625,9 @@ fn test_fold_unfold_at_end_of_large_file_gutter_click() {
     harness.assert_screen_contains("THE_END");
 
     // --- Click gutter to unfold block_b ---
-    harness.mouse_click(0, block_b_row).unwrap();
+    harness
+        .mouse_click(gutter_col(&harness), block_b_row)
+        .unwrap();
 
     harness.assert_screen_contains("b_body_1");
     harness.assert_screen_contains("b_body_3");

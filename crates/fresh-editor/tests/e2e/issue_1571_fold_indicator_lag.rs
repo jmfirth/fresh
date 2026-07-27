@@ -53,7 +53,8 @@ fn set_fold_range(harness: &mut EditorTestHarness, start_line: usize, end_line: 
 /// and `▸` (collapsed).
 fn gutter_indicator_at(harness: &EditorTestHarness, content_line: usize) -> Option<String> {
     let row = (harness.content_area_rows().0 + content_line) as u16;
-    let cell = harness.get_cell(0, row);
+    let gutter_x = harness.active_content_area().expect("active content").x;
+    let cell = harness.get_cell(gutter_x, row);
     cell.filter(|s| s == "▾" || s == "▸")
 }
 
@@ -123,7 +124,8 @@ fn test_fold_indicator_follows_insert_before_fold() {
     // After the fix: content row 1 is the fold header and clicking it
     // hides `let x = 1;` / `let y = 2;` / `let z = 3;`.
     let fold_header_row = (harness.content_area_rows().0 + 1) as u16;
-    harness.mouse_click(0, fold_header_row).unwrap();
+    let gutter_x = harness.active_content_area().expect("active content").x;
+    harness.mouse_click(gutter_x, fold_header_row).unwrap();
     harness.render().unwrap();
 
     let screen_after_click = harness.screen_to_string();
@@ -210,7 +212,8 @@ fn test_fold_indicator_follows_delete_before_fold() {
     //
     // After the fix: the fold marker has moved with the buffer content.
     let fold_header_row = harness.content_area_rows().0 as u16;
-    harness.mouse_click(0, fold_header_row).unwrap();
+    let gutter_x = harness.active_content_area().expect("active content").x;
+    harness.mouse_click(gutter_x, fold_header_row).unwrap();
     harness.render().unwrap();
 
     let screen_after_click = harness.screen_to_string();

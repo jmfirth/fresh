@@ -32,10 +32,11 @@ use tempfile::TempDir;
 
 fn find_collapsed_fold_rows(harness: &EditorTestHarness) -> Vec<usize> {
     let (start, end) = harness.content_area_rows();
+    let gutter_x = harness.active_content_area().expect("active content").x;
     let mut rows = Vec::new();
     for row in start..=end {
         if harness
-            .get_cell(0, row as u16)
+            .get_cell(gutter_x, row as u16)
             .as_deref()
             .map(|s| s == "▸")
             .unwrap_or(false)
@@ -188,7 +189,8 @@ fn helper() {
         // file, which is now the blank line between functions) must NOT
         // have the collapsed marker.
         let stale_row = harness.content_area_rows().0 + 6;
-        let cell = harness.get_cell(0, stale_row as u16);
+        let gutter_x = harness.active_content_area().expect("active content").x;
+        let cell = harness.get_cell(gutter_x, stale_row as u16);
         assert!(
             cell.as_deref() != Some("▸"),
             "Issue #1568: A collapsed fold marker landed on content row \

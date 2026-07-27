@@ -100,3 +100,20 @@ the complete focused cluster passed 21/21 in
 `06f8fcf9-56a7-48cb-a9af-1931b695b6f1`, and the final nested-button probe
 passed independently without seeding its observed focus in
 `646505b2-d9a4-4209-86b8-26a4fbf79063`. No production behavior changed.
+
+A fresh full E2E diagnostic after the first four checkpoint clusters,
+`de606a2f-931b-44b7-bd2f-d53124fe2dbe`, scheduled 3,222 tests: 3,152 passed,
+62 failed, 8 timed out, and 159 were skipped in 784.260 seconds. The preserved
+residuals now cluster around folding/gutters, inline diagnostics and popups,
+markdown scrolling/borders, menus and prompt geometry, plugin/live-diff
+gutters, theme/settings rendering, and a smaller set of interaction witnesses.
+This is diagnostic evidence, not the locked acceptance run.
+
+The folding cluster still clicked and sampled terminal column zero, which is
+now the continuous outer frame rather than the active split's fold gutter.
+Folding, issue #1568 restore, and issue #1571 lag witnesses now derive the
+gutter column from the cached active content rectangle. The folded
+gutter/content parity helper likewise removes the frame prefix before finding
+the split-local `│` separator. Focused run
+`e58dc5c4-df6b-440d-8791-2d49c86ef987` passed 62/62 (including the entire
+folding cluster and both issue reproductions). No production behavior changed.
