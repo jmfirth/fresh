@@ -162,7 +162,7 @@ fn popup_bottom_and_status_rows(screen: &str) -> (usize, usize) {
 fn popup_right_border_col(screen: &str) -> usize {
     let top = screen
         .lines()
-        .find(|l| l.contains('┐'))
+        .find(|l| l.contains("LSP Servers") && l.contains('┐'))
         .expect("popup must render a top-right corner");
     top.char_indices()
         .filter(|(_, c)| *c == '┐')
@@ -276,13 +276,16 @@ fn test_popup_right_border_does_not_overlap_scrollbar() -> anyhow::Result<()> {
 
     let screen = harness.screen_to_string();
     let right_border_col = popup_right_border_col(&screen);
-    // Width is 120 (cols 0..=119). The scrollbar lives in col 119, so
-    // the popup's rightmost cell must be at most col 118.
+    let scrollbar_col = harness
+        .primary_scrollbar_area()
+        .expect("long buffer should paint a scrollbar")
+        .x as usize;
     assert!(
-        right_border_col <= 118,
+        right_border_col < scrollbar_col,
         "popup right border at col {} must not overlap the scrollbar \
-         at col 119. Screen:\n{}",
+         at col {}. Screen:\n{}",
         right_border_col,
+        scrollbar_col,
         screen
     );
 

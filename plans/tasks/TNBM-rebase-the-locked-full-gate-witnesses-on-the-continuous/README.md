@@ -117,3 +117,13 @@ gutter/content parity helper likewise removes the frame prefix before finding
 the split-local `│` separator. Focused run
 `e58dc5c4-df6b-440d-8791-2d49c86ef987` passed 62/62 (including the entire
 folding cluster and both issue reproductions). No production behavior changed.
+
+Inline-diagnostic witnesses now derive their first painted cell, scrolling
+target, and truncation boundary from the cached active content rectangle. The
+LSP status popup witness anchors its top border to the popup title instead of
+mistaking the desktop frame's earlier `┐` for popup chrome, and compares the
+popup edge to the cached scrollbar column rather than the terminal's legacy
+last column. Diagnostic run `714a0bba-c1d0-4d64-b1f3-fcd87b177c78`
+preserved the two inline failures; combined focused run
+`f29192fe-1aba-4cd4-8c0d-286e68a840e4` passed 11/11. No production behavior
+changed.

@@ -112,8 +112,19 @@ fn test_inline_diagnostic_truncation() {
 
     // The full message should NOT appear (truncated)
     harness.assert_screen_not_contains("should be truncated");
-    // But the beginning should appear (truncated with ellipsis)
-    harness.assert_screen_contains("this is a very lon…");
+    // But the beginning should appear with an ellipsis before the active
+    // content edge. The exact retained prefix depends on shell chrome width.
+    let content = harness.active_content_area().expect("active content");
+    let row: String = harness
+        .get_row_text(content.y)
+        .chars()
+        .skip(content.x as usize)
+        .take(content.width as usize)
+        .collect();
+    assert!(
+        row.contains("this is a very ") && row.contains('…'),
+        "Expected the diagnostic prefix and truncation ellipsis inside the active content row: {row:?}"
+    );
 }
 
 /// When the cursor is on a line with an inline diagnostic, the current-line
@@ -226,8 +237,10 @@ fn test_multiline_diagnostic_highlight_visible_when_partially_scrolled() {
         .unwrap();
     harness.render().unwrap();
 
-    // Verify the overlay is visible on line 1 (content row 2) before scrolling
-    let style_before = harness.get_cell_style(0, 2).unwrap();
+    let content = harness.active_content_area().expect("active content");
+
+    // Verify the overlay is visible on line 1 before scrolling.
+    let style_before = harness.get_cell_style(content.x, content.y).unwrap();
     assert_eq!(
         style_before.bg,
         Some(Color::Rgb(60, 20, 20)),
@@ -236,11 +249,16 @@ fn test_multiline_diagnostic_highlight_visible_when_partially_scrolled() {
 
     // Scroll down 1 event (3 lines by default), so lines 4-9+ are visible.
     // Lines 1-3 go out of view, but line 4 is still visible with the overlay.
-    harness.mouse_scroll_down(40, 5).unwrap();
+    harness
+        .mouse_scroll_down(
+            content.x + content.width / 2,
+            content.y + content.height / 2,
+        )
+        .unwrap();
     harness.render().unwrap();
 
-    // After scrolling down 3 lines, line 4 should be at the top of content area (row 2)
-    let row_text = harness.get_row_text(2);
+    // After scrolling down 3 lines, line 4 should be at the top of content area.
+    let row_text = harness.get_row_text(content.y);
     assert!(
         row_text.contains("line 4"),
         "Expected line 4 at top of content area, got: {:?}",
@@ -249,7 +267,7 @@ fn test_multiline_diagnostic_highlight_visible_when_partially_scrolled() {
 
     // The overlay spans lines 1-4, so line 4 should still show the highlight
     // even though lines 1-3 (including the overlay start) are scrolled out of view.
-    let style_after = harness.get_cell_style(0, 2).unwrap();
+    let style_after = harness.get_cell_style(content.x, content.y).unwrap();
     assert_eq!(
         style_after.bg,
         Some(Color::Rgb(60, 20, 20)),
