@@ -457,10 +457,11 @@ fn test_leftover_characters_after_last_line() {
         let line: String = screen_lines[row_idx]
             .chars()
             .skip(content_area.x as usize)
-            .take(content_area.width.saturating_sub(1) as usize)
+            .take(content_area.width as usize)
             .collect();
 
-        // Check each character in the row (except the scrollbar at the end)
+        // The cached content rectangle already excludes the scrollbar. Check
+        // every content cell, including its real rightmost column.
         for (col, ch) in line.chars().enumerate() {
             // The row should only contain spaces (and possibly gutter characters)
             // Any other character is a potential leftover
@@ -520,7 +521,7 @@ fn test_leftover_characters_after_last_line() {
         let line: String = screen_lines_after[row_idx]
             .chars()
             .skip(content_area.x as usize)
-            .take(content_area.width.saturating_sub(1) as usize)
+            .take(content_area.width as usize)
             .collect();
 
         for (col, ch) in line.chars().enumerate() {

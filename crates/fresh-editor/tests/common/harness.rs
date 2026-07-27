@@ -2478,11 +2478,11 @@ impl EditorTestHarness {
     /// consume this rectangle rather than treating terminal edges as editor
     /// content (the continuous frame itself contains gutter-like `│` glyphs).
     pub fn active_content_area(&self) -> Option<ratatui::layout::Rect> {
-        let active_buffer = self.editor.active_buffer();
+        let active_split = self.editor.effective_active_split();
         self.editor
             .get_split_areas()
             .iter()
-            .find(|(_, buffer_id, _, _, _, _)| *buffer_id == active_buffer)
+            .find(|(split_id, _, _, _, _, _)| *split_id == active_split)
             .map(|(_, _, content, _, _, _)| *content)
     }
 

@@ -1,7 +1,7 @@
 ---
 id: TNBM
 title: Rebase the locked full-gate witnesses on the continuous desktop frame
-status: complete
+status: active
 priority: P0
 tracks:
 - daily-driver-cutover
@@ -19,7 +19,6 @@ touches:
 - plans/STATUS.md
 opened: 2026-07-26
 started: 2026-07-26T19:29:36.328786-04:00
-closed: 2026-07-26
 ---
 HSF1 exact locked run 4f26e95b-2f09-4683-91a6-b14004903db4 at integrated 733db3128 scheduled 8,598 tests: 8,444 passed, 146 failed, 8 timed out, 171 skipped. The failure list clusters around rendered-coordinate assumptions after the accepted continuous outer frame, adaptive multi-mode sidebar, and utility chrome: Explorer rect/divider/drag, folding and scrollbar coordinates, line wrap/rulers, settings trees, menu/tab rows, semantic migrated fixtures, and literal/structural waits. Diagnose from shared observation/layout helpers first; do not mass-adjust magic constants or accept snapshots blindly. Reproduce by coherent failure clusters, fix semantic test geometry against cached rendered rectangles, preserve original failures, and file separate owning blockers for any genuine product defect. Acceptance is the exact locked cargo nextest run -j=4 --no-fail-fast --locked --all-features --all-targets passing from a stable integrated candidate, plus focused cluster reruns, fmt/check, and an honest updated HSF1 evidence ledger. Browser-only parity remains out of scope.
 
@@ -243,3 +242,19 @@ named-daemon terminal-rail detach/reattach integration passed in this run. This
 closes the continuous-desktop-frame witness rebase with the required
 `cargo nextest run -j=4 --no-fail-fast --locked --all-features --all-targets`
 gate green and no production behavior changes.
+
+Independent review correctly found three remaining observation-quality defects
+despite the green gate. Two wrapping witnesses subtracted a scrollbar width
+from the cached content rectangle even though that rectangle already excludes
+the scrollbar; they now derive text width directly from the content rectangle
+minus the left gutter and explicitly prove that the computed text span reaches
+the cached right edge. The stale-cell scan now inspects the full cached content
+width rather than omitting its final real cell. Finally,
+`active_content_area()` resolves geometry by `effective_active_split()` instead
+of the active buffer ID, so two leaves showing the same buffer no longer select
+whichever leaf was cached first. A new same-buffer/two-leaf focus regression
+proves that switching focus selects each leaf's distinct cached rectangle.
+Locked all-feature/all-target focused run
+`a2f43be6-71e6-4ce5-8da6-a4c2c33e652f` passed the two wrapping witnesses and
+new focus regression 3/3; run `179fb4fa-f076-4833-9968-6444d6f9a15c` passed
+the full-width stale-cell witness 1/1. No production behavior changed.

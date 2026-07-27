@@ -223,6 +223,50 @@ fn test_independent_cursor_positions_same_buffer() {
     );
 }
 
+/// Cached active geometry follows the focused leaf, even when both leaves show
+/// the same buffer. Buffer identity alone cannot distinguish these panes.
+#[test]
+fn test_active_content_area_follows_focused_leaf_for_shared_buffer() {
+    let mut harness = EditorTestHarness::new(120, 40).unwrap();
+    harness.type_text("shared buffer").unwrap();
+    split_vertical(&mut harness);
+    harness.render().unwrap();
+
+    let initial_leaf = harness.editor().effective_active_split();
+    let initial_area = harness.active_content_area().expect("active content area");
+    let expected_initial = harness
+        .editor()
+        .get_split_areas()
+        .iter()
+        .find(|(leaf, _, _, _, _, _)| *leaf == initial_leaf)
+        .map(|(_, _, content, _, _, _)| *content)
+        .expect("focused leaf has cached geometry");
+    assert_eq!(initial_area, expected_initial);
+
+    prev_split(&mut harness);
+    harness.render().unwrap();
+
+    let other_leaf = harness.editor().effective_active_split();
+    let other_area = harness.active_content_area().expect("active content area");
+    let expected_other = harness
+        .editor()
+        .get_split_areas()
+        .iter()
+        .find(|(leaf, _, _, _, _, _)| *leaf == other_leaf)
+        .map(|(_, _, content, _, _, _)| *content)
+        .expect("refocused leaf has cached geometry");
+
+    assert_ne!(
+        other_leaf, initial_leaf,
+        "focus must move to the other leaf"
+    );
+    assert_ne!(
+        other_area, initial_area,
+        "same-buffer leaves must expose distinct focused geometry"
+    );
+    assert_eq!(other_area, expected_other);
+}
+
 /// Test that each split has independent scroll position for the same buffer
 #[test]
 fn test_independent_scroll_positions_same_buffer() {

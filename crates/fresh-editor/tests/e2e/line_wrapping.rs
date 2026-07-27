@@ -826,8 +826,8 @@ fn test_mouse_click_on_wrapped_lines() {
     let scrollbar = harness
         .primary_scrollbar_area()
         .expect("primary scrollbar geometry");
-    let gutter_width =
-        content_area.x + harness.editor().active_state().margins.left_total_width() as u16;
+    let left_margin = harness.editor().active_state().margins.left_total_width() as u16;
+    let gutter_width = content_area.x + left_margin;
 
     let buffer_content = harness.get_buffer_content().unwrap();
     eprintln!("Buffer content ({} bytes):", buffer_content.len());
@@ -901,11 +901,14 @@ fn test_mouse_click_on_wrapped_lines() {
     // ========================================
     eprintln!("\n=== Test 2: Click on wrapped continuation row ===");
 
-    // The text width available is TERMINAL_WIDTH - GUTTER_WIDTH - 1 (scrollbar) = 60 - 8 - 1 = 51
-    // So the first wrap should occur around character 51
-    let text_width = (content_area.width
-        - harness.editor().active_state().margins.left_total_width() as u16
-        - scrollbar.width) as usize;
+    // `content_area` already excludes the painted scrollbar. The text width is
+    // therefore exactly the cached content width minus the left gutter.
+    let text_width = (content_area.width - left_margin) as usize;
+    assert_eq!(
+        gutter_width + text_width as u16,
+        content_area.right(),
+        "wrapped text must own every cached content cell up to the scrollbar"
+    );
     eprintln!("Text width per row: {} chars", text_width);
 
     // Click on the second visual row (continuation of line 1)
@@ -1819,9 +1822,15 @@ fn test_visual_line_movement_up_down() {
         + harness.editor().active_state().margins.left_total_width() as u16;
     assert_eq!(start_x, gutter_width, "Should be at start of text area");
 
-    // Calculate the text width per visual line (terminal - gutter - scrollbar)
+    // `content` already excludes the painted scrollbar, so its right edge is
+    // also the wrapped text area's right edge.
     let content = harness.active_content_area().expect("active content");
-    let text_width = (content.right() - gutter_width - 1) as usize;
+    let text_width = (content.right() - gutter_width) as usize;
+    assert_eq!(
+        gutter_width + text_width as u16,
+        content.right(),
+        "visual-line width must consume the full cached content rectangle"
+    );
 
     // Move cursor to the middle of the first visual line
     for _ in 0..20 {
