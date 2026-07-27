@@ -246,3 +246,42 @@ opening the accepted sidebar at 90 columns; the other already overflows the
 continuous editor frame at 120 columns. #8AKZ owns the product correction and
 blocks HSF1. Verdict is **NO-GO**; do not dispatch #3BDF or claim a final exact
 gate until #8AKZ is integrated and the locked matrix is rerun alone.
+
+## 2026-07-27 definitive deterministic refresh
+
+#8AKZ and #TNBM are complete. The accepted shell product base is `e814356d1`,
+the final product-behavior change is #8AKZ at `ccabdc452`, and the definitive
+qualification code/test tip is `648658447`. Exact locked run
+`40b30f9f-448a-464a-8aab-e67a6f55c7c8` started from that clean committed tip
+and passed all 8,599 tests with 171 skipped, no failures or timeouts, in
+557.052 seconds.
+
+Independent review first corrected two wrapping witnesses that double-counted
+scrollbar width, a stale-cell scan that omitted the cached right edge, and
+active-content geometry that selected by buffer identity rather than focused
+leaf. A same-buffer/two-leaf regression now proves distinct focused geometry.
+Second review then rejected the widened stale-cell result as vacuous because it
+scanned zero rows and cells. The final witness seeds a long viewport, replaces
+it with two short lines, mouse-scrolls past EOF, locates the last real row by
+the rendered Ctrl+End cursor, and requires nonzero row/cell counts plus the
+right edge. It observed 18 blank rows, 1,386 cells, and column 77 and passed in
+the definitive gate.
+
+Evidence/ledger tips `1cf9482ee` and integrated `1fa8b0ee8` descend from the
+gated tip. `git diff --quiet 648658447..1fa8b0ee8 -- crates Cargo.toml
+Cargo.lock` exits zero; only Planner paths differ. Root's combined-tree focused
+run `77668ec4-251a-4ffd-9800-d4f27cab3e20` passed the corrected witness 1/1.
+This final source-neutral refresh independently replayed daily-driver 3/3 and
+the corrected witness 1/1 on `1fa8b0ee8`, so no ceremonial second full gate is
+needed.
+
+The deterministic evidence is green and all concrete blockers are cleared.
+The verdict remains **CONDITIONAL / NO-GO** because the remaining gates are
+human: Justin has not ratified or completed a substantive dogfood contract and
+Justin/root has not explicitly authorized legacy-shell deletion. Proposed,
+not ratified: one recorded 60-minute active desktop-default coding session
+covering real edits/saves, real LSP, Find or Changes, a split/tab, UtilityDock
+and terminal use, and resize or detach/reattach; allow zero data-loss,
+corruption, crash, hang, P0/P1, or unworked-around core-journey P2 defects.
+Cosmetic P2/P3 findings require explicit acceptance. The final packet and
+audit instructions are in `docs/desktop-shell/daily-driver-qualification.md`.

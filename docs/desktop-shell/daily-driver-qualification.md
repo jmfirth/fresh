@@ -2,119 +2,119 @@
 
 ## Verdict
 
-**NO-GO for legacy-shell deletion.** The final accepted desktop shell is
-visually and functionally strong, and its focused shell journeys are green, but
-the refreshed qualification uncovered a real Markdown compose reflow defect.
-#8AKZ owns that product correction and blocks #HSF1. No production repair was
-made in this qualification branch.
+**CONDITIONAL / NO-GO for legacy-shell deletion.** The accepted desktop shell
+and its deterministic qualification matrix are green. The former product
+blocker #8AKZ and full-gate witness blocker #TNBM are complete, and the
+definitive locked run passed all 8,599 scheduled tests.
 
-Even after #8AKZ is corrected and the exact locked gate is green, #HSF1 remains
-the explicit cutover gate. Justin's real TypeScript/LSP iPhone/Mosh use and
-“honestly, gd amazing” judgment are strong product acceptance; they are not
-silently rewritten into permission to delete `editor.legacy_shell`.
+#HSF1 nevertheless remains active and #3BDF remains blocked. No recorded
+substantive coding session satisfies a Justin-ratified duration and defect
+threshold, and Justin/root has not issued the explicit cutover GO. Real Mosh
+use and enthusiastic visual acceptance are not silently converted into either
+claim.
 
 ## Candidate and provenance
 
-The integrated accepted product base is
-`e814356d10b94b5c4cc2ec2a2c7dd67e83129053`. Qualification witness maintenance
-ends at `01b23d3b7` and changes only E2E files plus evidence/Planner records.
-Production files under `crates/fresh-editor/src/` and
-`crates/fresh-editor/plugins/` are unchanged.
+The accepted shell product base is
+`e814356d10b94b5c4cc2ec2a2c7dd67e83129053`. The last product-behavior change
+is #8AKZ's Markdown compose correction at
+`ccabdc4526fddaef15d58d9372857aaedcfe578f`. Subsequent TNBM changes repair
+test observation against the accepted continuous frame; the one change under
+`src/` is a `#[cfg(test)]` inactive-tab style expectation, not runtime
+behavior.
 
-Three witness-only corrections precede the ledger update:
+The definitive qualification code/test tip is
+`648658447903483b6e4f3a75b20144928b135ad3`. The final acceptance run was
+started from that clean committed tip. The independent-review and evidence
+ledger then landed at `1cf9482ee03bc9f0e00964a7ca2d008570373c79`, and the
+integrated dispatch-ledger tip is
+`1fa8b0ee8621775bfe63890ebb846f404a1cd7bd`.
 
-- `7fa240708` consumes cached framed sidebar geometry in the daily-driver
-  journey instead of reconstructing the pre-frame rectangle.
-- `1849ee320` updates old Search/Replace flat-tab and Explore-tab joint
-  assertions to the accepted Output/Issues/Terminal and Explore/Find/Changes
-  grammars.
-- `3b19382bb` derives Explorer scroll capacity from rendered rows instead of a
-  pre-shell hard-coded height.
-- `01b23d3b7` replaces removed `File Explorer` title waits with semantic
-  sidebar visibility and accepted `Explore` chrome witnesses.
+```text
+git merge-base --is-ancestor 648658447 1fa8b0ee8
+PASS (exit 0)
 
-These changes repair test observation only. The failing compose witnesses were
-preserved and routed to #8AKZ.
+git diff --quiet 648658447..1fa8b0ee8 -- crates Cargo.toml Cargo.lock
+PASS (exit 0)
 
-## Accepted shell matrix
+git diff --name-only 648658447..1fa8b0ee8
+plans/INDEX.md
+plans/dispatch-log.md
+plans/tasks/TNBM-rebase-the-locked-full-gate-witnesses-on-the-continuous/README.md
+```
 
-| Surface | Deterministic owner | Result |
+The 8,599-test result therefore applies to the final integrated code/test
+tree. It was not rerun ceremonially after ledger-only integration.
+
+## Qualification matrix
+
+| Area | State | Evidence and boundary |
 |---|---|---|
-| Continuous application frame and status alignment | `daily_driver`, `layout_geometry`, `visual_regression` | PASS |
-| Explore | `daily_driver`, `file_explorer` | PASS after witness refresh |
-| Find | `workspace_find` | PASS, 14/14 |
-| Changes | `workspace_changes` | PASS, 8/8 |
-| Output / Issues / Terminal | `layout_geometry`, `visual_regression` | PASS |
-| Vertical terminal-session rail | `terminal_panel`, `daily_driver`, `visual_regression` | PASS |
-| 120x35, 92x40, 80x24, 60x16 and theme compositions | `visual_regression` | PASS, 20 active / 14 publishers ignored |
-| Markdown compose under current frame/sidebar width | `markdown_compose` | **FAIL — #8AKZ** |
+| Desktop default vs rollback shell | PASS | The rendered daily-driver journey positively discriminates the continuous desktop frame from the same fixture with `editor.legacy_shell=true`. |
+| Explore / Find / Changes | PASS | Daily-driver and focused owners cover navigation, persistent Find results, repository-aware Changes, pointer routing, and accepted adaptive chrome. |
+| Output / Issues / Terminal | PASS | Geometry, visual, lifecycle, and live TypeScript/LSP evidence cover the stable modes and populated Issues. |
+| Nested terminal sessions | PASS | Zero/one/plural PTY behavior, vertical rail, MRU close, resize/collapse, input translation, and restore are covered. |
+| Editing, navigation, LSP, splits, lifecycle, remote-shaped behavior | PASS, bounded | Deterministic owners and the full gate pass. Mock LSP and Fresh's remote abstractions are not a real server/platform matrix or real SSH host. |
+| 120x35 / 92x40 / 80x24 / 60x16 and themes | PASS | Canonical visual and geometry witnesses cover normal, Mosh-like, constrained, survival, terminal-native, opaque dark/light, and high-contrast compositions. |
+| Markdown compose reflow | PASS / #8AKZ complete | Tables reserve the renderer-owned EOL cell and reflow through sidebar and terminal width changes; 44 compose tests and daily-driver 3/3 passed after independent correction review. |
+| Continuous-frame full gate | PASS / #TNBM complete | Definitive locked run passed 8,599/8,599 with 171 skipped. No product behavior was changed by the witness rebase. |
+| Real local daemon detach/reattach | PASS, bounded | The previously audited isolated tmux journey preserved a dirty buffer across palette Detach/reattach, proved daemon liveness, killed it, and cleaned isolated state. This is local lifecycle evidence only. |
+| Real iPhone/Mosh use | PASS, bounded | Justin exercised real TypeScript/LSP presentation and accepted the integrated shell. Duration, coding depth, and real SSH filesystem/process authority were not recorded. |
+| Linux, Windows/ConPTY, real SSH, other terminals | UNEXERCISED | No passing cell is inferred from macOS, TestBackend, tmux, or Mosh. |
+| Substantive coding-session dogfood | UNRATIFIED / UNRECORDED | Proposed contract below; no elapsed idle time or session claim is fabricated. |
+| Explicit cutover authorization | NO-GO | Justin/root has not explicitly authorized deleting `editor.legacy_shell`. |
 
-No additional rendered journey was needed: the listed owners already exercise
-every final shell surface. Qualification strengthened stale observers rather
-than duplicating them.
+## Definitive deterministic evidence
 
-## Commands and results
+Final exact locked acceptance:
 
-Run from
-`/Users/jfirth/projects/fresh/.worktrees/agent-hsf1-final-qualification` on
-Apple Silicon macOS with Rust 1.95.0.
+```text
+cargo nextest run -j=4 --no-fail-fast --locked --all-features --all-targets
+PASS: 8,599 passed; 171 skipped; 0 failed; 0 timed out; 557.052s.
+Run: 40b30f9f-448a-464a-8aab-e67a6f55c7c8
+Clean committed code/test tip: 648658447903483b6e4f3a75b20144928b135ad3
+```
+
+The first independent review found three observation defects despite an
+earlier green gate: two wrapping tests double-subtracted scrollbar width, the
+stale-cell scan omitted the cached rightmost cell, and
+`active_content_area()` selected geometry by buffer identity rather than the
+focused leaf. The corrections use the cached content rectangle directly and
+add a same-buffer/two-leaf focus regression.
+
+The second independent review found that the first widened stale-cell result
+was vacuous: it scanned zero rows and zero cells. The final witness seeds a
+long viewport, replaces it with two short lines, scrolls ten times past EOF,
+uses the rendered Ctrl+End cursor row as the last real line, and requires
+nonzero row/cell counts plus the cached right edge. It passed inside the
+definitive locked run.
+
+The final integrated-tree focused replay was:
+
+```text
+cargo test -p fresh-editor --test e2e_tests \
+  test_leftover_characters_after_last_line -- --nocapture
+PASS: 1/1; observed 18 blank rows, 1,386 classified cells, right-edge column 77.
+Root combined-tree run: 77668ec4-251a-4ffd-9800-d4f27cab3e20 (1/1).
+```
+
+This packet's source-neutral refresh also replayed on `1fa8b0ee8`:
 
 ```text
 cargo test -p fresh-editor --test e2e_tests daily_driver -- --nocapture
-PASS: 3 passed; wall 23.25s after witness correction.
+PASS: 3/3.
 
-cargo test -p fresh-editor --test e2e_tests workspace_find -- --test-threads=1
-PASS: 14 passed; wall 20.79s.
-
-cargo test -p fresh-editor --test e2e_tests workspace_changes -- --test-threads=1
-PASS: 8 passed; wall 4.62s.
-
-cargo test -p fresh-editor --test e2e_tests terminal_panel -- --test-threads=1
-PASS: 2 passed; wall 2.26s.
-
-cargo test -p fresh-editor --test layout_geometry -- --nocapture
-PASS: 69 passed; wall 8.27s.
-
-cargo test -p fresh-editor --test e2e_tests visual_regression -- --test-threads=1
-PASS: 20 active passed; 14 publishers ignored; wall 19.35s.
-
-cargo nextest run -j=1 --no-fail-fast -p fresh-editor --test e2e_tests \
-  -E '<13 refreshed Explorer/chrome owners>'
-RESULT: 11 passed, 2 failed, 3,367 skipped; run
-b619ee4f-d196-46c7-ba1a-4c1796c8a386; wall 5.43s.
-FAILURES:
-- markdown_compose::test_compose_mode_table_width_clamped_when_sidebar_opens
-- markdown_compose::test_compose_mode_table_width_respects_file_explorer
+cargo test -p fresh-editor --test e2e_tests \
+  test_leftover_characters_after_last_line -- --nocapture
+PASS: 1/1; 18 rows, 1,386 cells, right-edge column 77.
 ```
-
-The first compose failure renders an 80-column table across the narrowed editor
-after opening the accepted sidebar at 90 terminal columns. The second shows
-that the same table grammar already overflows the continuous editor frame at
-120 columns before the sidebar opens. Both are product behavior, not stale
-text assertions; #8AKZ preserves the exact reproduction and owning footprint.
-
-### Aborted exact-gate attempts
-
-Neither interrupted run is represented as a valid exact gate:
-
-1. Run `2ebaecf8-e218-4a13-8591-38470db59f63` was contaminated by concurrent
-   focused recompilation/replays against the same target directory. It was
-   interrupted after 3,880/8,597 scheduled tests: 3,857 passed, 20 failed,
-   three timed out, 171 skipped, and 4,717 did not run. It exposed stale
-   witness classes but is invalid qualification evidence.
-2. Clean run `bfea5728-d03d-4e05-8704-21e3f5aa8518` was deliberately stopped
-   after removed literal `File Explorer` waits held three tests beyond 120
-   seconds. At interruption 3,824 passed, 10 were reported failed, 171 were
-   skipped, and 4,763 had not run. The semantic witness correction resolves
-   that false-timeout class, but the later focused replay then exposed the real
-   compose defect.
-
-The exact locked all-features/all-targets gate was therefore not rerun against
-the final witness commit. It must run alone after #8AKZ is integrated.
 
 ## Inspected visual and real-use evidence
 
-Directly inspected deterministic artifacts:
+The accepted deterministic pack includes the final continuous frame,
+Explore/Find/Changes, Output/Issues/Terminal, and terminal-session rail at the
+canonical sizes and theme variants. Representative directly reviewed
+artifacts are:
 
 - `Application_Frame_#7KVH_terminal-host-blue-intended-composition-120x35_01_framed_body.svg`
 - `Find_Sidebar_#QYFD_terminal-host-blue-intended-composition-120x35_02_persistent_results.svg`
@@ -122,26 +122,53 @@ Directly inspected deterministic artifacts:
 - `Utility_Modes_#VYAF_vyaf-real-diagnostics-issues-120x35_01_populated.svg`
 - `Terminal_Rail_#CFCX_terminal-host-blue-mosh-composition-92x40_01_two_sessions.svg`
 
-Real-use evidence:
+Real-use evidence includes the 923x2000 populated Issues/TypeScript/LSP
+iPhone/Mosh screenshot with SHA-256
+`2bda95eb81b9cbc7713603d5fdbece32dc2c05387cd3d9587a1abbd6cbeadfc1` and
+Justin's acceptance of the integrated shell as “honestly, gd amazing.” This
+proves the observed presentation and interaction only; it does not prove an
+unrecorded duration, cross-host authority, or platform.
 
-- accepted continuous frame screenshot
-  `codex-clipboard-gayZ4v.png`, 1179x1169, SHA-256
-  `8fb60a172925e8459d845fced27e62efaac44f9a8c4cc658a20211a36cd23fcd`;
-- accepted final populated Issues/TypeScript/LSP iPhone/Mosh screenshot
-  `codex-clipboard-t7yf3n.png`, 923x2000, SHA-256
-  `2bda95eb81b9cbc7713603d5fdbece32dc2c05387cd3d9587a1abbd6cbeadfc1`;
-- Justin accepted the integrated final shell as “honestly, gd amazing.”
+## Remaining Tier-C decisions
 
-This proves real iPhone/Mosh presentation and real TypeScript/LSP use. It does
-not prove Linux, Windows/ConPTY, real SSH filesystem/process authority, other
-terminal emulators, or a recorded-duration dogfood threshold.
+Proposed minimum dogfood contract, deliberately **not ratified**:
 
-## Open ledger
+- One recorded 60-minute active coding session on the desktop default with no
+  legacy-shell fallback. Idle time does not count.
+- The session must edit and save real project files, use real LSP diagnostics
+  or navigation, exercise Find or Changes, move through a split/tab, use the
+  UtilityDock and at least one terminal, and include one resize or
+  detach/reattach transition.
+- Allowed cutover threshold: zero data-loss/corruption, crash, hang, P0, or P1
+  defects; zero unworked-around P2 defect on the exercised core journey.
+  Cosmetic P2/P3 findings may remain only if recorded and explicitly accepted
+  by Justin for cutover.
 
-| Item | State | Disposition |
-|---|---|---|
-| Final shell visual composition | ACCEPTED | Continuous frame, Explore/Find/Changes, Output/Issues/Terminal, and terminal rail accepted in real use. |
-| Stale shell witnesses | RESOLVED | Four test-only commits consume current geometry, modes, rendered viewport, and semantic visibility. |
-| Markdown compose width/reflow | OPEN PRODUCT DEFECT | #8AKZ blocks HSF1; preserve both failing rendered witnesses. |
-| Exact locked gate | NOT COMPLETE | Rerun alone after #8AKZ integration. |
-| Explicit legacy-shell cutover | OPEN TIER-C | After deterministic blockers clear, ask: “GO to delete `editor.legacy_shell`, or NO-GO?” |
+After the ratified session is performed and recorded, Justin/root must answer:
+**“GO to delete `editor.legacy_shell`, or NO-GO?”** Until both steps occur,
+#HSF1 stays active and #3BDF stays blocked.
+
+The `show_status_bar` / `show_prompt_line` decision is not an HSF1 evidence
+gap. It belongs to #3BDF: desktop rendering already forces the global status
+row on, makes the command row transient, ignores the idle prompt-line setting,
+and shows active prompts regardless. The exact cutover question is whether to
+delete both misleading settings/actions/schema entries with the legacy shell
+(recommended), or define and test new honest desktop semantics. No choice is
+ratified here.
+
+## Final independent audit request
+
+The final Sol-medium auditor should check out the committed evidence tip in a
+separate worktree and:
+
+1. verify the ancestry and byte-identity commands above;
+2. confirm #8AKZ and #TNBM are complete and no former blocker remains open;
+3. inspect the two independent-review corrections and ensure the final
+   scroll-clearing witness cannot pass with zero rows/cells or omit the right
+   edge;
+4. rerun the three rendered daily-driver journeys and the focused corrected
+   witness;
+5. verify the locked-run ID, counts, source tip, platform boundaries, and
+   absence of fabricated dogfood or GO claims; and
+6. return PASS or actionable REWORK for this packet while preserving the
+   overall **CONDITIONAL / NO-GO** product verdict until Justin/root acts.

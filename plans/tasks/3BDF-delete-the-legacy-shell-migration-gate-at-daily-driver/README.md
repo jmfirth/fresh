@@ -84,3 +84,18 @@ Bail if qualification is not GO, a required editor behavior exists only in the
 legacy branch, or removal would change the ratified shell silhouette/focus/
 survival contract. File owning-layer work rather than retaining an indefinite
 compatibility branch.
+
+## Open cutover-control policy (Tier-C)
+
+This decision belongs to #3BDF rather than #HSF1. In the current desktop path,
+rendering forces the global status row visible regardless of
+`show_status_bar`; the command row is transient, `show_prompt_line` cannot
+reserve an idle row, and an active prompt opens the row regardless. The two
+settings and their actions are therefore legacy controls with misleading
+desktop state.
+
+Exact question for Justin/root after HSF1 GO: **delete both
+`show_status_bar` and `show_prompt_line` from full/partial config, Settings,
+actions, schema, docs, and rollback-only tests (recommended), or define new
+honest desktop semantics and require visible behavior tests?** No answer is
+ratified by qualification evidence.

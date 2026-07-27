@@ -353,3 +353,15 @@
   preserved in the qualification report; rerun the locked gate alone only
   after #8AKZ integrates. #3BDF remains blocked and no legacy-shell deletion GO
   is inferred from “honestly, gd amazing.”
+- #8AKZ and #TNBM now close the final deterministic HSF1 blockers. The
+  definitive exact locked run `40b30f9f-448a-464a-8aab-e67a6f55c7c8` from
+  clean code/test tip `648658447` passed all 8,599 tests with 171 skipped in
+  557.052 seconds. Two independent review rounds corrected scrollbar/right-edge
+  observation, same-buffer split geometry, and a vacuous zero-cell
+  scroll-clearing witness; the final witness observes 18 blank rows, 1,386
+  cells, and cached right-edge column 77. Current integrated tip `1fa8b0ee8`
+  differs from the gated tip only in Planner records, and combined-tree run
+  `77668ec4-251a-4ffd-9800-d4f27cab3e20` passes that witness 1/1. The accepted
+  shell is deterministically qualified, but #HSF1 remains **CONDITIONAL /
+  NO-GO** solely for the unratified and unrecorded substantive dogfood contract
+  plus Justin/root's explicit cutover decision. #3BDF remains blocked.
