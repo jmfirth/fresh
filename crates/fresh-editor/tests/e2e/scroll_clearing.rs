@@ -395,6 +395,19 @@ fn test_leftover_characters_after_last_line() {
 
     println!("\n=== Testing for leftover characters after last line ===");
 
+    // Seed the whole viewport with the long fixture, then replace it with a
+    // short buffer. This creates real cached-content rows below EOF whose old
+    // cells must be cleared on the next scroll-driven render.
+    harness
+        .send_key(KeyCode::Char('a'), KeyModifiers::CONTROL)
+        .unwrap();
+    harness.type_text("short head\nshort tail").unwrap();
+    harness.render().unwrap();
+    assert_eq!(
+        harness.get_buffer_content().as_deref(),
+        Some("short head\nshort tail")
+    );
+
     // Get content area bounds
     let (content_first_row, content_last_row) = harness.content_area_rows();
     let content_area = harness.active_content_area().expect("active content");
@@ -415,26 +428,13 @@ fn test_leftover_characters_after_last_line() {
         .unwrap();
     harness.render().unwrap();
 
-    // Find which row contains the last line of the file
+    // Ctrl+End places the cursor on the final real buffer line. Use that
+    // rendered row rather than inferring content from gutter glyphs: the
+    // continuous frame and the gutter both contain `│`.
     let screen_str = harness.screen_to_string();
     let screen_lines: Vec<&str> = screen_str.lines().collect();
-
-    // Find the last row with actual file content
-    let mut last_content_row = content_first_row;
-    for row_idx in content_first_row..=content_last_row {
-        if row_idx < screen_lines.len() {
-            let line: String = screen_lines[row_idx]
-                .chars()
-                .skip(content_area.x as usize)
-                .take(content_area.width as usize)
-                .collect();
-            // Check if line contains a line number (indicates file content)
-            // Line numbers are at the start of lines, like "   47 │"
-            if line.contains("│") && !line.trim_start().starts_with("│") {
-                last_content_row = row_idx;
-            }
-        }
-    }
+    let last_content_row = harness.screen_cursor_position().1 as usize;
+    assert!((content_first_row..=content_last_row).contains(&last_content_row));
 
     println!("Last content row: {}", last_content_row);
     println!(
@@ -442,44 +442,15 @@ fn test_leftover_characters_after_last_line() {
         screen_lines.get(last_content_row)
     );
 
-    // Any rows AFTER last_content_row + 1 should be completely empty
-    // (just spaces or empty cells) within the content area
-    // But there's typically an empty row after the last file line for the cursor
-
     let mut leftover_issues = Vec::new();
-
-    // Check rows after the last visible content line (plus one for the empty line after content)
-    for row_idx in (last_content_row + 2)..=content_last_row {
-        if row_idx >= screen_lines.len() {
-            continue;
-        }
-
-        let line: String = screen_lines[row_idx]
-            .chars()
-            .skip(content_area.x as usize)
-            .take(content_area.width as usize)
-            .collect();
-
-        // The cached content rectangle already excludes the scrollbar. Check
-        // every content cell, including its real rightmost column.
-        for (col, ch) in line.chars().enumerate() {
-            // The row should only contain spaces (and possibly gutter characters)
-            // Any other character is a potential leftover
-            if !ch.is_whitespace() && ch != '│' && ch != '█' {
-                leftover_issues.push(format!(
-                    "Row {}, Col {}: Found '{}' (expected space or gutter)",
-                    row_idx, col, ch
-                ));
-            }
-        }
-    }
 
     // Now try scrolling down and check again
     println!("\n=== After scrolling down past end ===");
 
     for _ in 0..10 {
-        harness.send_key(KeyCode::Down, KeyModifiers::NONE).unwrap();
-        harness.render().unwrap();
+        harness
+            .mouse_scroll_down(content_area.x + 1, content_area.y + 1)
+            .unwrap();
     }
 
     let screen_after = harness.screen_to_string();
@@ -492,47 +463,70 @@ fn test_leftover_characters_after_last_line() {
         }
     }
 
-    // Find last content row again
-    let mut last_content_row_after = content_first_row;
-    for row_idx in content_first_row..=content_last_row {
-        if row_idx < screen_lines_after.len() {
-            let line: String = screen_lines_after[row_idx]
-                .chars()
-                .skip(content_area.x as usize)
-                .take(content_area.width as usize)
-                .collect();
-            if line.contains("│") && !line.trim_start().starts_with("│") {
-                last_content_row_after = row_idx;
-            }
-        }
-    }
+    let last_content_row_after = harness.screen_cursor_position().1 as usize;
+    assert!((content_first_row..=content_last_row).contains(&last_content_row_after));
 
     println!(
         "\nLast content row after scrolling: {}",
         last_content_row_after
     );
 
-    // Check for leftover content after scrolling
-    for row_idx in (last_content_row_after + 2)..=content_last_row {
+    // Check every cached-content row below the final real buffer line. Count
+    // the observations explicitly so this witness cannot pass vacuously.
+    let mut scanned_rows_after = 0usize;
+    let mut scanned_cells_after = 0usize;
+    let mut scanned_right_edge_after = false;
+    for row_idx in (last_content_row_after + 1)..=content_last_row {
         if row_idx >= screen_lines_after.len() {
             continue;
         }
 
-        let line: String = screen_lines_after[row_idx]
+        let cells: Vec<char> = screen_lines_after[row_idx]
             .chars()
             .skip(content_area.x as usize)
             .take(content_area.width as usize)
             .collect();
+        assert_eq!(
+            cells.len(),
+            content_area.width as usize,
+            "blank-row projection must cover the entire cached content width"
+        );
+        scanned_rows_after += 1;
 
-        for (col, ch) in line.chars().enumerate() {
+        for (col, ch) in cells.into_iter().enumerate() {
+            scanned_cells_after += 1;
+            let absolute_col = content_area.x + col as u16;
+            if absolute_col == content_area.right().saturating_sub(1) {
+                scanned_right_edge_after = true;
+            }
             if !ch.is_whitespace() && ch != '│' && ch != '█' {
                 leftover_issues.push(format!(
-                    "After scroll - Row {}, Col {}: Found '{}' (expected space or gutter)",
-                    row_idx, col, ch
+                    "After scroll - Row {}, Col {}: Found '{}' (expected cleared blank cell)",
+                    row_idx, absolute_col, ch
                 ));
             }
         }
     }
+    assert!(
+        scanned_rows_after > 0,
+        "fixture must expose at least one blank cached-content row after scrolling; \
+         last content row {last_content_row_after}, cached bottom {content_last_row}"
+    );
+    assert_eq!(
+        scanned_cells_after,
+        scanned_rows_after * content_area.width as usize,
+        "every cell in every observed blank row must be classified"
+    );
+    assert!(
+        scanned_right_edge_after,
+        "scan must include cached content right edge at column {}",
+        content_area.right().saturating_sub(1)
+    );
+    println!(
+        "Scanned {scanned_rows_after} blank rows and {scanned_cells_after} cells through \
+         cached right-edge column {}",
+        content_area.right().saturating_sub(1)
+    );
 
     // Dump final screen for manual inspection
     println!("\n=== FINAL SCREEN STATE ===");
