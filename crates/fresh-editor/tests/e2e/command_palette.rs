@@ -20,7 +20,7 @@ fn test_command_palette_trigger() {
     // Check that suggestions are visible (commands sorted alphabetically, so Add Cursor commands appear first)
     harness.assert_screen_contains("Add Cursor Above");
     harness.assert_screen_contains("Add Cursor Below");
-    harness.assert_screen_contains("Clear Mark");
+    harness.assert_screen_contains("Add Ruler");
 }
 
 /// Test command palette autocomplete filtering
@@ -1040,7 +1040,7 @@ fn test_command_palette_tab_on_disabled() {
         .send_key(KeyCode::Enter, KeyModifiers::NONE)
         .unwrap();
     harness.render().unwrap();
-    harness.assert_screen_contains("Command not available in curre");
+    harness.assert_screen_contains("Command not available in cur");
 }
 
 /// Test Tab completion doesn't work when all suggestions are disabled

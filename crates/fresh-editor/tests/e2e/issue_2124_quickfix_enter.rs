@@ -130,7 +130,7 @@ fn quickfix_enter_opens_match_location() {
     // false) so the user can step through further matches.
     let screen = harness.screen_to_string();
     assert!(
-        screen.contains("*Quickfix*"),
+        screen.contains("Quickfix:"),
         "Quickfix panel should remain docked after jumping to a match; screen was:\n{screen}"
     );
 }

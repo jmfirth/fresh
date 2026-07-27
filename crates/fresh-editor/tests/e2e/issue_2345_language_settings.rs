@@ -186,8 +186,6 @@ fn issue_2345_inherited_auto_surround_shows_neutral_chip() {
 /// that one field to inherited, without touching its siblings.
 #[test]
 fn issue_2345_per_field_inherit_button_reverts_single_field() {
-    // 32 rows: the dialog lists fields alphabetically and the assertion below
-    // needs the "Line Wrap" row on screen ("Indentation Guide" sits above it).
     let mut harness = EditorTestHarness::with_config(120, 32, html_only_config()).unwrap();
     harness.render().unwrap();
 
@@ -213,11 +211,11 @@ fn issue_2345_per_field_inherit_button_reverts_single_field() {
         "an overriding field shows its value plus a clickable [Inherit] button; row: {:?}",
         row
     );
-    // A sibling the user never touched stays inherited.
+    // A visible sibling the user never touched stays inherited.
     assert!(
-        row_with(&harness, "Line Wrap").contains("(Inherited)"),
+        row_with(&harness, "Auto Close").contains("(Inherited)"),
         "untouched sibling must stay inherited; row: {:?}",
-        row_with(&harness, "Line Wrap")
+        row_with(&harness, "Auto Close")
     );
 
     // Click the [Inherit] button — only Auto Surround is overriding, so it's the

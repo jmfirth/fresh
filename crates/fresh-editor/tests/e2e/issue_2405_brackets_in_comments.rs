@@ -43,11 +43,12 @@ fn brackets_in_comments_are_not_rainbow_colored() {
 
     let buffer = &harness.editor().active_state().buffer;
     let gutter = harness.editor().active_viewport().gutter_width(buffer) as u16;
+    let content_x = harness.active_content_area().expect("active content").x;
     let (first_row, _) = harness.content_area_rows();
     let first_row = first_row as u16;
 
     // Sanity: the code bracket '(' is at line 0, column 8.
-    let code_x = gutter + 8;
+    let code_x = content_x + gutter + 8;
     assert_eq!(
         harness.get_cell(code_x, first_row),
         Some("(".to_string()),
@@ -63,7 +64,7 @@ fn brackets_in_comments_are_not_rainbow_colored() {
     );
 
     // The comment bracket '(' is at line 1, column 7.
-    let comment_x = gutter + 7;
+    let comment_x = content_x + gutter + 7;
     let comment_row = first_row + 1;
     assert_eq!(
         harness.get_cell(comment_x, comment_row),

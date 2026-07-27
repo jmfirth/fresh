@@ -138,3 +138,17 @@ movement/rendering/selection tests; the six corrected probes passed 7/7
 `9e952ec3-fd93-474e-97a3-bf52c9c631b4`, and the complete three-module rerun
 `ace23408-b625-4c5f-85bc-0097877a30ac` passed 65/65. No production behavior
 changed.
+
+The command-palette witnesses now assert suggestions and rejection prefixes
+that remain visible inside the framed modal viewport instead of requiring
+clipped suffixes or an item below the fold. Quickfix retention recognizes the
+dock's rendered `Quickfix:` heading rather than the old buffer-style
+`*Quickfix*` name. The language-settings sibling assertion uses a visible,
+untouched nullable sibling, and the bracket-color probe adds the active content
+origin to its buffer-local columns. Diagnostic run
+`bd3a2732-df89-41eb-8149-4b449df85df2` preserved five failures across 102
+tests; focused correction run `f9217814-5125-4c47-b092-e8f17bbdbce7` passed
+4/5, the remaining settings witness passed 1/1 in
+`eba7d880-edd3-4771-8386-da36c3414e3f`, and the complete cluster rerun
+`f23c2baa-3352-4458-9d85-a00485d15404` passed 102/102. No production behavior
+changed.
