@@ -336,3 +336,11 @@ source: manual
 model: gpt-5.6-sol-medium
 retries: 2
 notes: Integrated after two independent-review correction rounds; exact locked gate 8,599/8,599 passed at reviewed tip.
+
+## HSF1
+recorded: 2026-07-27
+outcome: success
+source: manual
+model: gpt-5.6-sol-medium
+retries: 1
+notes: Final source-neutral packet integrated after correcting one audited provenance SHA; deterministic qualification green, human dogfood and explicit cutover GO remain.
