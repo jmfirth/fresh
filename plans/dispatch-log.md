@@ -328,3 +328,11 @@ source: manual
 model: sol-medium
 retries: 1
 notes: Qualification found one-cell compose overflow; production fix passed 44 compose and daily-driver tests; bounded reviewer correction restored exact cursor witness geometry.
+
+## TNBM
+recorded: 2026-07-27
+outcome: success
+source: manual
+model: gpt-5.6-sol-medium
+retries: 2
+notes: Integrated after two independent-review correction rounds; exact locked gate 8,599/8,599 passed at reviewed tip.
