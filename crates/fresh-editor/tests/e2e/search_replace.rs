@@ -128,7 +128,6 @@ fn test_search_replace_plugin_loads() {
             .unwrap();
     harness.open_file(&start_file).unwrap();
     harness.render().unwrap();
-
     harness
         .send_key(KeyCode::Char('p'), KeyModifiers::CONTROL)
         .unwrap();
@@ -362,7 +361,6 @@ fn test_search_replace_no_premature_no_matches_label() {
     harness
         .wait_until(|h| h.screen_to_string().contains("Search:"))
         .unwrap();
-
     // Type a pattern but do NOT confirm — no search has been
     // kicked off yet.
     harness.type_text("ZZZNOTFOUND").unwrap();
@@ -474,6 +472,7 @@ fn test_search_replace_scope_after_close_reopen() {
             .unwrap();
     harness.open_file(&start_file).unwrap();
     harness.render().unwrap();
+    let editor_split_count = harness.editor().get_split_count();
 
     // First trip: open project-wide, then close with Escape.
     open_search_replace_via_palette(&mut harness);
@@ -482,7 +481,7 @@ fn test_search_replace_scope_after_close_reopen() {
         .unwrap();
     harness.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();
     harness
-        .wait_until(|h| !h.screen_to_string().contains("*Search/Replace*"))
+        .wait_until(|h| h.editor().get_split_count() == editor_split_count)
         .unwrap();
 
     // Second trip: open via the current-file command and verify scope
@@ -1422,17 +1421,20 @@ fn test_search_replace_reopen_after_close_works() {
     .unwrap();
     harness.open_file(&start_file).unwrap();
     harness.render().unwrap();
+    let editor_split_count = harness.editor().get_split_count();
 
     // Open panel once.
     open_search_replace_via_palette(&mut harness);
     harness
         .wait_until(|h| h.screen_to_string().contains("Search:"))
         .unwrap();
+    let panel_split_count = harness.editor().get_split_count();
+    assert_eq!(panel_split_count, editor_split_count + 1);
 
     // Close via Escape (plugin's own close path).
     harness.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();
     harness
-        .wait_until(|h| !h.screen_to_string().contains("*Search/Replace*"))
+        .wait_until(|h| h.editor().get_split_count() == editor_split_count)
         .unwrap();
 
     // Reopen — panel must be visible again.
@@ -1440,9 +1442,10 @@ fn test_search_replace_reopen_after_close_works() {
     harness
         .wait_until(|h| h.screen_to_string().contains("Search:"))
         .unwrap();
-    assert!(
-        harness.screen_to_string().contains("*Search/Replace*"),
-        "Panel should reopen after having been closed."
+    assert_eq!(
+        harness.editor().get_split_count(),
+        panel_split_count,
+        "Panel should reopen in one utility split after having been closed."
     );
 }
 
@@ -1470,7 +1473,6 @@ fn test_search_replace_close_buffer_after_replace_closes_split() {
     .unwrap();
     harness.open_file(&start_file).unwrap();
     harness.render().unwrap();
-
     open_search_replace_via_palette(&mut harness);
     enter_search_and_replace(&mut harness, "hello", "XYZ");
     harness
@@ -1541,24 +1543,30 @@ fn test_search_replace_panel_not_duplicated_in_tabs() {
             .unwrap();
     harness.open_file(&start_file).unwrap();
     harness.render().unwrap();
+    let editor_split_count = harness.editor().get_split_count();
 
     open_search_replace_via_palette(&mut harness);
     harness
         .wait_until(|h| h.screen_to_string().contains("Search:"))
         .unwrap();
 
-    let screen = harness.screen_to_string();
-    // Count only tab-bar occurrences (label followed by the close × or
-    // end-of-tab spacing).  Tabs render as `*Search/Replace* ×`; the
-    // bottom status bar shows `*Search/Replace* [RO]` which we ignore.
-    let tab_occurrences = screen.matches("*Search/Replace* ×").count();
+    let panel_buffer = harness
+        .editor()
+        .all_buffer_ids_for_tests()
+        .into_iter()
+        .find(|id| harness.editor().get_buffer_display_name(*id) == "*Search/Replace*")
+        .expect("search panel should own its virtual buffer");
+    let panel_splits = harness
+        .editor()
+        .split_manager_for_tests()
+        .splits_for_buffer(panel_buffer);
     assert_eq!(
-        tab_occurrences, 1,
-        "The *Search/Replace* buffer should have exactly one tab on screen \
-         (in its own split), not duplicated as a tab in the source split.\n\
-         Screen:\n{}",
-        screen
+        panel_splits.len(),
+        1,
+        "The *Search/Replace* buffer should belong to exactly one utility split, \
+         not also to the source editor split."
     );
+    assert_eq!(harness.editor().get_split_count(), editor_split_count + 1);
 }
 
 /// Bug 1 (upstream) companion: pressing Alt+Enter opens a confirmation

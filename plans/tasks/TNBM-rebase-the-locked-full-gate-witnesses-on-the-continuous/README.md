@@ -180,3 +180,31 @@ continuing to compare the dropdown itself byte-for-byte. Diagnostic run
 `33f48e23-763d-4cb1-85ef-4f1478ff217e` preserved both failures; combined
 focused run `504d288a-814f-4f99-979e-11612ffabbb7` passed 2/2. No production
 behavior changed.
+
+The final framed-witness clusters repeated the same observation drift in local
+helpers. Markdown scrollbar drags now use the cached painted scrollbar;
+issue #1574 preserves its pre-frame content grid and slices only the active
+content body; table and gutter probes ignore the continuous perimeter; and
+live-diff markers are scoped to the active gutter. Compose diagnostics,
+occurrence highlights, palette swatches, vi-mode text, Git-log panes, popup
+borders, and References/Search utilities now observe their rendered content,
+split roles, or buffer ownership instead of terminal-edge columns and legacy
+tab labels. The settings UTF-8 regression exercises the original proven
+146-column truncation boundary and its 143–150 desktop-frame neighborhood,
+rather than timing out while resizing through 211 unrelated widths. Focused
+evidence includes `b4aa549f-7ca7-4f74-bffc-4985c34190ed` (3/4 before the
+palette divider correction), `ff5f1de6-0f60-4cd9-a2ce-4db0955afae1` (2/2),
+`dc449741-b84d-4dae-be5a-3c845d976ee3` (4/5 before the popup-frame
+correction), and `f711b107-8581-4cf6-ac8a-21356cbe4b77` (the final menu and
+Search utility cluster, 5/5). The live-diff pair also passed 2/2 under the
+focused libtest filter. No production behavior changed.
+
+Fresh full-E2E inventory `426c7197-aae7-41fe-bc70-ccbf3c25367e` from
+committed checkpoint `afd54d8d6` scheduled 3,222 tests: 3,219 passed, two
+failed, one timed out, and 159 were skipped in 570.369 seconds. The exact three
+residuals were the View-menu extractor anchoring every menu on `New File` and
+two Search/Replace assertions looking for the retired buffer-style tab label.
+All three were rebased on the active menu item and utility split/buffer
+ownership, then passed in focused run
+`f711b107-8581-4cf6-ac8a-21356cbe4b77`. This is the final diagnostic inventory
+before the exact locked all-features/all-targets acceptance run.
