@@ -223,3 +223,13 @@ formatter it actually specifies, and the overlay consumes the cached content
 origin. Locked all-target focused run
 `d349c5bf-c146-46f7-9687-6f8f96b3d23b` passed these three 3/3. No production
 behavior changed.
+
+The next exact locked gate, `7fb548b4-5aeb-477c-aea1-536d6edf1b24`, from
+committed tip `ea8859803` cleared all three corrections and scheduled the same
+8,598 tests: 8,597 passed, one timed out, and 171 were skipped in 765.184
+seconds. The sole timeout was the unrelated named-daemon terminal-rail
+detach/reattach integration, which passed in the preceding exact locked gate
+and then passed 1/1 in 0.344 seconds under the identical locked/all-features/
+all-targets build in focused run `4c2dcd03-4472-4ab0-a280-06e3f61d925a`.
+This is retained as honest flaky-gate evidence; no production or witness change
+was made for a one-off test that already has nextest's external timeout.
