@@ -376,3 +376,11 @@ source: manual
 model: gpt-5.6-sol-medium
 retries: 1
 notes: Integrated reviewed palette hot-path repair: filtering ~69% faster at 200 and 2,200 commands with locale, hot-reload, identity, score-equivalence, and allocation-stability coverage.
+
+## VJZR
+recorded: 2026-07-28
+outcome: success
+source: manual
+model: gpt-5.6-sol-medium
+retries: 0
+notes: Rebased three stale utility-selector witnesses without weakening routing/geometry coverage; exact locked gate passed 8,606/8,606 after independent review.
