@@ -71,7 +71,7 @@ Fresh includes built-in LSP configurations for many languages. Install the serve
 
 | Language | LSP Server | Install Command |
 |----------|-----------|-----------------|
-| Rust | rust-analyzer | `rustup component add rust-analyzer` |
+| Rust | rust-analyzer | Provisioned by this repository's pinned rustup toolchain; otherwise `rustup component add rust-analyzer` |
 | Go | gopls | `go install golang.org/x/tools/gopls@latest` |
 | TypeScript/JavaScript | typescript-language-server | `npm install -g typescript-language-server typescript` |
 | Python | pylsp | `pip install python-lsp-server` |
@@ -80,6 +80,52 @@ Fresh includes built-in LSP configurations for many languages. Install the serve
 | LaTeX | texlab | `brew install texlab` |
 | Markdown | marksman | `brew install marksman` |
 | C/C++ | clangd | `brew install llvm` |
+
+### Rust Analyzer Provisioning
+
+For contributors using rustup, this repository's `rust-toolchain.toml` pins both
+the Rust release and the matching `rust-analyzer` component. Run these commands
+from the repository checkout to verify that rustup selected and installed the
+pinned tools:
+
+```sh
+rustup show active-toolchain
+rustup component list --installed
+rust-analyzer --version
+```
+
+The installed-component list should contain `rust-analyzer` and its host target,
+and the reported analyzer version should match the pinned Rust release. If an
+existing checkout still reports an unknown `rust-analyzer` binary, install the
+component into the active repository toolchain and retry:
+
+```sh
+rustup component add rust-analyzer
+rust-analyzer --version
+```
+
+Fresh resolves the default `rust-analyzer` command through the `PATH` of the
+environment where the language server runs. This is the remote or container
+environment when one is attached, rather than the local host. If you use a
+package-manager build, make its executable available on that `PATH`. You can
+instead point Fresh at another executable in `config.json` without changing the
+built-in configuration:
+
+```json
+{
+  "lsp": {
+    "rust": {
+      "command": "/path/to/rust-analyzer",
+      "args": [],
+      "enabled": true
+    }
+  }
+}
+```
+
+Use a path valid in the server's execution environment; do not copy a path from
+a different host. Open **LSP: Server Status** from the command palette to confirm
+that Rust's server is running or to inspect a launch error.
 
 ## Python LSP Configuration
 
