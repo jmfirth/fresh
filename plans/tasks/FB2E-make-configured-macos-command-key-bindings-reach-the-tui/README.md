@@ -17,9 +17,10 @@ touches:
 opened: 2026-07-27
 started: 2026-07-27T23:15:16.176531-04:00
 closed: 2026-07-27
-closed_reason: Fixed the shared TUI keyboard-protocol decoder to preserve Super/Hyper/Meta; parser, resolver, and editor E2E coverage pass.
+closed_reason: Preserved Kitty/CSI-u Super/Hyper/Meta without conflating xterm Meta; parser, resolver, and editor E2E coverage pass.
 commits:
 - 592b8f52a
+- b606813c5
 tests:
 - cargo test -p fresh-input-parser (63 passed)
 - macos_gui_resolves_command_copy_paste_and_inherited_ctrl_fallbacks (1 passed)
@@ -40,9 +41,13 @@ protocol's Super, Hyper, and Meta bits. The TTY relay, key translator,
 and understand crossterm's `SUPER` modifier. SGR mouse modifiers use their own
 decoder and were intentionally left unchanged.
 
-The shared decoder now maps all six enhanced-keyboard modifiers for CSI-u,
-xterm modifyOtherKeys, and modified legacy CSI keys. Parser fixtures cover
-Command+C/V, all-modifier combinations, modifyOtherKeys, and modified arrows.
+Protocol-specific decoders now preserve all six supported Kitty/CSI-u
+modifiers while retaining xterm's distinct Shift/Alt/Control/Meta table for
+modifyOtherKeys and ambiguous legacy CSI forms. Kitty's lock-state bits are
+ignored without dropping supported modifiers, and the full valid modifier
+parameter range through 256 is accepted. Parser fixtures cover Command+C/V,
+all-modifier and lock-bit combinations, xterm Meta, and legacy arrow, editing,
+and function-key paths.
 Resolver coverage proves `macos-gui` maps Super+C/V to Copy/Paste, keeps the
 inherited Ctrl+C/V fallbacks, and maps Super+V to TerminalPaste. A host-isolated
 editor E2E journey selects, copies, and pastes through actual `SUPER` events.
@@ -53,3 +58,13 @@ and Mosh must deliver a Super-bearing enhanced-keyboard sequence. Fresh does not
 guess Command from Ctrl or an unmodified character; Debug Keyboard Events is
 the deterministic way to distinguish a Fresh failure from a captured or
 transport-dropped chord.
+
+## 2026-07-27 protocol-table correction
+
+Independent review caught two protocol-boundary errors in the first source
+commit: xterm modifier parameter 9 means Meta rather than Kitty's Super, and a
+`u8` parse rejected Kitty's valid maximum parameter 256. Commit `b606813c5`
+separates the decoders, parses Kitty modifiers as `u16`, masks unsupported Caps
+Lock and Num Lock bits, and documents why unnegotiated legacy CSI retains the
+conservative xterm interpretation. The focused parser, resolver, E2E, format,
+and check gates above were rerun after this correction.
