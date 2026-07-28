@@ -728,24 +728,30 @@ fn byte_to_keycode(byte: u8) -> KeyCode {
     }
 }
 
-/// Convert an xterm modifier parameter (1 + bitmask) to `KeyModifiers`.
+/// Convert a keyboard-protocol modifier parameter (1 + bitmask) to
+/// `KeyModifiers`.
+///
+/// This mapping is shared by xterm's modified keys, modifyOtherKeys, and the
+/// Kitty/CSI-u keyboard protocol. SGR mouse reports use a different bit layout
+/// and are decoded separately in the mouse parser.
 fn modifiers_from_param(param: u8) -> KeyModifiers {
-    let param = param.saturating_sub(1);
-    KeyModifiers::from_bits_truncate(
-        if param & 1 != 0 {
-            KeyModifiers::SHIFT.bits()
-        } else {
-            0
-        } | if param & 2 != 0 {
-            KeyModifiers::ALT.bits()
-        } else {
-            0
-        } | if param & 4 != 0 {
-            KeyModifiers::CONTROL.bits()
-        } else {
-            0
-        },
-    )
+    let mask = param.saturating_sub(1);
+    let mut modifiers = KeyModifiers::empty();
+
+    for (protocol_bit, modifier) in [
+        (1, KeyModifiers::SHIFT),
+        (2, KeyModifiers::ALT),
+        (4, KeyModifiers::CONTROL),
+        (8, KeyModifiers::SUPER),
+        (16, KeyModifiers::HYPER),
+        (32, KeyModifiers::META),
+    ] {
+        if mask & protocol_bit != 0 {
+            modifiers.insert(modifier);
+        }
+    }
+
+    modifiers
 }
 
 #[cfg(test)]

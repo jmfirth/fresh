@@ -49,7 +49,7 @@ Fresh includes a dedicated macOS keymap that addresses terminal-specific challen
 
 ```json
 {
-  "keymap": "macos"
+  "active_keybinding_map": "macos"
 }
 ```
 
@@ -64,6 +64,36 @@ The macOS keymap is designed around these constraints:
 **Unix readline conventions are preserved.** Terminal users expect Ctrl+Y to "yank" (paste from the kill ring), Ctrl+K to kill to end of line, and Ctrl+U to kill to start of line. The macOS keymap respects these conventions rather than overriding them with GUI editor shortcuts.
 
 Use the **Command Palette** (Ctrl+P) or **Show Keybindings** (Ctrl+H) to discover the actual key bindings, or view the keymap file directly at `keymaps/macos.json`.
+
+### Command-key bindings in the terminal UI
+
+The `macos-gui` keymap adds conventional Command-key bindings such as
+Command+C, Command+V, and Command+S while inheriting the `macos` keymap's Ctrl
+fallbacks:
+
+```json
+{
+  "active_keybinding_map": "macos-gui"
+}
+```
+
+In the terminal UI, these bindings require the terminal to report Command as
+the `Super` modifier through the Kitty keyboard protocol, CSI u, or an
+equivalent enhanced keyboard protocol. Fresh deliberately does not reinterpret
+Ctrl as Command or plain `c`/`v` as a missing Command chord.
+
+Every layer between the keyboard and Fresh must preserve that event. For a
+local session this means the terminal must not reserve the shortcut for its own
+copy/paste action. For SSH, tmux, Mosh, and mobile terminal clients, the local
+client and each intermediate terminal layer must also carry the enhanced escape
+sequence unchanged. If a client captures Command+C/V or sends no `Super`
+modifier, Fresh cannot reconstruct the missing key chord; the inherited Ctrl+C
+and Ctrl+V bindings remain available.
+
+Use **Help → Debug Keyboard Events** in the exact session that is failing. A
+working Command+C path is reported as `Super+c`. Plain `c`, `Ctrl+c`, or no
+event identifies a terminal/client/transport configuration issue before the
+keybinding resolver.
 
 #### Recommended Terminal Emulators
 

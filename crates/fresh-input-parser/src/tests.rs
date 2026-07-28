@@ -241,6 +241,48 @@ fn csi_u_kitty_protocol() {
 }
 
 #[test]
+fn enhanced_keyboard_protocol_preserves_extended_modifiers() {
+    let mut p = InputParser::new();
+
+    // Kitty/CSI-u encodes modifiers as 1 + a protocol bitmask. Command+C/V
+    // therefore arrive as Super+C/V with modifier parameter 9.
+    assert_eq!(
+        keys(&p.parse(b"\x1b[99;9u")),
+        vec![(KeyCode::Char('c'), KeyModifiers::SUPER)]
+    );
+    assert_eq!(
+        keys(&p.parse(b"\x1b[118;9u")),
+        vec![(KeyCode::Char('v'), KeyModifiers::SUPER)]
+    );
+
+    // Preserve every extended modifier, including combinations, instead of
+    // silently truncating the protocol to Shift/Alt/Control.
+    assert_eq!(
+        keys(&p.parse(b"\x1b[99;64u")),
+        vec![(
+            KeyCode::Char('c'),
+            KeyModifiers::SHIFT
+                | KeyModifiers::ALT
+                | KeyModifiers::CONTROL
+                | KeyModifiers::SUPER
+                | KeyModifiers::HYPER
+                | KeyModifiers::META,
+        )]
+    );
+
+    // The same modifier decoder is shared by xterm modifyOtherKeys and
+    // modified legacy CSI keys.
+    assert_eq!(
+        keys(&p.parse(b"\x1b[27;9;99~")),
+        vec![(KeyCode::Char('c'), KeyModifiers::SUPER)]
+    );
+    assert_eq!(
+        keys(&p.parse(b"\x1b[1;9A")),
+        vec![(KeyCode::Up, KeyModifiers::SUPER)]
+    );
+}
+
+#[test]
 fn csi_u_alternate_keys_subparameters() {
     // kitty REPORT_ALTERNATE_KEYS encodes the key as `unicode:shifted:base`.
     // We must key off the primary (base) codepoint, not choke on the ':'.

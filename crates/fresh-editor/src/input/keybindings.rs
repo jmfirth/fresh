@@ -3091,6 +3091,33 @@ mod tests {
     }
 
     #[test]
+    fn macos_gui_resolves_command_copy_paste_and_inherited_ctrl_fallbacks() {
+        let mut config = Config::default();
+        config.active_keybinding_map = crate::config::KeybindingMapName("macos-gui".to_string());
+        let resolver = KeybindingResolver::new(&config);
+
+        for (key, modifiers, expected) in [
+            ('c', KeyModifiers::SUPER, Action::Copy),
+            ('v', KeyModifiers::SUPER, Action::Paste),
+            ('c', KeyModifiers::CONTROL, Action::Copy),
+            ('v', KeyModifiers::CONTROL, Action::Paste),
+        ] {
+            let event = KeyEvent::new(KeyCode::Char(key), modifiers);
+            assert_eq!(
+                resolver.resolve(&event, KeyContext::Normal),
+                expected,
+                "macos-gui should resolve {modifiers:?}+{key}"
+            );
+        }
+
+        let terminal_paste = KeyEvent::new(KeyCode::Char('v'), KeyModifiers::SUPER);
+        assert_eq!(
+            resolver.resolve(&terminal_paste, KeyContext::Terminal),
+            Action::TerminalPaste
+        );
+    }
+
+    #[test]
     fn test_format_action_from_str_distinguishes_menu_open_by_name() {
         // Regression test for #1407: all menu_open bindings used to render with
         // the identical "Menu Open" fallback because the args weren't considered.
