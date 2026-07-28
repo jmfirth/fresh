@@ -1912,6 +1912,32 @@ impl Editor {
         for ((x, y), symbol) in connections.junctions() {
             put(x, y, symbol);
         }
+
+        // `FrameConnections::junctions` intentionally reports only cells with
+        // three or four arms. Finish the meaningful two-arm corners here so
+        // the quiet editor top does not leave dangling `│` glyphs where the
+        // sidebar top or document baseline actually turns.
+        if layout.desktop_chrome_height >= 3 {
+            if let Some(axis) = explorer_axis {
+                put(
+                    axis,
+                    top,
+                    if sidebar_side == Some(FileExplorerSide::Left) {
+                        "┐"
+                    } else {
+                        "┌"
+                    },
+                );
+            }
+        }
+        if baseline < inner.bottom() {
+            if sidebar_side != Some(FileExplorerSide::Left) {
+                put(left, baseline, "┌");
+            }
+            if sidebar_side != Some(FileExplorerSide::Right) {
+                put(right, baseline, "┐");
+            }
+        }
     }
 
     /// Render the status bar into `area`, unless it's toggled off or a

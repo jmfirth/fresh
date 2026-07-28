@@ -2117,6 +2117,17 @@ fn document_frame_starts_at_its_real_tab_baseline_without_empty_top_outline() {
         .expect("document header geometry");
     let baseline_y = document.bar.bottom().saturating_sub(1);
     let right = shell.main.right().saturating_sub(1);
+    let sidebar_axis = shell
+        .file_explorer
+        .expect("left sidebar in canonical witness")
+        .right()
+        .saturating_sub(1);
+
+    assert_eq!(
+        harness.get_cell(sidebar_axis, shell.main.y).as_deref(),
+        Some("┐"),
+        "the sidebar top must turn cleanly into its shared vertical axis"
+    );
 
     for y in shell.main.y..baseline_y {
         assert_eq!(
@@ -2125,11 +2136,9 @@ fn document_frame_starts_at_its_real_tab_baseline_without_empty_top_outline() {
             "the editor right perimeter must not outline empty chrome above its real baseline at ({right},{y})"
         );
     }
-    assert!(
-        matches!(
-            harness.get_cell(right, baseline_y).as_deref(),
-            Some("┐" | "┤" | "│")
-        ),
+    assert_eq!(
+        harness.get_cell(right, baseline_y).as_deref(),
+        Some("┐"),
         "the editor right edge must begin at the document baseline relationship\n{}",
         harness.screen_to_string()
     );

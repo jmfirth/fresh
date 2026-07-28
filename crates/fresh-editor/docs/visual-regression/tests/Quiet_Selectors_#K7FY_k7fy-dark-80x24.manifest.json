@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "flow_name": "Quiet Selectors #K7FY k7fy-dark-80x24",
+  "category": "Quiet selectors and document-frame joint review",
+  "description": "Explore/Find/Changes and Output/Issues/Terminal remain fixed text selectors; only documents retain tab contours.",
+  "review_context": {
+    "before_commit": "93a73275d",
+    "after_commit": "08afa9ba856c802b051847dbdf233384ff7e8bd6",
+    "cell_grid": {
+      "width": 80,
+      "height": 24
+    },
+    "scene": "#K7FY k7fy-dark-80x24",
+    "focus_owner": "bottom-panel",
+    "references": [
+      {
+        "kind": "identifier",
+        "value": "#24YA:R1-current-fresh-baseline"
+      },
+      {
+        "kind": "identifier",
+        "value": "#24YA:R2-scripted-state-sequence"
+      },
+      {
+        "kind": "url",
+        "value": "https://github.com/eugenioenko/ttt/blob/afe561de0ceb6160ee49958b2b4e527155f2ca4b/docs-web/public/demo/demo.tape"
+      },
+      {
+        "kind": "identifier",
+        "value": "docs/desktop-shell/visual-language.md#canonical-proof-scenes"
+      },
+      {
+        "kind": "identifier",
+        "value": "#K7FY:quiet-fixed-position-selectors"
+      },
+      {
+        "kind": "identifier",
+        "value": "#7KVH:accepted-continuous-application-frame"
+      },
+      {
+        "kind": "identifier",
+        "value": "ttt.png sha256:16b21721ef5ec8fef3d82b5220e44aa3b2058378214332cf7a93a79f27414e5e"
+      }
+    ],
+    "constitution_clauses": [
+      "Product silhouette",
+      "Hierarchy before decoration",
+      "Spacing and alignment",
+      "Sidebar",
+      "Document tabs and splits",
+      "Bottom panel",
+      "Editor-first survival policy"
+    ]
+  },
+  "artifacts": {
+    "output_root": ".",
+    "markdown": "docs/visual-regression/tests/Quiet_Selectors_#K7FY_k7fy-dark-80x24.md",
+    "steps": [
+      {
+        "step_num": 1,
+        "name": "fixed_text_selectors",
+        "cell_grid": {
+          "width": 80,
+          "height": 24
+        },
+        "svg": "docs/visual-regression/screenshots/Quiet_Selectors_#K7FY_k7fy-dark-80x24_01_fixed_text_selectors.svg",
+        "snapshot": "Quiet Selectors #K7FY k7fy-dark-80x24__fixed_text_selectors",
+        "snapshot_path": "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Quiet Selectors #K7FY k7fy-dark-80x24__fixed_text_selectors.snap",
+        "snapshot_settings": {
+          "snapshot_path": "snapshots",
+          "prepend_module_to_snapshot": true,
+          "snapshot_suffix": null
+        }
+      }
+    ]
+  }
+}

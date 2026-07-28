@@ -1,0 +1,28 @@
+---
+source: crates/fresh-editor/tests/common/visual_testing.rs
+expression: "&screen_text"
+---
+  File   Edit   View   Selection   Go   LSP   Explorer   Help                   
+┌─Explore Find Changes ×┬‹ workbench.rs ×    +  □ × ┬ workbench.rs ×   +   □ × │
+│  Staged (1)           │  1 │ pub fn               │  1 │ pub fn              │
+│▌ M+ README.md         │    │ workbench_axes()     │    │ workbench_axes()    │
+│  Changes (2)          │    │ -> (u16, u16) {      │    │ -> (u16, u16) {     │
+│  M  src/changed.rs    │  2 │     (40, 8)          │  2 │     (40, 8)         │
+│  D  src/deleted.rs    │  3 │ }                    │  3 │ }                   │
+│  Untracked (1)        │  4 │                      │  4 │                     │
+│  ?? 新 規 -theme.rs     │                           │                          │
+│                       │                           │                          │
+│                       │                           │                          │
+│                       ├───────────────────────────┴──────────────────────────┤
+│                       │Output Issues Terminal                          × + ▾ │
+│                       │  1 │                                                 │
+│                       │                                                      │
+│                       │                                                      │
+│                       │                                                      │
+│                       │                                                      │
+│                       │                                                      │
+│                       │                                                      │
+│                       │                                                      │
+│                       │                                                      │
+└───────────────────────┴──────────────────────────────────────────────────────┘
+  Trusted  Local  Terminal 0 opened...  [RO]  LF  UTF-8  Text  Palette: Ctrl+P
