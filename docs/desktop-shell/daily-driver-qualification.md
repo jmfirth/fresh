@@ -4,10 +4,9 @@
 
 **CONDITIONAL / NO-GO for legacy-shell deletion.** The accepted desktop shell
 now includes the four integrated daily-driver feedback repairs, and the
-focused rendered journeys pass 3/3. The refreshed exact locked gate is not
-green: three observers in one file still search for the pre-K7FY double-spaced
-utility-selector label. #VJZR owns that source-neutral witness repair and now
-blocks #HSF1.
+focused rendered journeys pass 3/3. #VJZR replaced the three obsolete
+double-spaced utility-selector lookups with ordered semantic-label observers;
+the refreshed exact locked gate now passes all 8,606 scheduled tests.
 
 #HSF1 nevertheless remains active and #3BDF remains blocked. No recorded
 substantive coding session satisfies a Justin-ratified duration and defect
@@ -20,8 +19,9 @@ four resolved feedback defects are not silently converted into either claim.
 The refreshed integrated candidate is
 `7e804119c54ad4e6b7783a2dd2112aee01b8d0ed`. It descends from the previously
 qualified continuous frame and integrates the four bounded feedback repairs:
-#HRHT, #K7FY, #FB2E, and #RVW1. The locked run below started from that exact,
-clean, committed candidate.
+#HRHT, #K7FY, #FB2E, and #RVW1. #VJZR's source-neutral observer correction is
+gated at clean committed test tip
+`389f523239dc08bd7e304e01501c1da1eabd386e`.
 
 The previous definitive qualification code/test tip was
 `648658447903483b6e4f3a75b20144928b135ad3`; its green 8,599-test result remains
@@ -51,7 +51,7 @@ qualification feedback and resolved before this refresh:
 | Feedback | Outcome | Honest boundary |
 |---|---|---|
 | Rust LSP unavailable in the active environment | #HRHT complete | The pinned Rust toolchain now provisions `rust-analyzer`; isolated real-Fresh evidence rendered `LSP (on)`. Remote/container authorities still need the tool installed in that authority. |
-| Sidebar/utility quiet selectors and whole-frame joints needed refinement | #K7FY complete | Fixed-position, typographically quiet selectors and continuous document-frame joints are integrated with pointer geometry. #VJZR is only the stale double-space test literal exposed by that accepted presentation. |
+| Sidebar/utility quiet selectors and whole-frame joints needed refinement | #K7FY and #VJZR complete | Fixed-position, typographically quiet selectors and continuous document-frame joints are integrated with pointer geometry. The routing witnesses now locate the ordered semantic labels without coupling behavior to presentation spacing. |
 | Command-key bindings appeared grey/inert | #FB2E complete | Kitty/CSI-u Super, Hyper, and Meta ingress is protocol-correct and distinct from xterm Meta. Fresh does not remap Command to Control; an iPhone terminal/Mosh path works only if the client and transport actually deliver a Super-bearing sequence. |
 | Command palette filtering had perceptible latency | #RVW1 complete | Per-keystroke filtering, i18n generation, keybinding identity caching, and score-only fuzzy scratch were tightened; the measured palette path improved by about 69% in its owner evidence. This is not recast as a universal end-to-end latency benchmark. |
 
@@ -66,7 +66,7 @@ qualification feedback and resolved before this refresh:
 | Editing, navigation, LSP, splits, lifecycle, remote-shaped behavior | PASS, bounded | Deterministic owners and the full gate pass. Mock LSP and Fresh's remote abstractions are not a real server/platform matrix or real SSH host. |
 | 120x35 / 92x40 / 80x24 / 60x16 and themes | PASS | Canonical visual and geometry witnesses cover normal, Mosh-like, constrained, survival, terminal-native, opaque dark/light, and high-contrast compositions. |
 | Markdown compose reflow | PASS / #8AKZ complete | Tables reserve the renderer-owned EOL cell and reflow through sidebar and terminal width changes; 44 compose tests and daily-driver 3/3 passed after independent correction review. |
-| Refreshed continuous-frame full gate | FAIL / #VJZR pending | Exact run on `7e804119c` passed 8,603/8,606 with 173 skipped and no timeout. All three failures are stale double-spaced utility-selector lookups in `dock_panel_routing.rs`; no product repair was taken in HSF1. |
+| Refreshed continuous-frame full gate | PASS / #VJZR complete | Exact run from clean test tip `389f52323` passed 8,606/8,606 with 173 skipped, two slow, and no failure or timeout. The correction preserves routing, maximize-target, geometry, focus, and negative assertions. |
 | Real local daemon detach/reattach | PASS, bounded | The previously audited isolated tmux journey preserved a dirty buffer across palette Detach/reattach, proved daemon liveness, killed it, and cleaned isolated state. This is local lifecycle evidence only. |
 | Real iPhone/Mosh use | PASS, bounded | Justin exercised real TypeScript/LSP presentation and accepted the integrated shell. Duration, coding depth, and real SSH filesystem/process authority were not recorded. |
 | Linux, Windows/ConPTY, real SSH, other terminals | UNEXERCISED | No passing cell is inferred from macOS, TestBackend, tmux, or Mosh. |
@@ -75,7 +75,17 @@ qualification feedback and resolved before this refresh:
 
 ## Refreshed deterministic evidence
 
-Exact locked run from the clean refreshed candidate:
+Exact locked acceptance from the clean committed observer-correction tip:
+
+```text
+cargo nextest run -j=4 --no-fail-fast --locked --all-features --all-targets
+PASS: 8,606 run; 8,606 passed; 173 skipped; 2 slow; 0 failed; 0 timed out;
+893.137s.
+Run: 3b00ccc1-443a-41b5-91de-0563d057660b
+Clean committed test tip: 389f523239dc08bd7e304e01501c1da1eabd386e
+```
+
+The immediately preceding locked run remains the exact failing reproducer:
 
 ```text
 cargo nextest run -j=4 --no-fail-fast --locked --all-features --all-targets
@@ -90,15 +100,20 @@ Failures, all in e2e::dock_panel_routing:
 - test_utility_dock_maximize_is_rejected_without_layout_or_focus_change
 ```
 
-All three observers still locate `Output  Issues  Terminal`; the accepted
-#K7FY selector row renders `Output Issues Terminal`. #VJZR owns the smallest
-one-file witness rebase and must preserve the routing, maximize-target,
-geometry, and focus assertions. This qualification pass did not edit the test
-or product source to make the gate green.
+All three observers located `Output  Issues  Terminal`; the accepted #K7FY
+selector row renders `Output Issues Terminal`. #VJZR corrected only the one
+observer file: a shared helper locates `Output`, `Issues`, and `Terminal` in
+semantic order without prescribing their spacing. The tests retain their
+routing, maximize-target, row-geometry, focus-return, and negative assertions.
+No product source changed.
 
-The required focused replay on the same candidate is green:
+Focused correction acceptance and the retained rendered daily-driver replay
+are green:
 
 ```text
+cargo test -p fresh-editor --test e2e_tests dock_panel_routing -- --nocapture
+PASS: 3 passed; 0 failed; 0 ignored; 3,383 filtered out; 0.98s test time.
+
 cargo test -p fresh-editor --test e2e_tests daily_driver -- --nocapture
 PASS: 3 passed; 0 failed; 0 ignored; 3,383 filtered out; 2.77s test time.
 ```
@@ -184,10 +199,9 @@ Proposed minimum dogfood contract, deliberately **not ratified**:
   Cosmetic P2/P3 findings may remain only if recorded and explicitly accepted
   by Justin for cutover.
 
-After #VJZR restores the locked gate and the ratified session is performed and
-recorded, Justin/root must answer: **“GO to delete `editor.legacy_shell`, or
-NO-GO?”** Until all three conditions are satisfied, #HSF1 stays active and
-#3BDF stays blocked.
+After the ratified session is performed and recorded, Justin/root must answer:
+**“GO to delete `editor.legacy_shell`, or NO-GO?”** Until both conditions are
+satisfied, #HSF1 stays active and #3BDF stays blocked.
 
 The `show_status_bar` / `show_prompt_line` decision is not an HSF1 evidence
 gap. It belongs to #3BDF: desktop rendering already forces the global status
@@ -203,15 +217,15 @@ The final Sol-medium auditor should check out the committed evidence tip in a
 separate worktree and:
 
 1. verify the ancestry and byte-identity commands above;
-2. confirm #8AKZ and #TNBM are complete, and treat pending #VJZR as the current
-   source-neutral gate blocker rather than claiming all blockers are cleared;
+2. confirm #8AKZ, #TNBM, and #VJZR are complete and no deterministic blocker
+   remains open;
 3. inspect the two independent-review corrections and ensure the final
    scroll-clearing witness cannot pass with zero rows/cells or omit the right
    edge;
 4. rerun the three rendered daily-driver journeys and the focused corrected
    witness;
-5. verify refreshed run `bd9813aa-b6e3-4d36-8606-e3a00502ab81`, its
-   8,603/8,606 result, all three stale-label failures, candidate tip, platform
+5. verify acceptance run `3b00ccc1-443a-41b5-91de-0563d057660b`, its
+   8,606/8,606 result, clean test tip, preserved failing reproducer, platform
    boundaries, and absence of fabricated dogfood or GO claims; and
 6. return PASS or actionable REWORK for this packet while preserving the
    overall **CONDITIONAL / NO-GO** product verdict until Justin/root acts.

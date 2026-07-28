@@ -27,8 +27,8 @@ touches:
 opened: 2026-07-23
 started: 2026-07-25T03:25:14.544960-04:00
 active_form: Qualifying the desktop daily-driver candidate
-candidate_commit: 7e804119c
-deterministic_verdict: no-go-stale-witness-and-human-gates
+candidate_commit: 389f52323
+deterministic_verdict: conditional-no-go-human-gates
 ---
 Prove the default desktop shell can carry representative editing, navigation,
 LSP, terminal, utility, restore, constrained-size, and pointer journeys without
@@ -314,3 +314,18 @@ Fresh does not claim that Mosh synthesizes one. The proposed 60-minute active
 coding session remains unratified and unrecorded, and Justin/root has not
 authorized rollback-shell deletion. Verdict remains **CONDITIONAL / NO-GO**;
 #3BDF must not dispatch.
+
+## 2026-07-28 VJZR deterministic closure
+
+#VJZR corrects only the three stale `dock_panel_routing.rs` selector
+observers, replacing the obsolete double-spaced full-row literal with ordered
+semantic labels while preserving every routing, maximize-target, geometry,
+focus, and negative assertion. The base focused run reproduced 0/3; correction
+tip `389f52323` passes the same focused set 3/3 in 0.98 seconds.
+
+Exact locked acceptance run `3b00ccc1-443a-41b5-91de-0563d057660b` started
+alone from that clean committed tip and passed all 8,606 tests with 173
+skipped, two slow, zero failures/timeouts, in 893.137 seconds. No product source
+changed. The deterministic blocker is cleared. HSF1 remains **CONDITIONAL /
+NO-GO** only because the proposed 60-minute session is unratified/unrecorded
+and Justin/root has not issued explicit cutover GO; #3BDF remains blocked.

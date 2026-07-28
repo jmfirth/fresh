@@ -379,3 +379,13 @@
   no Command-to-Control remap or Mosh delivery claim is made. The 60-minute
   session is still unratified/unrecorded, so #HSF1 remains **CONDITIONAL /
   NO-GO** and #3BDF remains blocked pending #VJZR and explicit human GO.
+- #VJZR clears the refreshed deterministic HSF1 blocker at test-only correction
+  tip `389f52323`. Its ordered `Output` / `Issues` / `Terminal` observer avoids
+  typography-spacing coupling while preserving routing, maximize-target,
+  row-geometry, focus, and negative assertions; focused reproduction moved
+  from 0/3 to 3/3. Exact locked run
+  `3b00ccc1-443a-41b5-91de-0563d057660b` passed all 8,606 tests with 173
+  skipped, two slow, zero failures/timeouts, in 893.137 seconds. No product
+  source changed. #HSF1 is deterministically green again but remains
+  **CONDITIONAL / NO-GO** for the unratified/unrecorded substantive session and
+  Justin/root's explicit cutover decision; #3BDF remains blocked.
