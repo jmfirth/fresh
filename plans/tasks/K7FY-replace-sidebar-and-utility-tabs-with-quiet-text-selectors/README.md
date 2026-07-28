@@ -37,6 +37,10 @@ tests:
 - file_explorer (99 passed, 1 corrected stale geometry expectation, 5 ignored); corrected test rerun passed
 - visual_regression (21 passed, 15 ignored)
 - quiet_selectors_publish_review_pack (1 passed; ignored publisher run explicitly)
+- independent correction: utility unit set (10 passed)
+- independent correction: layout_geometry (69 passed)
+- independent correction: visual_regression (21 passed, 15 ignored)
+- independent correction: cargo fmt --all -- --check; cargo check -p fresh-editor --all-targets
 ---
 Daily-driver visual review accepts the shell in broad strokes but rejects tab-shaped treatment for workspace modes and utility modes. Follow ttt grammar: Explore/Find/Changes and Output/Issues/Terminal are fixed-position text selectors, not framed tabs; active state uses restrained foreground/emphasis (bold or equivalent) and optional quiet text highlight, with no tab box or baseline opening. Preserve real document tabs as tabs. Remove the unnecessary horizontal rule above the editor/document tab band that currently connects from the sidebar across the pane; the editor right perimeter should begin at the pane/tab baseline relationship rather than outlining empty chrome above tabs. Recompute and cache exact selector/header rectangles; mouse hit testing must consume them. Preserve constrained layouts, focus/hover legibility, theme contrast, and terminal-cell portability. Produce fixed-size SVG evidence at populated 120x35, 80x24, and 60x16 plus pointer tests. Compare directly with the accepted ttt reference grammar; hierarchy and spacing over decoration.
 
@@ -70,3 +74,15 @@ the sidebar-top/editor-baseline turns, and inherited compact-tab underlines on
 inactive selectors. The final witnesses show real corners, quiet inactive text,
 bold active text, uninterrupted normal-height baselines, and no horizontal rule
 across empty editor chrome.
+
+## Independent review correction (2026-07-28)
+
+Independent review accepted the design and published artifacts but found two
+contradictory hover assertions left behind by the earlier tab treatment. The
+renderer contract is now explicit in both its unit witness and cached-geometry
+integration witness: an active selector remains bold and visually unchanged
+when hovered, while an inactive hovered peer adopts the restrained active
+foreground plus underline. Both states retain the shared separator background,
+so neither paints a hover slab. The geometry witness also proves the sampled
+cell belongs only to Issues, remains clear of the action rail, and leaves the
+active Output selector untouched.

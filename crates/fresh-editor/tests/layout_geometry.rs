@@ -1624,6 +1624,12 @@ fn utility_mode_cached_hit_geometry_drives_hover_paint_and_stays_clear_of_action
         .find(|(mode, _)| *mode == UtilityMode::Issues)
         .unwrap()
         .1;
+    let output = panel
+        .utility_modes
+        .iter()
+        .find(|(mode, _)| *mode == UtilityMode::Output)
+        .unwrap()
+        .1;
     let action_left = panel
         .close_utility
         .into_iter()
@@ -1637,16 +1643,48 @@ fn utility_mode_cached_hit_geometry_drives_hover_paint_and_stays_clear_of_action
         .iter()
         .all(|(_, rect)| rect.right() <= action_left));
 
-    let before = harness.get_cell_style(issues.x + 1, issues.y).unwrap();
-    harness.mouse_move(issues.x + 1, issues.y).unwrap();
+    let hit = (issues.x + 1, issues.y);
+    assert!(issues.contains(ratatui::layout::Position::new(hit.0, hit.1)));
+    assert!(panel
+        .utility_modes
+        .iter()
+        .filter(|(mode, _)| *mode != UtilityMode::Issues)
+        .all(|(_, rect)| !rect.contains(ratatui::layout::Position::new(hit.0, hit.1))));
+
+    let before = harness.get_cell_style(hit.0, hit.1).unwrap();
+    let active_before = harness.get_cell_style(output.x + 1, output.y).unwrap();
+    assert_eq!(before.bg, active_before.bg);
+    assert!(!before
+        .add_modifier
+        .contains(ratatui::style::Modifier::UNDERLINED));
+    assert!(active_before
+        .add_modifier
+        .contains(ratatui::style::Modifier::BOLD));
+    assert!(!active_before
+        .add_modifier
+        .contains(ratatui::style::Modifier::UNDERLINED));
+    harness.mouse_move(hit.0, hit.1).unwrap();
     assert_eq!(
         harness.editor().hover_target_for_tests(),
         Some(HoverTarget::UtilityMode(UtilityMode::Issues, dock))
     );
-    let after = harness.get_cell_style(issues.x + 1, issues.y).unwrap();
-    assert_ne!(
+    let after = harness.get_cell_style(hit.0, hit.1).unwrap();
+    let active_after = harness.get_cell_style(output.x + 1, output.y).unwrap();
+    assert_eq!(
         before.bg, after.bg,
-        "cached mode hit paints restrained hover"
+        "hover must not paint a background slab"
+    );
+    assert_ne!(
+        before.fg, after.fg,
+        "inactive hover uses restrained foreground emphasis"
+    );
+    assert!(after
+        .add_modifier
+        .contains(ratatui::style::Modifier::UNDERLINED));
+    assert!(!after.add_modifier.contains(ratatui::style::Modifier::BOLD));
+    assert_eq!(
+        active_before, active_after,
+        "hovering an inactive peer must not restyle the active selector"
     );
 }
 

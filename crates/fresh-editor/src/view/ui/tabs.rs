@@ -2049,29 +2049,57 @@ mod tests {
             r#"{"name":"t","editor":{},"ui":{"tab_active_bg":[1,2,3],"tab_inactive_bg":[4,5,6],"tab_hover_bg":[7,8,9]},"search":{},"diagnostic":{},"syntax":{}}"#,
         )
         .unwrap();
-        for hovered in [UtilityMode::Output, UtilityMode::Issues] {
-            let area = Rect::new(0, 0, 32, 3);
-            let mut cells = ratatui::buffer::Buffer::empty(area);
-            let layout = TabsRenderer::render_utility_modes(
-                &mut cells,
-                area,
-                UtilityMode::Issues,
-                &theme,
-                true,
-                Some(hovered),
-                None,
-                true,
-            );
-            let rect = layout
+        let area = Rect::new(0, 0, 32, 3);
+        let mut cells = ratatui::buffer::Buffer::empty(area);
+        let layout = TabsRenderer::render_utility_modes(
+            &mut cells,
+            area,
+            UtilityMode::Issues,
+            &theme,
+            true,
+            Some(UtilityMode::Output),
+            None,
+            true,
+        );
+        let rect_for = |mode| {
+            layout
                 .utility_modes
                 .iter()
-                .find(|(mode, _)| *mode == hovered)
+                .find(|(candidate, _)| *candidate == mode)
                 .unwrap()
-                .1;
-            let cell = &cells[(rect.x, rect.y)];
-            assert_eq!(cell.bg, theme.tab_separator_bg);
-            assert!(cell.modifier.contains(Modifier::UNDERLINED));
-        }
+                .1
+        };
+
+        let output_rect = rect_for(UtilityMode::Output);
+        let issues_rect = rect_for(UtilityMode::Issues);
+        let hovered_inactive = &cells[(output_rect.x, output_rect.y)];
+        assert_eq!(hovered_inactive.fg, theme.tab_active_fg);
+        assert_eq!(hovered_inactive.bg, theme.tab_separator_bg);
+        assert!(hovered_inactive.modifier.contains(Modifier::UNDERLINED));
+        assert!(!hovered_inactive.modifier.contains(Modifier::BOLD));
+
+        let active = &cells[(issues_rect.x, issues_rect.y)];
+        assert_eq!(active.fg, theme.tab_active_fg);
+        assert_eq!(active.bg, theme.tab_separator_bg);
+        assert!(active.modifier.contains(Modifier::BOLD));
+        assert!(!active.modifier.contains(Modifier::UNDERLINED));
+
+        let mut active_hover_cells = ratatui::buffer::Buffer::empty(area);
+        TabsRenderer::render_utility_modes(
+            &mut active_hover_cells,
+            area,
+            UtilityMode::Issues,
+            &theme,
+            true,
+            Some(UtilityMode::Issues),
+            None,
+            true,
+        );
+        assert_eq!(
+            active_hover_cells[(issues_rect.x, issues_rect.y)],
+            *active,
+            "hover must not restyle the already-active selector"
+        );
     }
 
     #[test]
