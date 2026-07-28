@@ -15,6 +15,9 @@ blocked_by:
 - K16H
 - 8AKZ
 - TNBM
+- RVW1
+- K7FY
+- HRHT
 touches:
 - docs/desktop-shell/daily-driver-qualification.md
 - crates/fresh-editor/tests/e2e/daily_driver.rs
