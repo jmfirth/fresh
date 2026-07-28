@@ -17,6 +17,7 @@
 
 use once_cell::sync::Lazy;
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::RwLock;
 
 pub mod runtime_backend;
@@ -26,6 +27,16 @@ pub mod runtime_backend;
 type PluginStringsMap = HashMap<String, HashMap<String, HashMap<String, String>>>;
 
 static PLUGIN_STRINGS: Lazy<RwLock<PluginStringsMap>> = Lazy::new(|| RwLock::new(HashMap::new()));
+static LOCALE_GENERATION: AtomicU64 = AtomicU64::new(1);
+
+fn advance_locale_generation() {
+    LOCALE_GENERATION.fetch_add(1, Ordering::AcqRel);
+}
+
+/// Monotonic generation for locale-dependent cached presentation data.
+pub fn locale_generation() -> u64 {
+    LOCALE_GENERATION.load(Ordering::Acquire)
+}
 
 /// Register strings for a plugin.
 /// format: { "en": { "key": "value" }, "es": { "key": "value" } }
@@ -35,6 +46,7 @@ pub fn register_plugin_strings(
 ) {
     let mut all_strings = PLUGIN_STRINGS.write().unwrap();
     all_strings.insert(plugin_name.to_string(), strings);
+    advance_locale_generation();
 }
 
 /// Translate a string for a plugin using the current locale.
@@ -89,6 +101,7 @@ pub fn translate_plugin_string(
 pub fn unregister_plugin_strings(plugin_name: &str) {
     let mut all_strings = PLUGIN_STRINGS.write().unwrap();
     all_strings.remove(plugin_name);
+    advance_locale_generation();
 }
 
 /// Initialize i18n with the user's locale preference.
@@ -105,6 +118,7 @@ pub fn unregister_plugin_strings(plugin_name: &str) {
 pub fn init() {
     let locale = detect_locale().unwrap_or_else(|| "en".to_string());
     rust_i18n::set_locale(&locale);
+    advance_locale_generation();
 }
 
 /// Initialize i18n with a specific locale from user configuration.
@@ -130,6 +144,7 @@ pub fn init_with_config(config_locale: Option<&str>) {
     };
 
     rust_i18n::set_locale(&locale);
+    advance_locale_generation();
 }
 
 /// Detect the user's preferred locale from environment variables.
@@ -181,6 +196,7 @@ pub fn current_locale() -> String {
 /// a settings menu or command palette action.
 pub fn set_locale(locale: &str) {
     rust_i18n::set_locale(locale);
+    advance_locale_generation();
 }
 
 /// Get a list of all available locales.

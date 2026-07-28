@@ -154,9 +154,10 @@ editor.setStatus("Test i18n plugin loaded");
     let screen = harness.screen_to_string();
     println!("Screen after typing Comando:\n{}", screen);
     assert!(
-        screen.contains("Comando"),
-        "Expected Spanish command in palette"
+        screen.contains("Comando Español"),
+        "expected the translated result row, not merely the typed query: {screen}"
     );
+    assert!(!screen.contains("English Command"));
     println!("Found Spanish command!");
 
     // Close palette

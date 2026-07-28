@@ -8,9 +8,9 @@
 //!
 //! For a single keystroke matched against many candidates, build a
 //! [`FuzzyMatcher`] once and reuse it.  The matcher owns both the
-//! [`PreparedPattern`] *and* two reusable `Vec<char>` scratch buffers, so
-//! after the first call neither query preparation nor target-side scratch
-//! touches the allocator:
+//! [`PreparedPattern`] and reusable target scratch. Its score-only API also
+//! owns reusable DP scratch, so after warm-up ranking-only callers neither
+//! prepare the query nor allocate target/position storage per candidate:
 //!
 //! ```ignore
 //! let mut matcher = FuzzyMatcher::new(user_input);
@@ -87,6 +87,23 @@ pub struct FuzzyMatch {
     pub score: i32,
     /// Indices in the target string where query characters matched
     pub match_positions: Vec<usize>,
+}
+
+/// Allocation-free result for callers that only rank candidates and do not
+/// render match highlights.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FuzzyScore {
+    pub matched: bool,
+    pub score: i32,
+}
+
+impl FuzzyScore {
+    pub(crate) const fn no_match() -> Self {
+        Self {
+            matched: false,
+            score: 0,
+        }
+    }
 }
 
 impl FuzzyMatch {
@@ -217,6 +234,45 @@ mod tests {
 
         let result = fuzzy_match("save", "SAVE FILE");
         assert!(result.matched);
+    }
+
+    #[test]
+    fn score_only_matches_full_ranking_and_reuses_all_scratch() {
+        let targets = [
+            "Save File",
+            "Save File As",
+            "Send Selection to Terminal",
+            "/features/groups/groups-view.tsx",
+            "/etc/hosts",
+            "etcmohosts",
+            "src/pkg.ts",
+            "src/tsconfig.json",
+            "héllo command",
+            "a_very_long_plugin_command_target_used_to_warm_every_scratch_buffer",
+        ];
+        for query in ["save", "sf", "ts", "etc hosts", "hé", "plugin command"] {
+            let mut score_matcher = FuzzyMatcher::new(query);
+            for target in targets {
+                let full = fuzzy_match(query, target);
+                let score = score_matcher.match_score(target);
+                assert_eq!(score.matched, full.matched, "{query:?} -> {target:?}");
+                assert_eq!(score.score, full.score, "{query:?} -> {target:?}");
+            }
+
+            // Warm with the longest accepted target, then repeat the complete
+            // corpus. Stable capacities prove accepted-target DP and result
+            // position storage are bounded by matcher-owned scratch rather
+            // than allocated anew for each candidate.
+            let _ = score_matcher
+                .match_score("a_very_long_plugin_command_target_used_to_warm_every_scratch_buffer");
+            let warmed = score_matcher.score_scratch_capacities();
+            for _ in 0..20 {
+                for target in targets {
+                    let _ = score_matcher.match_score(target);
+                }
+            }
+            assert_eq!(score_matcher.score_scratch_capacities(), warmed);
+        }
     }
 
     #[test]

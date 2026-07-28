@@ -21,9 +21,9 @@
 //!
 //! # Amortised hot path via [`FuzzyMatcher`]
 //!
-//! A [`FuzzyMatcher`] owns a [`PreparedPattern`] *and* two reusable
-//! `Vec<char>` scratch buffers for the target.  Callers construct one per
-//! keystroke and reuse it across all candidate targets:
+//! A [`FuzzyMatcher`] owns a [`PreparedPattern`], reusable target buffers, and
+//! reusable score-only DP scratch. Callers construct one per keystroke and
+//! reuse it across all candidate targets:
 //!
 //! ```ignore
 //! let mut matcher = FuzzyMatcher::new(search_query);
@@ -41,7 +41,7 @@
 //! future parallelisation can give each worker its own matcher.
 
 use super::pattern::{is_subsequence_prepared, PreparedPattern, PreparedTerm};
-use super::{score, FuzzyMatch};
+use super::{score, FuzzyMatch, FuzzyScore};
 
 /// A reusable fuzzy matcher that amortises both query preparation and
 /// target-side scratch allocation across many calls.
@@ -54,6 +54,11 @@ pub struct FuzzyMatcher {
     target_chars: Vec<char>,
     /// Scratch buffer: lowercased target chars, cleared and refilled per call.
     target_lower: Vec<char>,
+    /// Reusable score-only DP scratch used by ranking-only consumers such as
+    /// the command palette.
+    score_arena: Vec<ChainNode>,
+    score_best: Vec<Option<i32>>,
+    score_nodes: Vec<Option<u32>>,
 }
 
 impl FuzzyMatcher {
@@ -71,6 +76,9 @@ impl FuzzyMatcher {
             pattern,
             target_chars: Vec::new(),
             target_lower: Vec::new(),
+            score_arena: Vec::new(),
+            score_best: Vec::new(),
+            score_nodes: Vec::new(),
         }
     }
 
@@ -119,6 +127,52 @@ impl FuzzyMatcher {
             score_single_term(&pattern.terms[0], target_chars, target_lower)
         }
     }
+
+    /// Score a target without materializing match positions.
+    ///
+    /// All target and DP buffers are owned by the matcher and reused across
+    /// candidates. After they have grown to the largest target/query in a
+    /// palette input event, accepted targets perform no result-position or DP
+    /// vector allocation.
+    pub fn match_score(&mut self, target: &str) -> FuzzyScore {
+        if self.pattern.is_empty() {
+            return FuzzyScore {
+                matched: true,
+                score: 0,
+            };
+        }
+        for term in &self.pattern.terms {
+            if !is_subsequence_prepared(term, target) {
+                return FuzzyScore::no_match();
+            }
+        }
+
+        refill_target(&mut self.target_chars, &mut self.target_lower, target);
+        let pattern = &self.pattern;
+        let target_chars = &self.target_chars;
+        let target_lower = &self.target_lower;
+        let scratch = ScoreScratch {
+            arena: &mut self.score_arena,
+            best: &mut self.score_best,
+            nodes: &mut self.score_nodes,
+        };
+        if pattern.terms.len() > 1 {
+            score_multi_term_only(pattern, target_chars, target_lower, scratch)
+        } else {
+            score_single_term_only(&pattern.terms[0], target_chars, target_lower, scratch)
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn score_scratch_capacities(&self) -> (usize, usize, usize, usize, usize) {
+        (
+            self.target_chars.capacity(),
+            self.target_lower.capacity(),
+            self.score_arena.capacity(),
+            self.score_best.capacity(),
+            self.score_nodes.capacity(),
+        )
+    }
 }
 
 /// Entry point used by the backward-compatible free functions.
@@ -157,6 +211,256 @@ fn refill_target(target_chars: &mut Vec<char>, target_lower: &mut Vec<char>, tar
             target_lower.push(lc);
         }
     }
+}
+
+struct ScoreScratch<'a> {
+    arena: &'a mut Vec<ChainNode>,
+    best: &'a mut Vec<Option<i32>>,
+    nodes: &'a mut Vec<Option<u32>>,
+}
+
+#[derive(Clone, Copy)]
+struct PathScore {
+    score: i32,
+    start: usize,
+    contiguous: bool,
+}
+
+fn score_single_term_only(
+    term: &PreparedTerm,
+    target_chars: &[char],
+    target_lower: &[char],
+    mut scratch: ScoreScratch<'_>,
+) -> FuzzyScore {
+    let query = &term.lower_chars;
+    let query_len = query.len();
+    let target_len = target_lower.len();
+    let dp = find_best_score(query, target_chars, target_lower, &mut scratch);
+    let contiguous = find_contiguous_score(query, target_chars, target_lower);
+    let Some(mut chosen) = (match (dp, contiguous) {
+        (Some(dp), Some(sub)) if sub.score >= dp.score => Some(sub),
+        (Some(dp), Some(_)) => Some(dp),
+        (Some(dp), None) => Some(dp),
+        (None, Some(sub)) => Some(sub),
+        (None, None) => None,
+    }) else {
+        return FuzzyScore::no_match();
+    };
+
+    if chosen.contiguous {
+        chosen.score += score::CONTIGUOUS_SUBSTRING;
+    }
+    let mut credited_full_path_prefix = false;
+    if query_len == target_len {
+        chosen.score += score::EXACT_MATCH;
+    } else if target_len > query_len && chosen.contiguous && chosen.start == 0 {
+        if query_len < target_chars.len() {
+            let next_char = target_chars[query_len];
+            if next_char == '.' {
+                chosen.score += score::EXACT_MATCH;
+                credited_full_path_prefix = true;
+            } else if next_char == '-' || next_char == '_' || next_char == ' ' {
+                chosen.score += score::EXACT_BASENAME_MATCH;
+                credited_full_path_prefix = true;
+            }
+        }
+    }
+
+    if chosen.contiguous && !credited_full_path_prefix {
+        let start = chosen.start;
+        let starts_segment = start == 0 || (start > 0 && target_chars[start - 1] == '/');
+        if starts_segment {
+            let basename_start = target_chars
+                .iter()
+                .rposition(|&c| c == '/')
+                .map(|index| index + 1)
+                .unwrap_or(0);
+            if start == basename_start {
+                chosen.score += score::BASENAME_PREFIX;
+            } else {
+                chosen.score += score::PATH_SEGMENT_PREFIX;
+            }
+        }
+    }
+
+    FuzzyScore {
+        matched: true,
+        score: chosen.score,
+    }
+}
+
+fn score_multi_term_only(
+    pattern: &PreparedPattern,
+    target_chars: &[char],
+    target_lower: &[char],
+    scratch: ScoreScratch<'_>,
+) -> FuzzyScore {
+    let mut total_score = 0;
+    for term in &pattern.terms {
+        let result = score_single_term_only(
+            term,
+            target_chars,
+            target_lower,
+            ScoreScratch {
+                arena: &mut *scratch.arena,
+                best: &mut *scratch.best,
+                nodes: &mut *scratch.nodes,
+            },
+        );
+        if !result.matched {
+            return FuzzyScore::no_match();
+        }
+        total_score += result.score;
+    }
+
+    if let Some((span_start, span_end)) = find_sequential_term_span(target_lower, &pattern.terms) {
+        let term_len_sum: usize = pattern
+            .terms
+            .iter()
+            .map(|term| term.lower_chars.len())
+            .sum();
+        let gap_excess = (span_end - span_start).saturating_sub(term_len_sum);
+        let max_gap_excess = pattern.terms.len().saturating_sub(1).saturating_mul(4);
+        if gap_excess <= max_gap_excess {
+            total_score += score::EXACT_MATCH;
+        }
+    }
+
+    FuzzyScore {
+        matched: true,
+        score: total_score,
+    }
+}
+
+fn find_contiguous_score(
+    query: &[char],
+    target_chars: &[char],
+    target_lower: &[char],
+) -> Option<PathScore> {
+    let m = query.len();
+    let n = target_lower.len();
+    if m == 0 || m > n {
+        return None;
+    }
+
+    let mut best: Option<PathScore> = None;
+    for start in 0..=n - m {
+        if target_lower[start..start + m] != *query {
+            continue;
+        }
+        let mut match_score = if start == 0 {
+            score::START_OF_STRING
+        } else {
+            0
+        };
+        if start > 0 && start < target_chars.len() {
+            let prev = target_chars[start - 1];
+            if prev == ' ' || prev == '_' || prev == '-' || prev == '/' || prev == '.' {
+                match_score += score::WORD_BOUNDARY;
+            } else if prev.is_lowercase() && target_chars[start].is_uppercase() {
+                match_score += score::CAMEL_CASE;
+            }
+        }
+        match_score += score::CONSECUTIVE * (m as i32 - 1);
+        if best.is_none_or(|current| match_score > current.score) {
+            best = Some(PathScore {
+                score: match_score,
+                start,
+                contiguous: true,
+            });
+        }
+    }
+    best
+}
+
+fn find_best_score(
+    query: &[char],
+    target_chars: &[char],
+    target_lower: &[char],
+    scratch: &mut ScoreScratch<'_>,
+) -> Option<PathScore> {
+    let m = query.len();
+    if m == 0 {
+        return Some(PathScore {
+            score: 0,
+            start: 0,
+            contiguous: true,
+        });
+    }
+    if target_lower.len() < m {
+        return None;
+    }
+
+    scratch.arena.clear();
+    scratch.best.clear();
+    scratch.best.resize(m + 1, None);
+    scratch.nodes.clear();
+    scratch.nodes.resize(m + 1, None);
+    scratch.best[0] = Some(0);
+
+    for ti in 0..target_lower.len() {
+        for qi in (0..m).rev() {
+            if target_lower[ti] != query[qi] {
+                continue;
+            }
+            let Some(prev_score) = scratch.best[qi] else {
+                continue;
+            };
+            let prev_last = scratch.nodes[qi].map(|index| scratch.arena[index as usize].ti);
+            if prev_last.is_some_and(|last| ti <= last) {
+                continue;
+            }
+            let mut match_score = if ti == 0 { score::START_OF_STRING } else { 0 };
+            if ti > 0 && ti < target_chars.len() {
+                let prev = target_chars[ti - 1];
+                if prev == ' ' || prev == '_' || prev == '-' || prev == '/' || prev == '.' {
+                    match_score += score::WORD_BOUNDARY;
+                } else if prev.is_lowercase() && target_chars[ti].is_uppercase() {
+                    match_score += score::CAMEL_CASE;
+                }
+            }
+            if let Some(last) = prev_last {
+                if ti == last + 1 {
+                    match_score += score::CONSECUTIVE;
+                } else {
+                    let gap_size = ti - last - 1;
+                    match_score += score::GAP_START_PENALTY;
+                    match_score += score::GAP_PENALTY * (gap_size as i32 - 1).max(0);
+                }
+            }
+            let new_score = prev_score + match_score;
+            if scratch.best[qi + 1].is_none_or(|current| new_score > current) {
+                let index = scratch.arena.len() as u32;
+                scratch.arena.push(ChainNode {
+                    ti,
+                    prev: scratch.nodes[qi],
+                });
+                scratch.best[qi + 1] = Some(new_score);
+                scratch.nodes[qi + 1] = Some(index);
+            }
+        }
+    }
+
+    let score = scratch.best[m]?;
+    let mut cursor = scratch.nodes[m]?;
+    let mut start;
+    let mut later = None;
+    let mut contiguous = true;
+    loop {
+        let node = scratch.arena[cursor as usize];
+        start = node.ti;
+        if later.is_some_and(|later_ti| node.ti + 1 != later_ti) {
+            contiguous = false;
+        }
+        later = Some(node.ti);
+        let Some(previous) = node.prev else { break };
+        cursor = previous;
+    }
+    Some(PathScore {
+        score,
+        start,
+        contiguous,
+    })
 }
 
 /// Score a single prepared term against a target whose char buffers have
@@ -425,7 +729,7 @@ fn find_contiguous_match(
 /// link to the node that matched the previous query character (or `None` for
 /// the first match).  Walking back from the final node reconstructs the full
 /// list of match positions without ever cloning a `Vec<usize>`.
-#[derive(Clone, Copy)]
+#[derive(Debug, Clone, Copy)]
 struct ChainNode {
     ti: usize,
     prev: Option<u32>,
