@@ -344,3 +344,11 @@ source: manual
 model: gpt-5.6-sol-medium
 retries: 1
 notes: Final source-neutral packet integrated after correcting one audited provenance SHA; deterministic qualification green, human dogfood and explicit cutover GO remain.
+
+## HRHT
+recorded: 2026-07-27
+outcome: success
+source: manual
+model: gpt-5.6-sol-medium
+retries: 0
+notes: Pinned analyzer component integrated; real isolated Fresh Rust session reached LSP (on).

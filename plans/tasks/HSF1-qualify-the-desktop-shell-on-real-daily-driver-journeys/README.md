@@ -17,7 +17,6 @@ blocked_by:
 - TNBM
 - RVW1
 - K7FY
-- HRHT
 - FB2E
 touches:
 - docs/desktop-shell/daily-driver-qualification.md
