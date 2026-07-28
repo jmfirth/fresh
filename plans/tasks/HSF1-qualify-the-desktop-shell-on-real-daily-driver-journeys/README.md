@@ -16,8 +16,6 @@ blocked_by:
 - 8AKZ
 - TNBM
 - RVW1
-- K7FY
-- FB2E
 touches:
 - docs/desktop-shell/daily-driver-qualification.md
 - crates/fresh-editor/tests/e2e/daily_driver.rs

@@ -352,3 +352,19 @@ source: manual
 model: gpt-5.6-sol-medium
 retries: 0
 notes: Pinned analyzer component integrated; real isolated Fresh Rust session reached LSP (on).
+
+## K7FY
+recorded: 2026-07-28
+outcome: success
+source: manual
+model: gpt-5.6-sol-medium
+retries: 1
+notes: Quiet text selectors and corrected frame joints integrated after independent hover-geometry review; 69/69 layout and 21/21 visual tests passed combined.
+
+## FB2E
+recorded: 2026-07-28
+outcome: success
+source: manual
+model: gpt-5.6-sol-medium
+retries: 1
+notes: Protocol-correct Super handling integrated after independent review split Kitty and xterm semantics; parser and end-to-end command copy/paste passed combined.
