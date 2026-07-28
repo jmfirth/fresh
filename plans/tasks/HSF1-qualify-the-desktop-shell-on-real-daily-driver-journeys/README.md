@@ -18,6 +18,7 @@ blocked_by:
 - RVW1
 - K7FY
 - HRHT
+- FB2E
 touches:
 - docs/desktop-shell/daily-driver-qualification.md
 - crates/fresh-editor/tests/e2e/daily_driver.rs
