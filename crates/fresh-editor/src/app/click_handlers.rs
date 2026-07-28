@@ -588,19 +588,19 @@ impl Editor {
         row: u16,
         layout: crate::view::ui::FileExplorerLayout,
     ) -> AnyhowResult<()> {
-        if crate::view::ui::point_in_rect(layout.mode_tab, col, row) {
+        if crate::view::ui::point_in_rect(layout.explore_selector, col, row) {
             self.show_workspace_sidebar_mode(
                 crate::app::workspace_changes::WorkspaceSidebarMode::Explore,
             );
             return Ok(());
         }
-        if crate::view::ui::point_in_rect(layout.find_mode_tab, col, row) {
+        if crate::view::ui::point_in_rect(layout.find_selector, col, row) {
             self.show_workspace_sidebar_mode(
                 crate::app::workspace_changes::WorkspaceSidebarMode::Find,
             );
             return Ok(());
         }
-        if crate::view::ui::point_in_rect(layout.changes_mode_tab, col, row) {
+        if crate::view::ui::point_in_rect(layout.changes_selector, col, row) {
             self.show_workspace_sidebar_mode(
                 crate::app::workspace_changes::WorkspaceSidebarMode::Changes,
             );

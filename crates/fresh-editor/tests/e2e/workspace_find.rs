@@ -91,11 +91,11 @@ fn find_query_results_survive_mode_switch_and_enter_opens_exact_match() {
 }
 
 #[test]
-fn find_mouse_activation_and_right_constrained_header_use_cached_geometry() {
+fn find_mouse_activation_and_right_header_use_cached_geometry() {
     let mut config = Config::default();
     config.editor.animations = false;
     config.file_explorer.side = FileExplorerSide::Right;
-    config.file_explorer.width = ExplorerWidth::Columns(14);
+    config.file_explorer.width = ExplorerWidth::Columns(24);
     let mut harness = EditorTestHarness::with_temp_project_and_config(80, 35, config).unwrap();
     harness
         .send_key(KeyCode::Char('e'), KeyModifiers::CONTROL)
@@ -103,12 +103,22 @@ fn find_mouse_activation_and_right_constrained_header_use_cached_geometry() {
     harness.wait_for_file_explorer().unwrap();
     let geometry = harness.workspace_sidebar_geometry().unwrap();
     assert_eq!(geometry[5].x, geometry[3].right());
-    harness.mouse_click(geometry[5].x, geometry[5].y).unwrap();
-    harness.wait_for_screen_contains("Type to sea").unwrap();
+    let find = geometry[5];
+    harness.mouse_move(find.x, find.y).unwrap();
+    assert!(
+        harness
+            .get_cell_style(find.x, find.y)
+            .expect("hovered Find selector style")
+            .add_modifier
+            .contains(ratatui::style::Modifier::UNDERLINED),
+        "hover treatment must remain quiet and legible without a tab frame"
+    );
+    harness.mouse_click(find.x, find.y).unwrap();
+    harness.wait_for_screen_contains("Type to search").unwrap();
     let active = harness.workspace_sidebar_geometry().unwrap();
-    assert!(active[5].width >= active[3].width);
+    assert_eq!(active[5], find, "selection must not move the Find target");
     harness.assert_screen_contains("Find");
-    harness.assert_screen_contains("Type to sea");
+    harness.assert_screen_contains("Type to search");
 }
 
 #[test]

@@ -31,16 +31,6 @@ pub struct ExplorerDecorations<'a> {
 
 pub struct FileExplorerRenderer;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum ActiveModeLeadingEdge {
-    // The tab starts on the sidebar perimeter and paints that shared edge.
-    OwnPerimeter,
-    // The tab starts one cell inside a perimeter already painted by the shell.
-    BorrowAdjacentPerimeter,
-    // The tab is a peer inside the header and paints both of its own edges.
-    Internal,
-}
-
 /// Inputs to [`FileExplorerRenderer::trailing_slot_screen_bounds`], grouped
 /// so the call takes one argument instead of eight.
 pub(crate) struct TrailingSlotBoundsCtx<'a> {
@@ -56,74 +46,14 @@ pub(crate) struct TrailingSlotBoundsCtx<'a> {
 }
 
 impl FileExplorerRenderer {
-    fn active_mode_frame(
-        label: &str,
-        width: u16,
-        leading_edge: ActiveModeLeadingEdge,
-    ) -> (String, String, String) {
-        let width = width as usize;
-        if width == 0 {
-            return (String::new(), String::new(), String::new());
-        }
-        if width == 1 {
-            return match leading_edge {
-                ActiveModeLeadingEdge::OwnPerimeter => {
-                    ("┌".to_string(), "│".to_string(), "│".to_string())
-                }
-                ActiveModeLeadingEdge::BorrowAdjacentPerimeter => {
-                    ("┐".to_string(), "│".to_string(), "└".to_string())
-                }
-                ActiveModeLeadingEdge::Internal => {
-                    ("┌".to_string(), "│".to_string(), "┘".to_string())
-                }
-            };
-        }
-
-        let borrows_perimeter = leading_edge == ActiveModeLeadingEdge::BorrowAdjacentPerimeter;
-        let inner_width = width - if borrows_perimeter { 1 } else { 2 };
-        let mut clipped = String::new();
-        let mut used = 0usize;
-        for grapheme in unicode_segmentation::UnicodeSegmentation::graphemes(label, true) {
-            let next = used.saturating_add(str_width(grapheme));
-            if next > inner_width {
-                break;
-            }
-            clipped.push_str(grapheme);
-            used = next;
-        }
-        let remaining = inner_width.saturating_sub(used);
-        let left = remaining.div_ceil(2);
-        let right = remaining.saturating_sub(left);
-        let label_row = format!(
-            "{}{}{clipped}{}│",
-            if borrows_perimeter { "" } else { "│" },
-            " ".repeat(left),
-            " ".repeat(right)
-        );
-        let top = format!(
-            "{}{}┐",
-            if borrows_perimeter { "" } else { "┌" },
-            "─".repeat(inner_width)
-        );
-        let bottom = format!(
-            "{}{}└",
-            match leading_edge {
-                ActiveModeLeadingEdge::OwnPerimeter => "│",
-                ActiveModeLeadingEdge::BorrowAdjacentPerimeter => "",
-                ActiveModeLeadingEdge::Internal => "┘",
-            },
-            " ".repeat(inner_width)
-        );
-        (top, label_row, bottom)
-    }
-
     fn is_desktop(layout: crate::view::ui::FileExplorerLayout) -> bool {
         layout.presentation == crate::view::ui::ShellPresentation::Desktop
     }
 
-    /// Paint the desktop sidebar's selected local mode and its one shared
-    /// workbench-facing divider. Explore owns the same adaptive band as the
-    /// active document tab; the same component layout is cached for input.
+    /// Paint the desktop sidebar's fixed local-mode text selectors and its one
+    /// shared workbench-facing divider. These are navigation peers, not
+    /// document tabs: selection is typographic and never changes the header's
+    /// contour. The same component layout is cached for pointer input.
     fn render_desktop_chrome(
         frame: &mut Frame,
         layout: crate::view::ui::FileExplorerLayout,
@@ -132,6 +62,7 @@ impl FileExplorerRenderer {
         mode_style: Style,
         border_style: Style,
         theme: &Theme,
+        hovered_mode: Option<crate::app::workspace_changes::WorkspaceSidebarMode>,
     ) {
         if layout.outer.width == 0 || layout.outer.height == 0 {
             return;
@@ -140,9 +71,9 @@ impl FileExplorerRenderer {
             Block::default().style(Style::default().bg(theme.editor_bg)),
             layout.outer,
         );
-        // Expanded desktop chrome spends its first row on breathing room; the
-        // sibling active tab paints its top edge there. The Explorer identity
-        // lives on the shared lower label/baseline row.
+        // Expanded desktop chrome spends its first row on breathing room. The
+        // body frame paints only the sidebar's structural outer top edge; no
+        // selector owns a top line or side joint.
         frame.render_widget(
             Block::default().style(Style::default().bg(theme.tab_separator_bg)),
             layout.header,
@@ -173,78 +104,60 @@ impl FileExplorerRenderer {
             baseline,
         );
 
-        // Paint only real local modes. The active mode opens into the shared
-        // body baseline; its peer remains a quiet clickable tab in the same
-        // band. Both rectangles come from the cached component layout.
+        // Paint only real local modes. Fixed rectangles do not move with
+        // selection; active uses restrained typographic emphasis, and hover
+        // adds an underline rather than a colored slab or tab contour.
         for (mode, rect) in [
             (
                 crate::app::workspace_changes::WorkspaceSidebarMode::Explore,
-                layout.mode_tab,
+                layout.explore_selector,
             ),
             (
                 crate::app::workspace_changes::WorkspaceSidebarMode::Find,
-                layout.find_mode_tab,
+                layout.find_selector,
             ),
             (
                 crate::app::workspace_changes::WorkspaceSidebarMode::Changes,
-                layout.changes_mode_tab,
+                layout.changes_selector,
             ),
         ] {
             if rect.width == 0 {
                 continue;
             }
-            let active = mode == active_mode;
-            let mode_bg = if active {
-                mode_style.bg.unwrap_or(theme.tab_active_bg)
-            } else {
-                theme.tab_separator_bg
-            };
-            let active_frame = active.then(|| {
-                let leading_edge = if rect.x == layout.outer.x {
-                    ActiveModeLeadingEdge::OwnPerimeter
-                } else if rect.x == layout.outer.x.saturating_add(1) {
-                    ActiveModeLeadingEdge::BorrowAdjacentPerimeter
-                } else {
-                    ActiveModeLeadingEdge::Internal
-                };
-                Self::active_mode_frame(mode.label().as_ref(), rect.width, leading_edge)
-            });
-            if separate_baseline && active {
-                let (top, _, opening) = active_frame.as_ref().expect("active frame");
-                frame.render_widget(
-                    Paragraph::new(top.as_str())
-                        .style(Style::default().fg(theme.split_separator_fg).bg(mode_bg)),
-                    ratatui::layout::Rect::new(rect.x, layout.header.y, rect.width, 1),
-                );
-                frame.render_widget(
-                    Paragraph::new(opening.as_str())
-                        .style(Style::default().fg(theme.split_separator_fg).bg(mode_bg)),
-                    ratatui::layout::Rect::new(rect.x, baseline_row, rect.width, 1),
-                );
-            }
-
             let label = mode.label();
-            let mode_text = if separate_baseline && active {
-                active_frame.expect("active frame").1
-            } else {
-                let width = rect.width as usize;
-                let clipped = label.chars().take(width).collect::<String>();
-                let label_width = str_width(&clipped);
-                let left = width.saturating_sub(label_width) / 2;
-                let right = width.saturating_sub(label_width).saturating_sub(left);
-                format!("{}{clipped}{}", " ".repeat(left), " ".repeat(right))
-            };
-            let style = if active {
+            let mut used = 0usize;
+            let clipped =
+                unicode_segmentation::UnicodeSegmentation::graphemes(label.as_ref(), true)
+                    .take_while(|grapheme| {
+                        let next = used.saturating_add(str_width(grapheme));
+                        let fits = next <= rect.width as usize;
+                        if fits {
+                            used = next;
+                        }
+                        fits
+                    })
+                    .collect::<String>();
+            let mode_text = format!(
+                "{clipped}{}",
+                " ".repeat((rect.width as usize).saturating_sub(used))
+            );
+            let active = mode == active_mode;
+            let mut style = if active {
                 mode_style
+                    .bg(theme.tab_separator_bg)
+                    .remove_modifier(Modifier::UNDERLINED)
+                    .add_modifier(Modifier::BOLD)
             } else {
                 crate::view::ui::tabs::tab_strip_label_style(theme, separate_baseline)
                     .fg(theme.tab_inactive_fg)
+                    .bg(theme.tab_separator_bg)
             };
-            frame.render_widget(
-                Paragraph::new(mode_text)
-                    .style(style.bg(mode_bg).remove_modifier(Modifier::UNDERLINED)),
-                rect,
-            );
+            if hovered_mode == Some(mode) && !active {
+                style = style
+                    .fg(theme.tab_active_fg)
+                    .add_modifier(Modifier::UNDERLINED);
+            }
+            frame.render_widget(Paragraph::new(mode_text).style(style), rect);
         }
 
         // Remote/filter context is subordinate to the selected mode and clips
@@ -418,6 +331,7 @@ impl FileExplorerRenderer {
         current_context: crate::input::keybindings::KeyContext,
         theme: &Theme,
         close_button_hovered: bool,
+        hovered_mode: Option<crate::app::workspace_changes::WorkspaceSidebarMode>,
         remote_connection: Option<&str>,
         init_error: Option<&str>,
     ) {
@@ -449,6 +363,7 @@ impl FileExplorerRenderer {
                 title_style,
                 border_style,
                 theme,
+                hovered_mode,
             );
             let placeholder_text = init_error
                 .map(|error| format!("Explorer unavailable\n{error}"))
@@ -511,6 +426,7 @@ impl FileExplorerRenderer {
         current_context: crate::input::keybindings::KeyContext,
         theme: &Theme,
         close_button_hovered: bool,
+        hovered_mode: Option<crate::app::workspace_changes::WorkspaceSidebarMode>,
         remote_connection: Option<&str>,
         cut_paths: &[PathBuf],
         config: &crate::config::FileExplorerConfig,
@@ -644,6 +560,7 @@ impl FileExplorerRenderer {
                 title_style,
                 border_style,
                 theme,
+                hovered_mode,
             );
         } else {
             list = list.block(
@@ -729,6 +646,7 @@ impl FileExplorerRenderer {
         is_focused: bool,
         theme: &Theme,
         close_button_hovered: bool,
+        hovered_mode: Option<crate::app::workspace_changes::WorkspaceSidebarMode>,
         remote_connection: Option<&str>,
         rec: &mut CellThemeRecorder,
         draw: bool,
@@ -756,6 +674,7 @@ impl FileExplorerRenderer {
             mode_style,
             border_style,
             theme,
+            hovered_mode,
         );
 
         use crate::app::workspace_changes::{ChangeCategory, ChangesContent};
@@ -886,6 +805,7 @@ impl FileExplorerRenderer {
         is_focused: bool,
         theme: &Theme,
         close_button_hovered: bool,
+        hovered_mode: Option<crate::app::workspace_changes::WorkspaceSidebarMode>,
         remote_connection: Option<&str>,
         rec: &mut CellThemeRecorder,
         draw: bool,
@@ -913,6 +833,7 @@ impl FileExplorerRenderer {
             mode_style,
             border_style,
             theme,
+            hovered_mode,
         );
 
         let query_width = layout.find_query.width.saturating_sub(2) as usize;
@@ -1406,81 +1327,6 @@ mod tests {
     use std::fs as std_fs;
     use std::sync::Arc;
     use tempfile::TempDir;
-
-    #[test]
-    fn explore_active_frame_joins_perimeter_at_normal_and_constrained_widths() {
-        let normal = FileExplorerRenderer::active_mode_frame(
-            "Explore",
-            10,
-            ActiveModeLeadingEdge::OwnPerimeter,
-        );
-        assert_eq!(normal.0, "┌────────┐");
-        assert_eq!(normal.1, "│ Explore│");
-        assert_eq!(normal.2, "│        └");
-
-        let constrained = FileExplorerRenderer::active_mode_frame(
-            "Explore",
-            6,
-            ActiveModeLeadingEdge::OwnPerimeter,
-        );
-        assert_eq!(constrained.0, "┌────┐");
-        assert_eq!(constrained.1, "│Expl│");
-        assert_eq!(constrained.2, "│    └");
-        for row in [normal.0, normal.1, normal.2] {
-            assert_eq!(str_width(&row), 10);
-        }
-        for row in [constrained.0, constrained.1, constrained.2] {
-            assert_eq!(str_width(&row), 6);
-        }
-    }
-
-    #[test]
-    fn changes_active_frame_has_balanced_leading_and_trailing_joints() {
-        let normal =
-            FileExplorerRenderer::active_mode_frame("Changes", 10, ActiveModeLeadingEdge::Internal);
-        assert_eq!(normal.0, "┌────────┐");
-        assert_eq!(normal.1, "│ Changes│");
-        assert_eq!(normal.2, "┘        └");
-
-        let constrained =
-            FileExplorerRenderer::active_mode_frame("Changes", 6, ActiveModeLeadingEdge::Internal);
-        assert_eq!(constrained.0, "┌────┐");
-        assert_eq!(constrained.1, "│Chan│");
-        assert_eq!(constrained.2, "┘    └");
-        for row in [normal.0, normal.1, normal.2] {
-            assert_eq!(str_width(&row), 10);
-        }
-        for row in [constrained.0, constrained.1, constrained.2] {
-            assert_eq!(str_width(&row), 6);
-        }
-    }
-
-    #[test]
-    fn right_explore_frame_borrows_adjacent_perimeter_at_all_widths() {
-        let normal = FileExplorerRenderer::active_mode_frame(
-            "Explore",
-            10,
-            ActiveModeLeadingEdge::BorrowAdjacentPerimeter,
-        );
-        assert_eq!(normal.0, "─────────┐");
-        assert_eq!(normal.1, " Explore │");
-        assert_eq!(normal.2, "         └");
-
-        let constrained = FileExplorerRenderer::active_mode_frame(
-            "Explore",
-            6,
-            ActiveModeLeadingEdge::BorrowAdjacentPerimeter,
-        );
-        assert_eq!(constrained.0, "─────┐");
-        assert_eq!(constrained.1, "Explo│");
-        assert_eq!(constrained.2, "     └");
-        for row in [normal.0, normal.1, normal.2] {
-            assert_eq!(str_width(&row), 10);
-        }
-        for row in [constrained.0, constrained.1, constrained.2] {
-            assert_eq!(str_width(&row), 6);
-        }
-    }
 
     #[test]
     fn unfocused_terminal_header_keeps_inactive_tab_identity() {

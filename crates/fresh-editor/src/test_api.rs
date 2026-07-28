@@ -926,9 +926,9 @@ impl EditorTestApi for crate::app::Editor {
             tuple(layout.outer),
             tuple(layout.header),
             tuple(layout.content),
-            tuple(layout.mode_tab),
-            tuple(layout.changes_mode_tab),
-            tuple(layout.find_mode_tab),
+            tuple(layout.explore_selector),
+            tuple(layout.changes_selector),
+            tuple(layout.find_selector),
         ])
     }
 }

@@ -24,17 +24,14 @@ pub struct FileExplorerLayout {
     pub outer: Rect,
     /// The complete local-mode header band.
     pub header: Rect,
-    /// The selected local mode on the header's label row. This is a named
-    /// peer-sized region rather than title text painted into spare cells, so
-    /// later real sidebar modes can use the same geometry without changing
-    /// the explorer content engine.
-    pub mode_tab: Rect,
-    /// Persistent Find peer. At constrained widths its allocation is reserved
-    /// before the less-essential peer labels so an active Find stays named.
-    pub find_mode_tab: Rect,
-    /// Real Changes peer beside Explore. Both rectangles are painted and hit
-    /// tested from this one cached component layout.
-    pub changes_mode_tab: Rect,
+    /// Fixed-position Explore text selector on the header's label row.
+    pub explore_selector: Rect,
+    /// Fixed-position Find text selector. It never shifts when another mode
+    /// becomes active; widths clip only at the trailing edge under pressure.
+    pub find_selector: Rect,
+    /// Fixed-position Changes text selector. All three rectangles are painted
+    /// and hit tested from this one cached component layout.
+    pub changes_selector: Rect,
     /// Secondary mode context (remote host or active tree filter) between the
     /// selected mode and trailing actions. It may safely collapse to zero.
     pub mode_context: Rect,
@@ -68,39 +65,18 @@ impl FileExplorerLayout {
     /// will be painted this frame. All arithmetic is saturating so a narrow
     /// terminal still produces a valid, safely non-hittable snapshot.
     pub fn new(outer: Rect, side: FileExplorerSide) -> Self {
-        Self::for_presentation(
-            outer,
-            side,
-            crate::view::ui::ShellPresentation::Legacy,
-            1,
-            crate::app::workspace_changes::WorkspaceSidebarMode::Explore,
-        )
+        Self::for_presentation(outer, side, crate::view::ui::ShellPresentation::Legacy, 1)
     }
 
     /// Desktop workspace-sidebar geometry: one adaptive header band, one shared
     /// workbench-facing divider, and content filling every remaining cell.
     #[doc(hidden)]
     pub fn desktop(outer: Rect, side: FileExplorerSide, chrome_height: u16) -> Self {
-        Self::desktop_with_mode(
-            outer,
-            side,
-            chrome_height,
-            crate::app::workspace_changes::WorkspaceSidebarMode::Explore,
-        )
-    }
-
-    pub(crate) fn desktop_with_mode(
-        outer: Rect,
-        side: FileExplorerSide,
-        chrome_height: u16,
-        active_mode: crate::app::workspace_changes::WorkspaceSidebarMode,
-    ) -> Self {
         Self::for_presentation(
             outer,
             side,
             crate::view::ui::ShellPresentation::Desktop,
             chrome_height,
-            active_mode,
         )
     }
 
@@ -109,7 +85,6 @@ impl FileExplorerLayout {
         side: FileExplorerSide,
         presentation: crate::view::ui::ShellPresentation,
         desktop_chrome_height: u16,
-        active_mode: crate::app::workspace_changes::WorkspaceSidebarMode,
     ) -> Self {
         let desktop = presentation == crate::view::ui::ShellPresentation::Desktop;
         let header_height = if desktop {
@@ -185,90 +160,54 @@ impl FileExplorerLayout {
         } else {
             actions
         };
-        let mode_x = outer.x.saturating_add(u16::from(
-            desktop && outer.width > 0 && side == FileExplorerSide::Right,
-        ));
+        // Text selectors begin one cell inside either outer edge. This keeps
+        // the continuous frame/divider structural and makes left/right
+        // placement share identical local positions.
+        let mode_x = outer
+            .x
+            .saturating_add(u16::from(desktop && outer.width > 0));
         let mode_available = if desktop {
             actions.x.saturating_sub(mode_x)
         } else {
             0
         };
-        // The existing frame/divider is the selected mode's leading edge;
-        // these cells hold " Explore " plus its trailing edge. The tab
-        // clips inside its own rect at extreme widths; the action rail never
-        // moves or yields cells to it.
+        // Fixed text selectors use stable canonical widths: "Explore ",
+        // "Find ", and "Changes". They never reorder or resize based on the
+        // active mode. A selector is published only when its complete label
+        // fits, so a clipped fragment never becomes a pointer target.
         let mode_height = u16::from(header.height > 0 && mode_available > 0);
-        let (explore_width, find_width, changes_width) = if desktop {
-            if mode_available >= 26 {
-                (9, 7, 10)
+        let mut remaining = mode_available;
+        let mut complete_width = |desired: u16| {
+            let width = if desktop && remaining >= desired {
+                desired
             } else {
-                let active = match active_mode {
-                    crate::app::workspace_changes::WorkspaceSidebarMode::Explore => 0,
-                    crate::app::workspace_changes::WorkspaceSidebarMode::Find => 1,
-                    crate::app::workspace_changes::WorkspaceSidebarMode::Changes => 2,
-                };
-                let desired = [9u16, 7, 10];
-                // Selected modes spend two cells on their frame joints. Find
-                // therefore needs six cells to render all four letters; five
-                // produced the visibly broken `Fin` tab at the baseline join.
-                let intelligible = [8u16, 6, 7];
-                let mut widths = [0u16; 3];
-                widths[active] = mode_available.min(intelligible[active]);
-                let mut remaining = mode_available.saturating_sub(widths[active]);
-                for offset in 1..=2 {
-                    let index = (active + offset) % 3;
-                    let allocation = remaining.min(2);
-                    widths[index] = allocation;
-                    remaining = remaining.saturating_sub(allocation);
-                }
-                for offset in 1..=2 {
-                    let index = (active + offset) % 3;
-                    let allocation =
-                        remaining.min(intelligible[index].saturating_sub(widths[index]));
-                    widths[index] += allocation;
-                    remaining = remaining.saturating_sub(allocation);
-                }
-                while remaining > 0 {
-                    let mut grew = false;
-                    for offset in 0..3 {
-                        let index = (active + offset) % 3;
-                        if widths[index] < desired[index] {
-                            widths[index] += 1;
-                            remaining -= 1;
-                            grew = true;
-                            if remaining == 0 {
-                                break;
-                            }
-                        }
-                    }
-                    if !grew {
-                        break;
-                    }
-                }
-                (widths[0], widths[1], widths[2])
-            }
-        } else {
-            (0, 0, 0)
+                0
+            };
+            remaining = remaining.saturating_sub(width);
+            width
         };
-        let mode_tab = Rect::new(
+        let explore_width = complete_width(8);
+        let find_width = complete_width(5);
+        let changes_width = complete_width(7);
+        let explore_selector = Rect::new(
             mode_x,
             desktop_chrome_label_y(header),
             explore_width,
-            mode_height,
+            u16::from(explore_width > 0).min(mode_height),
         );
-        let changes_mode_tab = Rect::new(
-            mode_tab.right().saturating_add(find_width),
-            desktop_chrome_label_y(header),
-            changes_width,
-            mode_height,
-        );
-        let find_mode_tab = Rect::new(
-            mode_tab.right(),
+        let find_selector = Rect::new(
+            explore_selector.right(),
             desktop_chrome_label_y(header),
             find_width,
-            mode_height,
+            u16::from(find_width > 0).min(mode_height),
         );
-        let context_x = changes_mode_tab.right();
+        let changes_selector = Rect::new(
+            find_selector.right(),
+            desktop_chrome_label_y(header),
+            changes_width,
+            u16::from(changes_width > 0).min(mode_height),
+        );
+        let context_x = changes_selector.right();
         let mode_context = Rect::new(
             context_x,
             desktop_chrome_label_y(header),
@@ -303,9 +242,9 @@ impl FileExplorerLayout {
             side,
             outer,
             header,
-            mode_tab,
-            find_mode_tab,
-            changes_mode_tab,
+            explore_selector,
+            find_selector,
+            changes_selector,
             mode_context,
             actions,
             close_button,
@@ -419,7 +358,7 @@ mod tests {
 
         assert_eq!(layout.outer, Rect::new(10, 4, 30, 12));
         assert_eq!(layout.header, Rect::new(10, 4, 30, 1));
-        assert_eq!(layout.mode_tab, Rect::new(10, 4, 0, 0));
+        assert_eq!(layout.explore_selector, Rect::new(10, 4, 0, 0));
         assert_eq!(layout.mode_context, Rect::new(10, 4, 0, 0));
         assert_eq!(layout.actions, Rect::new(37, 4, 3, 1));
         assert_eq!(layout.close_button, Rect::new(38, 4, 1, 1));
@@ -444,7 +383,7 @@ mod tests {
         let layout = FileExplorerLayout::new(Rect::new(90, 4, 30, 12), FileExplorerSide::Right);
 
         assert_eq!(layout.header, Rect::new(90, 4, 30, 1));
-        assert_eq!(layout.mode_tab, Rect::new(90, 4, 0, 0));
+        assert_eq!(layout.explore_selector, Rect::new(90, 4, 0, 0));
         assert_eq!(layout.mode_context, Rect::new(90, 4, 0, 0));
         assert_eq!(layout.actions, Rect::new(117, 4, 3, 1));
         assert_eq!(layout.close_button, Rect::new(118, 4, 1, 1));
@@ -457,12 +396,12 @@ mod tests {
     }
 
     #[test]
-    fn desktop_sidebar_aligns_its_adaptive_header_with_expanded_tabs() {
+    fn desktop_sidebar_publishes_fixed_text_selector_rects() {
         let left = FileExplorerLayout::desktop(Rect::new(0, 1, 24, 33), FileExplorerSide::Left, 3);
         assert_eq!(left.header, Rect::new(0, 1, 24, 3));
-        assert_eq!(left.mode_tab, Rect::new(0, 2, 8, 1));
-        assert_eq!(left.find_mode_tab, Rect::new(8, 2, 6, 1));
-        assert_eq!(left.changes_mode_tab, Rect::new(14, 2, 7, 1));
+        assert_eq!(left.explore_selector, Rect::new(1, 2, 8, 1));
+        assert_eq!(left.find_selector, Rect::new(9, 2, 5, 1));
+        assert_eq!(left.changes_selector, Rect::new(14, 2, 7, 1));
         assert_eq!(left.mode_context, Rect::new(21, 2, 0, 0));
         assert_eq!(left.actions, Rect::new(21, 2, 3, 1));
         assert_eq!(left.content, Rect::new(0, 4, 23, 30));
@@ -472,9 +411,9 @@ mod tests {
 
         let right =
             FileExplorerLayout::desktop(Rect::new(56, 1, 24, 22), FileExplorerSide::Right, 1);
-        assert_eq!(right.mode_tab, Rect::new(57, 1, 8, 1));
-        assert_eq!(right.find_mode_tab, Rect::new(65, 1, 6, 1));
-        assert_eq!(right.changes_mode_tab, Rect::new(71, 1, 6, 1));
+        assert_eq!(right.explore_selector, Rect::new(57, 1, 8, 1));
+        assert_eq!(right.find_selector, Rect::new(65, 1, 5, 1));
+        assert_eq!(right.changes_selector, Rect::new(70, 1, 7, 1));
         assert_eq!(right.mode_context, Rect::new(77, 1, 0, 0));
         assert_eq!(right.content, Rect::new(57, 2, 23, 21));
         assert_eq!(right.resize_boundary, Rect::new(56, 2, 1, 21));
@@ -482,23 +421,17 @@ mod tests {
     }
 
     #[test]
-    fn constrained_sidebar_preserves_each_active_mode_identity_on_both_sides() {
-        use crate::app::workspace_changes::WorkspaceSidebarMode::{Changes, Explore, Find};
-        let widths = |side, mode| {
-            let layout =
-                FileExplorerLayout::desktop_with_mode(Rect::new(20, 1, 14, 20), side, 1, mode);
+    fn constrained_sidebar_keeps_selector_positions_independent_of_active_mode() {
+        let widths = |side| {
+            let layout = FileExplorerLayout::desktop(Rect::new(20, 1, 14, 20), side, 1);
             (
-                layout.mode_tab.width,
-                layout.find_mode_tab.width,
-                layout.changes_mode_tab.width,
+                layout.explore_selector.width,
+                layout.find_selector.width,
+                layout.changes_selector.width,
             )
         };
-        assert_eq!(widths(FileExplorerSide::Left, Explore), (8, 2, 1));
-        assert_eq!(widths(FileExplorerSide::Left, Find), (2, 6, 3));
-        assert_eq!(widths(FileExplorerSide::Left, Changes), (2, 2, 7));
-        assert_eq!(widths(FileExplorerSide::Right, Explore), (8, 2, 0));
-        assert_eq!(widths(FileExplorerSide::Right, Find), (2, 6, 2));
-        assert_eq!(widths(FileExplorerSide::Right, Changes), (2, 1, 7));
+        assert_eq!(widths(FileExplorerSide::Left), (8, 0, 0));
+        assert_eq!(widths(FileExplorerSide::Right), (8, 0, 0));
     }
 
     #[test]

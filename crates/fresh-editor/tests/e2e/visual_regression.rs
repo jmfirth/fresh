@@ -1383,23 +1383,29 @@ fn canonical_desktop_panel_focus_uses_surface_depth_and_local_cursor() {
         .find(|(mode, _)| *mode == fresh::view::ui::tabs::UtilityMode::Terminal)
         .map(|(_, rect)| *rect)
         .expect("panel has a Terminal mode");
-    let active_label_x = active_tab.x.saturating_add(1);
+    let active_label_x = active_tab.x;
     assert!(
         !panel.buffer()[(active_label_x, active_tab.y)]
             .modifier
             .contains(ratatui::style::Modifier::UNDERLINED),
-        "panel focus must not underline the tab label; only its frame edge joins the baseline\n{}",
+        "the selected utility mode uses restrained text emphasis, not an underline\n{}",
         panel.screen_to_string()
+    );
+    assert!(
+        panel.buffer()[(active_label_x, active_tab.y)]
+            .modifier
+            .contains(ratatui::style::Modifier::BOLD),
+        "the selected utility mode must remain legible without a tab frame"
     );
     assert_eq!(
         panel.buffer()[(active_label_x, active_tab.y)].bg,
-        panel.editor().theme().editor_bg,
-        "the focused panel tab must connect to its content through surface depth"
+        panel.editor().theme().tab_separator_bg,
+        "the selected utility mode remains plain text on the shared header surface"
     );
     assert_eq!(
         editor.buffer()[(inactive_tab.x, inactive_tab.y)].bg,
-        editor.editor().theme().tab_inactive_bg,
-        "the inactive panel header must recede while preserving its target"
+        editor.editor().theme().tab_separator_bg,
+        "the inactive utility selector shares the quiet header surface"
     );
 
     let panel_cursor_cells = (panel_terminal.y..panel_terminal.bottom())
@@ -1956,29 +1962,44 @@ fn terminal_mosh_composition_owns_header_and_opens_active_tabs() {
     );
 
     for geometry in &geometries {
-        let (tab, right_joint) =
-            if geometry.presentation == fresh::view::ui::tabs::TabBarPresentation::BottomPanel {
-                let rect = geometry
-                    .utility_modes
-                    .iter()
-                    .find(|(mode, _)| *mode == fresh::view::ui::tabs::UtilityMode::Terminal)
-                    .map(|(_, rect)| *rect)
-                    .expect("utility header has Terminal mode");
-                (rect, rect.right().saturating_sub(1))
-            } else {
-                let (tab, close) = geometry
-                    .tabs
-                    .iter()
-                    .find(|(tab, close)| {
-                        harness.get_cell(tab.x, tab.y).as_deref() == Some("│")
-                            && harness
-                                .get_cell(close.right().saturating_sub(1), close.y)
-                                .as_deref()
-                                == Some("│")
-                    })
-                    .expect("document active label row has both side walls");
-                (*tab, close.right().saturating_sub(1))
-            };
+        if geometry.presentation == fresh::view::ui::tabs::TabBarPresentation::BottomPanel {
+            let rect = geometry
+                .utility_modes
+                .iter()
+                .find(|(mode, _)| *mode == fresh::view::ui::tabs::UtilityMode::Terminal)
+                .map(|(_, rect)| *rect)
+                .expect("utility header has Terminal mode");
+            let painted = harness
+                .get_screen_row(rect.y as usize)
+                .chars()
+                .skip(rect.x as usize)
+                .take(rect.width as usize)
+                .collect::<String>();
+            assert!(painted.contains("Terminal"));
+            assert!(painted.chars().all(|ch| !"┌┐└┘│".contains(ch)));
+            for x in rect.x..rect.right() {
+                assert_eq!(
+                    harness.get_cell(x, rect.y + 1).as_deref(),
+                    Some("─"),
+                    "utility selectors must not open or reshape the shared baseline"
+                );
+            }
+            continue;
+        }
+
+        let (tab, close) = geometry
+            .tabs
+            .iter()
+            .find(|(tab, close)| {
+                harness.get_cell(tab.x, tab.y).as_deref() == Some("│")
+                    && harness
+                        .get_cell(close.right().saturating_sub(1), close.y)
+                        .as_deref()
+                        == Some("│")
+            })
+            .expect("document active label row has both side walls");
+        let tab = *tab;
+        let right_joint = close.right().saturating_sub(1);
         let baseline_y = tab.y + 1;
         assert_eq!(harness.get_cell(tab.x, baseline_y).as_deref(), Some("┘"));
         assert_eq!(
@@ -2072,6 +2093,53 @@ fn terminal_mosh_composition_owns_header_and_opens_active_tabs() {
         right_title_y,
         right_explorer.y + 1,
         "normal-height right Explorer retains the three-row title grammar"
+    );
+}
+
+#[test]
+fn document_frame_starts_at_its_real_tab_baseline_without_empty_top_outline() {
+    let scenario = application_frame_review_scenarios()
+        .into_iter()
+        .find(|scenario| scenario.id == "opaque-dark-intended-composition-120x35")
+        .expect("fixed opaque-dark application-frame witness");
+    let harness = realize_canonical_desktop_scenario(&scenario);
+    let shell = harness
+        .editor()
+        .shell_layout_for_tests()
+        .expect("rendered shell geometry");
+    let document = harness
+        .editor()
+        .split_tab_geometry_for_tests()
+        .into_iter()
+        .find(|geometry| {
+            geometry.presentation == fresh::view::ui::tabs::TabBarPresentation::Document
+        })
+        .expect("document header geometry");
+    let baseline_y = document.bar.bottom().saturating_sub(1);
+    let right = shell.main.right().saturating_sub(1);
+
+    for y in shell.main.y..baseline_y {
+        assert_eq!(
+            harness.get_cell(right, y).as_deref(),
+            Some(" "),
+            "the editor right perimeter must not outline empty chrome above its real baseline at ({right},{y})"
+        );
+    }
+    assert!(
+        matches!(
+            harness.get_cell(right, baseline_y).as_deref(),
+            Some("┐" | "┤" | "│")
+        ),
+        "the editor right edge must begin at the document baseline relationship\n{}",
+        harness.screen_to_string()
+    );
+
+    let (_, close) = document.tabs.first().expect("real document tab");
+    let empty_top_x = close.right().saturating_add(1).min(right.saturating_sub(1));
+    assert_eq!(
+        harness.get_cell(empty_top_x, document.bar.y).as_deref(),
+        Some(" "),
+        "empty chrome after the real document tab must not acquire a horizontal rule"
     );
 }
 
@@ -3469,6 +3537,81 @@ fn utility_modes_publish_review_pack() {
         )
         .unwrap();
     issues_flow.try_finalize().unwrap();
+}
+
+/// Publish the corrected selector grammar against the accepted continuous
+/// application frame. This deliberately combines a populated Changes sidebar
+/// with the real UtilityDock so one artifact exposes both selector bands and
+/// the document-tab/top-perimeter relationship.
+#[test]
+#[ignore = "writes the #K7FY quiet-selector review pack"]
+#[cfg_attr(windows, ignore)]
+fn quiet_selectors_publish_review_pack() {
+    require_legacy_migration_terminal_support();
+    let after_commit = std::env::var("FRESH_K7FY_REVIEW_AFTER_COMMIT")
+        .expect("set FRESH_K7FY_REVIEW_AFTER_COMMIT to the source commit");
+    let wanted = [
+        "terminal-host-blue-utility-120x35-panel",
+        "terminal-host-blue-utility-80x24",
+        "terminal-host-blue-survival-60x16",
+    ];
+    let mut scenarios = application_frame_review_scenarios()
+        .into_iter()
+        .filter(|scenario| wanted.contains(&scenario.id.as_str()))
+        .collect::<Vec<_>>();
+    assert_eq!(scenarios.len(), wanted.len());
+    for scenario in &mut scenarios {
+        scenario.theme = DesktopReviewTheme::Dark;
+        scenario.id = format!("k7fy-dark-{}x{}", scenario.grid.width, scenario.grid.height);
+    }
+
+    for scenario in scenarios {
+        let mut context = scenario.review_context("93a73275d", after_commit.as_str());
+        context.scene = format!("#K7FY {}", scenario.id);
+        context.references.extend([
+            ReviewReference::identifier("#K7FY:quiet-fixed-position-selectors"),
+            ReviewReference::identifier("#7KVH:accepted-continuous-application-frame"),
+            ReviewReference::identifier(
+                "ttt.png sha256:16b21721ef5ec8fef3d82b5220e44aa3b2058378214332cf7a93a79f27414e5e",
+            ),
+        ]);
+        context.constitution_clauses = vec![
+            "Product silhouette".into(),
+            "Hierarchy before decoration".into(),
+            "Spacing and alignment".into(),
+            "Sidebar".into(),
+            "Document tabs and splits".into(),
+            "Bottom panel".into(),
+            "Editor-first survival policy".into(),
+        ];
+        let mut flow = VisualFlow::new(
+            &format!("Quiet Selectors #K7FY {}", scenario.id),
+            "Quiet selectors and document-frame joint review",
+            "Explore/Find/Changes and Output/Issues/Terminal remain fixed text selectors; only documents retain tab contours.",
+        )
+        .with_review_context(context)
+        .unwrap();
+        let mut harness = realize_utility_policy_scenario(&scenario);
+        seed_changes_visual_review(&mut harness);
+        harness.api_mut().dispatch(Action::ShowWorkspaceChanges);
+        if scenario.survival.is_none() {
+            harness.wait_for_screen_contains("Staged (1)").unwrap();
+        } else {
+            harness.render().unwrap();
+        }
+        harness
+            .capture_visual_step(
+                &mut flow,
+                "fixed_text_selectors",
+                if scenario.survival.is_some() {
+                    "At 60x16 the populated editor survives while editor-first policy hides complete sidebar and UtilityDock projections; no selector fragments remain."
+                } else {
+                    "Populated Changes and UtilityDock surfaces use quiet fixed-position selectors beneath the accepted outer frame; the document tab alone opens through its baseline."
+                },
+            )
+            .unwrap();
+        flow.try_finalize().unwrap();
+    }
 }
 
 #[test]

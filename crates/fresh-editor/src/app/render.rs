@@ -217,11 +217,10 @@ impl Editor {
                 .file_explorer
                 .map(|outer| match shell_layout.presentation {
                     crate::view::ui::ShellPresentation::Desktop => {
-                        crate::view::ui::FileExplorerLayout::desktop_with_mode(
+                        crate::view::ui::FileExplorerLayout::desktop(
                             outer,
                             self.active_window().file_explorer_side,
                             shell_layout.desktop_chrome_height,
-                            self.active_window().workspace_sidebar_mode,
                         )
                     }
                     crate::view::ui::ShellPresentation::Legacy => {
@@ -1593,6 +1592,10 @@ impl Editor {
             &self.active_window().mouse_state.hover_target,
             Some(HoverTarget::FileExplorerCloseButton)
         );
+        let hovered_workspace_sidebar_mode = match &self.active_window().mouse_state.hover_target {
+            Some(HoverTarget::WorkspaceSidebarMode(mode)) => Some(*mode),
+            _ => None,
+        };
         let slot_resolver = self.file_explorer_slot_resolver();
         let explorer_theme_handle = Arc::clone(&self.theme);
         let explorer_theme_guard = explorer_theme_handle.read().unwrap();
@@ -1620,6 +1623,7 @@ impl Editor {
                 is_focused,
                 &explorer_theme,
                 close_button_hovered,
+                hovered_workspace_sidebar_mode,
                 remote_connection.as_deref(),
                 &mut crate::app::types::CellThemeRecorder::new(&mut fe_runs),
                 fe_draw,
@@ -1634,6 +1638,7 @@ impl Editor {
                 is_focused,
                 &explorer_theme,
                 close_button_hovered,
+                hovered_workspace_sidebar_mode,
                 remote_connection.as_deref(),
                 &mut crate::app::types::CellThemeRecorder::new(&mut fe_runs),
                 fe_draw,
@@ -1676,6 +1681,7 @@ impl Editor {
                 key_context_clone,
                 &explorer_theme,
                 close_button_hovered,
+                hovered_workspace_sidebar_mode,
                 remote_connection.as_deref(),
                 cut_paths,
                 &self.config.file_explorer,
@@ -1702,6 +1708,7 @@ impl Editor {
                 key_context_clone,
                 &explorer_theme,
                 close_button_hovered,
+                hovered_workspace_sidebar_mode,
                 remote_connection.as_deref(),
                 __win.file_explorer_init_error.as_deref(),
             );
@@ -1742,17 +1749,64 @@ impl Editor {
             .bg(resolved_theme.editor_bg);
         let separators = self.active_layout().separator_areas.clone();
 
-        // The top perimeter shares the first adaptive-chrome row. Preserve
-        // selected-tab contour cells already painted there and fill only the
-        // quiet gaps; this is the discriminating guard against a stacked
-        // fourth chrome row.
-        for x in left.saturating_add(1)..right {
-            if let Some(cell) = frame.buffer_mut().cell_mut((x, top)) {
-                if layout.desktop_chrome_height >= 3 && cell.symbol() == " " {
-                    cell.set_symbol("─");
-                    cell.set_style(style);
+        // The editor's empty chrome above document tabs is deliberately not
+        // outlined. Document tabs paint their own top contour; the outer
+        // editor side begins where the tab/content baseline establishes pane
+        // ownership. The sidebar keeps its structural top edge because it is
+        // a continuous workspace region rather than a document surface.
+        let baseline = inner
+            .y
+            .saturating_add(layout.desktop_chrome_height.saturating_sub(1));
+        let sidebar_side = layout
+            .file_explorer
+            .map(|_| self.active_window().file_explorer_side);
+        let explorer_axis =
+            layout
+                .file_explorer
+                .map(|explorer| match self.active_window().file_explorer_side {
+                    FileExplorerSide::Left => explorer.right().saturating_sub(1),
+                    FileExplorerSide::Right => explorer.x,
+                });
+        let sidebar_chrome = layout.file_explorer.map(|explorer| {
+            crate::view::ui::FileExplorerLayout::desktop(
+                explorer,
+                self.active_window().file_explorer_side,
+                layout.desktop_chrome_height,
+            )
+        });
+        if let Some(axis) = explorer_axis {
+            let range = match sidebar_side {
+                Some(FileExplorerSide::Left) => left.saturating_add(1)..axis,
+                Some(FileExplorerSide::Right) => axis.saturating_add(1)..right,
+                None => left..left,
+            };
+            for x in range {
+                let protected_compact_cell = layout.desktop_chrome_height < 3
+                    && sidebar_chrome.is_some_and(|chrome| {
+                        [
+                            chrome.explore_selector,
+                            chrome.find_selector,
+                            chrome.changes_selector,
+                            chrome.actions,
+                        ]
+                        .into_iter()
+                        .any(|rect| crate::view::ui::point_in_rect(rect, x, top))
+                    });
+                if protected_compact_cell {
+                    continue;
+                }
+                if let Some(cell) = frame.buffer_mut().cell_mut((x, top)) {
+                    // Compact chrome borrows the perimeter row for its
+                    // one-row selectors/actions. Fill only quiet gaps there;
+                    // normal-height chrome has a dedicated blank top row.
+                    if layout.desktop_chrome_height >= 3 || cell.symbol() == " " {
+                        cell.set_symbol("─");
+                        cell.set_style(style);
+                    }
                 }
             }
+        }
+        for x in left.saturating_add(1)..right {
             if let Some(cell) = frame.buffer_mut().cell_mut((x, bottom)) {
                 cell.set_symbol("─");
                 cell.set_style(style);
@@ -1765,22 +1819,36 @@ impl Editor {
                 cell.set_style(style);
             }
         };
-        for y in top.saturating_add(1)..bottom {
+        let left_start = if sidebar_side == Some(FileExplorerSide::Left) {
+            top.saturating_add(1)
+        } else {
+            baseline
+        };
+        let right_start = if sidebar_side == Some(FileExplorerSide::Right) {
+            top.saturating_add(1)
+        } else {
+            baseline
+        };
+        for y in top..left_start.min(bottom) {
+            put(left, y, " ");
+        }
+        for y in top..right_start.min(bottom) {
+            put(right, y, " ");
+        }
+        for y in left_start..bottom {
             put(left, y, "│");
+        }
+        for y in right_start..bottom {
             put(right, y, "│");
         }
-        put(left, top, "┌");
-        put(right, top, "┐");
+        if sidebar_side == Some(FileExplorerSide::Left) {
+            put(left, top, "┌");
+        }
+        if sidebar_side == Some(FileExplorerSide::Right) {
+            put(right, top, "┐");
+        }
         put(left, bottom, "└");
         put(right, bottom, "┘");
-
-        let explorer_axis =
-            layout
-                .file_explorer
-                .map(|explorer| match self.active_window().file_explorer_side {
-                    FileExplorerSide::Left => explorer.right().saturating_sub(1),
-                    FileExplorerSide::Right => explorer.x,
-                });
 
         // A workspace-sidebar divider is one full structural axis shared by
         // its local header and tree. This keeps the header from floating away
@@ -1799,17 +1867,22 @@ impl Editor {
         // prevents compact chrome from inventing an upward arm at the shared
         // top perimeter/Explorer divider.
         let mut connections = FrameConnections::default();
-        connections.horizontal(top, left, right);
+        match (sidebar_side, explorer_axis) {
+            (Some(FileExplorerSide::Left), Some(axis)) => {
+                connections.horizontal(top, left, axis);
+            }
+            (Some(FileExplorerSide::Right), Some(axis)) => {
+                connections.horizontal(top, axis, right);
+            }
+            _ => {}
+        }
         connections.horizontal(bottom, left, right);
-        connections.vertical(left, top, bottom);
-        connections.vertical(right, top, bottom);
+        connections.vertical(left, left_start, bottom);
+        connections.vertical(right, right_start, bottom);
         if let Some(axis) = explorer_axis {
             connections.vertical(axis, top, bottom);
         }
         if layout.desktop_chrome_height > 0 {
-            let baseline = inner
-                .y
-                .saturating_add(layout.desktop_chrome_height.saturating_sub(1));
             if baseline < inner.bottom() {
                 connections.horizontal(baseline, left, right);
             }

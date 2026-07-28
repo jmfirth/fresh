@@ -3149,12 +3149,8 @@ fn rendered_explore_mode(harness: &EditorTestHarness) -> Option<(u16, u16)> {
         .lines()
         .enumerate()
         .find_map(|(row, line)| {
-            (line.contains('×'))
-                .then(|| {
-                    line.find("Explore")
-                        .map(|byte| (line[..byte].chars().count() as u16, row as u16))
-                })
-                .flatten()
+            line.find("Explore ")
+                .map(|byte| (line[..byte].chars().count() as u16, row as u16))
         })
 }
 
@@ -3190,7 +3186,7 @@ fn failed_initialization_retains_sidebar_with_stable_error_message() {
     );
     let (mode_x, mode_y) = rendered_explore_mode(&harness).expect("rendered Explore identity");
     assert!(fresh::view::ui::point_in_rect(
-        layout.mode_tab,
+        layout.explore_selector,
         mode_x,
         mode_y
     ));
@@ -3323,7 +3319,7 @@ fn test_file_explorer_rendered_close_button_click_closes_panel() {
     let sidebar = harness
         .workspace_sidebar_geometry()
         .expect("cached workspace sidebar geometry");
-    let mode_tab = sidebar[3];
+    let explore_selector = sidebar[3];
     let frame_left = harness
         .editor()
         .shell_layout_for_tests()
@@ -3353,34 +3349,18 @@ fn test_file_explorer_rendered_close_button_click_closes_panel() {
         harness.get_cell(frame_left, close_row).as_deref(),
         Some("│")
     );
-    assert_eq!(
-        harness.get_cell(mode_tab.x, close_row).as_deref(),
-        Some("│")
-    );
-    assert_eq!(
-        harness
-            .get_cell(mode_tab.right().saturating_sub(1), close_row)
-            .as_deref(),
-        Some("│")
-    );
+    assert!(fresh::view::ui::point_in_rect(
+        explore_selector,
+        title_col,
+        title_row
+    ));
     assert_eq!(
         harness.get_cell(frame_left, close_row + 1).as_deref(),
         Some("├")
     );
-    assert_eq!(
-        harness.get_cell(mode_tab.x, close_row + 1).as_deref(),
-        Some("│")
-    );
-    assert_eq!(
-        harness.get_cell(title_col, close_row + 1).as_deref(),
-        Some(" ")
-    );
-    assert_eq!(
-        harness
-            .get_cell(mode_tab.right().saturating_sub(1), close_row + 1)
-            .as_deref(),
-        Some("└")
-    );
+    for col in explore_selector.x..explore_selector.right() {
+        assert_eq!(harness.get_cell(col, close_row + 1).as_deref(), Some("─"));
+    }
     harness.mouse_click(close_col, close_row).unwrap();
     harness.render().unwrap();
 
@@ -3403,26 +3383,11 @@ fn test_explore_mode_header_adapts_focus_density_and_side_with_live_action() {
     harness.render().unwrap();
 
     let (mode_x, mode_y) = rendered_explore_mode(&harness).expect("expanded Explore mode");
-    assert_eq!(
-        harness.get_cell(mode_x - 1, mode_y - 1).as_deref(),
-        Some("┌")
-    );
-    assert_eq!(
-        harness.get_cell(mode_x + 7, mode_y - 1).as_deref(),
-        Some("┐"),
-        "expanded Explore top-right joint must close above the label. Screen:\n{}",
-        harness.screen_to_string()
-    );
-    assert_eq!(harness.get_cell(mode_x - 1, mode_y).as_deref(), Some("│"));
-    assert_eq!(harness.get_cell(mode_x + 7, mode_y).as_deref(), Some("│"));
-    assert_eq!(
-        harness.get_cell(mode_x - 1, mode_y + 1).as_deref(),
-        Some("│")
-    );
-    assert_eq!(
-        harness.get_cell(mode_x + 7, mode_y + 1).as_deref(),
-        Some("└")
-    );
+    assert_eq!(harness.get_cell(mode_x - 1, mode_y).as_deref(), Some(" "));
+    assert_eq!(harness.get_cell(mode_x + 7, mode_y).as_deref(), Some(" "));
+    for col in mode_x - 1..=mode_x + 7 {
+        assert_eq!(harness.get_cell(col, mode_y + 1).as_deref(), Some("─"));
+    }
     let focused = harness.get_cell_style(mode_x, mode_y).unwrap();
     assert!(focused.add_modifier.contains(Modifier::BOLD));
 
@@ -3431,7 +3396,7 @@ fn test_explore_mode_header_adapts_focus_density_and_side_with_live_action() {
         .unwrap();
     let (blurred_x, blurred_y) = rendered_explore_mode(&harness).unwrap();
     assert_eq!((blurred_x, blurred_y), (mode_x, mode_y));
-    assert!(!harness
+    assert!(harness
         .get_cell_style(blurred_x, blurred_y)
         .unwrap()
         .add_modifier
@@ -3441,18 +3406,27 @@ fn test_explore_mode_header_adapts_focus_density_and_side_with_live_action() {
         .api_mut()
         .dispatch(fresh::test_api::Action::ToggleCompactChrome);
     harness.render().unwrap();
-    let (compact_x, compact_y) = rendered_explore_mode(&harness).expect("compact Explore mode");
+    let (compact_x, compact_y) = rendered_explore_mode(&harness).unwrap_or_else(|| {
+        panic!(
+            "compact Explore mode must remain visible:\n{}",
+            harness.screen_to_string()
+        )
+    });
     assert!(
         compact_y < mode_y,
         "compact mode must consume one row, not three"
     );
     assert_eq!(
         harness.get_cell(compact_x - 1, compact_y).as_deref(),
+        Some("─")
+    );
+    assert_eq!(
+        harness.get_cell(compact_x + 7, compact_y).as_deref(),
         Some(" ")
     );
     assert_eq!(
         harness.get_cell(compact_x + 8, compact_y).as_deref(),
-        Some(" ")
+        Some("F")
     );
     assert!(!harness
         .get_cell_style(compact_x, compact_y)

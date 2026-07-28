@@ -46,53 +46,40 @@ fn repository_harness() -> (EditorTestHarness, std::path::PathBuf) {
     (harness, project)
 }
 
-fn assert_active_mode_frame(
+fn assert_plain_mode_selector(
     harness: &EditorTestHarness,
     header: ratatui::layout::Rect,
-    tab: ratatui::layout::Rect,
-    leading: bool,
+    selector: ratatui::layout::Rect,
+    label: &str,
 ) {
-    let cell = |row: u16, col: u16| {
-        harness
-            .get_screen_row(row as usize)
-            .chars()
-            .nth(col as usize)
-            .unwrap_or_else(|| panic!("missing rendered cell ({col}, {row})"))
-    };
-    assert_eq!(cell(header.y, tab.x), '┌');
-    assert_eq!(cell(header.y, tab.right() - 1), '┐');
-    assert_eq!(cell(tab.y, tab.x), '│');
-    assert_eq!(cell(tab.y, tab.right() - 1), '│');
-    assert_eq!(
-        cell(header.bottom() - 1, tab.x),
-        if leading { '│' } else { '┘' }
+    assert!(
+        selector.width > 0,
+        "{label} selector must be fully published"
     );
-    assert_eq!(cell(header.bottom() - 1, tab.right() - 1), '└');
-}
-
-fn assert_borrowed_perimeter_mode_frame(
-    harness: &EditorTestHarness,
-    outer: ratatui::layout::Rect,
-    header: ratatui::layout::Rect,
-    tab: ratatui::layout::Rect,
-) {
-    let cell = |row: u16, col: u16| {
-        harness
-            .get_screen_row(row as usize)
-            .chars()
-            .nth(col as usize)
-            .unwrap_or_else(|| panic!("missing rendered cell ({col}, {row})"))
-    };
-    assert_eq!(tab.x, outer.x + 1);
-    assert_eq!(cell(header.y, outer.x), '┬');
-    assert_eq!(cell(header.y, tab.x), '─');
-    assert_eq!(cell(header.y, tab.right() - 1), '┐');
-    assert_eq!(cell(tab.y, outer.x), '│');
-    assert_ne!(cell(tab.y, tab.x), '│');
-    assert_eq!(cell(tab.y, tab.right() - 1), '│');
-    assert_eq!(cell(header.bottom() - 1, outer.x), '┼');
-    assert_eq!(cell(header.bottom() - 1, tab.x), ' ');
-    assert_eq!(cell(header.bottom() - 1, tab.right() - 1), '└');
+    assert_eq!(selector.y, header.y + 1);
+    let painted = harness.get_screen_row(selector.y as usize);
+    let painted = painted
+        .chars()
+        .skip(selector.x as usize)
+        .take(selector.width as usize)
+        .collect::<String>();
+    assert!(
+        painted.contains(label),
+        "selector {selector:?} must contain {label:?}: {painted:?}"
+    );
+    assert!(
+        painted.chars().all(|ch| !"┌┐└┘│".contains(ch)),
+        "fixed text selector must not paint a tab frame: {painted:?}"
+    );
+    for x in selector.x..selector.right() {
+        assert_eq!(
+            harness
+                .get_cell(x, header.bottom().saturating_sub(1))
+                .as_deref(),
+            Some("─"),
+            "selector baseline must remain continuous at x={x}"
+        );
+    }
 }
 
 #[test]
@@ -167,14 +154,18 @@ fn changes_header_and_file_rows_use_real_mouse_geometry() {
     let geometry = harness
         .workspace_sidebar_geometry()
         .expect("rendered workspace sidebar geometry");
-    assert_active_mode_frame(&harness, geometry[1], geometry[3], true);
+    assert_plain_mode_selector(&harness, geometry[1], geometry[3], "Explore");
     let changes_tab = geometry[4];
     harness
         .mouse_click(changes_tab.x + 1, changes_tab.y)
         .unwrap();
     harness.wait_for_screen_contains("Staged (1)").unwrap();
     let geometry = harness.workspace_sidebar_geometry().unwrap();
-    assert_active_mode_frame(&harness, geometry[1], geometry[4], false);
+    assert_plain_mode_selector(&harness, geometry[1], geometry[4], "Changes");
+    assert_eq!(
+        changes_tab, geometry[4],
+        "selection must not move selectors"
+    );
 
     let content = harness.workspace_sidebar_geometry().unwrap()[2];
     let (file_col, file_row) = harness
@@ -187,7 +178,7 @@ fn changes_header_and_file_rows_use_real_mouse_geometry() {
 }
 
 #[test]
-fn constrained_sidebar_keeps_balanced_mode_tab_joints() {
+fn constrained_sidebar_omits_only_complete_trailing_selectors() {
     let mut config = Config::default();
     config.editor.animations = false;
     config.file_explorer.width = fresh::config::ExplorerWidth::Columns(14);
@@ -197,17 +188,24 @@ fn constrained_sidebar_keeps_balanced_mode_tab_joints() {
         .unwrap();
     harness.wait_for_file_explorer().unwrap();
     let geometry = harness.workspace_sidebar_geometry().unwrap();
-    assert!(geometry[3].width < 10 && geometry[4].width < 10);
-    assert_active_mode_frame(&harness, geometry[1], geometry[3], true);
+    assert_plain_mode_selector(&harness, geometry[1], geometry[3], "Explore");
+    assert_eq!(geometry[4].width, 0, "Changes must not publish a fragment");
+    assert_eq!(geometry[5].width, 0, "Find must not publish a fragment");
+    let explore = geometry[3];
 
     harness.api_mut().dispatch(Action::ShowWorkspaceChanges);
     harness.render().unwrap();
     let geometry = harness.workspace_sidebar_geometry().unwrap();
-    assert_active_mode_frame(&harness, geometry[1], geometry[4], false);
+    assert_eq!(
+        geometry[3], explore,
+        "active mode must not reflow selectors"
+    );
+    assert_eq!(geometry[4].width, 0);
+    assert_eq!(geometry[5].width, 0);
 }
 
 #[test]
-fn right_sidebar_mode_tabs_join_cached_perimeter_at_normal_width() {
+fn right_sidebar_keeps_fixed_plain_selectors_at_normal_width() {
     let (mut harness, _project) = repository_harness();
     harness
         .send_key(KeyCode::Char('e'), KeyModifiers::CONTROL)
@@ -217,16 +215,18 @@ fn right_sidebar_mode_tabs_join_cached_perimeter_at_normal_width() {
     harness.render().unwrap();
 
     let geometry = harness.workspace_sidebar_geometry().unwrap();
-    assert_borrowed_perimeter_mode_frame(&harness, geometry[0], geometry[1], geometry[3]);
+    assert_plain_mode_selector(&harness, geometry[1], geometry[3], "Explore");
+    let changes = geometry[4];
 
     harness.api_mut().dispatch(Action::ShowWorkspaceChanges);
     harness.wait_for_screen_contains("Staged (1)").unwrap();
     let geometry = harness.workspace_sidebar_geometry().unwrap();
-    assert_active_mode_frame(&harness, geometry[1], geometry[4], false);
+    assert_plain_mode_selector(&harness, geometry[1], geometry[4], "Changes");
+    assert_eq!(geometry[4], changes);
 }
 
 #[test]
-fn right_sidebar_mode_tabs_join_cached_perimeter_when_constrained() {
+fn right_sidebar_constrained_selectors_do_not_fragment_or_reflow() {
     let mut config = Config::default();
     config.editor.animations = false;
     config.file_explorer.side = FileExplorerSide::Right;
@@ -238,13 +238,17 @@ fn right_sidebar_mode_tabs_join_cached_perimeter_when_constrained() {
     harness.wait_for_file_explorer().unwrap();
 
     let geometry = harness.workspace_sidebar_geometry().unwrap();
-    assert!(geometry[3].width < 10 && geometry[4].width < 10);
-    assert_borrowed_perimeter_mode_frame(&harness, geometry[0], geometry[1], geometry[3]);
+    assert_plain_mode_selector(&harness, geometry[1], geometry[3], "Explore");
+    assert_eq!(geometry[4].width, 0);
+    assert_eq!(geometry[5].width, 0);
+    let explore = geometry[3];
 
     harness.api_mut().dispatch(Action::ShowWorkspaceChanges);
     harness.render().unwrap();
     let geometry = harness.workspace_sidebar_geometry().unwrap();
-    assert_active_mode_frame(&harness, geometry[1], geometry[4], false);
+    assert_eq!(geometry[3], explore);
+    assert_eq!(geometry[4].width, 0);
+    assert_eq!(geometry[5].width, 0);
 }
 
 #[test]

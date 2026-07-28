@@ -66,39 +66,14 @@ impl UtilityMode {
     }
 }
 
-const MIN_VISIBLE_UTILITY_MODE_WIDTH: u16 = 3;
-
-fn utility_mode_widths(available: u16, active: UtilityMode) -> [u16; 3] {
-    let desired = UtilityMode::ALL.map(|mode| str_width(mode.label()).saturating_add(2) as u16);
-    if desired.iter().copied().sum::<u16>() <= available {
-        return desired;
-    }
-
-    let mut widths = [0; 3];
-    let active_index = UtilityMode::ALL
-        .iter()
-        .position(|mode| *mode == active)
-        .expect("active utility mode belongs to canonical set");
-    let active_width = desired[active_index].min(available);
-    if active_width < MIN_VISIBLE_UTILITY_MODE_WIDTH {
-        return widths;
-    }
-    widths[active_index] = active_width;
-    let mut remaining = available.saturating_sub(active_width);
-
-    // Peers retain canonical Output / Issues / Terminal order, but only after
-    // the selected mode has enough cells to remain a meaningful target.
-    for index in 0..UtilityMode::ALL.len() {
-        if index == active_index || remaining < MIN_VISIBLE_UTILITY_MODE_WIDTH {
-            continue;
-        }
-        let width = desired[index].min(remaining);
-        if width >= MIN_VISIBLE_UTILITY_MODE_WIDTH {
-            widths[index] = width;
-            remaining = remaining.saturating_sub(width);
-        }
-    }
-    widths
+fn utility_mode_widths(available: u16) -> [u16; 3] {
+    let desired = UtilityMode::ALL.map(|mode| str_width(mode.label()).saturating_add(1) as u16);
+    let mut remaining = available;
+    desired.map(|width| {
+        let allocated = if remaining >= width { width } else { 0 };
+        remaining = remaining.saturating_sub(allocated);
+        allocated
+    })
 }
 
 /// Classify a dock buffer without taking ownership of its content runtime.
@@ -1129,10 +1104,10 @@ impl TabsRenderer {
             }
         }
 
-        let widths = utility_mode_widths(area.width, active);
+        let widths = utility_mode_widths(area.width);
         let mut x = area.x;
         for (mode, width) in UtilityMode::ALL.into_iter().zip(widths) {
-            if width < MIN_VISIBLE_UTILITY_MODE_WIDTH {
+            if width == 0 {
                 continue;
             }
             let rect = Rect::new(x, label_y, width, 1);
@@ -1145,22 +1120,20 @@ impl TabsRenderer {
                     } else {
                         theme.tab_inactive_fg
                     })
-                    .bg(if is_active_split {
-                        theme.tab_active_bg
-                    } else {
-                        theme.tab_inactive_bg
-                    })
+                    .bg(theme.tab_separator_bg)
                     .add_modifier(Modifier::BOLD)
             } else {
                 tab_strip_label_style(theme, area.height >= 3)
                     .fg(theme.tab_inactive_fg)
-                    .bg(theme.tab_inactive_bg)
+                    .bg(theme.tab_separator_bg)
             };
-            if hovered == Some(mode) {
-                style = style.bg(theme.tab_hover_bg);
+            if hovered == Some(mode) && !selected {
+                style = style
+                    .fg(theme.tab_active_fg)
+                    .add_modifier(Modifier::UNDERLINED);
             }
             if draw {
-                let label = format!(" {} ", mode.label());
+                let label = format!("{} ", mode.label());
                 Paragraph::new(label).style(style).render(rect, buf);
             }
             if let Some(r) = rec.as_deref_mut() {
@@ -1177,51 +1150,11 @@ impl TabsRenderer {
                     } else {
                         "ui.tab_inactive_fg"
                     }),
-                    Some(if hovered == Some(mode) {
-                        "ui.tab_hover_bg"
-                    } else if selected {
-                        if is_active_split {
-                            "ui.tab_active_bg"
-                        } else {
-                            "ui.tab_inactive_bg"
-                        }
-                    } else {
-                        "ui.tab_inactive_bg"
-                    }),
+                    Some("ui.tab_separator_bg"),
                     "Utility Modes",
                 );
             }
             x = x.saturating_add(width);
-        }
-
-        if area.height > 1 {
-            if let Some((_, selected)) = layout
-                .utility_modes
-                .iter()
-                .find(|(mode, _)| *mode == active)
-            {
-                let width = selected.width;
-                if width > 0 && draw {
-                    let top = match width {
-                        1 => "─".to_string(),
-                        2 => "┌┐".to_string(),
-                        _ => format!("┌{}┐", "─".repeat(width.saturating_sub(2) as usize)),
-                    };
-                    Paragraph::new(top)
-                        .style(Style::default().fg(theme.split_separator_fg).bg(
-                            if is_active_split {
-                                theme.tab_active_bg
-                            } else {
-                                theme.tab_inactive_bg
-                            },
-                        ))
-                        .render(Rect::new(selected.x, area.y, width, 1), buf);
-                    if width >= 2 {
-                        buf[(selected.x, label_y)].set_symbol("│");
-                        buf[(selected.right().saturating_sub(1), label_y)].set_symbol("│");
-                    }
-                }
-            }
         }
 
         if area.height >= 3 && draw {
@@ -1232,27 +1165,6 @@ impl TabsRenderer {
             Paragraph::new("─".repeat(area.width as usize))
                 .style(baseline_style)
                 .render(Rect::new(area.x, baseline_y, area.width, 1), buf);
-            if let Some((_, selected)) = layout
-                .utility_modes
-                .iter()
-                .find(|(mode, _)| *mode == active)
-            {
-                if selected.width >= 2 {
-                    let opening = format!(
-                        "┘{}└",
-                        " ".repeat(selected.width.saturating_sub(2) as usize)
-                    );
-                    Paragraph::new(opening)
-                        .style(Style::default().fg(theme.split_separator_fg).bg(
-                            if is_active_split {
-                                theme.tab_active_bg
-                            } else {
-                                theme.tab_inactive_bg
-                            },
-                        ))
-                        .render(Rect::new(selected.x, baseline_y, selected.width, 1), buf);
-                }
-            }
         }
 
         layout
@@ -2082,39 +1994,26 @@ mod tests {
                     .find(|(mode, _)| *mode == UtilityMode::Issues)
                     .unwrap()
                     .1;
-                assert_eq!(cells[(issues.x, area.y)].symbol(), "┌");
-                assert_eq!(cells[(issues.x, area.bottom() - 1)].symbol(), "┘");
-                assert_eq!(cells[(issues.right() - 1, area.bottom() - 1)].symbol(), "└");
+                assert_eq!(cells[(issues.x, area.y)].symbol(), " ");
+                assert_eq!(cells[(issues.x, area.bottom() - 1)].symbol(), "─");
+                assert_eq!(cells[(issues.right() - 1, area.bottom() - 1)].symbol(), "─");
             }
         }
     }
 
     #[test]
-    fn constrained_utility_modes_reserve_active_label_before_canonical_peers() {
+    fn constrained_utility_modes_keep_fixed_positions_independent_of_selection() {
         let theme = crate::view::theme::Theme::from_json(
             r#"{"name":"t","editor":{},"ui":{},"search":{},"diagnostic":{},"syntax":{}}"#,
         )
         .unwrap();
-        let cases = [
-            (
-                UtilityMode::Terminal,
-                vec![(UtilityMode::Output, 8), (UtilityMode::Terminal, 10)],
-            ),
-            (
-                UtilityMode::Issues,
-                vec![(UtilityMode::Output, 8), (UtilityMode::Issues, 8)],
-            ),
-            (
-                UtilityMode::Output,
-                vec![(UtilityMode::Output, 8), (UtilityMode::Issues, 8)],
-            ),
-        ];
+        let expected = vec![(UtilityMode::Output, 7), (UtilityMode::Issues, 7)];
         for height in [1, 3] {
-            for (active, expected) in &cases {
+            for active in UtilityMode::ALL {
                 let area = Rect::new(4, 6, 18, height);
                 let mut cells = ratatui::buffer::Buffer::empty(area);
                 let layout = TabsRenderer::render_utility_modes(
-                    &mut cells, area, *active, &theme, true, None, None, true,
+                    &mut cells, area, active, &theme, true, None, None, true,
                 );
                 assert_eq!(
                     layout
@@ -2122,19 +2021,8 @@ mod tests {
                         .iter()
                         .map(|(mode, rect)| (*mode, rect.width))
                         .collect::<Vec<_>>(),
-                    *expected
+                    expected
                 );
-                let active_rect = layout
-                    .utility_modes
-                    .iter()
-                    .find(|(mode, _)| mode == active)
-                    .expect("active mode remains visible")
-                    .1;
-                assert_eq!(active_rect.width, str_width(active.label()) as u16 + 2);
-                assert!(layout
-                    .utility_modes
-                    .iter()
-                    .all(|(_, rect)| rect.width >= MIN_VISIBLE_UTILITY_MODE_WIDTH));
             }
         }
 
@@ -2155,7 +2043,7 @@ mod tests {
     }
 
     #[test]
-    fn utility_mode_hover_uses_existing_restrained_tab_hover_background() {
+    fn utility_mode_hover_is_typographic_without_a_background_slab() {
         let theme = crate::view::theme::Theme::from_json(
             r#"{"name":"t","editor":{},"ui":{"tab_active_bg":[1,2,3],"tab_inactive_bg":[4,5,6],"tab_hover_bg":[7,8,9]},"search":{},"diagnostic":{},"syntax":{}}"#,
         )
@@ -2179,7 +2067,9 @@ mod tests {
                 .find(|(mode, _)| *mode == hovered)
                 .unwrap()
                 .1;
-            assert_eq!(cells[(rect.x + 1, rect.y)].bg, theme.tab_hover_bg);
+            let cell = &cells[(rect.x, rect.y)];
+            assert_eq!(cell.bg, theme.tab_separator_bg);
+            assert!(cell.modifier.contains(Modifier::UNDERLINED));
         }
     }
 

@@ -1141,6 +1141,24 @@ impl Editor {
             if in_rect(col, row, layout.actions) {
                 return Some(HoverTarget::FileExplorerCloseButton);
             }
+            for (mode, selector) in [
+                (
+                    crate::app::workspace_changes::WorkspaceSidebarMode::Explore,
+                    layout.explore_selector,
+                ),
+                (
+                    crate::app::workspace_changes::WorkspaceSidebarMode::Find,
+                    layout.find_selector,
+                ),
+                (
+                    crate::app::workspace_changes::WorkspaceSidebarMode::Changes,
+                    layout.changes_selector,
+                ),
+            ] {
+                if in_rect(col, row, selector) {
+                    return Some(HoverTarget::WorkspaceSidebarMode(mode));
+                }
+            }
 
             // Check if hovering over a status indicator in the file explorer content area
             if self.active_window().workspace_sidebar_mode
