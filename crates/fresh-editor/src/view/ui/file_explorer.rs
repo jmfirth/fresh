@@ -151,6 +151,7 @@ impl FileExplorerRenderer {
                 crate::view::ui::tabs::tab_strip_label_style(theme, separate_baseline)
                     .fg(theme.tab_inactive_fg)
                     .bg(theme.tab_separator_bg)
+                    .remove_modifier(Modifier::UNDERLINED)
             };
             if hovered_mode == Some(mode) && !active {
                 style = style

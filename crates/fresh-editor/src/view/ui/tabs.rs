@@ -1126,6 +1126,7 @@ impl TabsRenderer {
                 tab_strip_label_style(theme, area.height >= 3)
                     .fg(theme.tab_inactive_fg)
                     .bg(theme.tab_separator_bg)
+                    .remove_modifier(Modifier::UNDERLINED)
             };
             if hovered == Some(mode) && !selected {
                 style = style
