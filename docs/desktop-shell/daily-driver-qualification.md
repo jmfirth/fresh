@@ -3,48 +3,57 @@
 ## Verdict
 
 **CONDITIONAL / NO-GO for legacy-shell deletion.** The accepted desktop shell
-and its deterministic qualification matrix are green. The former product
-blocker #8AKZ and full-gate witness blocker #TNBM are complete, and the
-definitive locked run passed all 8,599 scheduled tests.
+now includes the four integrated daily-driver feedback repairs, and the
+focused rendered journeys pass 3/3. The refreshed exact locked gate is not
+green: three observers in one file still search for the pre-K7FY double-spaced
+utility-selector label. #VJZR owns that source-neutral witness repair and now
+blocks #HSF1.
 
 #HSF1 nevertheless remains active and #3BDF remains blocked. No recorded
 substantive coding session satisfies a Justin-ratified duration and defect
-threshold, and Justin/root has not issued the explicit cutover GO. Real Mosh
-use and enthusiastic visual acceptance are not silently converted into either
-claim.
+threshold, and Justin/root has not issued the explicit cutover GO. Justin's
+“I really like everything in broad strokes” judgment, real Mosh use, and the
+four resolved feedback defects are not silently converted into either claim.
 
 ## Candidate and provenance
 
-The accepted shell product base is
-`e814356d10ffd7b266764bf94fa820f75a745048`. The last product-behavior change
-is #8AKZ's Markdown compose correction at
-`ccabdc4526fddaef15d58d9372857aaedcfe578f`. Subsequent TNBM changes repair
-test observation against the accepted continuous frame; the one change under
-`src/` is a `#[cfg(test)]` inactive-tab style expectation, not runtime
-behavior.
+The refreshed integrated candidate is
+`7e804119c54ad4e6b7783a2dd2112aee01b8d0ed`. It descends from the previously
+qualified continuous frame and integrates the four bounded feedback repairs:
+#HRHT, #K7FY, #FB2E, and #RVW1. The locked run below started from that exact,
+clean, committed candidate.
 
-The definitive qualification code/test tip is
-`648658447903483b6e4f3a75b20144928b135ad3`. The final acceptance run was
-started from that clean committed tip. The independent-review and evidence
-ledger then landed at `1cf9482ee03bc9f0e00964a7ca2d008570373c79`, and the
-integrated dispatch-ledger tip is
+The previous definitive qualification code/test tip was
+`648658447903483b6e4f3a75b20144928b135ad3`; its green 8,599-test result remains
+historical evidence for that tree, not a green claim for the refreshed
+candidate. The earlier independent-review and evidence ledger landed at
+`1cf9482ee03bc9f0e00964a7ca2d008570373c79`, and the former integrated
+dispatch-ledger tip was
 `1fa8b0ee8621775bfe63890ebb846f404a1cd7bd`.
 
 ```text
-git merge-base --is-ancestor 648658447 1fa8b0ee8
+git merge-base --is-ancestor 648658447 7e804119c
 PASS (exit 0)
 
-git diff --quiet 648658447..1fa8b0ee8 -- crates Cargo.toml Cargo.lock
-PASS (exit 0)
+git rev-parse HEAD
+7e804119c54ad4e6b7783a2dd2112aee01b8d0ed
 
-git diff --name-only 648658447..1fa8b0ee8
-plans/INDEX.md
-plans/dispatch-log.md
-plans/tasks/TNBM-rebase-the-locked-full-gate-witnesses-on-the-continuous/README.md
+git status --short
+(empty before qualification)
 ```
 
-The 8,599-test result therefore applies to the final integrated code/test
-tree. It was not rerun ceremonially after ledger-only integration.
+## Integrated feedback outcome
+
+Justin's broad product judgment was: **“I really like everything in broad
+strokes.”** The defects reported alongside that judgment were treated as real
+qualification feedback and resolved before this refresh:
+
+| Feedback | Outcome | Honest boundary |
+|---|---|---|
+| Rust LSP unavailable in the active environment | #HRHT complete | The pinned Rust toolchain now provisions `rust-analyzer`; isolated real-Fresh evidence rendered `LSP (on)`. Remote/container authorities still need the tool installed in that authority. |
+| Sidebar/utility quiet selectors and whole-frame joints needed refinement | #K7FY complete | Fixed-position, typographically quiet selectors and continuous document-frame joints are integrated with pointer geometry. #VJZR is only the stale double-space test literal exposed by that accepted presentation. |
+| Command-key bindings appeared grey/inert | #FB2E complete | Kitty/CSI-u Super, Hyper, and Meta ingress is protocol-correct and distinct from xterm Meta. Fresh does not remap Command to Control; an iPhone terminal/Mosh path works only if the client and transport actually deliver a Super-bearing sequence. |
+| Command palette filtering had perceptible latency | #RVW1 complete | Per-keystroke filtering, i18n generation, keybinding identity caching, and score-only fuzzy scratch were tightened; the measured palette path improved by about 69% in its owner evidence. This is not recast as a universal end-to-end latency benchmark. |
 
 ## Qualification matrix
 
@@ -57,16 +66,47 @@ tree. It was not rerun ceremonially after ledger-only integration.
 | Editing, navigation, LSP, splits, lifecycle, remote-shaped behavior | PASS, bounded | Deterministic owners and the full gate pass. Mock LSP and Fresh's remote abstractions are not a real server/platform matrix or real SSH host. |
 | 120x35 / 92x40 / 80x24 / 60x16 and themes | PASS | Canonical visual and geometry witnesses cover normal, Mosh-like, constrained, survival, terminal-native, opaque dark/light, and high-contrast compositions. |
 | Markdown compose reflow | PASS / #8AKZ complete | Tables reserve the renderer-owned EOL cell and reflow through sidebar and terminal width changes; 44 compose tests and daily-driver 3/3 passed after independent correction review. |
-| Continuous-frame full gate | PASS / #TNBM complete | Definitive locked run passed 8,599/8,599 with 171 skipped. No product behavior was changed by the witness rebase. |
+| Refreshed continuous-frame full gate | FAIL / #VJZR pending | Exact run on `7e804119c` passed 8,603/8,606 with 173 skipped and no timeout. All three failures are stale double-spaced utility-selector lookups in `dock_panel_routing.rs`; no product repair was taken in HSF1. |
 | Real local daemon detach/reattach | PASS, bounded | The previously audited isolated tmux journey preserved a dirty buffer across palette Detach/reattach, proved daemon liveness, killed it, and cleaned isolated state. This is local lifecycle evidence only. |
 | Real iPhone/Mosh use | PASS, bounded | Justin exercised real TypeScript/LSP presentation and accepted the integrated shell. Duration, coding depth, and real SSH filesystem/process authority were not recorded. |
 | Linux, Windows/ConPTY, real SSH, other terminals | UNEXERCISED | No passing cell is inferred from macOS, TestBackend, tmux, or Mosh. |
 | Substantive coding-session dogfood | UNRATIFIED / UNRECORDED | Proposed contract below; no elapsed idle time or session claim is fabricated. |
 | Explicit cutover authorization | NO-GO | Justin/root has not explicitly authorized deleting `editor.legacy_shell`. |
 
-## Definitive deterministic evidence
+## Refreshed deterministic evidence
 
-Final exact locked acceptance:
+Exact locked run from the clean refreshed candidate:
+
+```text
+cargo nextest run -j=4 --no-fail-fast --locked --all-features --all-targets
+FAIL: 8,606 run; 8,603 passed; 3 failed; 173 skipped; no timeout reported;
+664.535s.
+Run: bd9813aa-b6e3-4d36-8606-e3a00502ab81
+Clean committed candidate: 7e804119c54ad4e6b7783a2dd2112aee01b8d0ed
+
+Failures, all in e2e::dock_panel_routing:
+- test_maximize_button_click_targets_clicked_split_not_active
+- test_quick_open_after_search_replace_opens_in_main_split
+- test_utility_dock_maximize_is_rejected_without_layout_or_focus_change
+```
+
+All three observers still locate `Output  Issues  Terminal`; the accepted
+#K7FY selector row renders `Output Issues Terminal`. #VJZR owns the smallest
+one-file witness rebase and must preserve the routing, maximize-target,
+geometry, and focus assertions. This qualification pass did not edit the test
+or product source to make the gate green.
+
+The required focused replay on the same candidate is green:
+
+```text
+cargo test -p fresh-editor --test e2e_tests daily_driver -- --nocapture
+PASS: 3 passed; 0 failed; 0 ignored; 3,383 filtered out; 2.77s test time.
+```
+
+## Previous definitive deterministic evidence
+
+Previous exact locked acceptance, retained as historical evidence for
+`648658447`:
 
 ```text
 cargo nextest run -j=4 --no-fail-fast --locked --all-features --all-targets
@@ -144,9 +184,10 @@ Proposed minimum dogfood contract, deliberately **not ratified**:
   Cosmetic P2/P3 findings may remain only if recorded and explicitly accepted
   by Justin for cutover.
 
-After the ratified session is performed and recorded, Justin/root must answer:
-**“GO to delete `editor.legacy_shell`, or NO-GO?”** Until both steps occur,
-#HSF1 stays active and #3BDF stays blocked.
+After #VJZR restores the locked gate and the ratified session is performed and
+recorded, Justin/root must answer: **“GO to delete `editor.legacy_shell`, or
+NO-GO?”** Until all three conditions are satisfied, #HSF1 stays active and
+#3BDF stays blocked.
 
 The `show_status_bar` / `show_prompt_line` decision is not an HSF1 evidence
 gap. It belongs to #3BDF: desktop rendering already forces the global status
@@ -156,19 +197,21 @@ delete both misleading settings/actions/schema entries with the legacy shell
 (recommended), or define and test new honest desktop semantics. No choice is
 ratified here.
 
-## Final independent audit request
+## Next independent audit request
 
 The final Sol-medium auditor should check out the committed evidence tip in a
 separate worktree and:
 
 1. verify the ancestry and byte-identity commands above;
-2. confirm #8AKZ and #TNBM are complete and no former blocker remains open;
+2. confirm #8AKZ and #TNBM are complete, and treat pending #VJZR as the current
+   source-neutral gate blocker rather than claiming all blockers are cleared;
 3. inspect the two independent-review corrections and ensure the final
    scroll-clearing witness cannot pass with zero rows/cells or omit the right
    edge;
 4. rerun the three rendered daily-driver journeys and the focused corrected
    witness;
-5. verify the locked-run ID, counts, source tip, platform boundaries, and
-   absence of fabricated dogfood or GO claims; and
+5. verify refreshed run `bd9813aa-b6e3-4d36-8606-e3a00502ab81`, its
+   8,603/8,606 result, all three stale-label failures, candidate tip, platform
+   boundaries, and absence of fabricated dogfood or GO claims; and
 6. return PASS or actionable REWORK for this packet while preserving the
    overall **CONDITIONAL / NO-GO** product verdict until Justin/root acts.

@@ -15,6 +15,7 @@ blocked_by:
 - K16H
 - 8AKZ
 - TNBM
+- VJZR
 touches:
 - docs/desktop-shell/daily-driver-qualification.md
 - crates/fresh-editor/tests/e2e/daily_driver.rs
@@ -26,8 +27,8 @@ touches:
 opened: 2026-07-23
 started: 2026-07-25T03:25:14.544960-04:00
 active_form: Qualifying the desktop daily-driver candidate
-candidate_commit: 01b23d3b7
-deterministic_verdict: no-go-product-defect
+candidate_commit: 7e804119c
+deterministic_verdict: no-go-stale-witness-and-human-gates
 ---
 Prove the default desktop shell can carry representative editing, navigation,
 LSP, terminal, utility, restore, constrained-size, and pointer journeys without
@@ -285,3 +286,31 @@ and terminal use, and resize or detach/reattach; allow zero data-loss,
 corruption, crash, hang, P0/P1, or unworked-around core-journey P2 defects.
 Cosmetic P2/P3 findings require explicit acceptance. The final packet and
 audit instructions are in `docs/desktop-shell/daily-driver-qualification.md`.
+
+## 2026-07-28 integrated feedback qualification refresh
+
+Qualification is repinned to clean committed candidate `7e804119c`, which
+integrates four bounded daily-driver feedback repairs: #HRHT provisions
+`rust-analyzer` through the pinned toolchain; #K7FY ratifies quiet fixed
+sidebar/utility selectors and continuous frame joints; #FB2E preserves
+protocol-correct Super/Hyper/Meta ingress without a dishonest Command-to-Control
+remap; and #RVW1 tightens the measured command-palette filtering path. Justin's
+judgment **“I really like everything in broad strokes”** is recorded as broad
+product acceptance with those reported defects resolved, not as cutover GO.
+
+The exact locked run
+`bd9813aa-b6e3-4d36-8606-e3a00502ab81` ran 8,606 tests in 664.535 seconds:
+8,603 passed, three failed, and 173 were skipped; no timeout was reported. All
+three failures are in `dock_panel_routing.rs` and search for the obsolete
+double-spaced `Output  Issues  Terminal` label after #K7FY intentionally moved
+to `Output Issues Terminal`. #VJZR owns that one-file, test-only rebase and now
+blocks HSF1. No product or test repair was folded into this qualification
+patch. The separate rendered daily-driver replay passed 3/3 in 2.77 seconds.
+
+The Mosh/Super boundary remains explicit: Fresh now parses supported enhanced
+keyboard protocols correctly, but Command bindings work over a particular
+client/Mosh route only when that route delivers a Super-bearing sequence.
+Fresh does not claim that Mosh synthesizes one. The proposed 60-minute active
+coding session remains unratified and unrecorded, and Justin/root has not
+authorized rollback-shell deletion. Verdict remains **CONDITIONAL / NO-GO**;
+#3BDF must not dispatch.

@@ -365,3 +365,17 @@
   shell is deterministically qualified, but #HSF1 remains **CONDITIONAL /
   NO-GO** solely for the unratified and unrecorded substantive dogfood contract
   plus Justin/root's explicit cutover decision. #3BDF remains blocked.
+- The 2026-07-28 #HSF1 feedback refresh pins integrated candidate
+  `7e804119c`. #HRHT, #K7FY, #FB2E, and #RVW1 resolve the reported Rust-LSP
+  provisioning, quiet-selector/frame-joint, protocol-correct Command-key, and
+  palette-latency defects. Justin's judgment **“I really like everything in
+  broad strokes”** is preserved as broad product acceptance, not cutover GO.
+  Exact locked run `bd9813aa-b6e3-4d36-8606-e3a00502ab81` ran 8,606 tests in
+  664.535 seconds: 8,603 passed, three failed, 173 skipped, and no timeout was
+  reported. The three failures are one stale double-spaced utility-selector
+  literal in `dock_panel_routing.rs`; pending test-only blocker #VJZR owns the
+  repair. Focused daily-driver remains 3/3. Command/Super over Mosh remains
+  conditional on the client/transport delivering a Super-bearing sequence;
+  no Command-to-Control remap or Mosh delivery claim is made. The 60-minute
+  session is still unratified/unrecorded, so #HSF1 remains **CONDITIONAL /
+  NO-GO** and #3BDF remains blocked pending #VJZR and explicit human GO.
