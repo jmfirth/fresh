@@ -27,6 +27,7 @@ commits:
 - 08afa9ba8
 - 176cf3627
 - 0af515942
+- 97f94ab85
 tests:
 - cargo fmt -- --check
 - cargo check -p fresh-editor --all-targets
