@@ -5,7 +5,7 @@
   "description": "Explore/Find/Changes and Output/Issues/Terminal remain fixed text selectors; only documents retain tab contours.",
   "review_context": {
     "before_commit": "93a73275d",
-    "after_commit": "08afa9ba856c802b051847dbdf233384ff7e8bd6",
+    "after_commit": "0af51594225a24eda15268b75312cee921d1fafc",
     "cell_grid": {
       "width": 60,
       "height": 16

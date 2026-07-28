@@ -209,7 +209,7 @@
   <rect x="207" y="18" width="9" height="18" fill="#1c1d1f"/>
   <text x="208" y="32" fill="#393c42" class="terminal" style="">─</text>
   <rect x="216" y="18" width="9" height="18" fill="#1c1d1f"/>
-  <text x="217" y="32" fill="#393c42" class="terminal" style="">│</text>
+  <text x="217" y="32" fill="#393c42" class="terminal" style="">┐</text>
   <rect x="225" y="18" width="9" height="18" fill="#18191b"/>
   <rect x="234" y="18" width="9" height="18" fill="#18191b"/>
   <rect x="243" y="18" width="9" height="18" fill="#18191b"/>
@@ -741,7 +741,7 @@
   <rect x="1062" y="54" width="9" height="18" fill="#18191b"/>
   <text x="1063" y="68" fill="#393c42" class="terminal" style="">─</text>
   <rect x="1071" y="54" width="9" height="18" fill="#1c1d1f"/>
-  <text x="1072" y="68" fill="#393c42" class="terminal" style="">│</text>
+  <text x="1072" y="68" fill="#393c42" class="terminal" style="">┐</text>
   <rect x="0" y="72" width="9" height="18" fill="#1c1d1f"/>
   <text x="1" y="86" fill="#393c42" class="terminal" style="">│</text>
   <rect x="9" y="72" width="9" height="18" fill="#1c1d1f"/>

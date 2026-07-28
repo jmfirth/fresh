@@ -3,7 +3,7 @@ source: crates/fresh-editor/tests/common/visual_testing.rs
 expression: "&screen_text"
 ---
   File   Edit   View   Selection   Go   LSP   Explorer   He 
-│ README.md ×   commands.rs● ×   workbench.rs ×   +        │
+┌ README.md ×   commands.rs● ×   workbench.rs ×   +        ┐
 │▾ 1 │ pub fn workbench_axes() -> (u16, u16) {             │
 │  2 │     (40, 8)                                         │
 │  3 │ }                                                   │

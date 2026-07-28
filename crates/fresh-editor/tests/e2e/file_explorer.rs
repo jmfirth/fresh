@@ -3471,8 +3471,8 @@ fn test_file_explorer_right_side_left_border_drag_resizes() {
     let left_border_before = find_explorer_border_col(&harness);
     assert_eq!(
         title_col,
-        left_border_before + 2,
-        "the right sidebar mode must borrow the shared divider and retain one-cell padding"
+        left_border_before + 1,
+        "the right sidebar selector must begin one cell inside the shared divider"
     );
     let drag_row = title_row + 8;
     let drag_delta = 10;

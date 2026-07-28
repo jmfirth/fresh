@@ -99,7 +99,7 @@
   <rect x="522" y="0" width="9" height="18" fill="#18191b"/>
   <text x="523" y="14" fill="#b2b4b9" class="terminal" style="">e</text>
   <rect x="0" y="18" width="9" height="18" fill="#1c1d1f"/>
-  <text x="1" y="32" fill="#393c42" class="terminal" style="">│</text>
+  <text x="1" y="32" fill="#393c42" class="terminal" style="">┌</text>
   <rect x="9" y="18" width="9" height="18" fill="#18191b"/>
   <rect x="18" y="18" width="9" height="18" fill="#18191b"/>
   <text x="19" y="32" fill="#85888e" class="terminal" style="text-decoration:underline;">R</text>
@@ -196,7 +196,7 @@
   <rect x="513" y="18" width="9" height="18" fill="#18191b"/>
   <rect x="522" y="18" width="9" height="18" fill="#18191b"/>
   <rect x="531" y="18" width="9" height="18" fill="#1c1d1f"/>
-  <text x="532" y="32" fill="#393c42" class="terminal" style="">│</text>
+  <text x="532" y="32" fill="#393c42" class="terminal" style="">┐</text>
   <rect x="0" y="36" width="9" height="18" fill="#1c1d1f"/>
   <text x="1" y="50" fill="#393c42" class="terminal" style="">│</text>
   <rect x="9" y="36" width="9" height="18" fill="#25272a"/>

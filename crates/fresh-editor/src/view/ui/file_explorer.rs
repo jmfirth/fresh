@@ -54,6 +54,7 @@ impl FileExplorerRenderer {
     /// shared workbench-facing divider. These are navigation peers, not
     /// document tabs: selection is typographic and never changes the header's
     /// contour. The same component layout is cached for pointer input.
+    #[allow(clippy::too_many_arguments)]
     fn render_desktop_chrome(
         frame: &mut Frame,
         layout: crate::view::ui::FileExplorerLayout,

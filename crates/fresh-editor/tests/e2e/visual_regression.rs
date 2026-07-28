@@ -730,18 +730,21 @@ fn desktop_application_frame_shares_the_adaptive_chrome_top_axis() {
     let harness = realize_canonical_desktop_scenario(&scenario);
 
     assert_eq!(harness.get_cell(0, 1).as_deref(), Some("┌"));
-    assert_eq!(harness.get_cell(119, 1).as_deref(), Some("┐"));
+    assert_eq!(
+        harness.get_cell(119, 1).as_deref(),
+        Some(" "),
+        "the editor must not outline empty chrome above its document tabs"
+    );
     assert_eq!(harness.get_cell(0, 33).as_deref(), Some("└"));
     assert_eq!(harness.get_cell(119, 33).as_deref(), Some("┘"));
 
-    // The frame top and selected-tab top treatment are one structural row.
-    // Row 2 is already the padded identity/label row; an added perimeter row
-    // would push this text down and create the rejected four-row/double-rule
-    // silhouette.
+    // The sidebar retains its structural top edge while document tabs own
+    // only their actual contours. Empty editor chrome after those contours is
+    // deliberately open rather than connected by an ornamental rule.
     let top_axis = (0..120)
         .map(|x| harness.get_cell(x, 1).unwrap_or_default())
         .collect::<String>();
-    assert!(top_axis.starts_with('┌') && top_axis.ends_with('┐'));
+    assert!(top_axis.starts_with('┌') && top_axis.ends_with(' '));
     let frame_fg = harness.editor().theme().split_separator_fg;
     for x in 0..120 {
         let symbol = harness.get_cell(x, 1).unwrap_or_default();
@@ -1261,17 +1264,9 @@ fn light_desktop_split_control_rail_owns_its_complete_surface() {
         assert_eq!(close, Rect::new(rail.x + 3, label_y, 1, 1));
         for y in rail.y..rail.bottom() {
             for x in rail.x..rail.right() {
-                // The accepted #7KVH perimeter shares the expanded chrome's
-                // top axis and owns otherwise-empty gaps on that row. Label
-                // and baseline rows remain the tab surface.
-                let expected_cell_bg = if rail.height >= 3 && y == rail.y {
-                    harness.editor().theme().editor_bg
-                } else {
-                    expected_bg
-                };
                 assert_eq!(
                     harness.get_cell_style(x, y).and_then(|style| style.bg),
-                    Some(expected_cell_bg),
+                    Some(expected_bg),
                     "every reserved control-rail cell must own the light tab surface at ({x}, {y})"
                 );
             }

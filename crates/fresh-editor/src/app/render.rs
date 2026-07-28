@@ -1882,10 +1882,8 @@ impl Editor {
         if let Some(axis) = explorer_axis {
             connections.vertical(axis, top, bottom);
         }
-        if layout.desktop_chrome_height > 0 {
-            if baseline < inner.bottom() {
-                connections.horizontal(baseline, left, right);
-            }
+        if layout.desktop_chrome_height > 0 && baseline < inner.bottom() {
+            connections.horizontal(baseline, left, right);
         }
         for (_, direction, x, y, length) in separators {
             match direction {
