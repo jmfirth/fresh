@@ -1,7 +1,7 @@
 ---
 id: VJZR
 title: Refresh utility-selector literals after K7FY spacing cutover
-status: pending
+status: active
 priority: P1
 complexity: trivial
 tracks:
@@ -9,6 +9,7 @@ tracks:
 touches:
 - crates/fresh-editor/tests/e2e/dock_panel_routing.rs
 opened: 2026-07-28
+started: 2026-07-28T00:39:13.581731-04:00
 ---
 Qualification candidate 7e804119c renders K7FY quiet utility selectors as `Output Issues Terminal`, but three routing observers still search for the obsolete double-spaced `Output  Issues  Terminal` literal. The locked HSF1 run bd9813aa-b6e3-4d36-8606-e3a00502ab81 therefore recorded exactly three failures in dock_panel_routing.rs.
 

@@ -83,6 +83,28 @@ fn row_of(harness: &EditorTestHarness, needle: &str) -> usize {
         .unwrap_or_else(|| panic!("expected screen to contain '{needle}'\nScreen:\n{screen}"))
 }
 
+/// Identify the UtilityDock mode selector by its ordered semantic labels,
+/// without coupling routing witnesses to the selector's presentation spacing.
+fn is_utility_mode_header(line: &str) -> bool {
+    let mut remainder = line;
+    for label in ["Output", "Issues", "Terminal"] {
+        let Some(offset) = remainder.find(label) else {
+            return false;
+        };
+        remainder = &remainder[offset + label.len()..];
+    }
+    true
+}
+
+/// Return the screen row containing the stable UtilityDock mode selector.
+fn utility_mode_header_row(harness: &EditorTestHarness) -> usize {
+    let screen = harness.screen_to_string();
+    screen
+        .lines()
+        .position(is_utility_mode_header)
+        .unwrap_or_else(|| panic!("expected UtilityDock mode header\nScreen:\n{screen}"))
+}
+
 // ---------------------------------------------------------------------------
 // Bug 1
 // ---------------------------------------------------------------------------
@@ -110,7 +132,7 @@ fn test_quick_open_after_search_replace_opens_in_main_split() {
     // Sanity: the stable UtilityDock mode header and main split are distinct
     // rows. Search/Replace is hosted beneath these modes; it no longer owns a
     // flat utility-buffer tab.
-    let dock_row = row_of(&harness, "Output  Issues  Terminal");
+    let dock_row = utility_mode_header_row(&harness);
     let main_tab_row = row_of(&harness, "main.txt");
     assert!(
         main_tab_row < dock_row,
@@ -151,7 +173,7 @@ fn test_quick_open_after_search_replace_opens_in_main_split() {
     // file. The dock is for utility panels, not file buffers.
     let dock_mode_line = screen
         .lines()
-        .find(|l| l.contains("Output  Issues  Terminal"))
+        .find(|line| is_utility_mode_header(line))
         .unwrap_or_else(|| panic!("utility-mode header gone after open\nScreen:\n{screen}"));
     assert!(
         !dock_mode_line.contains("other.txt"),
@@ -192,7 +214,7 @@ fn test_maximize_button_click_targets_clicked_split_not_active() {
         .find_text_on_screen("□")
         .expect("expected a '□' maximize button on the top split's tab bar");
     // Sanity: the button is on the main split's tab bar (above the dock).
-    let dock_row = row_of(&harness, "Output  Issues  Terminal");
+    let dock_row = utility_mode_header_row(&harness);
     assert!(
         (max_row as usize) < dock_row,
         "expected the first '□' button to belong to the top split (max_row={max_row}, \
@@ -251,7 +273,7 @@ fn test_utility_dock_maximize_is_rejected_without_layout_or_focus_change() {
     open_search_replace_panel(&mut harness);
     let main_tab_row_before = row_of(&harness, "main.txt");
     let main_content_row_before = row_of(&harness, "main file content");
-    let dock_header_row_before = row_of(&harness, "Output  Issues  Terminal");
+    let dock_header_row_before = utility_mode_header_row(&harness);
     let search_row_before = row_of(&harness, "Search:");
 
     // Invoke the public action through the real command palette while the
@@ -281,7 +303,7 @@ fn test_utility_dock_maximize_is_rejected_without_layout_or_focus_change() {
     let screen = harness.screen_to_string();
     assert!(
         screen.contains("main file content")
-            && screen.contains("Output  Issues  Terminal")
+            && screen.lines().any(is_utility_mode_header)
             && screen.contains("Search:")
             && screen.contains("□")
             && !screen.contains("⧉"),
@@ -292,10 +314,7 @@ fn test_utility_dock_maximize_is_rejected_without_layout_or_focus_change() {
         row_of(&harness, "main file content"),
         main_content_row_before
     );
-    assert_eq!(
-        row_of(&harness, "Output  Issues  Terminal"),
-        dock_header_row_before
-    );
+    assert_eq!(utility_mode_header_row(&harness), dock_header_row_before);
     assert_eq!(row_of(&harness, "Search:"), search_row_before);
 
     // Keyboard focus also returns to the dock field. If rejection moved focus
