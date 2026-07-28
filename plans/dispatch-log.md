@@ -368,3 +368,11 @@ source: manual
 model: gpt-5.6-sol-medium
 retries: 1
 notes: Protocol-correct Super handling integrated after independent review split Kitty and xterm semantics; parser and end-to-end command copy/paste passed combined.
+
+## RVW1
+recorded: 2026-07-28
+outcome: success
+source: manual
+model: gpt-5.6-sol-medium
+retries: 1
+notes: Integrated reviewed palette hot-path repair: filtering ~69% faster at 200 and 2,200 commands with locale, hot-reload, identity, score-equivalence, and allocation-stability coverage.
