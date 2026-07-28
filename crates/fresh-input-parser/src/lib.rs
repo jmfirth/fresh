@@ -461,9 +461,9 @@ impl InputParser {
 
         // xterm modifyOtherKeys mode 2: CSI 27 ; modifier ; keycode ~
         if parts.len() == 3 && parts[0] == "27" {
-            let mods_param: u8 = first_subparam(parts[1]).parse().unwrap_or(1);
+            let mods_param: u16 = first_subparam(parts[1]).parse().unwrap_or(1);
             let codepoint: u32 = first_subparam(parts[2]).parse().unwrap_or(0);
-            let modifiers = modifiers_from_param(mods_param);
+            let modifiers = xterm_modifiers_from_param(mods_param);
             if let Some(code) = functional_or_char(codepoint) {
                 out.push(Event::Key(KeyEvent::new(code, modifiers)));
             }
@@ -472,7 +472,7 @@ impl InputParser {
 
         let num: u8 = parts.first().and_then(|s| s.parse().ok()).unwrap_or(0);
         let mods = parts.get(1).and_then(|s| s.parse().ok()).unwrap_or(1);
-        let modifiers = modifiers_from_param(mods);
+        let modifiers = xterm_modifiers_from_param(mods);
 
         // Bracketed paste start.
         if num == 200 {
@@ -526,11 +526,11 @@ impl InputParser {
             .first()
             .and_then(|s| first_subparam(s).parse().ok())
             .unwrap_or(0);
-        let mods_param: u8 = parts
+        let mods_param: u16 = parts
             .get(1)
             .and_then(|s| first_subparam(s).parse().ok())
             .unwrap_or(1);
-        let modifiers = modifiers_from_param(mods_param);
+        let modifiers = kitty_modifiers_from_param(mods_param);
         if let Some(code) = functional_or_char(codepoint) {
             out.push(Event::Key(KeyEvent::new(code, modifiers)));
         }
@@ -579,17 +579,22 @@ fn is_modified_f1_f4(params: &[u8]) -> bool {
     matches!(
         fields
             .next()
-            .and_then(|f| first_subparam(f).parse::<u8>().ok()),
+            .and_then(|f| first_subparam(f).parse::<u16>().ok()),
         Some(2..=16)
     )
 }
 
-/// Parse the modifier field (`…;mods`) of a standard CSI parameter list.
+/// Parse the modifier field (`…;mods`) of a legacy CSI parameter list.
+///
+/// Kitty's legacy functional-key forms use the same syntax as xterm but assign
+/// a different meaning to modifier bit 8. Without negotiated-protocol state the
+/// sequence is ambiguous, so preserve the established xterm interpretation;
+/// CSI-u remains the unambiguous path for Kitty Super/Hyper modifiers.
 fn modifiers_of(params: &[u8]) -> KeyModifiers {
     let params_str = std::str::from_utf8(params).unwrap_or("");
     if let Some(idx) = params_str.find(';') {
-        if let Ok(mods) = first_subparam(&params_str[idx + 1..]).parse::<u8>() {
-            return modifiers_from_param(mods);
+        if let Ok(mods) = first_subparam(&params_str[idx + 1..]).parse::<u16>() {
+            return xterm_modifiers_from_param(mods);
         }
     }
     KeyModifiers::empty()
@@ -728,13 +733,11 @@ fn byte_to_keycode(byte: u8) -> KeyCode {
     }
 }
 
-/// Convert a keyboard-protocol modifier parameter (1 + bitmask) to
-/// `KeyModifiers`.
-///
-/// This mapping is shared by xterm's modified keys, modifyOtherKeys, and the
-/// Kitty/CSI-u keyboard protocol. SGR mouse reports use a different bit layout
-/// and are decoded separately in the mouse parser.
-fn modifiers_from_param(param: u8) -> KeyModifiers {
+/// Convert a Kitty/CSI-u modifier parameter (1 + bitmask) to `KeyModifiers`.
+/// Caps Lock and Num Lock occupy bits 64 and 128; crossterm has no corresponding
+/// modifiers, so those bits are intentionally ignored. SGR mouse reports use a
+/// different bit layout and are decoded separately in the mouse parser.
+fn kitty_modifiers_from_param(param: u16) -> KeyModifiers {
     let mask = param.saturating_sub(1);
     let mut modifiers = KeyModifiers::empty();
 
@@ -745,6 +748,26 @@ fn modifiers_from_param(param: u8) -> KeyModifiers {
         (8, KeyModifiers::SUPER),
         (16, KeyModifiers::HYPER),
         (32, KeyModifiers::META),
+    ] {
+        if mask & protocol_bit != 0 {
+            modifiers.insert(modifier);
+        }
+    }
+
+    modifiers
+}
+
+/// Convert an xterm modifier parameter (1 + bitmask) to `KeyModifiers`.
+/// Unlike Kitty, xterm assigns bit 8 to Meta rather than Super.
+fn xterm_modifiers_from_param(param: u16) -> KeyModifiers {
+    let mask = param.saturating_sub(1);
+    let mut modifiers = KeyModifiers::empty();
+
+    for (protocol_bit, modifier) in [
+        (1, KeyModifiers::SHIFT),
+        (2, KeyModifiers::ALT),
+        (4, KeyModifiers::CONTROL),
+        (8, KeyModifiers::META),
     ] {
         if mask & protocol_bit != 0 {
             modifiers.insert(modifier);

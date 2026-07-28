@@ -270,15 +270,57 @@ fn enhanced_keyboard_protocol_preserves_extended_modifiers() {
         )]
     );
 
-    // The same modifier decoder is shared by xterm modifyOtherKeys and
-    // modified legacy CSI keys.
+    // Kitty also reports Caps Lock and Num Lock in bits 64 and 128. Fresh has
+    // no matching crossterm modifiers, so ignore those bits without losing any
+    // supported modifiers. The largest valid encoded parameter is 256.
     assert_eq!(
-        keys(&p.parse(b"\x1b[27;9;99~")),
-        vec![(KeyCode::Char('c'), KeyModifiers::SUPER)]
+        keys(&p.parse(b"\x1b[99;256u")),
+        vec![(
+            KeyCode::Char('c'),
+            KeyModifiers::SHIFT
+                | KeyModifiers::ALT
+                | KeyModifiers::CONTROL
+                | KeyModifiers::SUPER
+                | KeyModifiers::HYPER
+                | KeyModifiers::META,
+        )]
     );
     assert_eq!(
+        keys(&p.parse(b"\x1b[99;65u")),
+        vec![(KeyCode::Char('c'), KeyModifiers::empty())]
+    );
+    assert_eq!(
+        keys(&p.parse(b"\x1b[99;73:1u")),
+        vec![(KeyCode::Char('c'), KeyModifiers::SUPER)]
+    );
+
+    // xterm's distinct modifier table assigns bit 8 to Meta, so parameter 9
+    // must not be mistaken for Kitty's Super.
+    assert_eq!(
+        keys(&p.parse(b"\x1b[27;9;99~")),
+        vec![(KeyCode::Char('c'), KeyModifiers::META)]
+    );
+    assert_eq!(
+        keys(&p.parse(b"\x1b[27;16;99~")),
+        vec![(
+            KeyCode::Char('c'),
+            KeyModifiers::SHIFT | KeyModifiers::ALT | KeyModifiers::CONTROL | KeyModifiers::META,
+        )]
+    );
+
+    // Legacy modified CSI forms are ambiguous without negotiated protocol
+    // state. Preserve their established xterm interpretation conservatively.
+    assert_eq!(
         keys(&p.parse(b"\x1b[1;9A")),
-        vec![(KeyCode::Up, KeyModifiers::SUPER)]
+        vec![(KeyCode::Up, KeyModifiers::META)]
+    );
+    assert_eq!(
+        keys(&p.parse(b"\x1b[3;9~")),
+        vec![(KeyCode::Delete, KeyModifiers::META)]
+    );
+    assert_eq!(
+        keys(&p.parse(b"\x1b[1;9P")),
+        vec![(KeyCode::F(1), KeyModifiers::META)]
     );
 }
 

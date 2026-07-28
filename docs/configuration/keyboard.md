@@ -78,9 +78,11 @@ fallbacks:
 ```
 
 In the terminal UI, these bindings require the terminal to report Command as
-the `Super` modifier through the Kitty keyboard protocol, CSI u, or an
-equivalent enhanced keyboard protocol. Fresh deliberately does not reinterpret
-Ctrl as Command or plain `c`/`v` as a missing Command chord.
+the `Super` modifier through Kitty/CSI-u or another protocol that distinguishes
+Super explicitly. Fresh deliberately does not reinterpret Ctrl as Command or
+plain `c`/`v` as a missing Command chord. In particular, xterm's
+modifyOtherKeys modifier parameter 9 means `Meta`, not `Super`, and cannot be
+used as evidence of a Command chord.
 
 Every layer between the keyboard and Fresh must preserve that event. For a
 local session this means the terminal must not reserve the shortcut for its own
