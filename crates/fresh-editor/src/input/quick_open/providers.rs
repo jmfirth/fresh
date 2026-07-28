@@ -25,6 +25,11 @@ pub struct CommandProvider {
     /// Keybinding resolver for showing shortcuts
     keybinding_resolver:
         std::sync::Arc<std::sync::RwLock<crate::input::keybindings::KeybindingResolver>>,
+    /// Session-local labels: opening the palette with an empty query rebuilds
+    /// them, while each keystroke reuses them. Registry revisions invalidate
+    /// plugin registration/hot reload without caching mutable command state.
+    keybinding_snapshot:
+        std::sync::Mutex<Option<crate::input::command_registry::CommandKeybindingSnapshot>>,
 }
 
 impl CommandProvider {
@@ -39,6 +44,7 @@ impl CommandProvider {
         Self {
             command_registry,
             keybinding_resolver,
+            keybinding_snapshot: std::sync::Mutex::new(None),
         }
     }
 }
@@ -51,8 +57,19 @@ impl QuickOpenProvider for CommandProvider {
     fn suggestions(&self, query: &str, context: &QuickOpenContext) -> Vec<Suggestion> {
         let registry = self.command_registry.read().unwrap();
         let keybindings = self.keybinding_resolver.read().unwrap();
+        let mut snapshot = self.keybinding_snapshot.lock().unwrap();
+        let snapshot_is_current = snapshot.as_ref().is_some_and(|snapshot| {
+            registry.keybindings_are_current(snapshot, &context.key_context)
+        });
+        // Empty query is the palette-open boundary. Rebuilding here makes a
+        // keybinding reload visible on the next open without paying the scan
+        // again for every character typed in this session.
+        if query.is_empty() || !snapshot_is_current {
+            *snapshot =
+                Some(registry.prepare_keybindings(context.key_context.clone(), &keybindings));
+        }
 
-        registry.filter(
+        registry.filter_with_keybindings(
             query,
             context.key_context.clone(),
             &keybindings,
@@ -60,6 +77,7 @@ impl QuickOpenProvider for CommandProvider {
             &context.custom_contexts,
             context.buffer_mode.as_deref(),
             context.has_lsp_config,
+            snapshot.as_ref().expect("command keybindings prepared"),
         )
     }
 
@@ -78,10 +96,7 @@ impl QuickOpenProvider for CommandProvider {
         };
 
         let registry = self.command_registry.read().unwrap();
-        let cmd = registry
-            .get_all()
-            .into_iter()
-            .find(|c| c.get_localized_name() == suggestion.text);
+        let cmd = registry.find_by_localized_name(&suggestion.text);
 
         let Some(cmd) = cmd else {
             return QuickOpenResult::None;
@@ -1009,7 +1024,12 @@ impl QuickOpenProvider for FileProvider {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::{Config, Keybinding};
+    use crate::input::command_registry::CommandRegistry;
+    use crate::input::keybindings::{Action, KeybindingResolver};
     use crate::input::quick_open::BufferInfo;
+    use std::collections::HashMap;
+    use std::sync::{Arc, RwLock};
 
     fn make_test_context(cwd: &str) -> QuickOpenContext {
         QuickOpenContext {
@@ -1039,6 +1059,59 @@ mod tests {
             has_lsp_config: true,
             relative_line_numbers: false,
         }
+    }
+
+    #[test]
+    fn command_provider_reuses_session_keybindings_and_refreshes_on_reopen() {
+        let mut config = Config::default();
+        let registry = Arc::new(RwLock::new(CommandRegistry::new()));
+        let resolver = Arc::new(RwLock::new(KeybindingResolver::new(&config)));
+        let provider = CommandProvider::new(registry.clone(), resolver.clone());
+        let context = make_test_context("/tmp");
+        let save_name = registry
+            .read()
+            .unwrap()
+            .get_all()
+            .into_iter()
+            .find(|command| command.action == Action::Save)
+            .unwrap()
+            .name;
+
+        let initial = provider
+            .suggestions("", &context)
+            .into_iter()
+            .find(|suggestion| suggestion.text == save_name)
+            .unwrap()
+            .keybinding;
+
+        config.keybindings.push(Keybinding {
+            key: "p".to_string(),
+            modifiers: vec!["shift".to_string()],
+            keys: Vec::new(),
+            action: "save".to_string(),
+            args: HashMap::new(),
+            when: Some("normal".to_string()),
+        });
+        resolver.write().unwrap().reload_from_config(&config);
+
+        let during_session = provider
+            .suggestions("save", &context)
+            .into_iter()
+            .find(|suggestion| suggestion.text == save_name)
+            .unwrap()
+            .keybinding;
+        assert_eq!(during_session, initial);
+
+        let after_reopen = provider
+            .suggestions("", &context)
+            .into_iter()
+            .find(|suggestion| suggestion.text == save_name)
+            .unwrap()
+            .keybinding;
+        assert!(after_reopen
+            .as_deref()
+            .is_some_and(|label| label.ends_with('P')));
+        assert_ne!(after_reopen, initial);
     }
 
     #[test]

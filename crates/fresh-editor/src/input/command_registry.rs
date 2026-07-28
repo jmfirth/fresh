@@ -4,10 +4,90 @@
 //! while maintaining the built-in command set.
 
 use crate::input::commands::{get_all_commands, Command, CommandSource, Suggestion};
-use crate::input::fuzzy::fuzzy_match;
+use crate::input::fuzzy::FuzzyMatcher;
 use crate::input::keybindings::Action;
 use crate::input::keybindings::KeyContext;
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
+
+/// Immutable command search metadata prepared when the registry changes.
+///
+/// Command palette filtering happens on every input event. Keeping the
+/// localized search targets beside the command means that hot path neither
+/// clones the complete registry nor re-enters plugin localization. Locale
+/// changes rebuild these entries through `refresh_builtin_commands`, while
+/// plugin registration/hot reload replaces the affected entry.
+#[derive(Debug, Clone)]
+struct PreparedCommand {
+    command: Command,
+    localized_name: String,
+    localized_description: String,
+}
+
+/// Keybinding labels prepared once when a command-palette session opens.
+/// The registry revision protects plugin registration/hot reload; a fresh
+/// empty-query open rebuilds the snapshot so keybinding reloads are visible.
+pub(crate) struct CommandKeybindingSnapshot {
+    revision: u64,
+    context: KeyContext,
+    labels: Vec<Option<String>>,
+}
+
+impl PreparedCommand {
+    fn new(command: Command) -> Self {
+        #[cfg(test)]
+        filter_work::record_metadata_preparation();
+        let localized_name = command.get_localized_name();
+        let localized_description = command.get_localized_description();
+        Self {
+            command,
+            localized_name,
+            localized_description,
+        }
+    }
+}
+
+#[cfg(test)]
+mod filter_work {
+    use std::cell::RefCell;
+
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+    pub(super) struct Snapshot {
+        pub metadata_preparations: usize,
+        pub keybinding_snapshot_builds: usize,
+        pub matcher_builds: usize,
+        pub target_matches: usize,
+    }
+
+    thread_local! {
+        static WORK: RefCell<Snapshot> = RefCell::new(Snapshot::default());
+    }
+
+    pub(super) fn reset() {
+        WORK.with(|work| *work.borrow_mut() = Snapshot::default());
+    }
+
+    pub(super) fn snapshot() -> Snapshot {
+        WORK.with(|work| *work.borrow())
+    }
+
+    pub(super) fn record_metadata_preparation() {
+        WORK.with(|work| work.borrow_mut().metadata_preparations += 1);
+    }
+
+    pub(super) fn record_matcher_build() {
+        WORK.with(|work| work.borrow_mut().matcher_builds += 1);
+    }
+
+    pub(super) fn record_keybinding_snapshot_build() {
+        WORK.with(|work| work.borrow_mut().keybinding_snapshot_builds += 1);
+    }
+
+    pub(super) fn record_target_match() {
+        WORK.with(|work| work.borrow_mut().target_matches += 1);
+    }
+}
 
 /// Registry for managing editor commands
 ///
@@ -15,14 +95,21 @@ use std::sync::{Arc, RwLock};
 /// Thread-safe for use across multiple threads (e.g., from async tasks).
 pub struct CommandRegistry {
     /// Built-in commands (loaded once at startup)
-    builtin_commands: Vec<Command>,
+    builtin_commands: Vec<PreparedCommand>,
 
     /// Plugin-registered commands (dynamically added/removed)
-    plugin_commands: Arc<RwLock<Vec<Command>>>,
+    plugin_commands: Arc<RwLock<Vec<PreparedCommand>>>,
 
     /// Command usage history (most recent first)
     /// Used to sort command palette suggestions by recency
     command_history: Vec<String>,
+
+    /// Constant-time mirror of `command_history`, rebuilt only after a command
+    /// executes. The list remains the ordering source and persistence shape.
+    command_history_positions: HashMap<String, usize>,
+
+    /// Changes whenever command identity/order or localized metadata changes.
+    revision: AtomicU64,
 }
 
 impl CommandRegistry {
@@ -32,15 +119,31 @@ impl CommandRegistry {
     /// Create a new command registry with built-in commands
     pub fn new() -> Self {
         Self {
-            builtin_commands: get_all_commands(),
+            builtin_commands: get_all_commands()
+                .into_iter()
+                .map(PreparedCommand::new)
+                .collect(),
             plugin_commands: Arc::new(RwLock::new(Vec::new())),
             command_history: Vec::new(),
+            command_history_positions: HashMap::new(),
+            revision: AtomicU64::new(0),
         }
     }
 
     /// Refresh built-in commands (e.g. after locale change)
     pub fn refresh_builtin_commands(&mut self) {
-        self.builtin_commands = get_all_commands();
+        self.builtin_commands = get_all_commands()
+            .into_iter()
+            .map(PreparedCommand::new)
+            .collect();
+        // Plugin strings are locale-dependent too. Refresh their prepared
+        // labels without disturbing registration order or ownership.
+        let mut plugins = self.plugin_commands.write().unwrap();
+        for prepared in plugins.iter_mut() {
+            let command = prepared.command.clone();
+            *prepared = PreparedCommand::new(command);
+        }
+        self.revision.fetch_add(1, Ordering::Relaxed);
     }
 
     /// `true` iff `action` matches a registered command that was
@@ -60,7 +163,8 @@ impl CommandRegistry {
             return false;
         };
         let plugins = self.plugin_commands.read().unwrap();
-        plugins.iter().any(|cmd| {
+        plugins.iter().any(|prepared| {
+            let cmd = &prepared.command;
             cmd.terminal_bypass
                 && matches!(&cmd.action, Action::PluginAction(name) if name == target)
         })
@@ -81,14 +185,19 @@ impl CommandRegistry {
         if self.command_history.len() > Self::MAX_HISTORY_SIZE {
             self.command_history.truncate(Self::MAX_HISTORY_SIZE);
         }
+        self.command_history_positions.clear();
+        self.command_history_positions.extend(
+            self.command_history
+                .iter()
+                .enumerate()
+                .map(|(position, name)| (name.clone(), position)),
+        );
     }
 
     /// Get the position of a command in history (0 = most recent)
     /// Returns None if command is not in history
     fn history_position(&self, command_name: &str) -> Option<usize> {
-        self.command_history
-            .iter()
-            .position(|name| name == command_name)
+        self.command_history_positions.get(command_name).copied()
     }
 
     /// Register a new command (typically from a plugin)
@@ -107,10 +216,11 @@ impl CommandRegistry {
         let mut commands = self.plugin_commands.write().unwrap();
 
         // Remove existing command with same name
-        commands.retain(|c| c.name != command.name);
+        commands.retain(|prepared| prepared.command.name != command.name);
 
         // Add new command
-        commands.push(command);
+        commands.push(PreparedCommand::new(command));
+        self.revision.fetch_add(1, Ordering::Relaxed);
         tracing::debug!(
             "CommandRegistry::register: plugin_commands now has {} items",
             commands.len()
@@ -125,38 +235,52 @@ impl CommandRegistry {
     pub fn try_register(&self, command: Command) -> Result<(), (String, CommandSource)> {
         let mut commands = self.plugin_commands.write().unwrap();
 
-        if let Some(existing) = commands.iter().find(|c| c.name == command.name) {
+        if let Some(existing) = commands
+            .iter()
+            .find(|prepared| prepared.command.name == command.name)
+            .map(|prepared| &prepared.command)
+        {
             // Allow same plugin to re-register (hot-reload)
             if existing.source == command.source {
-                commands.retain(|c| c.name != command.name);
-                commands.push(command);
+                commands.retain(|prepared| prepared.command.name != command.name);
+                commands.push(PreparedCommand::new(command));
+                self.revision.fetch_add(1, Ordering::Relaxed);
                 return Ok(());
             }
             return Err((existing.name.clone(), existing.source.clone()));
         }
 
-        commands.push(command);
+        commands.push(PreparedCommand::new(command));
+        self.revision.fetch_add(1, Ordering::Relaxed);
         Ok(())
     }
 
     /// Unregister a command by name
     pub fn unregister(&self, name: &str) {
         let mut commands = self.plugin_commands.write().unwrap();
-        commands.retain(|c| c.name != name);
+        let old_len = commands.len();
+        commands.retain(|prepared| prepared.command.name != name);
+        if commands.len() != old_len {
+            self.revision.fetch_add(1, Ordering::Relaxed);
+        }
     }
 
     /// Unregister all commands whose name starts with a prefix
     pub fn unregister_by_prefix(&self, prefix: &str) {
         let mut commands = self.plugin_commands.write().unwrap();
-        commands.retain(|c| !c.name.starts_with(prefix));
+        let old_len = commands.len();
+        commands.retain(|prepared| !prepared.command.name.starts_with(prefix));
+        if commands.len() != old_len {
+            self.revision.fetch_add(1, Ordering::Relaxed);
+        }
     }
 
     /// Unregister all commands registered by a specific plugin
     pub fn unregister_by_plugin(&self, plugin_name: &str) {
         let mut commands = self.plugin_commands.write().unwrap();
         let before = commands.len();
-        commands.retain(|c| {
-            if let super::commands::CommandSource::Plugin(ref name) = c.source {
+        commands.retain(|prepared| {
+            if let super::commands::CommandSource::Plugin(ref name) = prepared.command.source {
                 name != plugin_name
             } else {
                 true
@@ -164,6 +288,7 @@ impl CommandRegistry {
         });
         let removed = before - commands.len();
         if removed > 0 {
+            self.revision.fetch_add(1, Ordering::Relaxed);
             tracing::debug!(
                 "Unregistered {} commands from plugin '{}'",
                 removed,
@@ -174,7 +299,11 @@ impl CommandRegistry {
 
     /// Get all commands (built-in + plugin)
     pub fn get_all(&self) -> Vec<Command> {
-        let mut all_commands = self.builtin_commands.clone();
+        let mut all_commands: Vec<_> = self
+            .builtin_commands
+            .iter()
+            .map(|prepared| prepared.command.clone())
+            .collect();
 
         let plugin_commands = self.plugin_commands.read().unwrap();
         let plugin_count = plugin_commands.len();
@@ -182,7 +311,9 @@ impl CommandRegistry {
         // Debug: check if vi_mode_toggle is in plugin commands
         let target_action =
             crate::input::keybindings::Action::PluginAction("vi_mode_toggle".to_string());
-        let has_target = plugin_commands.iter().any(|c| c.action == target_action);
+        let has_target = plugin_commands
+            .iter()
+            .any(|prepared| prepared.command.action == target_action);
         if has_target {
             tracing::debug!("get_all: vi_mode_toggle found via comparison!");
         } else if plugin_count > 0 {
@@ -192,7 +323,11 @@ impl CommandRegistry {
             );
         }
 
-        all_commands.extend(plugin_commands.iter().cloned());
+        all_commands.extend(
+            plugin_commands
+                .iter()
+                .map(|prepared| prepared.command.clone()),
+        );
 
         tracing::trace!(
             "CommandRegistry::get_all: {} builtin + {} plugin = {} total",
@@ -223,7 +358,73 @@ impl CommandRegistry {
         active_buffer_mode: Option<&str>,
         has_lsp_config: bool,
     ) -> Vec<Suggestion> {
-        let commands = self.get_all();
+        let snapshot = self.prepare_keybindings(current_context.clone(), keybinding_resolver);
+        self.filter_with_keybindings(
+            query,
+            current_context,
+            keybinding_resolver,
+            selection_active,
+            active_custom_contexts,
+            active_buffer_mode,
+            has_lsp_config,
+            &snapshot,
+        )
+    }
+
+    pub(crate) fn prepare_keybindings(
+        &self,
+        context: KeyContext,
+        keybinding_resolver: &crate::input::keybindings::KeybindingResolver,
+    ) -> CommandKeybindingSnapshot {
+        #[cfg(test)]
+        filter_work::record_keybinding_snapshot_build();
+        let plugin_commands = self.plugin_commands.read().unwrap();
+        let labels = self
+            .builtin_commands
+            .iter()
+            .chain(plugin_commands.iter())
+            .map(|prepared| {
+                keybinding_resolver
+                    .get_keybinding_for_action(&prepared.command.action, context.clone())
+            })
+            .collect();
+        CommandKeybindingSnapshot {
+            revision: self.revision.load(Ordering::Relaxed),
+            context,
+            labels,
+        }
+    }
+
+    pub(crate) fn keybindings_are_current(
+        &self,
+        snapshot: &CommandKeybindingSnapshot,
+        context: &KeyContext,
+    ) -> bool {
+        snapshot.revision == self.revision.load(Ordering::Relaxed) && snapshot.context == *context
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn filter_with_keybindings(
+        &self,
+        query: &str,
+        current_context: KeyContext,
+        keybinding_resolver: &crate::input::keybindings::KeybindingResolver,
+        selection_active: bool,
+        active_custom_contexts: &std::collections::HashSet<String>,
+        active_buffer_mode: Option<&str>,
+        has_lsp_config: bool,
+        keybindings: &CommandKeybindingSnapshot,
+    ) -> Vec<Suggestion> {
+        let plugin_commands = self.plugin_commands.read().unwrap();
+        let commands = self
+            .builtin_commands
+            .iter()
+            .chain(plugin_commands.iter())
+            .enumerate();
+        // Prepare the query and fuzzy scratch storage once per input event.
+        let mut matcher = FuzzyMatcher::new(query);
+        #[cfg(test)]
+        filter_work::record_matcher_build();
 
         // Helper function to check if command should be visible (custom context check)
         // Commands with unmet custom contexts are completely hidden, not just disabled
@@ -251,50 +452,66 @@ impl CommandRegistry {
 
         // Helper to create a suggestion from a command
         let current_context_ref = &current_context;
-        let make_suggestion =
-            |cmd: &Command, score: i32, localized_name: String, localized_desc: String| {
-                let mut available = is_available(cmd);
-                if cmd.action == Action::FindInSelection && !selection_active {
-                    available = false;
-                }
-                // Disable LSP start/restart/toggle commands when no LSP is configured
-                if !has_lsp_config
-                    && matches!(cmd.action, Action::LspRestart | Action::LspToggleForBuffer)
-                {
-                    available = false;
-                }
-                let keybinding = keybinding_resolver
-                    .get_keybinding_for_action(&cmd.action, current_context_ref.clone());
-                let history_pos = self.history_position(&cmd.name);
+        let make_suggestion = |index: usize,
+                               cmd: &Command,
+                               score: i32,
+                               localized_name: String,
+                               localized_desc: String| {
+            let mut available = is_available(cmd);
+            if cmd.action == Action::FindInSelection && !selection_active {
+                available = false;
+            }
+            // Disable LSP start/restart/toggle commands when no LSP is configured
+            if !has_lsp_config
+                && matches!(cmd.action, Action::LspRestart | Action::LspToggleForBuffer)
+            {
+                available = false;
+            }
+            let keybinding = keybindings.labels.get(index).cloned().unwrap_or_else(|| {
+                keybinding_resolver
+                    .get_keybinding_for_action(&cmd.action, current_context_ref.clone())
+            });
+            let history_pos = self.history_position(&cmd.name);
 
-                let suggestion = Suggestion::new(localized_name)
-                    .with_description(localized_desc)
-                    .set_disabled(!available)
-                    .with_keybinding(keybinding)
-                    .with_source(Some(cmd.source.clone()));
-                (suggestion, history_pos, score)
-            };
+            let suggestion = Suggestion::new(localized_name)
+                .with_description(localized_desc)
+                .set_disabled(!available)
+                .with_keybinding(keybinding)
+                .with_source(Some(cmd.source.clone()));
+            (suggestion, history_pos, score)
+        };
 
         // Match by name or description
         // Commands with unmet custom contexts are completely hidden
         // match_kind: 0 = name match, 1 = description match
         let mut suggestions: Vec<(Suggestion, Option<usize>, i32, u8)> = commands
-            .iter()
-            .filter(|cmd| is_visible(cmd))
-            .filter_map(|cmd| {
-                let localized_name = cmd.get_localized_name();
-                let name_result = fuzzy_match(query, &localized_name);
+            .filter(|(_, prepared)| is_visible(&prepared.command))
+            .filter_map(|(index, prepared)| {
+                let cmd = &prepared.command;
+                #[cfg(test)]
+                filter_work::record_target_match();
+                let name_result = matcher.match_target(&prepared.localized_name);
                 if name_result.matched {
-                    let localized_desc = cmd.get_localized_description();
-                    let (suggestion, hist, score) =
-                        make_suggestion(cmd, name_result.score, localized_name, localized_desc);
+                    let (suggestion, hist, score) = make_suggestion(
+                        index,
+                        cmd,
+                        name_result.score,
+                        prepared.localized_name.clone(),
+                        prepared.localized_description.clone(),
+                    );
                     Some((suggestion, hist, score, 0))
                 } else if !query.is_empty() {
-                    let localized_desc = cmd.get_localized_description();
-                    let desc_result = fuzzy_match(query, &localized_desc);
+                    #[cfg(test)]
+                    filter_work::record_target_match();
+                    let desc_result = matcher.match_target(&prepared.localized_description);
                     if desc_result.matched {
-                        let (suggestion, hist, score) =
-                            make_suggestion(cmd, desc_result.score, localized_name, localized_desc);
+                        let (suggestion, hist, score) = make_suggestion(
+                            index,
+                            cmd,
+                            desc_result.score,
+                            prepared.localized_name.clone(),
+                            prepared.localized_description.clone(),
+                        );
                         Some((suggestion, hist, score, 1))
                     } else {
                         None
@@ -362,16 +579,31 @@ impl CommandRegistry {
         // Check plugin commands first (they can override built-in)
         {
             let plugin_commands = self.plugin_commands.read().unwrap();
-            if let Some(cmd) = plugin_commands.iter().find(|c| c.name == name) {
-                return Some(cmd.clone());
+            if let Some(prepared) = plugin_commands
+                .iter()
+                .find(|prepared| prepared.command.name == name)
+            {
+                return Some(prepared.command.clone());
             }
         }
 
         // Then check built-in commands
         self.builtin_commands
             .iter()
-            .find(|c| c.name == name)
-            .cloned()
+            .find(|prepared| prepared.command.name == name)
+            .map(|prepared| prepared.command.clone())
+    }
+
+    /// Resolve the selected display label in the same built-in-first order as
+    /// the historical palette path, without cloning and relocalizing the full
+    /// registry.
+    pub fn find_by_localized_name(&self, localized_name: &str) -> Option<Command> {
+        let plugin_commands = self.plugin_commands.read().unwrap();
+        self.builtin_commands
+            .iter()
+            .chain(plugin_commands.iter())
+            .find(|prepared| prepared.localized_name == localized_name)
+            .map(|prepared| prepared.command.clone())
     }
 }
 
@@ -1012,5 +1244,189 @@ mod tests {
         assert!(registry.try_register(cmd_b).is_ok());
         let found = registry.find_by_name("My Command").unwrap();
         assert_eq!(found.description, "From plugin B");
+    }
+
+    #[test]
+    fn filtering_reuses_prepared_metadata_and_one_matcher_per_input() {
+        use crate::config::Config;
+        use crate::input::keybindings::KeybindingResolver;
+
+        let registry = CommandRegistry::new();
+        for index in 0..2_000 {
+            registry.register(Command {
+                name: format!("Plugin Command {index:04}"),
+                description: format!("Amplified plugin command number {index:04}"),
+                action: Action::PluginAction(format!("rvw1_{index:04}")),
+                contexts: vec![KeyContext::Global],
+                custom_contexts: vec![],
+                source: CommandSource::Plugin("rvw1-work".to_string()),
+                terminal_bypass: false,
+            });
+        }
+        let total = registry.total_command_count();
+        let keybindings = KeybindingResolver::new(&Config::default());
+        let contexts = std::collections::HashSet::new();
+
+        filter_work::reset();
+        let snapshot = registry.prepare_keybindings(KeyContext::Normal, &keybindings);
+        for query in ["", "p", "pl", "plu", "plugin"] {
+            std::hint::black_box(registry.filter_with_keybindings(
+                query,
+                KeyContext::Normal,
+                &keybindings,
+                false,
+                &contexts,
+                None,
+                true,
+                &snapshot,
+            ));
+        }
+        let work = filter_work::snapshot();
+        assert_eq!(
+            work.metadata_preparations, 0,
+            "typing must not relocalize or rebuild command search metadata"
+        );
+        assert_eq!(
+            work.matcher_builds, 5,
+            "each input event builds exactly one reusable matcher"
+        );
+        assert_eq!(
+            work.keybinding_snapshot_builds, 1,
+            "one palette session resolves keybinding labels only at open"
+        );
+        assert!(
+            work.target_matches >= total * 5 && work.target_matches <= total * 10,
+            "each visible command scores its name once and description at most once: {work:?}"
+        );
+
+        filter_work::reset();
+        registry.register(Command {
+            name: "Plugin Command 0000".to_string(),
+            description: "Hot reload replacement".to_string(),
+            action: Action::PluginAction("rvw1_reloaded".to_string()),
+            contexts: vec![KeyContext::Global],
+            custom_contexts: vec![],
+            source: CommandSource::Plugin("rvw1-work".to_string()),
+            terminal_bypass: true,
+        });
+        assert_eq!(
+            filter_work::snapshot().metadata_preparations,
+            1,
+            "hot reload prepares only the replaced command"
+        );
+        let reloaded = registry.find_by_name("Plugin Command 0000").unwrap();
+        assert_eq!(
+            reloaded.action,
+            Action::PluginAction("rvw1_reloaded".to_string())
+        );
+        assert!(reloaded.terminal_bypass);
+    }
+
+    #[test]
+    fn localized_selection_lookup_preserves_palette_order_and_hot_reload() {
+        let registry = CommandRegistry::new();
+        registry.register(Command {
+            name: "RVW1 Selection".to_string(),
+            description: "First action".to_string(),
+            action: Action::PluginAction("rvw1_first".to_string()),
+            contexts: vec![KeyContext::Global],
+            custom_contexts: vec![],
+            source: CommandSource::Plugin("rvw1-selection".to_string()),
+            terminal_bypass: false,
+        });
+        assert_eq!(
+            registry
+                .find_by_localized_name("RVW1 Selection")
+                .unwrap()
+                .action,
+            Action::PluginAction("rvw1_first".to_string())
+        );
+
+        registry.register(Command {
+            name: "RVW1 Selection".to_string(),
+            description: "Reloaded action".to_string(),
+            action: Action::PluginAction("rvw1_second".to_string()),
+            contexts: vec![KeyContext::Global],
+            custom_contexts: vec![],
+            source: CommandSource::Plugin("rvw1-selection".to_string()),
+            terminal_bypass: true,
+        });
+        let reloaded = registry.find_by_localized_name("RVW1 Selection").unwrap();
+        assert_eq!(
+            reloaded.action,
+            Action::PluginAction("rvw1_second".to_string())
+        );
+        assert!(reloaded.terminal_bypass);
+    }
+
+    /// Manual measurement harness for #RVW1. Timings are diagnostic only;
+    /// acceptance uses deterministic work-count assertions below.
+    #[test]
+    #[ignore]
+    fn measure_command_palette_filter_work() {
+        use crate::config::Config;
+        use crate::input::keybindings::KeybindingResolver;
+        use std::hint::black_box;
+        use std::time::Instant;
+
+        fn measure(registry: &CommandRegistry, keybindings: &KeybindingResolver, label: &str) {
+            let contexts = std::collections::HashSet::new();
+            let start = Instant::now();
+            for _ in 0..25 {
+                black_box(registry.filter(
+                    "",
+                    KeyContext::Normal,
+                    keybindings,
+                    false,
+                    &contexts,
+                    None,
+                    true,
+                ));
+            }
+            let open = start.elapsed();
+
+            // CommandProvider prepares these once at the empty-query open
+            // boundary and reuses them for every keystroke in that session.
+            let snapshot = registry.prepare_keybindings(KeyContext::Normal, keybindings);
+            let start = Instant::now();
+            for _ in 0..25 {
+                for query in ["p", "pl", "plu", "plug", "plugin"] {
+                    black_box(registry.filter_with_keybindings(
+                        query,
+                        KeyContext::Normal,
+                        keybindings,
+                        false,
+                        &contexts,
+                        None,
+                        true,
+                        &snapshot,
+                    ));
+                }
+            }
+            let filtering = start.elapsed();
+            eprintln!(
+                "{label}: commands={} open_25={open:?} filter_125={filtering:?}",
+                registry.total_command_count()
+            );
+        }
+
+        let config = Config::default();
+        let keybindings = KeybindingResolver::new(&config);
+        let realistic = CommandRegistry::new();
+        measure(&realistic, &keybindings, "realistic");
+
+        let amplified = CommandRegistry::new();
+        for index in 0..2_000 {
+            amplified.register(Command {
+                name: format!("Plugin Command {index:04}"),
+                description: format!("Amplified plugin command number {index:04}"),
+                action: Action::PluginAction(format!("rvw1_{index:04}")),
+                contexts: vec![KeyContext::Global],
+                custom_contexts: vec![],
+                source: CommandSource::Plugin("rvw1-measure".to_string()),
+                terminal_bypass: false,
+            });
+        }
+        measure(&amplified, &keybindings, "amplified");
     }
 }

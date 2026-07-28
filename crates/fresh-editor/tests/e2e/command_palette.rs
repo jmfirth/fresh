@@ -1,5 +1,7 @@
 use crate::common::fixtures::TestFixture;
 use crate::common::harness::EditorTestHarness;
+use fresh::input::commands::{Command, CommandSource};
+use fresh::input::keybindings::{Action, KeyContext};
 use std::fs;
 
 /// Test command palette trigger and rendering
@@ -143,6 +145,53 @@ fn test_command_palette_execute() {
     harness.render().unwrap();
 
     // Line numbers should now be hidden
+    harness.assert_screen_not_contains("1 │");
+}
+
+/// An amplified plugin population must keep the normal rendered palette flow
+/// semantically complete: filtering reaches the exact target and Enter
+/// executes its action rather than a stale cached command.
+#[test]
+fn amplified_plugin_palette_filters_and_executes_selected_action() {
+    use crossterm::event::{KeyCode, KeyModifiers};
+
+    let mut harness = EditorTestHarness::new(100, 24).unwrap();
+    {
+        let registry = harness.editor().command_registry().read().unwrap();
+        for index in 0..1_000 {
+            registry.register(Command {
+                name: format!("RVW1 Distractor {index:04}"),
+                description: format!("Amplified command population {index:04}"),
+                action: Action::None,
+                contexts: vec![KeyContext::Global],
+                custom_contexts: vec![],
+                source: CommandSource::Plugin("rvw1-e2e".to_string()),
+                terminal_bypass: false,
+            });
+        }
+        registry.register(Command {
+            name: "RVW1 Exact Toggle".to_string(),
+            description: "Toggle line numbers through amplified palette".to_string(),
+            action: Action::ToggleLineNumbers,
+            contexts: vec![KeyContext::Global],
+            custom_contexts: vec![],
+            source: CommandSource::Plugin("rvw1-e2e".to_string()),
+            terminal_bypass: false,
+        });
+    }
+
+    harness.render().unwrap();
+    harness.assert_screen_contains("1 │");
+    harness
+        .send_key(KeyCode::Char('p'), KeyModifiers::CONTROL)
+        .unwrap();
+    harness.type_text("RVW1 Exact Toggle").unwrap();
+    harness.render().unwrap();
+    harness.assert_screen_contains("RVW1 Exact Toggle");
+    harness
+        .send_key(KeyCode::Enter, KeyModifiers::NONE)
+        .unwrap();
+    harness.render().unwrap();
     harness.assert_screen_not_contains("1 │");
 }
 
