@@ -514,6 +514,11 @@ pub struct Window {
     /// sizing and tab visibility react synchronously to geometry mutations.
     pub(crate) effective_shell_layout: Option<crate::view::ui::ShellLayout>,
 
+    /// Monotonic diagnostic count of authoritative layout applications. Kept
+    /// separate from painted geometry so interaction tests can prove that a
+    /// geometry-neutral overlay did not resize panes or terminal PTYs.
+    pub(crate) layout_application_count: u64,
+
     /// Editor-global resources shared by `Arc` clone (config, theme
     /// registry, keybindings, command registry, filesystem authority,
     /// the buffer-id allocator, …). See [`WindowResources`] for the
@@ -2064,6 +2069,7 @@ impl Window {
             terminal_width: 80,
             terminal_height: 24,
             effective_shell_layout: None,
+            layout_application_count: 0,
             preview: None,
             terminal_link_hover: None,
             seen_byte_ranges: HashMap::new(),

@@ -328,7 +328,7 @@ impl Editor {
                 AsyncMessage::FileExplorerInitFailed { window, error } => {
                     if let Some(win) = self.windows.get_mut(&window) {
                         win.file_explorer_init_failed(error);
-                        self.relayout();
+                        self.relayout_window(window);
                     }
                 }
                 AsyncMessage::FileExplorerToggleNode(node_id) => {

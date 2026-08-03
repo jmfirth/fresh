@@ -434,7 +434,7 @@ impl Editor {
         } else if mode == WorkspaceSidebarMode::Changes {
             self.refresh_workspace_changes();
         }
-        self.relayout();
+        self.relayout_active_window();
     }
 
     pub(crate) fn refresh_workspace_changes(&mut self) {

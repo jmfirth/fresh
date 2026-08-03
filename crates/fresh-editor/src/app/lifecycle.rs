@@ -487,6 +487,36 @@ impl Editor {
         self.notify_layout_changed();
     }
 
+    /// Recompute geometry for one window without resizing every restored
+    /// workspace. Window-local shell changes such as showing the sidebar use
+    /// this path; terminal resizes and global dock changes still use
+    /// [`Editor::relayout`].
+    pub(crate) fn relayout_window(&mut self, window_id: fresh_core::WindowId) {
+        let frame = ratatui::layout::Rect::new(0, 0, self.terminal_width, self.terminal_height);
+        let left_dock_width = self.left_dock_width();
+        let is_active = window_id == self.active_window_id();
+
+        let Some(window) = self.windows.get_mut(&window_id) else {
+            return;
+        };
+        let shell_layout = window.compute_effective_shell_layout(frame, left_dock_width);
+        window.apply_layout(shell_layout);
+
+        // Only the active workspace can return focus or contribute the
+        // plugin-visible layout signature.
+        if is_active {
+            if self.active_bottom_panel_focus_can_return() {
+                self.active_window_mut()
+                    .restore_focus_from_auto_collapsed_bottom_panel();
+            }
+            self.notify_layout_changed();
+        }
+    }
+
+    pub(crate) fn relayout_active_window(&mut self) {
+        self.relayout_window(self.active_window_id());
+    }
+
     /// A resize may return split focus from an effectively-hidden utility
     /// dock only while ordinary editor/terminal input owns the active window.
     /// Higher overlay layers and the file explorer deliberately retain their
@@ -657,6 +687,7 @@ impl crate::app::window::Window {
     /// focus remains Editor-scoped and is reconciled by [`Editor::relayout`]
     /// after every window has adopted geometry.
     pub(crate) fn apply_layout(&mut self, shell_layout: crate::view::ui::ShellLayout) {
+        self.layout_application_count = self.layout_application_count.saturating_add(1);
         self.terminal_width = shell_layout.frame.width;
         self.terminal_height = shell_layout.frame.height;
         self.effective_shell_layout = Some(shell_layout);

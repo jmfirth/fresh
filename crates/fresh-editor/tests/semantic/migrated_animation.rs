@@ -1,6 +1,5 @@
-//! Migration of `tests/e2e/animation.rs` — Editor-level animations
-//! (tab-switch slide effects, cursor-jump trail) that run independent
-//! of the plugin system.
+//! Migration of `tests/e2e/animation.rs` — Editor-level animation policy
+//! and cursor-jump trails that run independent of the plugin system.
 //!
 //! ## DECLARATIVE-REWRITE DEFERRAL
 //!
@@ -38,22 +37,14 @@
 //!
 //! Load-bearing claims preserved here:
 //!
-//!   1. **Tab switch kicks off a slide animation.** `prev_buffer()`
-//!      (or `next_buffer()`) must increment the per-window
-//!      `animations.total_started()` counter, and the target
-//!      buffer's content must be visible after everything settles.
+//!   1. **Tab switching is deliberately animation-free.** `prev_buffer()`
+//!      (or `next_buffer()`) must leave the per-window animation counter
+//!      unchanged, and one render must show the target buffer.
 //!
-//!   2. **Tab switch from a buffer-group to a plain file animates.**
-//!      Regression for the `animate_tab_switch` lookup that missed
-//!      when the active split was a buffer-group (outer split id
-//!      vs. inner panel ids). Before the fix the animation never
-//!      fired and `wait_until` hung.
+//!   2. **Buffer-group to file switching also settles immediately.**
+//!      Group geometry must not reintroduce a transition or delay.
 //!
-//!   3. **Rapid switches settle on the target content.** Stacking
-//!      multiple slide kick-offs while the previous one is still in
-//!      flight must NOT freeze the buffer at an intermediate state.
-//!      After everything settles, only the target buffer's marker
-//!      should appear on screen.
+//!   3. **Rapid switches settle on the target content in one render.**
 //!
 //!   4. **`cursor_jump_animation = true` fires for long Ctrl+End
 //!      jumps.** The dedicated toggle gates the cursor-jump trail
@@ -88,13 +79,11 @@ use crate::common::tracing::init_tracing_from_env;
 use crossterm::event::{KeyCode, KeyModifiers};
 use fresh::config::Config;
 
-/// Cycling to the next/prev tab fires a slide-in effect over the
-/// active split's content area. We assert via the monotonic
-/// `total_started()` counter so a delayed poll under CI load can't
-/// straddle the entire ~260 ms animation window and miss the flip.
+/// Cycling to the next/prev tab is a one-frame identity change even when the
+/// global animation setting is enabled. This specifically guards slow/remote
+/// terminals from transport-amplified full-pane motion.
 #[test]
-fn migrated_next_buffer_kicks_off_a_slide_animation() {
-    // Original: `next_buffer_kicks_off_a_slide_animation`.
+fn migrated_next_buffer_settles_without_slide_animation() {
     let mut harness =
         EditorTestHarness::with_temp_project_and_config(100, 24, Config::default()).unwrap();
     let project_dir = harness.project_dir().unwrap();
@@ -118,35 +107,22 @@ fn migrated_next_buffer_kicks_off_a_slide_animation() {
         .unwrap();
     let baseline = harness.editor().active_window().animations.total_started();
 
-    // Switch to the previous tab. The Editor should start a
-    // horizontal slide (prev → from the left).
+    // One action followed by one render must expose the target content.
     harness.editor_mut().prev_buffer();
-
-    // Monotonic counter catches the kick-off even if the animation
-    // already finished by the time we poll.
-    harness
-        .wait_until(|h| h.editor().active_window().animations.total_started() > baseline)
-        .unwrap();
-
-    // Settle, then confirm the alpha buffer is now active.
-    harness
-        .wait_until(|h| !h.editor().active_window().animations.is_active())
-        .unwrap();
+    harness.render().unwrap();
+    assert_eq!(
+        harness.editor().active_window().animations.total_started(),
+        baseline,
+        "tab activation must not stream a full-pane animation"
+    );
     assert!(
         harness.screen_to_string().contains("ALPHA_BUFFER_CONTENT"),
-        "after tab-switch animation settles, alpha buffer should be \
-         visible — screen:\n{}",
+        "one render after the tab action must show alpha — screen:\n{}",
         harness.screen_to_string()
     );
 }
 
-/// Reproducer for "stuck mid-slide": rapidly cycling buffers kicks a
-/// new slide while the previous is still in flight. Without a
-/// replacement rule the new effect snapshots the old effect's
-/// mid-slide pixels as its "after" frame, and once both finish the
-/// buffer ends up frozen at an intermediate state. The assert on the
-/// final screen catches that — after all animations settle, the
-/// target buffer's content must be fully visible.
+/// Rapid cycling remains deterministic without queuing decorative work.
 #[test]
 fn migrated_rapid_tab_switches_settle_on_target_content() {
     // Original: `rapid_tab_switches_settle_on_target_content`.
@@ -169,25 +145,25 @@ fn migrated_rapid_tab_switches_settle_on_target_content() {
     harness
         .wait_until(|h| h.screen_to_string().contains("CHARLIE_BUFFER_CONTENT"))
         .unwrap();
-    // Let the post-open animation settle so the rapid-switch
-    // sequence starts from a clean baseline.
+    // Let unrelated open-time effects settle and take a clean baseline.
     harness
         .wait_until(|h| !h.editor().active_window().animations.is_active())
         .unwrap();
 
-    // Fire four switches back-to-back without waiting for any to
-    // settle. Net motion lands on charlie:
+    let baseline = harness.editor().active_window().animations.total_started();
+    // Fire four switches back-to-back. Net motion lands on charlie:
     // prev/prev/next/next from charlie → bravo → alpha → bravo → charlie.
     harness.editor_mut().prev_buffer();
     harness.editor_mut().prev_buffer();
     harness.editor_mut().next_buffer();
     harness.editor_mut().next_buffer();
 
-    // Wait for everything to settle, then confirm the target is the
-    // only buffer content visible.
-    harness
-        .wait_until(|h| !h.editor().active_window().animations.is_active())
-        .unwrap();
+    harness.render().unwrap();
+    assert_eq!(
+        harness.editor().active_window().animations.total_started(),
+        baseline,
+        "rapid tab activation must not enqueue pane animations"
+    );
     let screen = harness.screen_to_string();
     assert!(
         screen.contains("CHARLIE_BUFFER_CONTENT"),
@@ -210,17 +186,10 @@ fn migrated_rapid_tab_switches_settle_on_target_content() {
     );
 }
 
-/// Reproducer for the buffer-group → file animation skip: opening a
-/// file, activating a buffer-group, then cycling away to the file
-/// must animate. Before the fix `animate_tab_switch` keyed the
-/// split's content Rect lookup by the OUTER split id, but the group
-/// stores entries under its INNER leaf ids, so the lookup missed and
-/// the animation silently returned. Without the fix, `total_started`
-/// never increments and `wait_until` hangs.
+/// Buffer-group → file activation follows the same one-frame policy.
 #[cfg(feature = "plugins")]
 #[test]
-fn migrated_tab_switch_from_group_to_file_animates() {
-    // Original: `tab_switch_from_group_to_file_animates`.
+fn migrated_tab_switch_from_group_to_file_settles_without_animation() {
     use crate::common::harness::copy_plugin_lib;
     use std::fs;
 
@@ -275,27 +244,23 @@ fn migrated_tab_switch_from_group_to_file_animates() {
         })
         .unwrap();
 
-    // Wait for any open-time animation to settle so is_active is a
-    // clean false baseline.
+    // Wait for unrelated open-time effects to settle.
     harness
         .wait_until(|h| !h.editor().active_window().animations.is_active())
         .unwrap();
     let baseline = harness.editor().active_window().animations.total_started();
 
-    // Cycle to the previous tab: group → file. Before the fix,
-    // total_started never incremented and the wait never returned.
+    // Cycle to the previous tab: group → file.
     harness.editor_mut().prev_buffer();
-    harness
-        .wait_until(|h| h.editor().active_window().animations.total_started() > baseline)
-        .unwrap();
-
-    harness
-        .wait_until(|h| !h.editor().active_window().animations.is_active())
-        .unwrap();
+    harness.render().unwrap();
+    assert_eq!(
+        harness.editor().active_window().animations.total_started(),
+        baseline,
+        "group-to-file tab activation must not start an animation"
+    );
     assert!(
         harness.screen_to_string().contains("FILE_BUFFER_CONTENT"),
-        "after tab-switch animation settles, file buffer should be \
-         visible — screen:\n{}",
+        "one render after group-to-file activation must show the file — screen:\n{}",
         harness.screen_to_string()
     );
 }
@@ -369,12 +334,10 @@ fn migrated_cursor_jump_animation_suppressed_when_toggle_disabled() {
     );
 }
 
-/// Anti-test: drop the `prev_buffer()` call. Without the tab switch,
-/// no slide animation can be kicked off — `total_started()` must
-/// stay at the baseline, proving the positive
-/// `migrated_next_buffer_kicks_off_a_slide_animation` claim is gated
-/// on the actual `prev_buffer()` invocation, not on incidental
-/// harness or open-time animation activity.
+/// Anti-test: without a tab-switch input, neither the active buffer nor the
+/// animation counter changes. This complements the one-render switch tests by
+/// proving their observed activation comes from the switch itself rather than
+/// incidental harness or open-time activity.
 #[test]
 fn anti_no_tab_switch_means_total_started_stays_at_baseline() {
     let mut harness =
@@ -406,8 +369,7 @@ fn anti_no_tab_switch_means_total_started_stays_at_baseline() {
         after, baseline,
         "anti: without a prev_buffer()/next_buffer() call, \
          animations.total_started must not advance \
-         (baseline={baseline}, after={after}). The positive \
-         tab-switch test depends on that call actually happening."
+         (baseline={baseline}, after={after})."
     );
 }
 

@@ -70,10 +70,13 @@ impl Editor {
             }
             SetActiveBufferOutcome::Unchanged => return,
         }
-        // Switching buffers can consume a buffer-scoped search prompt and can
-        // reveal a terminal that was hidden behind a tab. Settle those
-        // geometry transitions before publishing plugin state or hooks.
-        self.relayout();
+        // A tab switch changes which view is painted inside an existing leaf;
+        // it does not change shell or split geometry. Do not enter the global
+        // relayout funnel here: relayout intentionally updates every restored
+        // window, so making ordinary tab navigation pay that cost scaled one
+        // keypress with the entire session history. Terminal restoration calls
+        // `enter_terminal_mode`, which owns the exceptional live-grid relayout
+        // when its scrollbar/PTY geometry really changes.
         // Plugin state snapshot reaches editor-wide state (clipboard,
         // windows list, config cache) so it stays on Editor. Run it
         // BEFORE the hook so the handler sees the new active buffer.
@@ -93,12 +96,17 @@ impl Editor {
                 // Window body synced the flag; finish any restored-terminal
                 // transition.
                 self.complete_terminal_mode_side_effects();
+                // Moving between split leaves can change maximized/panel
+                // presentation and therefore remains a geometry event.
+                self.relayout();
             }
             FocusSplitOutcome::DelegateToActiveBuffer(target) => {
+                // Same-leaf tab activation is geometry-neutral. The delegated
+                // activation updates state, tab scroll, plugins and terminal
+                // context without relaying out every restored window.
                 self.set_active_buffer(target);
             }
         }
-        self.relayout();
     }
 
     /// Restore `terminal_mode`/`key_context` after a focus change that bypassed

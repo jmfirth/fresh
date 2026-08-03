@@ -132,10 +132,9 @@ impl Editor {
             self.set_status_message(t!("explorer.closed").to_string());
         }
 
-        // Showing/hiding the sidebar changes the editor's available width.
-        // Route through the single layout funnel so split viewports and
-        // terminal PTYs reflow and plugins get the (deduped) resize hook.
-        self.relayout();
+        // The sidebar belongs to this workspace. Reflow its panes and PTYs
+        // without resizing every restored background workspace.
+        self.relayout_active_window();
     }
 
     pub fn show_file_explorer(&mut self) {
@@ -160,7 +159,7 @@ impl Editor {
             {
                 self.active_window_mut().sync_file_explorer_to_active_file();
             }
-            self.relayout();
+            self.relayout_active_window();
         } else {
             self.toggle_file_explorer();
         }
@@ -175,7 +174,7 @@ impl Editor {
     pub(crate) fn init_file_explorer(&mut self) {
         self.active_window_mut().init_file_explorer();
         // `init_file_explorer` reserves the sidebar while its tree builds.
-        self.relayout();
+        self.relayout_active_window();
     }
 
     pub fn file_explorer_navigate_up(&mut self) {

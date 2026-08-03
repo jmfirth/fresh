@@ -2798,27 +2798,6 @@ impl Editor {
                 Some(Ok(()))
             }
             TabHit::TabName(target) => {
-                let direction = self
-                    .windows
-                    .get(&self.active_window)
-                    .and_then(|w| w.buffers.splits())
-                    .map(|(_, vs)| vs)
-                    .expect("active window must have a populated split layout")
-                    .get(&split_id)
-                    .map(|vs| {
-                        let open = &vs.open_buffers;
-                        let cur = vs.active_target();
-                        let cur_idx = open.iter().position(|t| *t == cur);
-                        let new_idx = open.iter().position(|t| *t == target);
-                        match (cur_idx, new_idx) {
-                            (Some(c), Some(n)) if n > c => 1,
-                            (Some(c), Some(n)) if n < c => -1,
-                            _ => 0,
-                        }
-                    })
-                    .unwrap_or(0);
-                self.active_window_mut()
-                    .animate_tab_switch(split_id, direction);
                 match target {
                     crate::view::split::TabTarget::Buffer(buffer_id) => {
                         self.focus_split(split_id, buffer_id);

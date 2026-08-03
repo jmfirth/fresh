@@ -1960,6 +1960,45 @@ mod tests {
         assert_ne!(first, second, "OS width must defeat resize-hook dedupe");
     }
 
+    /// The desktop command palette is a repaint-only overlay. Neither opening
+    /// it nor filtering its suggestions may reapply pane geometry or resize
+    /// terminal PTYs.
+    #[test]
+    fn desktop_palette_open_and_filter_do_not_apply_layout() {
+        let mut editor = default_test_editor();
+        editor.relayout();
+        let before = editor.active_window().layout_application_count;
+
+        editor.start_quick_open();
+        assert_eq!(
+            editor.active_window().layout_application_count,
+            before,
+            "opening the desktop palette must not apply shell layout"
+        );
+
+        editor
+            .prompt_mut()
+            .expect("quick open prompt")
+            .set_input(">open file".to_string());
+        editor.update_prompt_suggestions();
+        assert_eq!(
+            editor.active_window().layout_application_count,
+            before,
+            "filtering the desktop palette must not apply shell layout"
+        );
+        assert!(
+            editor
+                .active_window()
+                .prompt
+                .as_ref()
+                .is_some_and(|prompt| prompt
+                    .suggestions
+                    .iter()
+                    .any(|suggestion| suggestion.text == "Open File")),
+            "filtering should retain the expected command result"
+        );
+    }
+
     /// A focused centered modal outranks a focused dock — when the
     /// new-session form opens on top of the dock, the modal owns input.
     #[test]

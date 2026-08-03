@@ -24,13 +24,20 @@ use super::Editor;
 impl Editor {
     // Prompt/Minibuffer control methods
 
-    /// Replace the active prompt and settle every shell geometry consumer.
-    /// Prompt presence, overlay mode, type, and suggestion emptiness all
-    /// participate in row allocation, so runtime prompt-slot writes route
-    /// through this method.
+    /// Replace the active prompt and settle shell geometry only when the
+    /// prompt occupies a shell row. Desktop overlays paint above stable pane
+    /// geometry, so opening or closing one must not resize restored windows.
     pub(crate) fn replace_active_prompt(&mut self, prompt: Option<Prompt>) {
+        let old_occupies_shell_row = self
+            .active_window()
+            .prompt
+            .as_ref()
+            .is_some_and(|prompt| !prompt.overlay);
+        let new_occupies_shell_row = prompt.as_ref().is_some_and(|prompt| !prompt.overlay);
         self.active_window_mut().prompt = prompt;
-        self.relayout();
+        if old_occupies_shell_row || new_occupies_shell_row {
+            self.relayout_active_window();
+        }
     }
 
     /// Start a new prompt (enter minibuffer mode)
@@ -302,7 +309,18 @@ impl Editor {
             None
         };
         self.apply_goto_line_preview(target);
-        self.relayout();
+
+        // Suggestion count affects the legacy bottom prompt's row allocation.
+        // The desktop picker is an overlay with invariant shell geometry; its
+        // keystroke path should proceed directly to the next render.
+        if self
+            .active_window()
+            .prompt
+            .as_ref()
+            .is_some_and(|prompt| !prompt.overlay)
+        {
+            self.relayout_active_window();
+        }
     }
 
     /// Parse a Quick Open input string for a `:<N>` goto-line preview target.
@@ -1303,6 +1321,7 @@ impl Editor {
         } else {
             return;
         };
+        let quick_open_updates_its_own_layout = matches!(&prompt_type, PromptType::QuickOpen);
 
         match prompt_type {
             PromptType::QuickOpen => {
@@ -1390,8 +1409,17 @@ impl Editor {
             _ => {}
         }
         // Provider/filter updates can cross the empty/non-empty suggestion
-        // boundary, swapping the status row in or out.
-        self.relayout();
+        // boundary for row-based prompts. Overlay suggestions paint inside a
+        // fixed card and do not change shell geometry.
+        if !quick_open_updates_its_own_layout
+            && self
+                .active_window()
+                .prompt
+                .as_ref()
+                .is_some_and(|prompt| !prompt.overlay)
+        {
+            self.relayout_active_window();
+        }
     }
 }
 
