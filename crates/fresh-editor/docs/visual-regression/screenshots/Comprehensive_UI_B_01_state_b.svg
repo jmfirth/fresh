@@ -2007,7 +2007,7 @@
   <text x="46" y="284" fill="#282828" class="terminal" style="text-decoration:underline;">l</text>
   <rect x="54" y="270" width="9" height="18" fill="#1e1e1e"/>
   <text x="55" y="284" fill="#282828" class="terminal" style="text-decoration:underline;">e</text>
-  <rect x="63" y="270" width="9" height="18" fill="#1e1e1e"/>
+  <rect x="63" y="270" width="9" height="18" fill="#202020"/>
   <text x="64" y="284" fill="#282828" class="terminal" style="text-decoration:underline;">1</text>
   <rect x="72" y="270" width="9" height="18" fill="#1e1e1e"/>
   <text x="73" y="284" fill="#282828" class="terminal" style="text-decoration:underline;">.</text>
@@ -2110,7 +2110,7 @@
   <rect x="45" y="288" width="9" height="18" fill="#1e1e1e"/>
   <text x="46" y="302" fill="#141414" class="terminal" style="">│</text>
   <rect x="54" y="288" width="9" height="18" fill="#1e1e1e"/>
-  <rect x="63" y="288" width="9" height="18" fill="#1e1e1e"/>
+  <rect x="63" y="288" width="9" height="18" fill="#bfbfbf"/>
   <rect x="72" y="288" width="9" height="18" fill="#1e1e1e"/>
   <rect x="81" y="288" width="9" height="18" fill="#1e1e1e"/>
   <rect x="90" y="288" width="9" height="18" fill="#1e1e1e"/>
