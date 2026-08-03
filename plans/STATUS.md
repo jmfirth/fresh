@@ -389,3 +389,41 @@
   source changed. #HSF1 is deterministically green again but remains
   **CONDITIONAL / NO-GO** for the unratified/unrecorded substantive session and
   Justin/root's explicit cutover decision; #3BDF remains blocked.
+- #99CJ closes the final TTT comparison-driven chrome-rhythm pass. Document
+  tabs now publish and paint symmetric inner padding around their label/close
+  content; workspace-sidebar selection is stable bright/bold typography rather
+  than a focus-colored tab; and the desktop header ends in separately owned
+  `»` mode-overflow and `⋮` Explorer-menu actions, with close available from
+  the menu. The full 120x35 proof retains Explore/Find/Changes, 80x24 hides only
+  a complete trailing selector behind overflow, and 60x16 preserves the
+  editor-first survival grammar. The 21-test active visual suite, 73-test
+  Explorer suite, eight Changes journeys, focused pointer flows, layout/tab
+  units, formatting, and all-target check pass; review SVGs were inspected
+  directly against `ttt.png`.
+- #FRJ1 is accepted after dogfood showed the first animation removal was
+  necessary but insufficient. Live Firebox logs exposed the remaining owner:
+  geometry-neutral tab activation entered the global relayout funnel, which
+  reapplied layout and tab visibility across roughly 177 restored windows for
+  about 200ms before a 9-23ms render. The corrected path now publishes the new
+  active buffer and plugin state without global relayout; genuine split and
+  terminal geometry transitions retain it. Justin's real Mosh retest verdict
+  was **“nailed it!”**
+- #S1QJ closes the analogous sidebar latency. Sidebar reveal, focus,
+  mode changes, initialization, expansion, and failure completion now reflow
+  only their owning workspace; terminal resize and global dock changes retain
+  the all-window layout path. The 101-test Explorer slice and all-target check
+  pass; Justin's real Mosh retest found it **“really so much faster now.”**
+- #ZFX5 removes the same global-layout amplification from the desktop command
+  palette: opening/closing its overlay and filtering suggestions now repaint
+  without applying pane or PTY geometry. A deterministic counter witness proves
+  zero layout applications across open plus a full query. Realistic fuzzy work
+  measures below 0.4ms per character (about 7ms with 2,200 commands); the serial
+  palette slice passes 78/78 with one ignored, all-target check passes, and the
+  rebuilt binary received Justin's real Mosh verdict: **“absolutely NAILED
+  it!!!”**
+- #GKVF moves desktop-shell quit decisions out of the command row and into one
+  centered editor-wide modal. Clean confirmation and modified-buffer
+  save/discard/recover/cancel choices share the legacy path's underlying quit
+  semantics, retain localized mnemonics, and work through keyboard navigation,
+  direct keys, pointer rows, and Explorer-owned focus. The migration-only
+  legacy shell retains its old prompt as a rollback witness.
