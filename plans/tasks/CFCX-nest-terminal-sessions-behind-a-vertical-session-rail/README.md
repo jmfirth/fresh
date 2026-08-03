@@ -7,8 +7,6 @@ complexity: hard
 tracks:
 - bottom-panel
 - daily-driver-cutover
-blocked_by:
-- VYAF
 touches:
 - crates/fresh-editor/src/app/terminal.rs
 - crates/fresh-editor/src/app/utility_dock.rs

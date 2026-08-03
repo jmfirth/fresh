@@ -7,8 +7,6 @@ complexity: hard
 tracks:
 - interaction-polish
 - daily-driver-cutover
-blocked_by:
-- 7KVH
 touches:
 - crates/fresh-editor/src/view/ui/file_explorer.rs
 - crates/fresh-editor/src/view/ui/tabs.rs

@@ -7,9 +7,6 @@ complexity: epic
 tracks:
 - bottom-panel
 - visual-language
-blocked_by:
-- 732W
-- ETV8
 touches:
 - crates/fresh-editor/src/view/ui/shell_layout.rs
 - crates/fresh-editor/src/app/render.rs

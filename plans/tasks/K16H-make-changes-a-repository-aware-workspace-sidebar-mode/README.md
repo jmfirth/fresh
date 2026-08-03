@@ -7,8 +7,6 @@ complexity: epic
 tracks:
 - interaction-polish
 - daily-driver-cutover
-blocked_by:
-- S01H
 touches:
 - crates/fresh-editor/keymaps
 - crates/fresh-editor/locales

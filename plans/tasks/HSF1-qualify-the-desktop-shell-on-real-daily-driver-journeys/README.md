@@ -6,15 +6,6 @@ priority: P0
 complexity: hard
 tracks:
 - daily-driver-cutover
-blocked_by:
-- 56C4
-- TN80
-- 5JKR
-- CFCX
-- QYFD
-- K16H
-- 8AKZ
-- TNBM
 touches:
 - docs/desktop-shell/daily-driver-qualification.md
 - crates/fresh-editor/tests/e2e/daily_driver.rs

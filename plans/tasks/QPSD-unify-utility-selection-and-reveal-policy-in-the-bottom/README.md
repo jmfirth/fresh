@@ -6,8 +6,6 @@ priority: P1
 complexity: hard
 tracks:
 - bottom-panel
-blocked_by:
-- 8YZW
 touches:
 - crates/fresh-core/src/hooks.rs
 - crates/fresh-plugin-runtime/src/ts_export.rs

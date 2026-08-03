@@ -7,8 +7,6 @@ complexity: epic
 tracks:
 - bottom-panel
 - daily-driver-cutover
-blocked_by:
-- S01H
 touches:
 - crates/fresh-editor/locales
 - crates/fresh-editor/src/app/editor_accessors.rs

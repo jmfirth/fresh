@@ -6,8 +6,6 @@ priority: P0
 complexity: easy
 tracks:
 - daily-driver-cutover
-blocked_by:
-- PK53
 touches:
 - crates/fresh-editor/tests/e2e/buffer_lifecycle.rs
 - crates/fresh-editor/tests/e2e/command_palette.rs

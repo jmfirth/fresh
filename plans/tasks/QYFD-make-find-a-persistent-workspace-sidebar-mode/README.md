@@ -7,8 +7,6 @@ complexity: hard
 tracks:
 - interaction-polish
 - daily-driver-cutover
-blocked_by:
-- S01H
 touches:
 - crates/fresh-core/src/api.rs
 - crates/fresh-core/src/hooks.rs

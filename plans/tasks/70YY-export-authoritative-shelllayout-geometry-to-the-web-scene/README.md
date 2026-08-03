@@ -6,8 +6,6 @@ priority: P0
 complexity: hard
 tracks:
 - shell-foundation
-blocked_by:
-- 45J3
 touches:
 - crates/fresh-editor/src/webui/mod.rs
 - crates/fresh-editor/src/view/scene.rs

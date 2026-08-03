@@ -6,8 +6,6 @@ priority: P0
 complexity: hard
 tracks:
 - bottom-panel
-blocked_by:
-- 4E8X
 touches:
 - crates/fresh-editor/src/app/types/bottom_panel.rs
 - crates/fresh-editor/src/app/types/mod.rs

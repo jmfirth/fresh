@@ -7,9 +7,6 @@ complexity: epic
 tracks:
 - desktop-frame
 - visual-language
-blocked_by:
-- 3G5N
-- R3YQ
 touches:
 - crates/fresh-editor/plugins/config-schema.json
 - crates/fresh-editor/src/app/async_dispatch.rs

@@ -7,8 +7,6 @@ complexity: hard
 tracks:
 - shell-foundation
 - visual-language
-blocked_by:
-- 24YA
 touches:
 - docs/desktop-shell/visual-language.md
 opened: 2026-07-23

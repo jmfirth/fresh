@@ -6,10 +6,6 @@ priority: P0
 complexity: medium
 tracks:
 - shell-foundation
-blocked_by:
-- NKV6
-- 2V42
-- 3X38
 touches:
 - AGENTS.md
 - ORCHESTRATOR.md
