@@ -1,0 +1,39 @@
+---
+source: crates/fresh-editor/tests/common/visual_testing.rs
+expression: "&screen_text"
+---
+  File   Edit   View   Selection   Go   LSP   Explorer   Help                                                           
+┌───────────────────────────┐ ┌────────────────┐                          │┌────────────────┐                           
+│ Explore Find Changes  »  ⋮│‹│ workbench.rs × │                   +  □ × ││ workbench.rs × │  +                   □ ×  
+├───────────────────────────┼─┘                └──────────────────────────┼┘                └──────────────────────────┐
+│▾ project_root           ● │  1 │ pub fn workbench_axes() -> (u16,       │  1 │ pub fn workbench_axes() -> (u16,      │
+│  ▸ docs                   │    │ u16) {                                 │    │ u16) {                                │
+│  ▸ notes                  │  2 │     (40, 8)                            │  2 │     (40, 8)                           │
+│  ▾ src                  ● │  3 │ }                                      │  3 │ }                                     │
+│      commands.rs        ● │  4 │                                        │  4 │                                       │
+│      desktop_shell_long_ta│                                             │                                            │
+│      utility_panel_interac│                                             │                                            │
+│▌     workbench.rs         │                                             │                                            │
+│    README.md              │                                             │                                            │
+│                           │                                             │                                            │
+│                           │                                             │                                            │
+│                           │                                             │                                            │
+│                           │                                             │                                            │
+│                           │                                             │                                            │
+│                           │                                             │                                            │
+│                           │                                             │                                            │
+│                           │                                             │                                            │
+│                           │                                             │                                            │
+│                           ├─────────────────────────────────────────────┴────────────────────────────────────────────┤
+│                           │                                                                                          │
+│                           │Output Issues Terminal                                                              × + ▾ │
+│                           │──────────────────────────────────────────────────────────────────────────────────────────│
+│                           │  1 │                                                                                     │
+│                           │                                                                                          │
+│                           │                                                                                          │
+│                           │                                                                                          │
+│                           │                                                                                          │
+│                           │                                                                                          │
+│                           │                                                                                          │
+└───────────────────────────┴──────────────────────────────────────────────────────────────────────────────────────────┘
+  Trusted  Local  Terminal 0 opened (Ctrl+Space to exit)                        [RO]  LF  UTF-8  Text  Palette: Ctrl+P

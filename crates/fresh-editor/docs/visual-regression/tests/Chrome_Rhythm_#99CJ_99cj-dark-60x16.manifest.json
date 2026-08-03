@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "flow_name": "Chrome Rhythm #99CJ 99cj-dark-60x16",
+  "category": "TTT document-tab and workspace-header rhythm review",
+  "description": "Document tabs carry symmetric inner padding; workspace modes remain typographic and the sidebar action rail degrades to functional overflow/menu controls.",
+  "review_context": {
+    "before_commit": "ece821481",
+    "after_commit": "cbe4e0a56",
+    "cell_grid": {
+      "width": 60,
+      "height": 16
+    },
+    "scene": "#99CJ 99cj-dark-60x16",
+    "focus_owner": "editor",
+    "references": [
+      {
+        "kind": "identifier",
+        "value": "#24YA:R1-current-fresh-baseline"
+      },
+      {
+        "kind": "identifier",
+        "value": "#24YA:R2-scripted-state-sequence"
+      },
+      {
+        "kind": "url",
+        "value": "https://github.com/eugenioenko/ttt/blob/afe561de0ceb6160ee49958b2b4e527155f2ca4b/docs-web/public/demo/demo.tape"
+      },
+      {
+        "kind": "identifier",
+        "value": "docs/desktop-shell/visual-language.md#canonical-proof-scenes"
+      },
+      {
+        "kind": "identifier",
+        "value": "#99CJ:ttt-tab-and-sidebar-rhythm"
+      },
+      {
+        "kind": "identifier",
+        "value": "#K7FY:quiet-fixed-position-selectors"
+      },
+      {
+        "kind": "identifier",
+        "value": "ttt.png sha256:16b21721ef5ec8fef3d82b5220e44aa3b2058378214332cf7a93a79f27414e5e"
+      }
+    ],
+    "constitution_clauses": [
+      "Hierarchy before decoration",
+      "Spacing and alignment",
+      "Sidebar",
+      "Document tabs and splits",
+      "Geometry is behavior",
+      "Editor-first survival policy"
+    ]
+  },
+  "artifacts": {
+    "output_root": ".",
+    "markdown": "docs/visual-regression/tests/Chrome_Rhythm_#99CJ_99cj-dark-60x16.md",
+    "steps": [
+      {
+        "step_num": 1,
+        "name": "tab_and_sidebar_rhythm",
+        "cell_grid": {
+          "width": 60,
+          "height": 16
+        },
+        "svg": "docs/visual-regression/screenshots/Chrome_Rhythm_#99CJ_99cj-dark-60x16_01_tab_and_sidebar_rhythm.svg",
+        "snapshot": "Chrome Rhythm #99CJ 99cj-dark-60x16__tab_and_sidebar_rhythm",
+        "snapshot_path": "crates/fresh-editor/tests/common/snapshots/e2e_tests__common__visual_testing__Chrome Rhythm #99CJ 99cj-dark-60x16__tab_and_sidebar_rhythm.snap",
+        "snapshot_settings": {
+          "snapshot_path": "snapshots",
+          "prepend_module_to_snapshot": true,
+          "snapshot_suffix": null
+        }
+      }
+    ]
+  }
+}
