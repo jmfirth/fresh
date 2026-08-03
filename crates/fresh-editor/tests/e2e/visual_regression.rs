@@ -1589,10 +1589,10 @@ fn canonical_desktop_focus_and_boundaries_are_palette_independent() {
             .unwrap();
         let blurred_style = selected_explorer_row_style(&harness, scenario.selected_explorer_row);
         let blurred_title_style = explorer_title_style(&harness);
-        assert_ne!(
+        assert_eq!(
             focused_title_style,
             blurred_title_style,
-            "sidebar region focus must visibly quiet when editor takes focus under {}",
+            "workspace-mode identity is stable typography; the selected tree row, not the header, carries focus under {}",
             scenario.theme.as_config_name()
         );
         assert_eq!(
@@ -1916,7 +1916,7 @@ fn terminal_mosh_composition_owns_header_and_opens_active_tabs() {
         .find(|scenario| scenario.id == "terminal-host-blue-mosh-composition-92x40")
         .expect("fixed Mosh-like terminal composition");
     let mut harness = realize_canonical_desktop_scenario(&scenario);
-    let inactive_tab_fg = harness.editor().theme().tab_inactive_fg;
+    let editor_fg = harness.editor().theme().editor_fg;
     let shell = harness
         .editor()
         .shell_layout_for_tests()
@@ -1933,7 +1933,7 @@ fn terminal_mosh_composition_owns_header_and_opens_active_tabs() {
     let title_style = harness
         .get_cell_style(title_x, title_y)
         .expect("Explorer title style");
-    assert_eq!(title_style.fg, Some(inactive_tab_fg));
+    assert_eq!(title_style.fg, Some(editor_fg));
     assert_eq!(title_style.bg, Some(ratatui::style::Color::Reset));
 
     let geometries = harness.editor().split_tab_geometry_for_tests();
@@ -3611,6 +3611,113 @@ fn quiet_selectors_publish_review_pack() {
                     "At 60x16 the populated editor survives while editor-first policy hides complete sidebar and UtilityDock projections; no selector fragments remain."
                 } else {
                     "Populated Changes and UtilityDock surfaces use quiet fixed-position selectors beneath the accepted outer frame; the document tab alone opens through its baseline."
+                },
+            )
+            .unwrap();
+        flow.try_finalize().unwrap();
+    }
+}
+
+/// Publish the final TTT-comparison chrome pass: real inner document-tab
+/// padding, bright typographic workspace selection, and the quiet `»  ⋮`
+/// sidebar action rail. The same canonical sizes make this directly
+/// comparable with #K7FY rather than introducing a friendlier one-off scene.
+#[test]
+#[ignore = "writes the #99CJ chrome-rhythm review pack"]
+#[cfg_attr(windows, ignore)]
+fn chrome_rhythm_publish_review_pack() {
+    require_legacy_migration_terminal_support();
+    let after_commit = std::env::var("FRESH_99CJ_REVIEW_AFTER_COMMIT")
+        .expect("set FRESH_99CJ_REVIEW_AFTER_COMMIT to the source commit");
+    let wanted = [
+        "terminal-host-blue-utility-120x35-panel",
+        "terminal-host-blue-utility-80x24",
+        "terminal-host-blue-survival-60x16",
+    ];
+    let mut scenarios = application_frame_review_scenarios()
+        .into_iter()
+        .filter(|scenario| wanted.contains(&scenario.id.as_str()))
+        .collect::<Vec<_>>();
+    assert_eq!(scenarios.len(), wanted.len());
+    for scenario in &mut scenarios {
+        scenario.theme = DesktopReviewTheme::Dark;
+        scenario.id = format!("99cj-dark-{}x{}", scenario.grid.width, scenario.grid.height);
+        if scenario.grid.width == 120 {
+            // The full-size proof must exercise the complete fixed-position
+            // mode row. The canonical fixture's older 24-cell sidebar is the
+            // constrained case; 28 cells leaves Explore, Find, Changes and
+            // the quiet action rail simultaneously visible.
+            scenario.surfaces.sidebar_width = 28;
+        }
+    }
+
+    for scenario in scenarios {
+        let mut context = scenario.review_context("ece821481", after_commit.as_str());
+        context.scene = format!("#99CJ {}", scenario.id);
+        context.references.extend([
+            ReviewReference::identifier("#99CJ:ttt-tab-and-sidebar-rhythm"),
+            ReviewReference::identifier("#K7FY:quiet-fixed-position-selectors"),
+            ReviewReference::identifier(
+                "ttt.png sha256:16b21721ef5ec8fef3d82b5220e44aa3b2058378214332cf7a93a79f27414e5e",
+            ),
+        ]);
+        context.constitution_clauses = vec![
+            "Hierarchy before decoration".into(),
+            "Spacing and alignment".into(),
+            "Sidebar".into(),
+            "Document tabs and splits".into(),
+            "Geometry is behavior".into(),
+            "Editor-first survival policy".into(),
+        ];
+        let mut flow = VisualFlow::new(
+            &format!("Chrome Rhythm #99CJ {}", scenario.id),
+            "TTT document-tab and workspace-header rhythm review",
+            "Document tabs carry symmetric inner padding; workspace modes remain typographic and the sidebar action rail degrades to functional overflow/menu controls.",
+        )
+        .with_review_context(context)
+        .unwrap();
+        let mut harness = realize_utility_policy_scenario(&scenario);
+        seed_changes_visual_review(&mut harness);
+        harness.api_mut().dispatch(Action::ShowWorkspaceExplore);
+        harness.render().unwrap();
+        if scenario.grid.width == 120 {
+            assert!(
+                harness.find_text_on_screen("Changes").is_some(),
+                "full-size sidebar must retain all fixed workspace modes"
+            );
+        }
+        if scenario.survival.is_none() {
+            assert!(harness.find_text_on_screen("»").is_some());
+            assert!(harness.find_text_on_screen("⋮").is_some());
+
+            let tab_geometry = harness.editor().split_tab_geometry_for_tests();
+            let padded_active_tab = tab_geometry
+                .iter()
+                .filter(|geometry| {
+                    geometry.presentation == fresh::view::ui::tabs::TabBarPresentation::Document
+                })
+                .flat_map(|geometry| geometry.tabs.iter().copied())
+                .find(|(label, close)| label.width >= 4 && close.width == 3)
+                .unwrap_or_else(|| {
+                    panic!("proof publishes padded document-tab hit geometry: {tab_geometry:?}")
+                });
+            let (label, close) = padded_active_tab;
+            assert_eq!(label.right(), close.x);
+            assert_eq!(
+                close.width, 3,
+                "×, inner padding, and the ownership wall remain one contiguous pointer target"
+            );
+        }
+        harness
+            .capture_visual_step(
+                &mut flow,
+                "tab_and_sidebar_rhythm",
+                if scenario.survival.is_some() {
+                    "At 60x16 the editor-first survival policy still removes complete secondary surfaces; expanded-tab padding cannot strand clipped chrome."
+                } else if scenario.grid.width == 80 {
+                    "At 80x24 complete leading workspace modes remain fixed while `»` reaches the hidden peer and `⋮` exposes sidebar actions; the document tab keeps symmetric inner padding."
+                } else {
+                    "At 120x35 Explore/Find/Changes, `»  ⋮`, the continuous frame, and the symmetrically padded active document tab all remain simultaneously legible."
                 },
             )
             .unwrap();

@@ -3882,6 +3882,14 @@ impl MenuConfig {
                         when: Some(context_keys::FILE_EXPLORER.to_string()),
                         checkbox: Some(context_keys::FILE_EXPLORER_SHOW_GITIGNORED.to_string()),
                     },
+                    MenuItem::Separator { separator: true },
+                    MenuItem::Action {
+                        label: t!("cmd.toggle_file_explorer").to_string(),
+                        action: "toggle_file_explorer".to_string(),
+                        args: HashMap::new(),
+                        when: None,
+                        checkbox: None,
+                    },
                 ],
             },
             // Help menu

@@ -35,10 +35,15 @@ pub struct FileExplorerLayout {
     /// Secondary mode context (remote host or active tree filter) between the
     /// selected mode and trailing actions. It may safely collapse to zero.
     pub mode_context: Rect,
-    /// Header action rail. It intentionally covers the historical three-cell
-    /// close affordance: the × glyph, its padding, and the border corner.
+    /// Header action rail. Desktop paints `»  ⋮`; legacy retains ` × `.
     pub actions: Rect,
+    /// Desktop `»` affordance for cycling workspace modes when labels do not
+    /// all fit. It remains useful at full width as a compact mode cycler.
+    pub overflow_button: Rect,
+    /// Desktop `⋮` affordance which opens the Explorer menu.
+    pub menu_button: Rect,
     /// The single cell in which the × glyph is painted.
+    /// Legacy presentation only; desktop moves close into the Explorer menu.
     pub close_button: Rect,
     /// List body inside the panel border, including its dedicated scrollbar
     /// column. Rows in this rect map one-to-one to explorer display rows.
@@ -141,24 +146,37 @@ impl FileExplorerLayout {
             content.height.saturating_sub(find_query.height),
         );
 
-        // The header action is a three-cell group (" × ") at the trailing
-        // edge. Keep the actionable rail authoritative, and derive the painted
-        // glyph from its middle cell so the control has balanced breathing
-        // room instead of floating two cells away from the edge.
-        let actions = if outer.width >= 3 && outer.height > 0 {
+        // Desktop follows TTT's quiet trailing `»  ⋮` rail. Legacy retains
+        // its historical balanced ` × ` close group. Geometry publishes each
+        // painted glyph independently so cycling/menu/close clicks cannot
+        // alias one another.
+        let action_width = if desktop { 5 } else { 3 };
+        let actions = if outer.width >= action_width && outer.height > 0 {
             Rect::new(
-                outer.x.saturating_add(outer.width.saturating_sub(3)),
+                outer
+                    .x
+                    .saturating_add(outer.width.saturating_sub(action_width)),
                 desktop_chrome_label_y(header),
-                3,
+                action_width,
                 1,
             )
         } else {
             Rect::new(outer.x, outer.y, 0, 0)
         };
-        let close_button = if actions.width == 3 {
+        let overflow_button = if desktop && actions.width == 5 {
+            Rect::new(actions.x, actions.y, 1, 1)
+        } else {
+            Rect::new(outer.x, outer.y, 0, 0)
+        };
+        let menu_button = if desktop && actions.width == 5 {
+            Rect::new(actions.x.saturating_add(3), actions.y, 1, 1)
+        } else {
+            Rect::new(outer.x, outer.y, 0, 0)
+        };
+        let close_button = if !desktop && actions.width == 3 {
             Rect::new(actions.x.saturating_add(1), actions.y, 1, 1)
         } else {
-            actions
+            Rect::new(outer.x, outer.y, 0, 0)
         };
         // Text selectors begin one cell inside either outer edge. This keeps
         // the continuous frame/divider structural and makes left/right
@@ -247,6 +265,8 @@ impl FileExplorerLayout {
             changes_selector,
             mode_context,
             actions,
+            overflow_button,
+            menu_button,
             close_button,
             content,
             find_query,
@@ -397,27 +417,31 @@ mod tests {
 
     #[test]
     fn desktop_sidebar_publishes_fixed_text_selector_rects() {
-        let left = FileExplorerLayout::desktop(Rect::new(0, 1, 24, 33), FileExplorerSide::Left, 3);
-        assert_eq!(left.header, Rect::new(0, 1, 24, 3));
+        let left = FileExplorerLayout::desktop(Rect::new(0, 1, 28, 33), FileExplorerSide::Left, 3);
+        assert_eq!(left.header, Rect::new(0, 1, 28, 3));
         assert_eq!(left.explore_selector, Rect::new(1, 2, 8, 1));
         assert_eq!(left.find_selector, Rect::new(9, 2, 5, 1));
         assert_eq!(left.changes_selector, Rect::new(14, 2, 7, 1));
-        assert_eq!(left.mode_context, Rect::new(21, 2, 0, 0));
-        assert_eq!(left.actions, Rect::new(21, 2, 3, 1));
-        assert_eq!(left.content, Rect::new(0, 4, 23, 30));
-        assert_eq!(left.resize_boundary, Rect::new(23, 4, 1, 30));
+        assert_eq!(left.mode_context, Rect::new(21, 2, 2, 1));
+        assert_eq!(left.actions, Rect::new(23, 2, 5, 1));
+        assert_eq!(left.overflow_button, Rect::new(23, 2, 1, 1));
+        assert_eq!(left.menu_button, Rect::new(26, 2, 1, 1));
+        assert_eq!(left.close_button, Rect::new(0, 1, 0, 0));
+        assert_eq!(left.content, Rect::new(0, 4, 27, 30));
+        assert_eq!(left.resize_boundary, Rect::new(27, 4, 1, 30));
         assert_eq!(left.content_origin, (1, 4));
-        assert_eq!(left.scrollbar, Rect::new(22, 4, 1, 30));
+        assert_eq!(left.scrollbar, Rect::new(26, 4, 1, 30));
 
         let right =
-            FileExplorerLayout::desktop(Rect::new(56, 1, 24, 22), FileExplorerSide::Right, 1);
-        assert_eq!(right.explore_selector, Rect::new(57, 1, 8, 1));
-        assert_eq!(right.find_selector, Rect::new(65, 1, 5, 1));
-        assert_eq!(right.changes_selector, Rect::new(70, 1, 7, 1));
-        assert_eq!(right.mode_context, Rect::new(77, 1, 0, 0));
-        assert_eq!(right.content, Rect::new(57, 2, 23, 21));
-        assert_eq!(right.resize_boundary, Rect::new(56, 2, 1, 21));
-        assert_eq!(right.content_origin, (58, 2));
+            FileExplorerLayout::desktop(Rect::new(52, 1, 28, 22), FileExplorerSide::Right, 1);
+        assert_eq!(right.explore_selector, Rect::new(53, 1, 8, 1));
+        assert_eq!(right.find_selector, Rect::new(61, 1, 5, 1));
+        assert_eq!(right.changes_selector, Rect::new(66, 1, 7, 1));
+        assert_eq!(right.mode_context, Rect::new(73, 1, 2, 1));
+        assert_eq!(right.actions, Rect::new(75, 1, 5, 1));
+        assert_eq!(right.content, Rect::new(53, 2, 27, 21));
+        assert_eq!(right.resize_boundary, Rect::new(52, 2, 1, 21));
+        assert_eq!(right.content_origin, (54, 2));
     }
 
     #[test]
@@ -432,6 +456,20 @@ mod tests {
         };
         assert_eq!(widths(FileExplorerSide::Left), (8, 0, 0));
         assert_eq!(widths(FileExplorerSide::Right), (8, 0, 0));
+    }
+
+    #[test]
+    fn constrained_desktop_sidebar_reserves_distinct_overflow_and_menu_cells() {
+        let layout =
+            FileExplorerLayout::desktop(Rect::new(20, 1, 14, 20), FileExplorerSide::Left, 3);
+        assert_eq!(layout.explore_selector, Rect::new(21, 2, 8, 1));
+        assert_eq!(layout.find_selector.width, 0);
+        assert_eq!(layout.changes_selector.width, 0);
+        assert_eq!(layout.actions, Rect::new(29, 2, 5, 1));
+        assert_eq!(layout.overflow_button, Rect::new(29, 2, 1, 1));
+        assert_eq!(layout.menu_button, Rect::new(32, 2, 1, 1));
+        assert!(!point_in_rect(layout.overflow_button, 32, 2));
+        assert!(!point_in_rect(layout.menu_button, 29, 2));
     }
 
     #[test]

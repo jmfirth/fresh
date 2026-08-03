@@ -1596,6 +1596,16 @@ impl Editor {
             Some(HoverTarget::WorkspaceSidebarMode(mode)) => Some(*mode),
             _ => None,
         };
+        let hovered_workspace_sidebar_action = match &self.active_window().mouse_state.hover_target
+        {
+            Some(HoverTarget::WorkspaceSidebarOverflow) => {
+                Some(crate::view::ui::file_explorer::WorkspaceSidebarHeaderAction::Overflow)
+            }
+            Some(HoverTarget::WorkspaceSidebarMenu) => {
+                Some(crate::view::ui::file_explorer::WorkspaceSidebarHeaderAction::Menu)
+            }
+            _ => None,
+        };
         let slot_resolver = self.file_explorer_slot_resolver();
         let explorer_theme_handle = Arc::clone(&self.theme);
         let explorer_theme_guard = explorer_theme_handle.read().unwrap();
@@ -1624,6 +1634,7 @@ impl Editor {
                 &explorer_theme,
                 close_button_hovered,
                 hovered_workspace_sidebar_mode,
+                hovered_workspace_sidebar_action,
                 remote_connection.as_deref(),
                 &mut crate::app::types::CellThemeRecorder::new(&mut fe_runs),
                 fe_draw,
@@ -1639,6 +1650,7 @@ impl Editor {
                 &explorer_theme,
                 close_button_hovered,
                 hovered_workspace_sidebar_mode,
+                hovered_workspace_sidebar_action,
                 remote_connection.as_deref(),
                 &mut crate::app::types::CellThemeRecorder::new(&mut fe_runs),
                 fe_draw,
@@ -1682,6 +1694,7 @@ impl Editor {
                 &explorer_theme,
                 close_button_hovered,
                 hovered_workspace_sidebar_mode,
+                hovered_workspace_sidebar_action,
                 remote_connection.as_deref(),
                 cut_paths,
                 &self.config.file_explorer,
@@ -1709,6 +1722,7 @@ impl Editor {
                 &explorer_theme,
                 close_button_hovered,
                 hovered_workspace_sidebar_mode,
+                hovered_workspace_sidebar_action,
                 remote_connection.as_deref(),
                 __win.file_explorer_init_error.as_deref(),
             );

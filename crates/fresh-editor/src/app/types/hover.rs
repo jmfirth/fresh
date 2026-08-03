@@ -56,6 +56,10 @@ pub enum HoverTarget {
     MaximizeSplitButton(LeafId),
     /// Hovering over the file explorer close button
     FileExplorerCloseButton,
+    /// Hovering over the workspace-sidebar mode-overflow affordance.
+    WorkspaceSidebarOverflow,
+    /// Hovering over the workspace-sidebar trailing menu affordance.
+    WorkspaceSidebarMenu,
     /// Hovering over one fixed workspace-sidebar text selector.
     WorkspaceSidebarMode(crate::app::workspace_changes::WorkspaceSidebarMode),
     /// Hovering over a file explorer item's status indicator (path)

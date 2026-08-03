@@ -610,11 +610,12 @@ pub fn calculate_tab_widths(
 
         let preview_indicator = preview_suffix(t, preview_buffer);
 
-        // Same total width as render_for_split: one leading edge/padding cell,
-        // the label plus one inner space, close glyph, and trailing edge cell.
+        // Same total width as render_for_split: ownership wall, inner leading
+        // padding, label + inner trailing padding, close glyph + its trailing
+        // padding, then the opposite ownership wall.
         let tab_name_text = format!(" {name}{modified}{preview_indicator}{binary_indicator} ");
         let close_text = "× ";
-        let tab_width = str_width(&tab_name_text) + str_width(close_text);
+        let tab_width = 1 + str_width(&tab_name_text) + str_width(close_text) + 1;
 
         // Add separator if not first tab
         if !rendered_targets.is_empty() {
@@ -701,12 +702,13 @@ type TabSpanLayout = (
 /// Build the styled `(leading edge, name, close, trailing edge)` spans for
 /// every resolvable tab.
 ///
-/// Returns `(spans, ranges, rendered_targets)` where `spans` holds two entries
-/// per tab (name then close button) as `(span, display_width)`, `ranges[i]` is
-/// the `(start, end, close_start)` logical columns of rendered tab `i`, and
-/// `rendered_targets[i]` is its target. Targets that don't resolve (hidden
-/// buffers, missing groups) are skipped, so the returned vectors index by
-/// *rendered* position, not by input position.
+/// Returns `(spans, ranges, rendered_targets)` where `spans` holds four entries
+/// per tab (leading wall, padded name, padded close, trailing wall) as
+/// `(span, display_width)`, `ranges[i]` is the `(start, end, close_start)`
+/// logical columns of rendered tab `i`, and `rendered_targets[i]` is its
+/// target. Targets that don't resolve (hidden buffers, missing groups) are
+/// skipped, so the returned vectors index by *rendered* position, not by input
+/// position.
 #[allow(clippy::too_many_arguments)]
 fn build_tab_spans(
     tab_targets: &[TabTarget],
@@ -802,9 +804,17 @@ fn build_tab_spans(
         } else {
             " "
         };
-        let tab_name_text = format!("{name}{modified}{preview_indicator}{binary_indicator} ");
+        // Keep a real content cell between the ownership wall and the label.
+        // The width-only path (`calculate_tab_widths`) budgets this same cell,
+        // keeping the visible tab and its scroll / pointer geometry in
+        // agreement. TTT's tabs get much of their calm rhythm from this small
+        // inset rather than from extra decoration.
+        let tab_name_text = format!(" {name}{modified}{preview_indicator}{binary_indicator} ");
         let tab_name_width = str_width(&tab_name_text);
-        let close_text = "×";
+        // The close action gets the matching inner trailing cell before the
+        // right ownership wall. It remains part of the close hit target, so
+        // the easier pointer target and the painted padding are identical.
+        let close_text = "× ";
         let close_width = str_width(close_text);
 
         let start_pos: usize = all_tab_spans.iter().map(|(_, w)| w).sum();

@@ -202,6 +202,19 @@ fn constrained_sidebar_omits_only_complete_trailing_selectors() {
     );
     assert_eq!(geometry[4].width, 0);
     assert_eq!(geometry[5].width, 0);
+
+    harness.api_mut().dispatch(Action::ShowWorkspaceFind);
+    harness.render().unwrap();
+    let (overflow_col, overflow_row) = harness
+        .find_text_on_screen("»")
+        .expect("constrained sidebar must paint a mode-overflow action");
+    harness.mouse_click(overflow_col, overflow_row).unwrap();
+    harness
+        // The 14-column witness intentionally clips body prose; the visible
+        // prefix is sufficient proof that the hidden Changes mode now owns
+        // the sidebar.
+        .wait_for_screen_contains("Not a Git r")
+        .unwrap();
 }
 
 #[test]

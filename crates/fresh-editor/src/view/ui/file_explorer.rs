@@ -31,6 +31,12 @@ pub struct ExplorerDecorations<'a> {
 
 pub struct FileExplorerRenderer;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WorkspaceSidebarHeaderAction {
+    Overflow,
+    Menu,
+}
+
 /// Inputs to [`FileExplorerRenderer::trailing_slot_screen_bounds`], grouped
 /// so the call takes one argument instead of eight.
 pub(crate) struct TrailingSlotBoundsCtx<'a> {
@@ -64,6 +70,7 @@ impl FileExplorerRenderer {
         border_style: Style,
         theme: &Theme,
         hovered_mode: Option<crate::app::workspace_changes::WorkspaceSidebarMode>,
+        hovered_action: Option<WorkspaceSidebarHeaderAction>,
     ) {
         if layout.outer.width == 0 || layout.outer.height == 0 {
             return;
@@ -144,7 +151,12 @@ impl FileExplorerRenderer {
             );
             let active = mode == active_mode;
             let mut style = if active {
+                // Workspace modes are local navigation, not focus-colored
+                // document tabs. TTT keeps the selected identity bright and
+                // bold while the tree cursor carries keyboard focus; avoid
+                // turning this label into the theme's accent color.
                 mode_style
+                    .fg(theme.editor_fg)
                     .bg(theme.tab_separator_bg)
                     .remove_modifier(Modifier::UNDERLINED)
                     .add_modifier(Modifier::BOLD)
@@ -190,15 +202,44 @@ impl FileExplorerRenderer {
             ratatui::layout::Rect::new(layout.mode_context.x, label_row, clipped_width, 1),
         );
 
-        // Paint the complete three-cell action group before the glyph-specific
-        // hover pass. Its middle cell is the close target; the outer cells are
-        // deliberate one-cell padding rather than accidental empty toolbar.
+        // Paint the complete action group before the glyph-specific hover
+        // pass. Desktop uses TTT's quiet `»  ⋮` rail: mode overflow first,
+        // Explorer menu second. Close remains available from that menu and the
+        // configured Toggle File Explorer binding instead of occupying the
+        // scarce header itself.
         if layout.actions.width > 0 {
             frame.render_widget(
                 Paragraph::new(" ".repeat(layout.actions.width as usize)).style(
                     crate::view::ui::tabs::tab_strip_label_style(theme, separate_baseline),
                 ),
                 layout.actions,
+            );
+            let action_style =
+                crate::view::ui::tabs::tab_strip_label_style(theme, separate_baseline)
+                    .fg(theme.tab_inactive_fg)
+                    .bg(theme.tab_separator_bg);
+            let hovered_style = action_style
+                .fg(theme.tab_active_fg)
+                .add_modifier(Modifier::UNDERLINED);
+            frame.render_widget(
+                Paragraph::new("»").style(
+                    if hovered_action == Some(WorkspaceSidebarHeaderAction::Overflow) {
+                        hovered_style
+                    } else {
+                        action_style
+                    },
+                ),
+                layout.overflow_button,
+            );
+            frame.render_widget(
+                Paragraph::new("⋮").style(
+                    if hovered_action == Some(WorkspaceSidebarHeaderAction::Menu) {
+                        hovered_style
+                    } else {
+                        action_style
+                    },
+                ),
+                layout.menu_button,
             );
         }
 
@@ -289,8 +330,8 @@ impl FileExplorerRenderer {
         }
     }
 
-    /// Render the close button "×" at the right side of the title bar.
-    /// Shared by the materialised panel and the loading placeholder.
+    /// Render the legacy close button. Desktop chrome owns its `»  ⋮` action
+    /// rail above; its zero-sized close rectangle makes this a no-op there.
     fn render_close_button(
         frame: &mut Frame,
         layout: crate::view::ui::FileExplorerLayout,
@@ -334,6 +375,7 @@ impl FileExplorerRenderer {
         theme: &Theme,
         close_button_hovered: bool,
         hovered_mode: Option<crate::app::workspace_changes::WorkspaceSidebarMode>,
+        hovered_action: Option<WorkspaceSidebarHeaderAction>,
         remote_connection: Option<&str>,
         init_error: Option<&str>,
     ) {
@@ -366,6 +408,7 @@ impl FileExplorerRenderer {
                 border_style,
                 theme,
                 hovered_mode,
+                hovered_action,
             );
             let placeholder_text = init_error
                 .map(|error| format!("Explorer unavailable\n{error}"))
@@ -429,6 +472,7 @@ impl FileExplorerRenderer {
         theme: &Theme,
         close_button_hovered: bool,
         hovered_mode: Option<crate::app::workspace_changes::WorkspaceSidebarMode>,
+        hovered_action: Option<WorkspaceSidebarHeaderAction>,
         remote_connection: Option<&str>,
         cut_paths: &[PathBuf],
         config: &crate::config::FileExplorerConfig,
@@ -563,6 +607,7 @@ impl FileExplorerRenderer {
                 border_style,
                 theme,
                 hovered_mode,
+                hovered_action,
             );
         } else {
             list = list.block(
@@ -649,6 +694,7 @@ impl FileExplorerRenderer {
         theme: &Theme,
         close_button_hovered: bool,
         hovered_mode: Option<crate::app::workspace_changes::WorkspaceSidebarMode>,
+        hovered_action: Option<WorkspaceSidebarHeaderAction>,
         remote_connection: Option<&str>,
         rec: &mut CellThemeRecorder,
         draw: bool,
@@ -677,6 +723,7 @@ impl FileExplorerRenderer {
             border_style,
             theme,
             hovered_mode,
+            hovered_action,
         );
 
         use crate::app::workspace_changes::{ChangeCategory, ChangesContent};
@@ -808,6 +855,7 @@ impl FileExplorerRenderer {
         theme: &Theme,
         close_button_hovered: bool,
         hovered_mode: Option<crate::app::workspace_changes::WorkspaceSidebarMode>,
+        hovered_action: Option<WorkspaceSidebarHeaderAction>,
         remote_connection: Option<&str>,
         rec: &mut CellThemeRecorder,
         draw: bool,
@@ -836,6 +884,7 @@ impl FileExplorerRenderer {
             border_style,
             theme,
             hovered_mode,
+            hovered_action,
         );
 
         let query_width = layout.find_query.width.saturating_sub(2) as usize;

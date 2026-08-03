@@ -3154,15 +3154,15 @@ fn rendered_explore_mode(harness: &EditorTestHarness) -> Option<(u16, u16)> {
         })
 }
 
-fn rendered_explore_close(harness: &EditorTestHarness) -> Option<(u16, u16)> {
+fn rendered_explore_menu(harness: &EditorTestHarness) -> Option<(u16, u16)> {
     harness
         .screen_to_string()
         .lines()
         .enumerate()
         .find_map(|(row, line)| {
             let mode = line.find("Explore")?;
-            let close = line[mode..].find('×')? + mode;
-            Some((line[..close].chars().count() as u16, row as u16))
+            let menu = line[mode..].find('⋮')? + mode;
+            Some((line[..menu].chars().count() as u16, row as u16))
         })
 }
 
@@ -3303,11 +3303,11 @@ fn test_file_explorer_border_drag_resizes() {
 }
 
 /// The composed desktop header and its action must use the same cached label
-/// geometry above the normal-height baseline. This is intentionally driven
-/// from the rendered ×, which witnesses paint/input agreement without
-/// inspecting editor state.
+/// geometry above the normal-height baseline. The trailing menu owns close in
+/// desktop presentation, so its rendered `⋮` must open an actionable menu and
+/// that menu's Toggle File Explorer entry must close the panel.
 #[test]
-fn test_file_explorer_rendered_close_button_click_closes_panel() {
+fn test_file_explorer_rendered_menu_exposes_live_close_action() {
     let mut harness = EditorTestHarness::with_temp_project(120, 40).unwrap();
     fs::write(harness.project_dir().unwrap().join("hello.txt"), "hello").unwrap();
 
@@ -3331,42 +3331,46 @@ fn test_file_explorer_rendered_close_button_click_closes_panel() {
     let header = screen.lines().nth(title_row as usize).unwrap();
     assert!(header.contains("Explore") && !header.contains('─') && !header.contains('┐'));
 
-    let (close_col, close_row) = harness
-        .find_text_on_screen("×")
-        .expect("the rendered explorer header should contain a close glyph");
-    assert_eq!(title_row, close_row);
-    for col in [close_col.saturating_sub(1), close_col] {
+    let (menu_col, menu_row) = harness
+        .find_text_on_screen("⋮")
+        .expect("the rendered explorer header should contain a menu glyph");
+    assert_eq!(title_row, menu_row);
+    for col in [menu_col.saturating_sub(1), menu_col] {
         let style = harness
-            .get_cell_style(col, close_row)
+            .get_cell_style(col, menu_row)
             .expect("header label cell");
         assert!(
             !style.add_modifier.contains(Modifier::UNDERLINED),
-            "normal-height Explorer labels must sit above the true baseline at ({col}, {close_row})"
+            "normal-height Explorer labels must sit above the true baseline at ({col}, {menu_row})"
         );
-        assert_eq!(harness.get_cell(col, close_row + 1).as_deref(), Some("─"));
+        assert_eq!(harness.get_cell(col, menu_row + 1).as_deref(), Some("─"));
     }
-    assert_eq!(
-        harness.get_cell(frame_left, close_row).as_deref(),
-        Some("│")
-    );
+    assert_eq!(harness.get_cell(frame_left, menu_row).as_deref(), Some("│"));
     assert!(fresh::view::ui::point_in_rect(
         explore_selector,
         title_col,
         title_row
     ));
     assert_eq!(
-        harness.get_cell(frame_left, close_row + 1).as_deref(),
+        harness.get_cell(frame_left, menu_row + 1).as_deref(),
         Some("├")
     );
     for col in explore_selector.x..explore_selector.right() {
-        assert_eq!(harness.get_cell(col, close_row + 1).as_deref(), Some("─"));
+        assert_eq!(harness.get_cell(col, menu_row + 1).as_deref(), Some("─"));
     }
-    harness.mouse_click(close_col, close_row).unwrap();
+    harness.mouse_click(menu_col, menu_row).unwrap();
+    harness.render().unwrap();
+    harness.assert_screen_contains("Toggle File Explorer");
+
+    let (close_col, close_row) = harness
+        .find_text_on_screen("Toggle File Explorer")
+        .expect("Explorer menu should expose its close/toggle action");
+    harness.mouse_click(close_col + 1, close_row).unwrap();
     harness.render().unwrap();
 
     assert!(
         rendered_explore_mode(&harness).is_none(),
-        "clicking the rendered × must close the explorer. Screen:\n{}",
+        "the Explorer menu's close action must close the panel. Screen:\n{}",
         harness.screen_to_string()
     );
 }
@@ -3443,8 +3447,13 @@ fn test_explore_mode_header_adapts_focus_density_and_side_with_live_action() {
         right_x > 80,
         "right-side mode identity must mirror with the sidebar"
     );
-    let (close_x, close_y) = rendered_explore_close(&harness).expect("real trailing close action");
-    harness.mouse_click(close_x, close_y).unwrap();
+    let (menu_x, menu_y) = rendered_explore_menu(&harness).expect("real trailing menu action");
+    harness.mouse_click(menu_x, menu_y).unwrap();
+    harness.render().unwrap();
+    let (close_x, close_y) = harness
+        .find_text_on_screen("Toggle File Explorer")
+        .expect("Explorer menu retains the close journey after mirroring");
+    harness.mouse_click(close_x + 1, close_y).unwrap();
     harness.render().unwrap();
     assert!(rendered_explore_mode(&harness).is_none());
 }

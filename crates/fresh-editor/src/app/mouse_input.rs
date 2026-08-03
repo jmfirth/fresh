@@ -1138,7 +1138,13 @@ impl Editor {
         // File-explorer pointer targets come from the component geometry
         // captured by the renderer, never a second set of panel offsets.
         if let Some(layout) = self.active_layout().file_explorer {
-            if in_rect(col, row, layout.actions) {
+            if in_rect(col, row, layout.overflow_button) {
+                return Some(HoverTarget::WorkspaceSidebarOverflow);
+            }
+            if in_rect(col, row, layout.menu_button) {
+                return Some(HoverTarget::WorkspaceSidebarMenu);
+            }
+            if in_rect(col, row, layout.close_button) {
                 return Some(HoverTarget::FileExplorerCloseButton);
             }
             for (mode, selector) in [

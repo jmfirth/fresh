@@ -606,9 +606,29 @@ impl Editor {
             );
             return Ok(());
         }
-        // The action rail is the same one the renderer painted, including its
-        // three-cell historical close affordance.
-        if crate::view::ui::point_in_rect(layout.actions, col, row) {
+        if crate::view::ui::point_in_rect(layout.overflow_button, col, row) {
+            use crate::app::workspace_changes::WorkspaceSidebarMode;
+            let modes = [
+                WorkspaceSidebarMode::Explore,
+                WorkspaceSidebarMode::Find,
+                WorkspaceSidebarMode::Changes,
+            ];
+            let current = self.active_window().workspace_sidebar_mode;
+            let next = modes
+                .iter()
+                .position(|mode| *mode == current)
+                .map(|index| modes[(index + 1) % modes.len()])
+                .unwrap_or(WorkspaceSidebarMode::Explore);
+            self.show_workspace_sidebar_mode(next);
+            return Ok(());
+        }
+        if crate::view::ui::point_in_rect(layout.menu_button, col, row) {
+            self.take_focus_for_file_explorer();
+            self.handle_menu_open("Explorer");
+            return Ok(());
+        }
+        // Legacy presentation retains its direct three-cell close rail.
+        if crate::view::ui::point_in_rect(layout.close_button, col, row) {
             self.toggle_file_explorer();
             return Ok(());
         }
