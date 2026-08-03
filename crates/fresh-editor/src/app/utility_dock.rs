@@ -132,8 +132,13 @@ impl Editor {
                 .remove(&buffer_id);
             if was_empty {
                 self.set_output_channel_content(buffer_id, channel, text);
-            } else {
-                let _ = self.append_virtual_buffer_text(buffer_id, text);
+            } else if let Err(error) = self.append_virtual_buffer_text(buffer_id, text) {
+                tracing::error!(
+                    buffer_id = buffer_id.0,
+                    channel,
+                    %error,
+                    "failed to append Output channel text"
+                );
             }
         }
         if reveal {
@@ -174,10 +179,18 @@ impl Editor {
         } else {
             format!("Channel: {channel}\n\n{text}")
         };
-        let _ = self.set_virtual_buffer_content(
+        if let Err(error) = self.set_virtual_buffer_content(
             buffer_id,
             vec![fresh_core::text_property::TextPropertyEntry::text(body)],
-        );
+        ) {
+            tracing::error!(
+                buffer_id = buffer_id.0,
+                channel,
+                %error,
+                "failed to replace Output channel content"
+            );
+            return;
+        }
         if empty {
             self.active_window_mut()
                 .output_channels_showing_empty
