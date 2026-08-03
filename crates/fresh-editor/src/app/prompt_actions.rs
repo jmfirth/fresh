@@ -1416,9 +1416,9 @@ impl Editor {
         let first_char = input_trim.chars().next();
         let confirms = first_char == quit_first || first_char == Some('y') || input_trim == "yes";
         if confirms {
-            self.should_quit = true;
+            self.handle_quit_decision("quit");
         } else {
-            self.set_status_message(t!("buffer.close_cancelled").to_string());
+            self.handle_quit_decision("cancel");
         }
     }
 
@@ -1435,49 +1435,13 @@ impl Editor {
         let quit_first = quit_key.chars().next();
 
         if first_char == save_first {
-            // Save all modified file-backed buffers to disk first.
-            match self.save_all_on_exit() {
-                Ok(count) => {
-                    tracing::info!("Saved {} buffer(s) on exit", count);
-                }
-                Err(e) => {
-                    self.set_status_message(
-                        t!("file.save_failed", error = e.to_string()).to_string(),
-                    );
-                    return true; // Early return, stay in editor
-                }
-            }
-
-            // Modified unnamed buffers don't have a path yet — chain a Save As
-            // prompt for each one before actually quitting, so the user's
-            // intent ("save everything") is honored instead of silently
-            // dropping their content.
-            self.active_window_mut().pending_quit_unnamed_save =
-                self.collect_unnamed_modified_buffers();
-            if !self.start_next_quit_save_as() {
-                self.should_quit = true;
-            }
+            return self.handle_quit_decision("save");
         } else if first_char == discard_first {
-            // Discard changes and quit (no recovery). Clearing the modified flag
-            // on every buffer ensures `end_recovery_session` will not preserve
-            // their recovery files when hot_exit is enabled — the user has
-            // explicitly asked to throw the changes away.
-            for (_, state) in self
-                .windows
-                .get_mut(&self.active_window)
-                .map(|w| &mut w.buffers)
-                .expect("active window present")
-            {
-                state.buffer.clear_modified();
-                state.buffer.set_recovery_pending(false);
-            }
-            self.should_quit = true;
+            self.handle_quit_decision("discard");
         } else if first_char == quit_first && self.config.editor.hot_exit {
-            // Quit without saving — changes will be preserved via hot exit recovery
-            self.should_quit = true;
+            self.handle_quit_decision("recover");
         } else {
-            // Cancel (default)
-            self.set_status_message(t!("buffer.close_cancelled").to_string());
+            self.handle_quit_decision("cancel");
         }
         false
     }

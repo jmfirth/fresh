@@ -4,7 +4,7 @@
 //! Two sub-cases:
 //!
 //! A. `editor.confirm_quit` (new opt-in setting) — when true, `quit()`
-//!    must surface a confirmation prompt even when no buffer is
+//!    must surface a confirmation modal even when no buffer is
 //!    modified, so a stray `Ctrl+Q` doesn't tear down the workspace.
 //!
 //! B. Custom keybinding override for `Ctrl+Q` — when the user binds
@@ -17,7 +17,7 @@
 //!    `None`, so the binding silently failed to load.
 //!
 //! Observability: each test drives a key event, then either inspects
-//! the rendered prompt (the user-visible artifact of "I'm asking you
+//! the rendered modal (the user-visible artifact of "I'm asking you
 //! to confirm") or `should_quit()` (which is the user-visible "did
 //! the editor actually quit" outcome — losing the editor would
 //! itself be the failure mode).
@@ -28,7 +28,7 @@ use fresh::config::{Config, Keybinding};
 use std::collections::HashMap;
 
 /// A — with `editor.confirm_quit = true`, pressing `Ctrl+Q` on a
-/// clean session must surface a confirmation prompt and *not* quit
+/// clean session must surface a confirmation modal and *not* quit
 /// until the user confirms.
 #[test]
 fn confirm_quit_setting_prompts_before_quitting_clean_session() {
@@ -45,15 +45,15 @@ fn confirm_quit_setting_prompts_before_quitting_clean_session() {
 
     assert!(
         !harness.editor().should_quit(),
-        "confirm_quit must intercept Ctrl+Q and surface a prompt instead of quitting; \
+        "confirm_quit must intercept Ctrl+Q and surface a modal instead of quitting; \
          should_quit was true"
     );
 
-    let screen = harness.screen_to_string();
-    assert!(
-        screen.to_lowercase().contains("quit"),
-        "confirm_quit must render a prompt referencing quit; screen:\n{screen}"
-    );
+    harness.render().unwrap();
+    harness.assert_screen_contains("┌Quit");
+    harness.assert_screen_contains("(q) Quit");
+    harness.assert_screen_contains("(C) Cancel");
+    harness.assert_screen_not_contains("Quit Fresh? (y)es");
 
     // The default response on Enter is cancel — must not quit.
     harness.send_key(KeyCode::Esc, KeyModifiers::NONE).unwrap();

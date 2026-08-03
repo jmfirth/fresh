@@ -137,6 +137,18 @@ impl Editor {
                 PopupConfirmResult::EarlyReturn
             }
 
+            Some(PopupResolver::QuitDecision) => {
+                let decision = self
+                    .global_popups
+                    .top()
+                    .and_then(|p| p.selected_item())
+                    .and_then(|item| item.data.clone())
+                    .unwrap_or_else(|| "cancel".to_string());
+                self.hide_popup();
+                self.handle_quit_decision(&decision);
+                PopupConfirmResult::EarlyReturn
+            }
+
             Some(PopupResolver::WorkspaceTrust) => {
                 // The trust prompt lives on the global stack; read its
                 // selection there (global-first, matching the resolver lookup).
@@ -389,6 +401,11 @@ impl Editor {
 
             Some(PopupResolver::ReadOnly) => {
                 self.hide_popup();
+            }
+
+            Some(PopupResolver::QuitDecision) => {
+                self.hide_popup();
+                self.handle_quit_decision("cancel");
             }
 
             Some(PopupResolver::WorkspaceTrust) => {

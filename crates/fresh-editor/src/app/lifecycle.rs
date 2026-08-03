@@ -158,6 +158,10 @@ impl Editor {
         // Check for unsaved buffers (all are auto-persisted when hot_exit is enabled)
         let modified_count = self.count_modified_buffers_needing_prompt();
         if modified_count == 0 && self.config.editor.confirm_quit {
+            if !self.active_window().legacy_shell {
+                self.show_quit_decision_popup(false);
+                return;
+            }
             // No dirty buffers, but the user has opted into a
             // safety-net confirmation for a stray Ctrl+Q (issue #2030).
             let msg = t!("prompt.quit_confirm").to_string();
@@ -165,6 +169,10 @@ impl Editor {
             return;
         }
         if modified_count > 0 {
+            if !self.active_window().legacy_shell {
+                self.show_quit_decision_popup(true);
+                return;
+            }
             let save_key = t!("prompt.key.save").to_string();
             let cancel_key = t!("prompt.key.cancel").to_string();
             let hot_exit = self.config.editor.hot_exit;
@@ -218,6 +226,110 @@ impl Editor {
         } else {
             self.should_quit = true;
         }
+    }
+
+    /// Present the desktop shell's editor-wide quit decision as a true modal.
+    /// The legacy shell keeps its command-row prompt as a rollback witness.
+    fn show_quit_decision_popup(&mut self, has_modified_buffers: bool) {
+        use crate::view::popup::{Popup, PopupListItem, PopupPosition, PopupResolver};
+
+        let keyed = |key: &str, label: String| format!("({key}) {label}");
+        let quit = t!("cmd.quit").to_string();
+        let cancel = t!("confirm.cancel").to_string();
+        let mut items = Vec::new();
+
+        if has_modified_buffers {
+            items.push(
+                PopupListItem::new(keyed(
+                    &t!("prompt.key.save").to_string(),
+                    format!("{} + {quit}", t!("cmd.save_all")),
+                ))
+                .with_data("save".to_string()),
+            );
+            items.push(
+                PopupListItem::new(keyed(
+                    &t!("prompt.key.discard").to_string(),
+                    format!("{} + {quit}", t!("confirm.discard")),
+                ))
+                .with_data("discard".to_string()),
+            );
+            if self.config.editor.hot_exit {
+                items.push(
+                    PopupListItem::new(keyed(
+                        &t!("prompt.key.quit").to_string(),
+                        format!("{quit} (recoverable)"),
+                    ))
+                    .with_data("recover".to_string()),
+                );
+            }
+        } else {
+            items.push(
+                PopupListItem::new(keyed(&t!("prompt.key.quit").to_string(), quit.clone()))
+                    .with_data("quit".to_string()),
+            );
+        }
+        items.push(
+            PopupListItem::new(keyed(&t!("prompt.key.cancel").to_string(), cancel))
+                .with_data("cancel".to_string()),
+        );
+
+        let width = items
+            .iter()
+            .map(|item| unicode_width::UnicodeWidthStr::width(item.text.as_str()))
+            .max()
+            .unwrap_or(24)
+            .saturating_add(4) as u16;
+        let theme = self.theme.read().unwrap();
+        let popup = Popup::list(items, &theme)
+            .with_title(quit)
+            .with_position(PopupPosition::Centered)
+            .with_width(width.clamp(28, 64))
+            .with_max_height(8)
+            .with_resolver(PopupResolver::QuitDecision)
+            .with_focused(true);
+        drop(theme);
+        self.global_popups.show(popup);
+    }
+
+    /// Apply a presentation-neutral quit decision. Both the legacy command-row
+    /// prompt and the desktop modal delegate here so save/discard/recovery
+    /// behavior cannot drift between shells.
+    pub(crate) fn handle_quit_decision(&mut self, decision: &str) -> bool {
+        match decision {
+            "quit" => self.should_quit = true,
+            "save" => {
+                match self.save_all_on_exit() {
+                    Ok(count) => tracing::info!("Saved {} buffer(s) on exit", count),
+                    Err(e) => {
+                        self.set_status_message(
+                            t!("file.save_failed", error = e.to_string()).to_string(),
+                        );
+                        return true;
+                    }
+                }
+
+                self.active_window_mut().pending_quit_unnamed_save =
+                    self.collect_unnamed_modified_buffers();
+                if !self.start_next_quit_save_as() {
+                    self.should_quit = true;
+                }
+            }
+            "discard" => {
+                for (_, state) in self
+                    .windows
+                    .get_mut(&self.active_window)
+                    .map(|w| &mut w.buffers)
+                    .expect("active window present")
+                {
+                    state.buffer.clear_modified();
+                    state.buffer.set_recovery_pending(false);
+                }
+                self.should_quit = true;
+            }
+            "recover" if self.config.editor.hot_exit => self.should_quit = true,
+            _ => self.set_status_message(t!("buffer.close_cancelled").to_string()),
+        }
+        false
     }
 
     /// Count modified buffers that would require a save prompt on quit.

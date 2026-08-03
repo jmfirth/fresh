@@ -100,16 +100,20 @@ impl Editor {
     pub(crate) fn popups_capture_keys(&self) -> bool {
         use crate::input::keybindings::KeyContext;
         use crate::view::popup::PopupResolver;
-        // The workspace-trust prompt is an editor-wide modal shown at startup:
-        // it must own the keyboard regardless of which pane is focused.
+        // Editor-wide modals must own the keyboard regardless of which pane
+        // was focused when they opened. Otherwise quitting from the explorer
+        // would paint a decision popup that could not receive input.
         // Opening a *directory* focuses the file-explorer pane, which would
         // otherwise short-circuit below and leave the (rendered) prompt
         // un-interactable.
-        let trust_prompt_up = self
-            .global_popups
-            .top()
-            .is_some_and(|p| p.focused && matches!(p.resolver, PopupResolver::WorkspaceTrust));
-        if trust_prompt_up {
+        let editor_wide_modal_up = self.global_popups.top().is_some_and(|p| {
+            p.focused
+                && matches!(
+                    p.resolver,
+                    PopupResolver::WorkspaceTrust | PopupResolver::QuitDecision
+                )
+        });
+        if editor_wide_modal_up {
             return true;
         }
         if matches!(self.active_window().key_context, KeyContext::FileExplorer) {

@@ -114,6 +114,11 @@ pub enum PopupResolver {
     /// Confirm dispatches the selected row's `data` through
     /// `handle_remote_indicator_action`.
     RemoteIndicator,
+    /// Editor-wide quit decision. Selected row data is one of `quit`, `save`,
+    /// `discard`, `recover`, or `cancel`; the app layer preserves the existing
+    /// buffer-save and hot-exit semantics behind those presentation-neutral
+    /// action names.
+    QuitDecision,
     /// Workspace-trust prompt (shown on opening an untrusted project that has
     /// executable content). Confirm dispatches the selected row's `data`
     /// ("trusted" / "restricted" / "blocked") through

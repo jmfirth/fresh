@@ -280,6 +280,14 @@ impl Editor {
                 }
             }
 
+            if self.global_popups.top().is_some_and(|p| {
+                matches!(p.resolver, crate::view::popup::PopupResolver::QuitDecision)
+            }) {
+                if let Some(result) = self.handle_quit_decision_key(event) {
+                    return Some(result);
+                }
+            }
+
             // Editor-level (global) popups take precedence over buffer popups
             // so that plugin notifications stay focused even when the active
             // buffer owns its own popup stack.

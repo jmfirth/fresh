@@ -129,6 +129,58 @@ struct LspStatusServers {
 }
 
 impl Editor {
+    /// Localized mnemonic handling for the desktop quit modal. Navigation and
+    /// Enter fall through to the shared popup input handler; Escape and action
+    /// mnemonics resolve immediately and every other character is swallowed so
+    /// a modal decision never turns into list filtering.
+    pub(crate) fn handle_quit_decision_key(
+        &mut self,
+        event: &crossterm::event::KeyEvent,
+    ) -> Option<crate::input::handler::InputResult> {
+        use crate::input::handler::InputResult;
+        use crossterm::event::KeyCode;
+
+        let KeyCode::Char(ch) = event.code else {
+            if event.code == KeyCode::Esc {
+                self.hide_popup();
+                self.handle_quit_decision("cancel");
+                return Some(InputResult::Consumed);
+            }
+            return None;
+        };
+        if !(event.modifiers.is_empty() || event.modifiers == crossterm::event::KeyModifiers::SHIFT)
+        {
+            return Some(InputResult::Consumed);
+        }
+
+        let ch = ch.to_lowercase().next().unwrap_or(ch);
+        let first = |key: String| key.to_lowercase().chars().next();
+        let decision = if Some(ch) == first(t!("prompt.key.save").to_string()) {
+            Some("save")
+        } else if Some(ch) == first(t!("prompt.key.discard").to_string()) {
+            Some("discard")
+        } else if Some(ch) == first(t!("prompt.key.quit").to_string()) || ch == 'y' {
+            let has_modified = self.global_popups.top().is_some_and(|popup| {
+                matches!(
+                    &popup.content,
+                    crate::view::popup::PopupContent::List { items, .. }
+                        if items.iter().any(|item| item.data.as_deref() == Some("save"))
+                )
+            });
+            Some(if has_modified { "recover" } else { "quit" })
+        } else if Some(ch) == first(t!("prompt.key.cancel").to_string()) || ch == 'n' {
+            Some("cancel")
+        } else {
+            None
+        };
+
+        if let Some(decision) = decision {
+            self.hide_popup();
+            self.handle_quit_decision(decision);
+        }
+        Some(InputResult::Consumed)
+    }
+
     /// Show warnings by opening the warning log file directly
     ///
     /// If there are no warnings, shows a brief status message.

@@ -111,6 +111,80 @@ fn test_quit_with_modified_buffers_shows_confirmation() {
     );
 }
 
+/// The quit decision is editor-wide: opening it while the explorer owns focus
+/// must still give the modal keyboard ownership.
+#[test]
+fn test_quit_modal_accepts_input_from_file_explorer_focus() {
+    let mut config = Config::default();
+    config.editor.hot_exit = false;
+    let mut harness = EditorTestHarness::with_config(100, 24, config).unwrap();
+
+    harness.type_text("Modified content").unwrap();
+    harness.editor_mut().focus_file_explorer();
+    harness
+        .send_key(KeyCode::Char('q'), KeyModifiers::CONTROL)
+        .unwrap();
+    harness.render().unwrap();
+    harness.assert_screen_contains("┌Quit");
+
+    harness
+        .send_key(KeyCode::Char('d'), KeyModifiers::NONE)
+        .unwrap();
+    assert!(
+        harness.should_quit(),
+        "the editor-wide quit modal must accept its mnemonic when opened from explorer focus"
+    );
+}
+
+/// Quit rows use the shared global-popup geometry, so pointer activation must
+/// execute the same semantic decision as keyboard confirmation.
+#[test]
+fn test_quit_modal_discard_row_is_clickable() {
+    let mut config = Config::default();
+    config.editor.hot_exit = false;
+    let mut harness = EditorTestHarness::with_config(100, 24, config).unwrap();
+
+    harness.type_text("Modified content").unwrap();
+    harness
+        .send_key(KeyCode::Char('q'), KeyModifiers::CONTROL)
+        .unwrap();
+    harness.render().unwrap();
+
+    let screen = harness.screen_to_string();
+    let (row, line) = screen
+        .lines()
+        .enumerate()
+        .find(|(_, line)| line.contains("(d) Discard + Quit"))
+        .expect("rendered quit modal must contain its discard row");
+    let col = line.find("(d) Discard + Quit").unwrap();
+    harness.mouse_click(col as u16, row as u16).unwrap();
+
+    assert!(
+        harness.should_quit(),
+        "clicking the modal discard row must execute discard-and-quit"
+    );
+}
+
+/// The temporary legacy-shell rollback gate retains its established prompt;
+/// the modal is the desktop shell's presentation policy, not duplicated core
+/// quit behavior.
+#[test]
+fn test_legacy_shell_keeps_command_row_quit_prompt() {
+    let mut config = Config::default();
+    config.editor.hot_exit = false;
+    config.editor.legacy_shell = true;
+    let mut harness = EditorTestHarness::with_config(100, 24, config).unwrap();
+
+    harness.type_text("Modified content").unwrap();
+    harness
+        .send_key(KeyCode::Char('q'), KeyModifiers::CONTROL)
+        .unwrap();
+    harness.render().unwrap();
+
+    harness.assert_screen_contains("1 buffer has unsaved changes");
+    harness.assert_screen_not_contains("┌Quit");
+}
+
 /// Test that quitting without modified buffers works immediately
 #[test]
 fn test_quit_without_modified_buffers() {
@@ -183,10 +257,14 @@ fn test_quit_prompt_offers_discard_when_hot_exit_enabled() {
         .unwrap();
     harness.render().unwrap();
 
-    // The prompt must list both the discard ("d") and recoverable-quit ("q")
-    // options; previously only the latter appeared in hot_exit mode.
-    harness.assert_screen_contains("(d)iscard and quit");
-    harness.assert_screen_contains("(q)uit (recoverable)");
+    // The desktop modal must list both the discard ("d") and recoverable-quit
+    // ("q") decisions; previously only the latter appeared in hot_exit mode.
+    harness.assert_screen_contains("┌Quit");
+    harness.assert_screen_contains("(d) Discard + Quit");
+    harness.assert_screen_contains("(q) Quit (recoverable)");
+    // This is a popup, not the legacy command-row prompt: the old prose must
+    // not displace the editor frame at the bottom of the screen.
+    harness.assert_screen_not_contains("buffers have unsaved changes");
 }
 
 /// Issue #1839: pressing the discard key in the hot_exit quit prompt must
