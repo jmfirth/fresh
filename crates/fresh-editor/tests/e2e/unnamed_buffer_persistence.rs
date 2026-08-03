@@ -203,8 +203,12 @@ fn test_persist_disabled_shows_quit_prompt() {
         .unwrap();
     harness.render().unwrap();
 
-    // Should see the discard prompt on screen
-    harness.assert_screen_contains("unsaved changes");
+    // The desktop shell presents the decisions in a modal instead of the
+    // legacy command-row prompt.
+    harness.assert_screen_contains("┌Quit");
+    harness.assert_screen_contains("(s) Save All + Quit");
+    harness.assert_screen_contains("(d) Discard + Quit");
+    harness.assert_screen_contains("(C) Cancel");
     assert!(
         !harness.should_quit(),
         "Editor should show prompt when hot_exit is disabled"
@@ -250,8 +254,11 @@ fn test_quit_mixed_modified_still_prompts() {
         .unwrap();
     harness.render().unwrap();
 
-    // Should see the discard prompt
-    harness.assert_screen_contains("unsaved changes");
+    // The mixed-buffer decision is presented in the same desktop modal.
+    harness.assert_screen_contains("┌Quit");
+    harness.assert_screen_contains("(s) Save All + Quit");
+    harness.assert_screen_contains("(d) Discard + Quit");
+    harness.assert_screen_contains("(C) Cancel");
     assert!(
         !harness.should_quit(),
         "Editor should show prompt when file-backed buffers are modified"
@@ -439,8 +446,11 @@ fn test_hot_exit_quit_shows_recoverable_option() {
         .unwrap();
     harness.render().unwrap();
 
-    harness.assert_screen_contains("unsaved changes");
-    harness.assert_screen_contains("recoverable");
+    harness.assert_screen_contains("┌Quit");
+    harness.assert_screen_contains("(s) Save All + Quit");
+    harness.assert_screen_contains("(d) Discard + Quit");
+    harness.assert_screen_contains("(q) Quit (recoverable)");
+    harness.assert_screen_contains("(C) Cancel");
     assert!(
         !harness.should_quit(),
         "Editor should prompt, not quit immediately"
