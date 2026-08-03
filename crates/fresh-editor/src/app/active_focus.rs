@@ -42,7 +42,9 @@ pub(super) enum FocusSplitOutcome {
 
 /// Result of selecting a buffer through the Window focus authority.
 pub(super) enum SetActiveBufferOutcome {
-    Changed,
+    Changed {
+        group_tab_deactivated: bool,
+    },
     Unchanged,
     /// The pane-buffer was already selected, but synchronizing its terminal
     /// projection changed Terminal↔Normal context.
@@ -63,7 +65,9 @@ impl Editor {
         // the restored-terminal transition (re-enable editing, drop the
         // stale screen tail, resize the PTY) that only the Editor level can.
         match outcome {
-            SetActiveBufferOutcome::Changed => {
+            SetActiveBufferOutcome::Changed {
+                group_tab_deactivated,
+            } => {
                 self.complete_terminal_mode_side_effects();
                 // A host resize deliberately leaves hidden terminal PTYs at
                 // their previous size. Once a tab makes one visible again,
@@ -71,6 +75,14 @@ impl Editor {
                 // layout. This preserves the tab-switch fast path without
                 // paying for an editor-wide relayout.
                 self.active_window_mut().resize_visible_terminals();
+                // A buffer group and a regular editor buffer do not share
+                // content geometry. Leaving a group tab is therefore the one
+                // tab activation that must rederive this window's layout;
+                // ordinary buffer-to-buffer switches stay on the fast path.
+                if group_tab_deactivated {
+                    let window_id = self.active_window_id();
+                    self.relayout_window(window_id);
+                }
             }
             SetActiveBufferOutcome::ContextChanged => {
                 self.complete_terminal_mode_side_effects();
@@ -210,11 +222,13 @@ impl Window {
         // Atomic pane-buffer update: tree + SVS in lockstep.
         self.set_pane_buffer(active_split, buffer_id);
 
+        let mut group_tab_deactivated = false;
         if let Some(view_state) = self
             .split_view_states_mut()
             .expect("active window must have a populated split layout")
             .get_mut(&active_split)
         {
+            group_tab_deactivated = view_state.active_group_tab.is_some();
             view_state.add_buffer(buffer_id);
             view_state.active_group_tab = None;
             view_state.focused_group_leaf = None;
@@ -236,7 +250,9 @@ impl Window {
             self.sync_file_explorer_to_active_file();
         }
 
-        SetActiveBufferOutcome::Changed
+        SetActiveBufferOutcome::Changed {
+            group_tab_deactivated,
+        }
     }
 
     /// Project the `key_context` Terminal↔Normal edge from the per-split
