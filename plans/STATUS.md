@@ -427,3 +427,16 @@
   semantics, retain localized mnemonics, and work through keyboard navigation,
   direct keys, pointer rows, and Explorer-owned focus. The migration-only
   legacy shell retains its old prompt as a rollback witness.
+- The 2026-08-03 coherence/qualification pass pins clean candidate
+  `978a74a13`. It integrates accepted chrome rhythm, the desktop quit modal,
+  and the tab/sidebar/palette latency work. Qualification repaired stale modal
+  witnesses (#1BCG), targeted PTY resync when a hidden terminal is revealed
+  (#P30C), group-to-buffer window geometry (#CJRT), and an animation-dependent
+  palette SVG (#K3A9). Focused command-palette, Explorer, quit, daily-driver,
+  and visual suites are green. Exact locked run
+  `c416e759-94b9-41a2-bba9-c3e398669ea0` passes 8,611/8,611 with 174 skipped,
+  no failures/timeouts, in 453.401 seconds; fmt, all-target check, all-feature
+  clippy, and the Fresh debug build pass. Only the primary worktree remains.
+  HSF1 is deterministically green but stays **CONDITIONAL / NO-GO** until
+  Justin/root explicitly accepts the accumulated dogfood evidence and issues
+  the legacy-shell cutover decision; #3BDF remains blocked.

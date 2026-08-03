@@ -3,10 +3,9 @@
 ## Verdict
 
 **CONDITIONAL / NO-GO for legacy-shell deletion.** The accepted desktop shell
-now includes the four integrated daily-driver feedback repairs, and the
-focused rendered journeys pass 3/3. #VJZR replaced the three obsolete
-double-spaced utility-selector lookups with ordered semantic-label observers;
-the refreshed exact locked gate now passes all 8,606 scheduled tests.
+now includes the TTT-rhythm, quit-modal, and dogfood latency refinements. The
+current clean candidate passes all 8,611 scheduled tests and the focused
+rendered journeys pass 3/3.
 
 #HSF1 nevertheless remains active and #3BDF remains blocked. No recorded
 substantive coding session satisfies a Justin-ratified duration and defect
@@ -17,11 +16,11 @@ four resolved feedback defects are not silently converted into either claim.
 ## Candidate and provenance
 
 The refreshed integrated candidate is
-`7e804119c54ad4e6b7783a2dd2112aee01b8d0ed`. It descends from the previously
-qualified continuous frame and integrates the four bounded feedback repairs:
-#HRHT, #K7FY, #FB2E, and #RVW1. #VJZR's source-neutral observer correction is
-gated at clean committed test tip
-`389f523239dc08bd7e304e01501c1da1eabd386e`.
+`978a74a13e1616cc3213c8a9204c24874aa31125`. It descends from the previously
+qualified continuous frame and integrates #99CJ, #GKVF, #FRJ1, #S1QJ, and
+#ZFX5 plus the bounded qualification repairs #1BCG, #P30C, #CJRT, and #K3A9.
+The earlier #HRHT, #K7FY, #FB2E, #RVW1, and #VJZR feedback repairs remain in
+its ancestry.
 
 The previous definitive qualification code/test tip was
 `648658447903483b6e4f3a75b20144928b135ad3`; its green 8,599-test result remains
@@ -36,11 +35,60 @@ git merge-base --is-ancestor 648658447 7e804119c
 PASS (exit 0)
 
 git rev-parse HEAD
-7e804119c54ad4e6b7783a2dd2112aee01b8d0ed
+978a74a13e1616cc3213c8a9204c24874aa31125
 
 git status --short
 (empty before qualification)
 ```
+
+## 2026-08-03 accepted-polish qualification
+
+Justin accepted the integrated performance result in real Mosh use: tabs and
+sidebar activation were reported substantially faster, and the final command
+palette verdict was **“absolutely NAILED it!!!”** The accepted presentation
+also includes the final TTT-inspired tab/sidebar rhythm and centered quit
+decision modal.
+
+Focused qualification results:
+
+```text
+command_palette: 77 passed; 1 ignored
+file_explorer: 101 passed; 5 ignored
+quit: 29 passed
+daily_driver: 3 passed
+visual_regression: 21 passed; 16 ignored publishers
+```
+
+Qualification exposed three real gaps. The old quit-row assertions were
+rebased onto rendered modal decisions (#1BCG). A terminal hidden during host
+resize now resyncs its PTY from cached geometry when its tab is revealed,
+without restoring the global tab-switch relayout (#P30C). Leaving a grouped
+Review Diff tab for an ordinary virtual buffer now performs the required
+window-local geometry transition while ordinary tabs retain the fast path
+(#CJRT). The comprehensive palette witness now disables animations and emits
+the same inspected SVG byte-for-byte across consecutive runs (#K3A9).
+
+Exact acceptance from the clean candidate:
+
+```text
+cargo nextest run --locked --all-features --all-targets
+PASS: 8,611 run; 8,611 passed; 174 skipped; 0 failed; 0 timed out;
+453.401s.
+Run: c416e759-94b9-41a2-bba9-c3e398669ea0
+Clean committed candidate: 978a74a13e1616cc3213c8a9204c24874aa31125
+
+cargo fmt -- --check
+cargo check --all-targets
+cargo clippy --all-features --all-targets
+cargo build -p fresh-editor --bin fresh
+PASS (existing non-denied warnings remain)
+```
+
+The worktree inventory contains only the primary `desktop-shell` worktree; no
+agent or stale worktree remains. Deterministic evidence and accumulated live
+feedback are green. The remaining gate is explicitly human: decide whether the
+recorded real-use sessions satisfy the dogfood contract, then issue GO or
+NO-GO for deleting `editor.legacy_shell`.
 
 ## Integrated feedback outcome
 

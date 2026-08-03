@@ -26,7 +26,7 @@ touches:
 opened: 2026-07-23
 started: 2026-07-25T03:25:14.544960-04:00
 active_form: Qualifying the desktop daily-driver candidate
-candidate_commit: 389f52323
+candidate_commit: 978a74a13
 deterministic_verdict: conditional-no-go-human-gates
 ---
 Prove the default desktop shell can carry representative editing, navigation,
@@ -328,3 +328,35 @@ skipped, two slow, zero failures/timeouts, in 893.137 seconds. No product source
 changed. The deterministic blocker is cleared. HSF1 remains **CONDITIONAL /
 NO-GO** only because the proposed 60-minute session is unratified/unrecorded
 and Justin/root has not issued explicit cutover GO; #3BDF remains blocked.
+
+## 2026-08-03 accepted-polish qualification refresh
+
+Qualification is repinned to clean committed candidate `978a74a13`. This tip
+integrates the accepted TTT-rhythm pass (#99CJ), centered desktop quit modal
+(#GKVF), and the dogfood-driven tab/sidebar/palette latency repairs (#FRJ1,
+#S1QJ, #ZFX5). Justin's live Mosh verdict on the final palette path was
+**“absolutely NAILED it!!!”**; that is recorded as real product evidence, not
+silently converted into legacy-shell deletion authorization.
+
+The focused qualification pass is green: command palette 77 passed with one
+ignored publisher, Explorer 101 passed with five ignored publishers, quit
+29/29, daily-driver 3/3, and visual regression 21 passed with 16 intentionally
+ignored artifact publishers. The qualification run also found and repaired
+three owning-layer gaps instead of waiving them: stale quit-prompt witnesses
+(#1BCG), hidden terminal PTY resync after a host resize (#P30C), and the
+group-to-buffer geometry transition used by Review Help (#CJRT). #K3A9 disables
+animations in the comprehensive palette capture; consecutive focused runs now
+emit the same inspected SVG byte-for-byte.
+
+Exact locked run `c416e759-94b9-41a2-bba9-c3e398669ea0` started from the clean
+candidate and passed all 8,611 tests, with 174 skipped, no failures or timeouts,
+in 453.401 seconds. `cargo fmt -- --check`, `cargo check --all-targets`,
+`cargo clippy --all-features --all-targets`, and
+`cargo build -p fresh-editor --bin fresh` also pass; existing non-denied
+warnings remain disclosed. There is one worktree and no stale agent worktree.
+
+The deterministic and live-feedback evidence is coherent and green. HSF1
+nevertheless remains **CONDITIONAL / NO-GO** because Justin/root has not
+explicitly declared the accumulated real-use sessions sufficient under a
+ratified dogfood threshold and has not issued the explicit GO to delete
+`editor.legacy_shell`. #3BDF remains blocked on that product decision only.
