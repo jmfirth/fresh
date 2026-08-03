@@ -63,9 +63,18 @@ impl Editor {
         // the restored-terminal transition (re-enable editing, drop the
         // stale screen tail, resize the PTY) that only the Editor level can.
         match outcome {
-            SetActiveBufferOutcome::Changed => self.complete_terminal_mode_side_effects(),
+            SetActiveBufferOutcome::Changed => {
+                self.complete_terminal_mode_side_effects();
+                // A host resize deliberately leaves hidden terminal PTYs at
+                // their previous size. Once a tab makes one visible again,
+                // resync just the visible PTYs from the already-computed
+                // layout. This preserves the tab-switch fast path without
+                // paying for an editor-wide relayout.
+                self.active_window_mut().resize_visible_terminals();
+            }
             SetActiveBufferOutcome::ContextChanged => {
                 self.complete_terminal_mode_side_effects();
+                self.active_window_mut().resize_visible_terminals();
                 return;
             }
             SetActiveBufferOutcome::Unchanged => return,
@@ -75,8 +84,9 @@ impl Editor {
         // relayout funnel here: relayout intentionally updates every restored
         // window, so making ordinary tab navigation pay that cost scaled one
         // keypress with the entire session history. Terminal restoration calls
-        // `enter_terminal_mode`, which owns the exceptional live-grid relayout
-        // when its scrollbar/PTY geometry really changes.
+        // `enter_terminal_mode` owns the exceptional live-grid relayout when
+        // its scrollbar geometry changes; the targeted PTY resync above is
+        // sufficient when an already-live terminal merely becomes visible.
         // Plugin state snapshot reaches editor-wide state (clipboard,
         // windows list, config cache) so it stays on Editor. Run it
         // BEFORE the hook so the handler sees the new active buffer.
