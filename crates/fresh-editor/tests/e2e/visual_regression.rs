@@ -4107,6 +4107,8 @@ fn visual_comprehensive_b() {
     // Configure with line wrapping disabled
     let mut config = Config::default();
     config.editor.line_wrap = false;
+    // Fixed visual witnesses must not capture a phase-dependent cursor cell.
+    config.editor.animations = false;
 
     let mut harness = EditorTestHarness::with_temp_project_and_config(120, 30, config).unwrap();
     let project_dir = harness.project_dir().unwrap();
