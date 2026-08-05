@@ -1143,6 +1143,13 @@ impl Editor {
                 self.handle_spawn_process(command, args, cwd, stdout_to, callback_id);
             }
 
+            PluginCommand::CommandExists {
+                command,
+                callback_id,
+            } => {
+                self.handle_command_exists(command, callback_id);
+            }
+
             PluginCommand::SpawnProcessForWindow {
                 window_id,
                 expected_root,
@@ -4310,6 +4317,30 @@ impl Editor {
                         });
                     }
                 }
+            });
+        } else {
+            self.plugin_manager
+                .read()
+                .unwrap()
+                .reject_callback(callback_id, "Async runtime not available".to_string());
+        }
+    }
+
+    fn handle_command_exists(
+        &mut self,
+        command: String,
+        callback_id: fresh_core::api::JsCallbackId,
+    ) {
+        if let (Some(runtime), Some(bridge)) = (&self.tokio_runtime, &self.async_bridge) {
+            let sender = bridge.sender();
+            let spawner = self.authority().long_running_spawner.clone();
+            runtime.spawn(async move {
+                let exists = spawner.command_exists(&command).await;
+                #[allow(clippy::let_underscore_must_use)]
+                let _ = sender.send(AsyncMessage::PluginCommandExists {
+                    callback_id,
+                    exists,
+                });
             });
         } else {
             self.plugin_manager

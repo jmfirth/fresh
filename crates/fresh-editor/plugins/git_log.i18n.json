@@ -6,8 +6,8 @@
     "cmd.git_log_close_desc": "Close the git log panel",
     "cmd.git_log_refresh": "Git Log: Refresh",
     "cmd.git_log_refresh_desc": "Refresh the git log",
-    "cmd.git_log_current_file": "Git Log (Current File)",
-    "cmd.git_log_current_file_desc": "Show git log for the current file in a magit-style interface",
+    "cmd.git_log_current_file": "File History",
+    "cmd.git_log_current_file_desc": "Inspect the current file across commits and renames",
 
     "status.already_open": "Git log already open",
     "status.loading": "Loading git log...",

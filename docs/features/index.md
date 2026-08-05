@@ -7,6 +7,7 @@
 - [Search and Replace](./search-replace.md) - Powerful search with regex support
 - [Integrated Terminal](./terminal.md) - Run shell commands without leaving the editor
 - [LSP Integration](./lsp.md) - Language server support for diagnostics and completion
+- [Workspace Doctor](./workspace-doctor.md) - Diagnose authority, language-server, formatter, and save-tool setup
 - [Git](./git.md) - Review diffs, browse log, navigate hunks
 - [Themes](./themes.md) - Customizable color themes
 - [Encoding](./encoding.md) - Text encoding detection and conversion

@@ -11,6 +11,11 @@ Fresh has native support for the Language Server Protocol (LSP), providing featu
 
 All LSP operations are available as palette commands (search for "LSP"). Use the [Keybinding Editor](./keybinding-editor.md) to see or change the keys bound to each one.
 
+When a server works in your shell but Fresh cannot launch it, run
+[Workspace Doctor](./workspace-doctor.md). It checks the active authority's
+actual executable environment and shows known remediation commands without
+installing anything.
+
 ## Status Bar
 
 The status bar shows a single `LSP` indicator — colour-coded, with a spinner during startup and indexing. Activate it (click, or run **LSP: Server Status** from the command palette) to open a popup with per-server status, live progress, and per-server actions (restart, stop, view log). Servers that are configured but whose binary isn't on `PATH` are flagged so Fresh doesn't quietly spawn failing processes. The popup also shows buffer-skip state when a file is too large for LSP, and the "not installed" copy is container-aware when you're attached to a devcontainer (it points at the container's PATH, not the host's). You can also mute a language from the popup.

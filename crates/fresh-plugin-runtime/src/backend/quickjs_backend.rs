@@ -6273,6 +6273,20 @@ impl JsEditorApi {
         id
     }
 
+    /// Check whether `command` resolves in the active authority.
+    /// The host probe is deliberately used instead of invoking a shell: it is
+    /// the same authority/environment-aware path used by LSP startup.
+    #[plugin_api(async_promise, js_name = "commandExists", ts_return = "boolean")]
+    #[qjs(rename = "_commandExistsStart")]
+    pub fn command_exists_start(&self, _ctx: rquickjs::Ctx<'_>, command: String) -> u64 {
+        let id = self.alloc_request_id();
+        let _ = self.command_sender.send(PluginCommand::CommandExists {
+            command,
+            callback_id: JsCallbackId::new(id),
+        });
+        id
+    }
+
     /// Spawn through a specific window's authority. The editor validates the
     /// supplied root before cloning that window's spawner, preventing an
     /// active-window change during an await from redirecting execution.
@@ -7489,6 +7503,7 @@ const EDITOR_PROMISE_BOOTSTRAP: &str = r#"
                     };
                 };
                 editor.delay = _wrapAsync("_delayStart", "delay");
+                editor.commandExists = _wrapAsync("_commandExistsStart", "commandExists");
                 editor.createVirtualBuffer = _wrapAsync("_createVirtualBufferStart", "createVirtualBuffer");
                 editor.createVirtualBufferInSplit = _wrapAsync("_createVirtualBufferInSplitStart", "createVirtualBufferInSplit");
                 editor.createVirtualBufferInExistingSplit = _wrapAsync("_createVirtualBufferInExistingSplitStart", "createVirtualBufferInExistingSplit");

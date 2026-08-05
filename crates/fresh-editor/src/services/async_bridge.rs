@@ -451,6 +451,12 @@ pub enum AsyncMessage {
         exit_code: i32,
     },
 
+    /// Result of an authority-aware plugin executable probe.
+    PluginCommandExists {
+        callback_id: fresh_core::api::JsCallbackId,
+        exists: bool,
+    },
+
     /// LSP server status update (progress, messages, etc.)
     LspStatusUpdate {
         language: String,

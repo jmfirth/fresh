@@ -1576,6 +1576,7 @@ impl Editor {
         let has_visual_commands = commands.iter().any(|c| match c {
             Pc::HookCompleted { .. }
             | Pc::Delay { .. }
+            | Pc::CommandExists { .. }
             | Pc::SpawnProcess { .. }
             | Pc::SpawnBackgroundProcess { .. }
             | Pc::KillBackgroundProcess { .. }

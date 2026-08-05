@@ -28,6 +28,11 @@ export interface GitCommit {
   subject: string;
   body: string;
   refs: string;
+  parents: string[];
+  /** Git's topology prefix for the commit row, normalized to Unicode. */
+  graphPrefix: string;
+  /** Topology-only rows emitted after this commit (merge/join connectors). */
+  graphAfter: string[];
 }
 
 export interface FetchGitLogOptions {
@@ -43,6 +48,12 @@ export interface FetchGitLogOptions {
    * show only the history of the focused buffer's file.
    */
   pathFilter?: string;
+  /** Render repository topology using Git's own --graph lane algorithm. */
+  graph?: boolean;
+  /** Include every local and remote ref rather than only HEAD ancestry. */
+  allRefs?: boolean;
+  /** Follow a single path across renames. Requires pathFilter. */
+  follow?: boolean;
 }
 
 export interface BuildCommitLogEntriesOptions {
@@ -113,14 +124,27 @@ export async function fetchGitLog(
 ): Promise<GitCommit[]> {
   const maxCommits = opts.maxCommits ?? 200;
   const cwd = opts.cwd ?? editor.getCwd();
-  const format = "%H%x00%h%x00%an%x00%ae%x00%ai%x00%ar%x00%D%x00%s%x00%b%x1e";
-  const args = ["log", `--format=${format}`, `-n${maxCommits}`];
+  const format = "%H%x00%h%x00%an%x00%ae%x00%ai%x00%ar%x00%D%x00%P%x00%s%x00%b%x1e";
+  const args = ["log", `--format=${format}`, `-n${maxCommits}`, "--topo-order"];
+  if (opts.allRefs) args.push("--all");
+  if (opts.follow && opts.pathFilter) args.push("--follow");
   if (opts.range) args.push(opts.range);
   // `-- <path>` must come last so git treats it as a pathspec, not a
   // revision. Restricts the log to commits touching that file.
   if (opts.pathFilter) args.push("--", opts.pathFilter);
 
-  const result = await editor.spawnProcess("git", args, cwd);
+  const graphArgs = ["log", "--graph", "--no-color", "--format=%H", `-n${maxCommits}`, "--topo-order"];
+  if (opts.allRefs) graphArgs.push("--all");
+  if (opts.follow && opts.pathFilter) graphArgs.push("--follow");
+  if (opts.range) graphArgs.push(opts.range);
+  if (opts.pathFilter) graphArgs.push("--", opts.pathFilter);
+
+  const [result, graphResult] = await Promise.all([
+    editor.spawnProcess("git", args, cwd),
+    opts.graph
+      ? editor.spawnProcess("git", graphArgs, cwd)
+      : Promise.resolve({ exit_code: 0, stdout: "", stderr: "" }),
+  ]);
   if (result.exit_code !== 0) return [];
 
   const commits: GitCommit[] = [];
@@ -128,7 +152,7 @@ export async function fetchGitLog(
   for (const record of records) {
     if (!record.trim()) continue;
     const parts = record.split("\x00");
-    if (parts.length < 8) continue;
+    if (parts.length < 9) continue;
     commits.push({
       hash: parts[0].trim(),
       shortHash: parts[1].trim(),
@@ -137,11 +161,45 @@ export async function fetchGitLog(
       date: parts[4].trim(),
       relativeDate: parts[5].trim(),
       refs: parts[6].trim(),
-      subject: parts[7].trim(),
-      body: parts[8] ? parts[8].trim() : "",
+      parents: parts[7].trim().split(/\s+/).filter(Boolean),
+      subject: parts[8].trim(),
+      body: parts[9] ? parts[9].trim() : "",
+      graphPrefix: "",
+      graphAfter: [],
     });
   }
+  if (opts.graph && graphResult.exit_code === 0) {
+    applyGitGraph(commits, graphResult.stdout);
+  }
   return commits;
+}
+
+function unicodeGraph(graph: string): string {
+  return graph
+    .replace(/\.\.\./g, "⋮  ")
+    .replace(/\*/g, "●")
+    .replace(/\|/g, "│")
+    .replace(/\\/g, "╲")
+    .replace(/\//g, "╱")
+    .replace(/-/g, "─");
+}
+
+/** Attach Git's exact --graph lanes to the corresponding metadata records. */
+function applyGitGraph(commits: GitCommit[], output: string): void {
+  const byHash = new Map(commits.map((commit) => [commit.hash, commit]));
+  let previous: GitCommit | null = null;
+  for (const raw of output.split("\n")) {
+    if (!raw) continue;
+    const match = raw.match(/([0-9a-f]{40})\s*$/);
+    if (match) {
+      const commit = byHash.get(match[1]);
+      if (!commit) continue;
+      commit.graphPrefix = unicodeGraph(raw.slice(0, match.index));
+      previous = commit;
+    } else if (previous) {
+      previous.graphAfter.push(unicodeGraph(raw));
+    }
+  }
 }
 
 /**
@@ -267,6 +325,14 @@ function refTokenColor(token: string): OverlayColorSpec {
   return GIT_THEME.refBranch;
 }
 
+function refTokenPriority(token: string): number {
+  const t = token.trim();
+  if (t.startsWith("tag:")) return 0;
+  if (t.startsWith("HEAD")) return 1;
+  if (t.includes("/")) return 2;
+  return 3;
+}
+
 /**
  * Build a styled commit-log entry row with aligned columns. All styling uses
  * `inlineOverlays` with theme keys — no imperative overlay pass needed.
@@ -282,7 +348,7 @@ function buildCommitRowEntry(
   const date = commit.relativeDate.padEnd(widths.dateW);
   const ini = authorInitials(commit.author).padEnd(widths.authorW);
 
-  const prefix = " ";
+  const prefix = commit.graphPrefix || " ";
   let byte = byteLength(prefix);
   let text = prefix;
   const overlays: InlineOverlay[] = [];
@@ -295,6 +361,41 @@ function buildCommitRowEntry(
   });
   text += shortHash;
   byte += byteLength(shortHash);
+
+  // Subject is the primary scanning target.
+  text += "  ";
+  byte += 2;
+  overlays.push({
+    start: byte,
+    end: byte + byteLength(commit.subject),
+    style: { fg: GIT_THEME.subject },
+  });
+  text += commit.subject;
+  byte += byteLength(commit.subject);
+
+  // Decorations carry the branch/tag topology, so keep them near the graph
+  // and hash where they remain visible in a constrained log pane.
+  if (commit.refs) {
+    text += "  ";
+    byte += 2;
+    const tokens = commit.refs.split(",").map(t => t.trim()).filter(t => t.length > 0)
+      .sort((a, b) => refTokenPriority(a) - refTokenPriority(b));
+    for (let i = 0; i < tokens.length; i++) {
+      if (i > 0) {
+        text += " ";
+        byte += 1;
+      }
+      const t = tokens[i];
+      const bracket = `[${t}]`;
+      overlays.push({
+        start: byte,
+        end: byte + byteLength(bracket),
+        style: { fg: refTokenColor(t), bold: true },
+      });
+      text += bracket;
+      byte += byteLength(bracket);
+    }
+  }
 
   // Space
   text += "  ";
@@ -331,40 +432,6 @@ function buildCommitRowEntry(
   // Space
   text += " ";
   byte += 1;
-
-  // Subject
-  overlays.push({
-    start: byte,
-    end: byte + byteLength(commit.subject),
-    style: { fg: GIT_THEME.subject },
-  });
-  text += commit.subject;
-  byte += byteLength(commit.subject);
-
-  // Refs (if any) — tokenise and colour each separately. %D returns a
-  // comma-separated list like "HEAD -> main, origin/main, tag: v1".
-  if (commit.refs) {
-    text += "  ";
-    byte += 2;
-    const tokens = commit.refs.split(",").map(t => t.trim()).filter(t => t.length > 0);
-    for (let i = 0; i < tokens.length; i++) {
-      if (i > 0) {
-        text += " ";
-        byte += 1;
-      }
-      // "HEAD -> main" renders as two logical tokens inside one entry;
-      // treat the whole token as one coloured chunk for simplicity.
-      const t = tokens[i];
-      const bracket = `[${t}]`;
-      overlays.push({
-        start: byte,
-        end: byte + byteLength(bracket),
-        style: { fg: refTokenColor(t), bold: true },
-      });
-      text += bracket;
-      byte += byteLength(bracket);
-    }
-  }
 
   const finalText = text + "\n";
 
@@ -420,6 +487,17 @@ export function buildCommitLogEntries(
       entries.push(
         buildCommitRowEntry(commits[i], i, i === selectedIndex, widths, propertyType)
       );
+      for (let connector = 0; connector < commits[i].graphAfter.length; connector++) {
+        entries.push({
+          text: commits[i].graphAfter[connector] + "\n",
+          properties: {
+            type: "log-graph-connector",
+            index: i,
+            connector,
+          },
+          style: { fg: GIT_THEME.separator },
+        });
+      }
     }
   }
 

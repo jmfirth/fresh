@@ -1,4 +1,4 @@
-//! E2E test for the "Git Log (Current File)" command.
+//! E2E tests for the first-class "File History" command.
 //!
 //! The command scopes the magit-style log to the focused buffer's file
 //! (`git log -- <file>`), as opposed to the full-repository "Git Log"
@@ -56,10 +56,8 @@ fn git_log_current_file_filters_to_focused_file() {
         .send_key(KeyCode::Char('p'), KeyModifiers::CONTROL)
         .unwrap();
     harness.wait_for_prompt().unwrap();
-    harness.type_text("Git Log (Current File)").unwrap();
-    harness
-        .wait_for_screen_contains("Git Log (Current File)")
-        .unwrap();
+    harness.type_text("File History").unwrap();
+    harness.wait_for_screen_contains("File History").unwrap();
     harness
         .send_key(KeyCode::Enter, KeyModifiers::NONE)
         .unwrap();
@@ -85,5 +83,99 @@ fn git_log_current_file_filters_to_focused_file() {
     assert!(
         screen.contains("alpha.txt"),
         "The log tab should reference the scoped file name.\nScreen:\n{screen}"
+    );
+}
+
+/// File History follows a path backward through a rename instead of silently
+/// presenting only the commits made under its newest name.
+#[test]
+#[cfg_attr(target_os = "windows", ignore)]
+fn file_history_follows_renames() {
+    let repo = GitTestRepo::new();
+    repo.create_file("old-name.txt", "first name\n");
+    repo.git_add(&["old-name.txt"]);
+    repo.git_commit("Create original name");
+
+    std::fs::rename(
+        repo.path.join("old-name.txt"),
+        repo.path.join("new-name.txt"),
+    )
+    .unwrap();
+    repo.git_add_all();
+    repo.git_commit("Rename the file");
+    repo.create_file("new-name.txt", "first name\nafter rename\n");
+    repo.git_add(&["new-name.txt"]);
+    repo.git_commit("Edit after rename");
+    repo.setup_git_log_plugin();
+
+    let original_dir = repo.change_to_repo_dir();
+    let _guard = DirGuard::new(original_dir);
+    let mut harness = EditorTestHarness::with_config_and_working_dir(
+        88,
+        24,
+        Config::default(),
+        repo.path.clone(),
+    )
+    .unwrap();
+
+    harness.open_file(&repo.path.join("new-name.txt")).unwrap();
+    harness
+        .send_key(KeyCode::Char('p'), KeyModifiers::CONTROL)
+        .unwrap();
+    harness.wait_for_prompt().unwrap();
+    harness.type_text("File History").unwrap();
+    harness.wait_for_screen_contains("File History").unwrap();
+    harness
+        .send_key(KeyCode::Enter, KeyModifiers::NONE)
+        .unwrap();
+    harness
+        .wait_until(|h| h.screen_to_string().contains("Create original name"))
+        .unwrap();
+
+    let screen = harness.screen_to_string();
+    assert!(
+        screen.contains("File History: new-name.txt"),
+        "file scope should be explicit in the tab title:\n{screen}"
+    );
+    assert!(screen.contains("Edit after rename"));
+    assert!(screen.contains("Rename the file"));
+}
+
+#[test]
+#[cfg_attr(target_os = "windows", ignore)]
+fn file_history_keeps_an_empty_inspection_view_for_untracked_files() {
+    let repo = GitTestRepo::new();
+    repo.create_file("tracked.txt", "tracked\n");
+    repo.git_add(&["tracked.txt"]);
+    repo.git_commit("Seed repository");
+    repo.create_file("untracked.txt", "not committed\n");
+    repo.setup_git_log_plugin();
+
+    let original_dir = repo.change_to_repo_dir();
+    let _guard = DirGuard::new(original_dir);
+    let mut harness = EditorTestHarness::with_config_and_working_dir(
+        80,
+        22,
+        Config::default(),
+        repo.path.clone(),
+    )
+    .unwrap();
+    harness.open_file(&repo.path.join("untracked.txt")).unwrap();
+    harness
+        .send_key(KeyCode::Char('p'), KeyModifiers::CONTROL)
+        .unwrap();
+    harness.wait_for_prompt().unwrap();
+    harness.type_text("File History").unwrap();
+    harness.wait_for_screen_contains("File History").unwrap();
+    harness
+        .send_key(KeyCode::Enter, KeyModifiers::NONE)
+        .unwrap();
+    harness.wait_for_screen_contains("(no commits)").unwrap();
+
+    let screen = harness.screen_to_string();
+    assert!(screen.contains("File History: untracked.txt"));
+    assert!(
+        screen.contains("(no commits)"),
+        "empty history should remain an inspectable view:\n{screen}"
     );
 }

@@ -443,6 +443,15 @@ impl Editor {
                         exit_code,
                     );
                 }
+                AsyncMessage::PluginCommandExists {
+                    callback_id,
+                    exists,
+                } => {
+                    self.plugin_manager
+                        .read()
+                        .unwrap()
+                        .resolve_callback(callback_id, exists.to_string());
+                }
                 AsyncMessage::GrammarRegistryBuilt {
                     registry,
                     callback_ids,

@@ -2,6 +2,7 @@
 
 import {
   type GitCommit,
+  byteLength,
   buildCommitLogEntries,
   fetchGitLog,
 } from "./lib/git_history.ts";
@@ -11,7 +12,7 @@ import {
   resolveGitRepo,
   resolveGitRepoForPath,
 } from "./lib/git_repo.ts";
-import { button, flexSpacer, list, row, WidgetPanel } from "./lib/index.ts";
+import { button, flexSpacer, list, raw, row, WidgetPanel } from "./lib/index.ts";
 
 const editor = getEditor();
 
@@ -69,6 +70,12 @@ interface GitLogState {
   logPanel: WidgetPanel | null;
   commits: GitCommit[];
   selectedIndex: number;
+  /** Visual row for each commit; graph connector rows make this non-identity. */
+  commitRowIndices: number[];
+  /** Commit owning each visual row (including connector-only rows). */
+  rowToCommit: number[];
+  /** UTF-8 byte offset of each visual row in the widget buffer. */
+  rowByteOffsets: number[];
   /**
    * When set, the log is scoped to a single file's history
    * (`git log -- <pathFilter>`). `null` means the full repository log.
@@ -111,6 +118,9 @@ const state: GitLogState = {
   logPanel: null,
   commits: [],
   selectedIndex: 0,
+  commitRowIndices: [],
+  rowToCommit: [],
+  rowByteOffsets: [],
   pathFilter: null,
   commitBuffers: new Map(),
   inFlightSpawns: new Map(),
@@ -144,12 +154,12 @@ const SELECT_DEBOUNCE_MS = 60;
 editor.defineMode(
   "git-log",
   [
-    ["k", "move_up"],
-    ["j", "move_down"],
-    ["Up", "move_up"],
-    ["Down", "move_down"],
-    ["PageUp", "move_page_up"],
-    ["PageDown", "move_page_down"],
+    ["k", "git_log_previous"],
+    ["j", "git_log_next"],
+    ["Up", "git_log_previous"],
+    ["Down", "git_log_next"],
+    ["PageUp", "git_log_page_previous"],
+    ["PageDown", "git_log_page_next"],
     ["Return", "git_log_enter"],
     ["Tab", "git_log_tab"],
     ["q", "git_log_q"],
@@ -294,17 +304,42 @@ function renderLog(): void {
     selectedIndex: -1,
     header: null,
   });
-  const itemKeys = state.commits.map((c) => c.hash);
+  if (state.commits.length === 0) {
+    state.commitRowIndices = [];
+    state.rowToCommit = [];
+    state.rowByteOffsets = [];
+    state.logPanel.set(raw(items, "git-log-empty"));
+    return;
+  }
+  state.commitRowIndices = [];
+  state.rowToCommit = [];
+  state.rowByteOffsets = [];
+  let row = 0;
+  let byte = 0;
+  for (let commitIndex = 0; commitIndex < state.commits.length; commitIndex++) {
+    state.commitRowIndices.push(row);
+    state.rowToCommit.push(commitIndex);
+    state.rowByteOffsets.push(byte);
+    byte += byteLength(items[row]?.text ?? "");
+    row++;
+    for (let i = 0; i < state.commits[commitIndex].graphAfter.length; i++) {
+      state.rowToCommit.push(commitIndex);
+      state.rowByteOffsets.push(byte);
+      byte += byteLength(items[row]?.text ?? "");
+      row++;
+    }
+  }
+  const itemKeys = items.map((_, index) => `git-log-row-${index}`);
   state.logPanel.set(
     list({
       items,
       itemKeys,
-      selectedIndex: state.selectedIndex,
+      selectedIndex: state.commitRowIndices[state.selectedIndex] ?? 0,
       // Visible-rows only matters for virtualization; setting it to
       // commits.length renders all rows and lets the buffer's natural
       // scroll handle viewport. Revisit if commit lists grow into the
       // tens of thousands.
-      visibleRows: Math.max(1, state.commits.length),
+      visibleRows: Math.max(1, items.length),
       key: LOG_LIST_KEY,
     }),
   );
@@ -640,7 +675,7 @@ function selectedCommit(): GitCommit | null {
 /**
  * Open the magit-style log view. `pathFilter` of `null` shows the full
  * repository history; a path scopes it to that file's commits. Shared by
- * the "Git Log" and "Git Log (Current File)" commands.
+ * the "Git Log" and "File History" commands.
  */
 /**
  * Root of the repository this log view is bound to. Falls back to the editor
@@ -684,8 +719,11 @@ async function openGitLog(pathFilter: string | null): Promise<void> {
   state.commits = await fetchGitLog(editor, {
     cwd: state.repo.root,
     pathFilter: pathFilter ?? undefined,
+    graph: true,
+    allRefs: pathFilter === null,
+    follow: pathFilter !== null,
   });
-  if (state.commits.length === 0) {
+  if (state.commits.length === 0 && pathFilter === null) {
     editor.setStatus(editor.t("status.no_commits"));
     return;
   }
@@ -694,7 +732,7 @@ async function openGitLog(pathFilter: string | null): Promise<void> {
   // can tell a file-history tab apart from the full-repo one.
   const title =
     pathFilter !== null
-      ? `*Git Log: ${editor.pathBasename(pathFilter)}*`
+      ? `*File History: ${editor.pathBasename(pathFilter)}*`
       : "*Git Log*";
 
   // `createBufferGroup` is not currently included in the generated
@@ -751,9 +789,13 @@ async function openGitLog(pathFilter: string | null): Promise<void> {
   editor.on("buffer_closed", on_git_log_buffer_closed);
   editor.on("cursor_moved", on_git_log_cursor_moved);
 
-  editor.setStatus(
-    editor.t("status.log_ready", { count: String(state.commits.length) })
-  );
+  if (state.commits.length === 0) {
+    editor.setStatus(editor.t("status.no_commits"));
+  } else {
+    editor.setStatus(
+      editor.t("status.log_ready", { count: String(state.commits.length) }),
+    );
+  }
 }
 
 /** Command: show the full-repository log. */
@@ -818,6 +860,9 @@ function git_log_cleanup(): void {
   state.toolbarBufferId = null;
   state.commits = [];
   state.selectedIndex = 0;
+  state.commitRowIndices = [];
+  state.rowToCommit = [];
+  state.rowByteOffsets = [];
   state.pathFilter = null;
   state.repo = null;
 }
@@ -865,6 +910,9 @@ async function git_log_refresh(): Promise<void> {
   state.commits = await fetchGitLog(editor, {
     cwd: logCwd(),
     pathFilter: state.pathFilter ?? undefined,
+    graph: true,
+    allRefs: state.pathFilter === null,
+    follow: state.pathFilter !== null,
   });
   // The on-disk cache files are keyed by SHA and commits are
   // immutable, so they remain valid — but our in-memory buffer ids
@@ -942,6 +990,43 @@ function git_log_q(): void {
   git_log_close();
 }
 registerHandler("git_log_q", git_log_q);
+
+function moveLogSelection(delta: number, fallbackAction: string): void {
+  if (isDetailFocused()) {
+    editor.executeAction(fallbackAction);
+    return;
+  }
+  if (state.logBufferId === null || state.commits.length === 0) return;
+  const next = Math.max(
+    0,
+    Math.min(state.commits.length - 1, state.selectedIndex + delta),
+  );
+  const row = state.commitRowIndices[next];
+  const byte = row === undefined ? undefined : state.rowByteOffsets[row];
+  if (byte === undefined) return;
+  editor.setBufferCursor(state.logBufferId, byte);
+  // Programmatic cursor placement is not guaranteed to emit cursor_moved on
+  // every host/backend path. Keep selection authoritative here as well; a
+  // subsequent cursor event is harmless because selectCommitLine is idempotent.
+  void selectCommitLine(next);
+}
+
+function git_log_previous(): void {
+  moveLogSelection(-1, "move_up");
+}
+function git_log_next(): void {
+  moveLogSelection(1, "move_down");
+}
+function git_log_page_previous(): void {
+  moveLogSelection(-10, "move_page_up");
+}
+function git_log_page_next(): void {
+  moveLogSelection(10, "move_page_down");
+}
+registerHandler("git_log_previous", git_log_previous);
+registerHandler("git_log_next", git_log_next);
+registerHandler("git_log_page_previous", git_log_page_previous);
+registerHandler("git_log_page_next", git_log_page_next);
 
 // =============================================================================
 // Folding by file and hunk
@@ -1252,10 +1337,10 @@ registerHandler("git_log_file_view_close", git_log_file_view_close);
 function on_git_log_cursor_moved(data: { buffer_id: number; line: number }): void {
   if (!state.isOpen || state.logBufferId === null) return;
   if (data.buffer_id !== state.logBufferId) return;
-  // `cursor_moved.line` is 1-based; commit rows are 0-based (no header),
-  // so the selected commit index is `line - 1`.
-  const idx = data.line - 1;
-  if (idx < 0 || idx >= state.commits.length) return;
+  // `cursor_moved.line` is 1-based. Connector-only graph rows belong to
+  // the commit above them, so clicks never produce an invalid selection.
+  const idx = state.rowToCommit[data.line - 1];
+  if (idx === undefined || idx < 0 || idx >= state.commits.length) return;
   void selectCommitLine(idx);
 }
 
@@ -1268,7 +1353,10 @@ async function selectCommitLine(idx: number): Promise<void> {
   // is the real (plugin-owned) buffer cursor, so it stays exactly where
   // the user moved or clicked it — this only repaints the row styling,
   // and the repaint preserves the cursor position.
-  state.logPanel?.setSelectedIndex(LOG_LIST_KEY, idx);
+  state.logPanel?.setSelectedIndex(
+    LOG_LIST_KEY,
+    state.commitRowIndices[idx] ?? idx,
+  );
 
   const commit = state.commits[state.selectedIndex];
   if (commit) {

@@ -2786,6 +2786,15 @@ pub enum PluginCommand {
         callback_id: JsCallbackId,
     },
 
+    /// Check whether an executable resolves through the active authority's
+    /// process environment. This uses the same `ProcessSpawner` probe as LSP
+    /// startup, so local, SSH, container, and environment-manager PATH
+    /// semantics cannot drift between diagnosis and execution.
+    CommandExists {
+        command: String,
+        callback_id: JsCallbackId,
+    },
+
     /// Spawn against the authority owned by an explicit editor window.
     /// Unlike `SpawnProcess`, this never consults the active window at
     /// dispatch time; persistent multi-window tools use it to retain the

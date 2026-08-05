@@ -3621,6 +3621,12 @@ interface EditorAPI {
 	*/
 	spawnProcess(command: string, args: string[], cwd?: string, stdoutTo?: string): ProcessHandle<SpawnResult>;
 	/**
+	* Check whether `command` resolves in the active authority.
+	* The host probe is deliberately used instead of invoking a shell: it is
+	* the same authority/environment-aware path used by LSP startup.
+	*/
+	commandExists(command: string): Promise<boolean>;
+	/**
 	* Spawn through a specific window's authority. The editor validates the
 	* supplied root before cloning that window's spawner, preventing an
 	* active-window change during an await from redirecting execution.

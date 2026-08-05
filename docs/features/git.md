@@ -1,12 +1,13 @@
 # Git
 
-> **Palette:** `Review Diff`, `Review: Commit Range`, `Review: PR Branch`, `Git Log`, `Next Diff Chunk`, `Previous Diff Chunk`. Run **Keybinding Editor** to see or change the keys.
+> **Palette:** `Review Diff`, `Review: Commit Range`, `Review: PR Branch`, `Git Log`, `File History`, `Next Diff Chunk`, `Previous Diff Chunk`. Run **Keybinding Editor** to see or change the keys.
 
 Fresh has built-in tooling for reviewing diffs, navigating git history, and jumping between changes. Everything here is driven from the command palette.
 
 *   **Review Diff** — unified buffer of working-tree hunks, with stage / unstage / discard on the cursor row.
 *   **Review: Commit Range / PR Branch** — same buffer against an arbitrary range or a branch's commits.
 *   **Git Log** — magit-style log with a live-preview diff panel on the right.
+*   **File History** — the same inspection surface, scoped to the active file and following renames.
 *   **Git Blame** — magit-style blame for the current file.
 *   **Diff Chunk Navigation** — jump between hunks from git *or* saved diff files with the same commands.
 
@@ -28,7 +29,9 @@ Inside a review:
 
 ## Git Log
 
-**Git Log** opens a live-preview commit history. Moving through the log updates the right panel with the diff for the selected commit — no need to open each one to see what it touched. Commit messages wrap, columns align, and the toolbar is clickable. **Git Log (Current File)** scopes the history to the active buffer's file.
+**Git Log** opens a live-preview history for every local and remote ref. Its Unicode lane graph shows branches, joins, tags, and the checked-out branch using Git's own topology ordering. Moving by arrow key, `j`/`k`, pointer, or page keys selects logical commits rather than connector rows and updates the right panel with the selected diff.
+
+**File History** opens the same graph and live diff inspection surface scoped to the active buffer. It follows Git-detectable renames, resolves nested repositories from the file rather than assuming the workspace root, and names the tab for the inspected file. Both views are read-only: branch and commit mutation remains in the terminal or a future deliberately scoped workflow.
 
 ## Git Blame
 

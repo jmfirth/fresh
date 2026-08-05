@@ -258,6 +258,19 @@
   `e2bcef014` makes these application-level selectors executable from Terminal,
   Explorer, and Dock contexts with an exact regression witness. The rebuilt
   binary awaits the corrected live verdict; #VYAF remains active.
+- The first adoption-workflow slice closes without expanding into a second
+  editor core. #AA1S adds a read-only, authority-aware Workspace Doctor that
+  reports trust, environment, active-language LSPs, formatters, and executable
+  availability with actionable remediation. #3852 evolves the existing Git Log
+  into an all-ref Unicode DAG using Git's own topology lanes while preserving
+  live cached diffs and logical commit navigation. #VBHK promotes the scoped
+  command to first-class File History, follows renames, resolves from nested
+  repositories, and retains an honest empty inspection view for untracked
+  files. Fixed 88x24 merge/tag and rename/empty journeys, the 13 existing Git
+  Log interaction regressions, the three Doctor journeys, formatting, and
+  focused Rust checks pass. Tasks/test workflows (#ZTN9), DAP (#2KVA), and
+  basic non-destructive branch/commit workflows (#ZTRT) remain draft follow-ups;
+  no mutation surface was added in this slice.
 - Justin accepted the corrected #VYAF build in the real iPhone/Mosh session.
   The captured `Issues` mode displays live JavaScript LSP diagnostics inside
   the accepted panel/frame grammar while Output and Terminal remain stable
