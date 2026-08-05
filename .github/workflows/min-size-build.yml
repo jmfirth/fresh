@@ -102,7 +102,7 @@ jobs:
           ls -la "${ARCHIVE_NAME}.tar.xz"*
 
       - name: Upload artifacts
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: artifacts-min-size-${{ matrix.target }}
           path: |

@@ -144,7 +144,7 @@ jobs:
           ls -la packages/
 
       - name: Upload Linux packages
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: artifacts-linux-packages-${{ matrix.arch }}
           path: packages/*
@@ -611,7 +611,7 @@ jobs:
           ls -la source-package/
 
       - name: Upload source package
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: artifacts-deb-source
           path: source-package/*
